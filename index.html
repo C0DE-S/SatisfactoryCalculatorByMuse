@@ -320,7 +320,15 @@
       @media (max-width: 560px) { .alt-grid { grid-template-columns: 1fr; } .alt-actions { margin-left: 0; } }
 
       /* ---------- tabs ---------- */
-      .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 14px; }
+      .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+      /* four tabs share the same bar: on narrow screens the labels
+         tighten (smaller gap / padding / en tracking) so the same
+         look fits without wrapping or sideways overflow */
+      @media (max-width: 560px) {
+        .tabs { gap: 6px; }
+        .tab-btn { gap: 5px; padding: 8px 4px; font-size: 14px; }
+        .tab-btn .en { font-size: 9.5px; letter-spacing: .12em; }
+      }
       .tab-btn {
         appearance: none; cursor: pointer; min-height: 48px; padding: 8px 10px;
         background: var(--panel-2); color: var(--muted);
@@ -690,6 +698,20 @@
       .gh-tree-name { font-weight: 700; font-size: 13.5px; overflow-wrap: anywhere; }
       .gh-tree-date { font-size: 11.5px; color: var(--faint); font-family: "Rajdhani", "Noto Sans JP", sans-serif; }
       .gh-tree-actions { margin-left: auto; display: flex; gap: 6px; flex: none; }
+      /* ---------- depot tab （倉庫） ---------- */
+      .depot-usage { font-size: 12.5px; color: var(--muted); margin: 0 0 6px; line-height: 1.6; }
+      .depot-usage:empty { margin: 0; }
+      .gh-tree-info { min-width: 0; }
+      .gh-tree-meta { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+      .src-badge { flex: none; font-size: 10.5px; font-weight: 900; letter-spacing: .06em; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); background: #101114; white-space: nowrap; vertical-align: 2px; }
+      .src-badge.gh { color: var(--fluid); }
+      #layout-save { margin-top: 14px; }
+      #layout-save .gen-btn { margin-top: 0; }
+      /* destination picker in the save dialog: the alt-filter chip
+         treatment (pressed = orange), with a disabled state for the
+         GitHub choice while no connection is configured */
+      .dest-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+      .dest-btn[disabled] { opacity: .45; cursor: default; }
     </style>
   </head>
   <body>
@@ -701,6 +723,7 @@
         <button class="tab-btn" id="tabbtn-calc" type="button" role="tab" aria-selected="true" aria-controls="tab-calc">計算<span class="en">Calc</span></button>
         <button class="tab-btn" id="tabbtn-layout" type="button" role="tab" aria-selected="false" aria-controls="tab-layout">配置<span class="en">Layout</span></button>
         <button class="tab-btn" id="tabbtn-alt" type="button" role="tab" aria-selected="false" aria-controls="tab-alt">代替<span class="en">Alt</span></button>
+        <button class="tab-btn" id="tabbtn-depot" type="button" role="tab" aria-selected="false" aria-controls="tab-depot">倉庫<span class="en">Depot</span></button>
       </div>
 
       <div id="tab-calc" role="tabpanel">
@@ -820,6 +843,12 @@
            body they were inset by its padding on both sides, which made
            this tab's cards read narrower than the calc tab's) -->
       <div id="layout-stages"></div>
+      <!-- the one save entry point: shown once a tree exists, and
+           always tappable (the dialog itself handles where the tree
+           can go) -->
+      <div id="layout-save" hidden>
+        <button class="gen-btn" id="btn-save-tree" type="button">このツリーを保存</button>
+      </div>
       </div><!-- /tab-layout -->
 
       <div id="tab-alt" role="tabpanel" hidden>
@@ -864,11 +893,28 @@
       </section>
       </div><!-- /tab-alt -->
 
-      <!-- GitHub save: folded like the other standing panels, so it
-           adds no standing chrome. While no token is configured it
-           stays completely inert and nothing talks to GitHub. -->
+      <div id="tab-depot" role="tabpanel" hidden>
+      <section class="panel" aria-labelledby="h-depot">
+        <div class="panel-head">
+          <span class="no">06</span>
+          <h2 id="h-depot">保存済みツリー</h2>
+          <span class="en">Saved Trees</span>
+        </div>
+        <div class="panel-body">
+          <p class="depot-usage" id="depot-usage"></p>
+          <p class="gh-status" id="depot-status" aria-live="polite"></p>
+          <div id="depot-list"></div>
+          <div class="gh-btns" style="margin-top:10px">
+            <button class="alt-action" id="depot-refresh" type="button">一覧を更新</button>
+          </div>
+        </div>
+      </section>
+      <!-- GitHub connection settings live here now, folded like the
+           other standing panels. While no token is configured the
+           GitHub side stays completely inert and nothing talks to
+           GitHub. -->
       <div class="legend-panel">
-        <button class="legend-head fold-head" type="button" aria-expanded="false"><span class="tick" aria-hidden="true"></span>GitHub保存<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>
+        <button class="legend-head fold-head" id="depot-settings-head" type="button" aria-expanded="false"><span class="tick" aria-hidden="true"></span>GitHub接続設定<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>
         <div class="legend-body" hidden>
           <span class="gh-label">リポジトリ（owner/repo）</span>
           <input class="gh-input" id="gh-repo" type="text" placeholder="owner/SatisfactoryData" autocomplete="off" spellcheck="false" aria-label="データ保存先リポジトリ" />
@@ -879,15 +925,9 @@
             <button class="alt-action" id="gh-test" type="button">接続テスト</button>
           </div>
           <p class="gh-status" id="gh-status" aria-live="polite"></p>
-          <span class="gh-label" style="margin-top:14px">ツリーを名前をつけて保存</span>
-          <input class="gh-input" id="gh-tree-name" type="text" placeholder="ツリー名" autocomplete="off" aria-label="ツリー名" />
-          <div class="gh-btns">
-            <button class="alt-action" id="gh-tree-save" type="button">このツリーを保存</button>
-            <button class="alt-action" id="gh-tree-refresh" type="button">一覧を更新</button>
-          </div>
-          <div id="gh-tree-list"></div>
         </div>
       </div>
+      </div><!-- /tab-depot -->
 
       <div class="hazard" aria-hidden="true" style="margin-top:14px"></div>
     </div>
@@ -970,6 +1010,54 @@
           <div class="modal-actions">
             <button class="modal-btn primary" id="done-goto" type="button">配置タブへ</button>
             <button class="modal-btn" id="done-close" type="button">閉じる</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- save dialog for the generated tree: the default name is only
+         a placeholder hint, never a pre-filled value, so an empty box
+         saves under the hinted name and a typed name is never in the
+         way -->
+    <div class="modal-backdrop" id="save-modal" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="save-title">
+        <div class="panel-head">
+          <h2 id="save-title">ツリーを保存</h2>
+        </div>
+        <div class="panel-body">
+          <span class="gh-label">ツリー名</span>
+          <input class="gh-input" id="save-name" type="text" placeholder="" autocomplete="off" aria-label="ツリー名" />
+          <span class="gh-label">保存先</span>
+          <div class="dest-row" role="group" aria-label="保存先">
+            <button class="alt-filter dest-btn" id="dest-local" type="button" aria-pressed="true">この端末</button>
+            <button class="alt-filter dest-btn" id="dest-gh" type="button" aria-pressed="false">GitHub</button>
+          </div>
+          <p class="gh-status" id="save-gh-note" hidden>GitHubは未接続です。保存先に使うには、接続情報を入力してください。</p>
+          <div class="gh-btns" id="save-gh-goto-wrap" hidden>
+            <button class="alt-action" id="save-goto-settings" type="button">倉庫タブで設定する</button>
+          </div>
+          <p class="gh-status" id="save-status" aria-live="polite"></p>
+          <div class="modal-actions">
+            <button class="modal-btn primary" id="save-go" type="button">保存</button>
+            <button class="modal-btn" id="save-cancel" type="button">キャンセル</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- one shared confirmation dialog (save / overwrite / load /
+         delete): the buttons shown and their labels are set per use -->
+    <div class="modal-backdrop" id="confirm-modal" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <div class="panel-head">
+          <h2 id="confirm-title"></h2>
+        </div>
+        <div class="panel-body">
+          <p class="modal-body" id="confirm-body"></p>
+          <div class="modal-actions">
+            <button class="modal-btn primary" id="confirm-yes" type="button">はい</button>
+            <button class="modal-btn" id="confirm-no" type="button" hidden>いいえ</button>
+            <button class="modal-btn" id="confirm-cancel" type="button">キャンセル</button>
           </div>
         </div>
       </div>
@@ -2670,7 +2758,7 @@
               biomassSrcs: normSrcs(saved.layout),
               altMap: (saved.layout.altMap && typeof saved.layout.altMap === "object") ? saved.layout.altMap : null };
           }
-          if (saved.tab === "layout" || saved.tab === "calc" || saved.tab === "alt") savedTab = saved.tab;
+          if (saved.tab === "layout" || saved.tab === "calc" || saved.tab === "alt" || saved.tab === "depot") savedTab = saved.tab;
           if (Array.isArray(saved.alt)) saved.alt.forEach(function (id) { if (ALT_IDS[id]) altAcquired[id] = true; });
         }
       } catch (e) { /* storage unavailable: run without persistence */ }
@@ -2999,17 +3087,26 @@
         document.getElementById("tab-calc").hidden = name !== "calc";
         document.getElementById("tab-layout").hidden = name !== "layout";
         document.getElementById("tab-alt").hidden = name !== "alt";
+        document.getElementById("tab-depot").hidden = name !== "depot";
         document.getElementById("tabbtn-calc").setAttribute("aria-selected", name === "calc" ? "true" : "false");
         document.getElementById("tabbtn-layout").setAttribute("aria-selected", name === "layout" ? "true" : "false");
         document.getElementById("tabbtn-alt").setAttribute("aria-selected", name === "alt" ? "true" : "false");
+        document.getElementById("tabbtn-depot").setAttribute("aria-selected", name === "depot" ? "true" : "false");
         window.scrollTo(0, 0);
         /* through runs are measured from live geometry, which only
            exists once the layout tab is visible */
         if (name === "layout") drawThroughLines();
+        /* the depot list is re-rendered on entry; the GitHub side is
+           fetched once per session (the refresh button refetches) */
+        if (name === "depot") {
+          renderDepotList();
+          if (ghConfigured() && ghTreeIndex === null) ghLoadTreeList();
+        }
       }
       document.getElementById("tabbtn-calc").addEventListener("click", function () { switchTab("calc"); });
       document.getElementById("tabbtn-layout").addEventListener("click", function () { switchTab("layout"); });
       document.getElementById("tabbtn-alt").addEventListener("click", function () { switchTab("alt"); });
+      document.getElementById("tabbtn-depot").addEventListener("click", function () { switchTab("depot"); });
       var gotoCalcBtn = document.getElementById("btn-goto-calc");
       if (gotoCalcBtn) gotoCalcBtn.addEventListener("click", function () { switchTab("calc"); });
 
@@ -3961,6 +4058,8 @@
         });
         layoutSnapshot = { target: state.target, rate: state.rate, gen: state.gen, fuel: state.fuel, fuelRecipe: state.fuelRecipe, coalSupply: state.coalSupply, useUnacquiredAlt: state.useUnacquiredAlt, biomassSrcs: state.biomassSrcs.slice(), altMap: autoAltMap(optimizedOverrides(), buildOverrides()) };
         saveState();
+        var saveArea = document.getElementById("layout-save");
+        if (saveArea) saveArea.hidden = false;
         drawThroughLines();
       }
 
@@ -4330,7 +4429,21 @@
         ghLoadTreeList();
       }
 
-      /* ---- named trees ---- */
+      /* ---- saved trees （倉庫 DEPOT） ----
+         One payload format for both destinations: only the minimal
+         inputs a layout is regenerated from — target, rate, the
+         generation conditions (generator / fuel / fuel recipe / coal
+         supply / biomass sources / the unacquired-alt setting) and
+         the pinned alt map — plus name and savedAt meta. Nothing
+         derived (no computed rows, no layout geometry) is stored, so
+         one tree is a few hundred bytes and many fit on the device.
+         Loading re-runs the deterministic generation from the pinned
+         alt map; the search itself is never repeated. Locally the
+         trees live in one localStorage object keyed by the safe file
+         base name; on GitHub each tree is trees/<name>.json holding
+         the same payload. Same-name checks are per destination: a
+         local tree and a GitHub tree with the same name are
+         different trees. */
       function ghSafeName(name) {
         var s = String(name || "").trim()
           .replace(/[\\\/:*?"<>|]/g, "-")
@@ -4348,86 +4461,32 @@
           altMap: autoAltMap(optimizedOverrides(), buildOverrides())
         };
       }
-      function ghSaveTree() {
-        if (!ghConfigured()) { ghStatus("先にリポジトリとトークンを保存してください。"); return; }
-        var nameEl = document.getElementById("gh-tree-name");
-        var name = nameEl ? nameEl.value.trim() : "";
-        if (!name) { ghStatus("ツリー名を入力してください。"); return; }
-        var file = ghSafeName(name) + ".json";
-        var path = "trees/" + file;
-        var payload = { version: 1, kind: "tree", name: name, savedAt: new Date().toISOString(), snapshot: ghCurrentSnapshot() };
-        ghStatus("ツリーを保存しています…");
-        var shaP = ghTreeSha[file]
-          ? Promise.resolve(ghTreeSha[file])
-          : ghGet(path).then(function (cur) { return cur ? cur.sha : null; }).catch(function () { return null; });
-        shaP.then(function (sha) { return ghPut(path, payload, sha, false); }).then(function (res) {
-          if (res && res.content && res.content.sha) ghTreeSha[file] = res.content.sha;
-          ghStatus("ツリー「" + name + "」を保存しました。");
-          ghLoadTreeList();
-        }).catch(function (err) {
-          if (err && (err.status === 409 || err.status === 422)) {
-            ghGet(path).then(function (cur) { return ghPut(path, payload, cur ? cur.sha : null, false); }).then(function (res) {
-              if (res && res.content && res.content.sha) ghTreeSha[file] = res.content.sha;
-              ghStatus("ツリー「" + name + "」を保存しました。");
-              ghLoadTreeList();
-            }).catch(function () { ghStatus("ツリーの保存に失敗しました。"); });
-          } else {
-            ghStatus("ツリーの保存に失敗しました。");
-          }
-        });
+      function treePayload(name) {
+        var snap = ghCurrentSnapshot();
+        return {
+          version: 2, kind: "tree", name: name, savedAt: new Date().toISOString(),
+          target: snap.target, rate: snap.rate, gen: snap.gen, fuel: snap.fuel,
+          fuelRecipe: snap.fuelRecipe, coalSupply: snap.coalSupply,
+          useUnacquiredAlt: snap.useUnacquiredAlt, biomassSrcs: snap.biomassSrcs,
+          altMap: snap.altMap
+        };
       }
-      function ghLoadTreeList() {
-        var listEl = document.getElementById("gh-tree-list");
-        if (!listEl) return;
-        if (!ghConfigured()) { listEl.innerHTML = ""; return; }
-        ghGet("trees").then(function (items) {
-          if (!items || !Array.isArray(items)) { listEl.innerHTML = '<p class="gh-status">保存済みのツリーはまだありません。</p>'; return; }
-          var files = items.filter(function (it) { return it.type === "file" && /\.json$/i.test(it.name); });
-          if (!files.length) { listEl.innerHTML = '<p class="gh-status">保存済みのツリーはまだありません。</p>'; return; }
-          files.forEach(function (f) { ghTreeSha[f.name] = f.sha; });
-          return Promise.all(files.map(function (f) {
-            return ghGet("trees/" + f.name).then(function (cur) {
-              var name = f.name.replace(/\.json$/i, ""), savedAt = "";
-              if (cur && cur.content) {
-                try {
-                  var j = JSON.parse(ghB64Decode(cur.content));
-                  if (j.name) name = j.name;
-                  if (j.savedAt) savedAt = j.savedAt;
-                } catch (e) { /* fall back to the file name */ }
-              }
-              return { file: f.name, name: name, savedAt: savedAt };
-            }).catch(function () {
-              return { file: f.name, name: f.name.replace(/\.json$/i, ""), savedAt: "" };
-            });
-          })).then(function (trees) {
-            trees.sort(function (a, b) { return (b.savedAt || "").localeCompare(a.savedAt || ""); });
-            listEl.innerHTML = "";
-            trees.forEach(function (t) {
-              var row = document.createElement("div");
-              row.className = "gh-tree-row";
-              var info = document.createElement("span");
-              var dateTxt = "";
-              if (t.savedAt) { var d = new Date(t.savedAt); if (!isNaN(d.getTime())) dateTxt = d.toLocaleString("ja-JP"); }
-              info.innerHTML = '<span class="gh-tree-name">' + esc(t.name) + "</span>"
-                + (dateTxt ? ' <span class="gh-tree-date">' + esc(dateTxt) + "</span>" : "");
-              var acts = document.createElement("span");
-              acts.className = "gh-tree-actions";
-              var loadBtn = document.createElement("button");
-              loadBtn.type = "button"; loadBtn.className = "alt-action"; loadBtn.textContent = "読み込み";
-              loadBtn.addEventListener("click", function () { ghLoadTree(t.file); });
-              var delBtn = document.createElement("button");
-              delBtn.type = "button"; delBtn.className = "alt-action"; delBtn.textContent = "削除";
-              delBtn.addEventListener("click", function () { ghDeleteTree(t.file, t.name); });
-              acts.appendChild(loadBtn);
-              acts.appendChild(delBtn);
-              row.appendChild(info);
-              row.appendChild(acts);
-              listEl.appendChild(row);
-            });
-          });
-        }).catch(function () { /* silent: the local app is unaffected */ });
+      /* tree files written by the previous format nest the same
+         fields under "snapshot"; both shapes normalise to one */
+      function treeToSnapshot(data) {
+        if (!data || typeof data !== "object") return null;
+        if (data.snapshot && typeof data.snapshot === "object") return data.snapshot;
+        return data;
       }
-      function ghApplySnapshot(snap) {
+      function validSnapshot(snap) {
+        return !!snap && !!ITEMS[snap.target] && !!ITEMS[snap.target].recipe
+          && typeof snap.rate === "number" && isFinite(snap.rate) && snap.rate > 0;
+      }
+      function depotStatus(msg) {
+        var el = document.getElementById("depot-status");
+        if (el) el.textContent = msg;
+      }
+      function applyTreeSnapshot(snap) {
         state.target = snap.target;
         state.rate = snap.rate;
         state.useUnacquiredAlt = !!snap.useUnacquiredAlt;
@@ -4461,20 +4520,197 @@
         render();
         switchTab("layout");
       }
-      function ghLoadTree(file) {
-        if (!ghConfigured()) return;
-        ghStatus("ツリーを読み込んでいます…");
-        ghGet("trees/" + file).then(function (cur) {
-          if (!cur || !cur.content) { ghStatus("ツリーが見つかりませんでした。"); return; }
-          var data = JSON.parse(ghB64Decode(cur.content));
-          var snap = data && data.snapshot;
-          if (!snap || !ITEMS[snap.target] || !ITEMS[snap.target].recipe || !(snap.rate > 0)) {
-            ghStatus("ツリーの形式が正しくありません。");
-            return;
+
+      /* ---- local trees ---- */
+      var LOCAL_TREES_KEY = "satisfactory-calculator-trees-v1";
+      var localTrees = {};
+      try {
+        var ltSaved = JSON.parse(localStorage.getItem(LOCAL_TREES_KEY) || "null");
+        if (ltSaved && typeof ltSaved === "object") localTrees = ltSaved;
+      } catch (e) { /* storage unavailable: the local depot stays empty */ }
+      function persistLocalTrees() {
+        try { localStorage.setItem(LOCAL_TREES_KEY, JSON.stringify(localTrees)); } catch (e) { /* ignore */ }
+      }
+      function fmtBytes(n) {
+        if (!n) return "0 KB";
+        if (n >= 1024 * 1024) return (Math.round(n / 104857.6) / 10) + " MB";
+        return (Math.max(1, Math.round(n / 102.4)) / 10) + " KB";
+      }
+      function renderDepotUsage() {
+        var el = document.getElementById("depot-usage");
+        if (!el) return;
+        var count = Object.keys(localTrees).length;
+        var raw = "";
+        try { raw = localStorage.getItem(LOCAL_TREES_KEY) || ""; } catch (e) { raw = ""; }
+        var bytes = 0;
+        if (raw) bytes = window.TextEncoder ? new TextEncoder().encode(raw).length : unescape(encodeURIComponent(raw)).length;
+        var txt = "この端末の保存：" + count + "件 ・ 約" + fmtBytes(bytes);
+        el.textContent = txt;
+        if (navigator.storage && navigator.storage.estimate) {
+          navigator.storage.estimate().then(function (est) {
+            if (est && est.quota) {
+              var pct = Math.round((est.usage || 0) / est.quota * 1000) / 10;
+              el.textContent = txt + "（保存領域の使用率は約" + pct + "%）";
+            }
+          }).catch(function () { /* the estimate is a nicety only */ });
+        }
+      }
+
+      /* ---- the unified depot list ---- */
+      var ghTreeIndex = null; /* null until the first fetch; then [{file, name, savedAt, target, rate}] */
+      var ghTreeLoading = false;
+      function ghLoadTreeList() {
+        if (!ghConfigured()) { ghTreeIndex = []; renderDepotList(); return; }
+        if (ghTreeLoading) return;
+        ghTreeLoading = true;
+        ghGet("trees").then(function (items) {
+          if (!items || !Array.isArray(items)) { ghTreeIndex = []; return; }
+          var files = items.filter(function (it) { return it.type === "file" && /\.json$/i.test(it.name); });
+          files.forEach(function (f) { ghTreeSha[f.name] = f.sha; });
+          return Promise.all(files.map(function (f) {
+            return ghGet("trees/" + f.name).then(function (cur) {
+              var entry = { file: f.name, name: f.name.replace(/\.json$/i, ""), savedAt: "", target: null, rate: null };
+              if (cur && cur.content) {
+                try {
+                  var j = JSON.parse(ghB64Decode(cur.content));
+                  var s = treeToSnapshot(j);
+                  if (j.name) entry.name = j.name;
+                  if (j.savedAt) entry.savedAt = j.savedAt;
+                  if (s) { entry.target = s.target; entry.rate = s.rate; }
+                } catch (e) { /* fall back to the file name */ }
+              }
+              return entry;
+            }).catch(function () {
+              return { file: f.name, name: f.name.replace(/\.json$/i, ""), savedAt: "", target: null, rate: null };
+            });
+          })).then(function (trees) { ghTreeIndex = trees || []; });
+        }).catch(function () {
+          if (ghTreeIndex === null) ghTreeIndex = [];
+        }).then(function () {
+          ghTreeLoading = false;
+          renderDepotList();
+        });
+      }
+      function renderDepotList() {
+        var listEl = document.getElementById("depot-list");
+        if (!listEl) return;
+        renderDepotUsage();
+        var entries = [];
+        Object.keys(localTrees).forEach(function (key) {
+          var p = localTrees[key];
+          if (!p || typeof p !== "object") return;
+          entries.push({ src: "local", key: key, name: p.name || key, savedAt: p.savedAt || "", target: p.target, rate: p.rate });
+        });
+        if (ghTreeIndex) ghTreeIndex.forEach(function (t) {
+          entries.push({ src: "github", key: t.file, name: t.name, savedAt: t.savedAt || "", target: t.target, rate: t.rate });
+        });
+        entries.sort(function (a, b) { return (b.savedAt || "").localeCompare(a.savedAt || ""); });
+        listEl.innerHTML = "";
+        if (!entries.length) {
+          listEl.innerHTML = '<p class="gh-status">保存済みのツリーはまだありません。配置タブの「このツリーを保存」から保存できます。</p>';
+          return;
+        }
+        entries.forEach(function (t) {
+          var row = document.createElement("div");
+          row.className = "gh-tree-row";
+          var info = document.createElement("div");
+          info.className = "gh-tree-info";
+          var dateTxt = "";
+          if (t.savedAt) { var d = new Date(t.savedAt); if (!isNaN(d.getTime())) dateTxt = d.toLocaleString("ja-JP"); }
+          var html = '<span class="gh-tree-name">' + esc(t.name) + "</span> "
+            + '<span class="src-badge' + (t.src === "github" ? " gh" : "") + '">' + (t.src === "github" ? "GitHub" : "端末") + "</span>"
+            + (dateTxt ? ' <span class="gh-tree-date">' + esc(dateTxt) + "</span>" : "");
+          if (t.target && ITEMS[t.target] && typeof t.rate === "number") {
+            html += '<span class="gh-tree-meta">' + esc(ITEMS[t.target].ja) + " ・ " + fmt(t.rate) + " " + unit(t.target) + "</span>";
           }
-          ghApplySnapshot(snap);
-          ghStatus("ツリー「" + (data.name || file) + "」を読み込みました。");
-        }).catch(function () { ghStatus("ツリーの読み込みに失敗しました。"); });
+          info.innerHTML = html;
+          var acts = document.createElement("span");
+          acts.className = "gh-tree-actions";
+          var loadBtn = document.createElement("button");
+          loadBtn.type = "button"; loadBtn.className = "alt-action"; loadBtn.textContent = "読み込み";
+          loadBtn.addEventListener("click", function () { confirmLoadTree(t); });
+          var delBtn = document.createElement("button");
+          delBtn.type = "button"; delBtn.className = "alt-action"; delBtn.textContent = "削除";
+          delBtn.addEventListener("click", function () { confirmDeleteTree(t); });
+          acts.appendChild(loadBtn);
+          acts.appendChild(delBtn);
+          row.appendChild(info);
+          row.appendChild(acts);
+          listEl.appendChild(row);
+        });
+      }
+
+      /* ---- shared confirmation dialog ---- */
+      var confirmCb = null;
+      function showConfirm(opts) {
+        var titleEl = document.getElementById("confirm-title");
+        var bodyEl = document.getElementById("confirm-body");
+        var yesBtn = document.getElementById("confirm-yes");
+        var noBtn = document.getElementById("confirm-no");
+        var cancelBtn = document.getElementById("confirm-cancel");
+        if (!titleEl || !yesBtn || !noBtn || !cancelBtn) return;
+        titleEl.textContent = opts.title || "";
+        bodyEl.innerHTML = opts.bodyHtml || "";
+        yesBtn.textContent = opts.yesLabel || "はい";
+        if (opts.noLabel) { noBtn.hidden = false; noBtn.textContent = opts.noLabel; }
+        else { noBtn.hidden = true; }
+        if (opts.cancelLabel === null) { cancelBtn.hidden = true; }
+        else { cancelBtn.hidden = false; cancelBtn.textContent = opts.cancelLabel || "キャンセル"; }
+        confirmCb = { yes: opts.onYes || null, no: opts.onNo || null, cancel: opts.onCancel || null };
+        showModal("confirm-modal");
+      }
+      function closeConfirm(which) {
+        hideModal("confirm-modal");
+        var cb = confirmCb;
+        confirmCb = null;
+        if (cb && cb[which]) cb[which]();
+      }
+
+      /* ---- load / delete from the depot list ---- */
+      function confirmLoadTree(t) {
+        showConfirm({
+          title: "ツリーの読み込み",
+          bodyHtml: "ツリー「" + esc(t.name) + "」を読み込みます。<br>今の配置は、このツリーの内容に置き換わります。",
+          yesLabel: "読み込む",
+          onYes: function () { loadTree(t); }
+        });
+      }
+      function loadTree(t) {
+        if (t.src === "local") {
+          var snap = treeToSnapshot(localTrees[t.key]);
+          if (!validSnapshot(snap)) { depotStatus("ツリーの形式が正しくありません。"); return; }
+          applyTreeSnapshot(snap);
+          depotStatus("ツリー「" + t.name + "」を読み込みました。");
+          return;
+        }
+        if (!ghConfigured()) return;
+        depotStatus("ツリーを読み込んでいます…");
+        ghGet("trees/" + t.key).then(function (cur) {
+          if (!cur || !cur.content) { depotStatus("ツリーが見つかりませんでした。"); return; }
+          var data = JSON.parse(ghB64Decode(cur.content));
+          var snap = treeToSnapshot(data);
+          if (!validSnapshot(snap)) { depotStatus("ツリーの形式が正しくありません。"); return; }
+          applyTreeSnapshot(snap);
+          depotStatus("ツリー「" + (data.name || t.name) + "」を読み込みました。");
+        }).catch(function () { depotStatus("ツリーの読み込みに失敗しました。"); });
+      }
+      function confirmDeleteTree(t) {
+        showConfirm({
+          title: "ツリーの削除",
+          bodyHtml: "ツリー「" + esc(t.name) + "」を削除しますか。<br>保存先：" + (t.src === "github" ? "GitHub" : "この端末"),
+          yesLabel: "削除する",
+          onYes: function () { deleteTree(t); }
+        });
+      }
+      function deleteTree(t) {
+        if (t.src === "local") {
+          delete localTrees[t.key];
+          persistLocalTrees();
+          depotStatus("ツリー「" + t.name + "」を削除しました。");
+          renderDepotList();
+          return;
+        }
+        ghDeleteTree(t.key, t.name);
       }
       function ghDeleteTree(file, name) {
         if (!ghConfigured()) return;
@@ -4482,7 +4718,7 @@
           ? Promise.resolve(ghTreeSha[file])
           : ghGet("trees/" + file).then(function (cur) { return cur ? cur.sha : null; }).catch(function () { return null; });
         shaP.then(function (sha) {
-          if (!sha) { ghStatus("ツリーが見つかりませんでした。"); return null; }
+          if (!sha) { depotStatus("ツリーが見つかりませんでした。"); return null; }
           return fetch(ghUrl("trees/" + file), {
             method: "DELETE", headers: ghHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify({ message: "satisfactory-calculator: delete tree " + file, sha: sha })
@@ -4493,11 +4729,174 @@
         }).then(function (r) {
           if (r) {
             delete ghTreeSha[file];
-            ghStatus("ツリー「" + name + "」を削除しました。");
+            depotStatus("ツリー「" + name + "」を削除しました。");
+            ghTreeIndex = null;
             ghLoadTreeList();
           }
-        }).catch(function () { ghStatus("ツリーの削除に失敗しました。"); });
+        }).catch(function () { depotStatus("ツリーの削除に失敗しました。"); });
       }
+
+      /* ---- the save flow (entry point: the layout tab's button) ---- */
+      var saveDest = "local";
+      var saveDefaultName = "";
+      function saveStamp() {
+        var d = new Date();
+        function p2(n) { return (n < 10 ? "0" : "") + n; }
+        return String(d.getFullYear()).slice(2) + p2(d.getMonth() + 1) + p2(d.getDate())
+          + "_" + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
+      }
+      function defaultTreeName() {
+        if (!layoutSnapshot) return "";
+        var it = ITEMS[layoutSnapshot.target];
+        return (it ? it.ja : layoutSnapshot.target) + "_" + fmt(layoutSnapshot.rate) + "_" + saveStamp();
+      }
+      function setSaveDest(dest) {
+        saveDest = dest;
+        var l = document.getElementById("dest-local");
+        var g = document.getElementById("dest-gh");
+        if (l) l.setAttribute("aria-pressed", dest === "local" ? "true" : "false");
+        if (g) g.setAttribute("aria-pressed", dest === "github" ? "true" : "false");
+      }
+      function openSaveModal(keep) {
+        if (!layoutSnapshot) return;
+        saveDefaultName = defaultTreeName();
+        var nameEl = document.getElementById("save-name");
+        if (nameEl) {
+          nameEl.placeholder = saveDefaultName;
+          if (!keep) nameEl.value = "";
+        }
+        var configured = ghConfigured();
+        if (!configured) saveDest = "local";
+        setSaveDest(saveDest);
+        var ghBtn = document.getElementById("dest-gh");
+        if (ghBtn) ghBtn.disabled = !configured;
+        var note = document.getElementById("save-gh-note");
+        if (note) note.hidden = configured;
+        var gotoWrap = document.getElementById("save-gh-goto-wrap");
+        if (gotoWrap) gotoWrap.hidden = configured;
+        var st = document.getElementById("save-status");
+        if (st) st.textContent = "";
+        var go = document.getElementById("save-go");
+        if (go) go.disabled = false;
+        showModal("save-modal");
+      }
+      function requestSaveTree() {
+        var nameEl = document.getElementById("save-name");
+        var name = nameEl ? nameEl.value.trim() : "";
+        if (!name) name = saveDefaultName;
+        var safe = ghSafeName(name);
+        var file = safe + ".json";
+        var path = "trees/" + file;
+        if (saveDest === "local") {
+          showSaveConfirm(name, path, !!localTrees[safe], null);
+          return;
+        }
+        if (!ghConfigured()) return;
+        var go = document.getElementById("save-go");
+        var st = document.getElementById("save-status");
+        if (go) go.disabled = true;
+        if (st) st.textContent = "同名のツリーがあるか確認しています…";
+        ghGet(path).then(function (cur) {
+          if (go) go.disabled = false;
+          if (st) st.textContent = "";
+          if (cur && cur.sha) ghTreeSha[file] = cur.sha;
+          showSaveConfirm(name, path, !!cur, cur ? cur.sha : null);
+        }).catch(function () {
+          if (go) go.disabled = false;
+          if (st) st.textContent = "確認できませんでした。通信環境を確認してください。";
+        });
+      }
+      function showSaveConfirm(name, path, exists, sha) {
+        hideModal("save-modal");
+        showConfirm({
+          title: "保存の確認",
+          bodyHtml: "ファイル名：" + esc(path) + "<br>" + (exists
+            ? "同じ名前のツリーがすでに保存されています。<br>上書きして保存しますか。"
+            : "この名前で保存しますか。"),
+          yesLabel: "はい",
+          noLabel: exists ? "いいえ" : null,
+          onYes: function () { doSaveTree(name, path, sha); },
+          onNo: function () { openSaveModal(true); }
+        });
+      }
+      function doSaveTree(name, path, sha) {
+        var payload = treePayload(name);
+        var file = path.split("/").pop();
+        if (saveDest === "local") {
+          localTrees[ghSafeName(name)] = payload;
+          persistLocalTrees();
+          renderDepotList();
+          showConfirm({
+            title: "保存しました",
+            bodyHtml: "ツリー「" + esc(name) + "」をこの端末に保存しました。",
+            yesLabel: "閉じる", cancelLabel: null
+          });
+          return;
+        }
+        ghPut(path, payload, sha, false).then(function (res) {
+          if (res && res.content && res.content.sha) ghTreeSha[file] = res.content.sha;
+          ghTreeIndex = null;
+          ghLoadTreeList();
+          showConfirm({
+            title: "保存しました",
+            bodyHtml: "ツリー「" + esc(name) + "」をGitHubに保存しました。",
+            yesLabel: "閉じる", cancelLabel: null
+          });
+        }).catch(function (err) {
+          if (err && (err.status === 409 || err.status === 422)) {
+            ghGet(path).then(function (cur) { return ghPut(path, payload, cur ? cur.sha : null, false); }).then(function (res) {
+              if (res && res.content && res.content.sha) ghTreeSha[file] = res.content.sha;
+              ghTreeIndex = null;
+              ghLoadTreeList();
+              showConfirm({
+                title: "保存しました",
+                bodyHtml: "ツリー「" + esc(name) + "」をGitHubに保存しました。",
+                yesLabel: "閉じる", cancelLabel: null
+              });
+            }).catch(function () {
+              showConfirm({ title: "保存できませんでした", bodyHtml: "ツリーの保存に失敗しました。", yesLabel: "閉じる", cancelLabel: null });
+            });
+          } else {
+            showConfirm({ title: "保存できませんでした", bodyHtml: "ツリーの保存に失敗しました。", yesLabel: "閉じる", cancelLabel: null });
+          }
+        });
+      }
+      (function initDepot() {
+        var saveBtn = document.getElementById("btn-save-tree");
+        if (saveBtn) saveBtn.addEventListener("click", function () { openSaveModal(false); });
+        if (layoutSnapshot) {
+          var sa = document.getElementById("layout-save");
+          if (sa) sa.hidden = false;
+        }
+        var dl = document.getElementById("dest-local");
+        if (dl) dl.addEventListener("click", function () { setSaveDest("local"); });
+        var dg = document.getElementById("dest-gh");
+        if (dg) dg.addEventListener("click", function () { if (ghConfigured()) setSaveDest("github"); });
+        var cancelBtn = document.getElementById("save-cancel");
+        if (cancelBtn) cancelBtn.addEventListener("click", function () { hideModal("save-modal"); });
+        var goBtn = document.getElementById("save-go");
+        if (goBtn) goBtn.addEventListener("click", requestSaveTree);
+        var gotoBtn = document.getElementById("save-goto-settings");
+        if (gotoBtn) gotoBtn.addEventListener("click", function () {
+          hideModal("save-modal");
+          switchTab("depot");
+          var head = document.getElementById("depot-settings-head");
+          if (head && head.getAttribute("aria-expanded") !== "true") head.click();
+        });
+        var cy = document.getElementById("confirm-yes");
+        if (cy) cy.addEventListener("click", function () { closeConfirm("yes"); });
+        var cn = document.getElementById("confirm-no");
+        if (cn) cn.addEventListener("click", function () { closeConfirm("no"); });
+        var cc = document.getElementById("confirm-cancel");
+        if (cc) cc.addEventListener("click", function () { closeConfirm("cancel"); });
+        var refreshBtn = document.getElementById("depot-refresh");
+        if (refreshBtn) refreshBtn.addEventListener("click", function () {
+          renderDepotList();
+          if (ghConfigured()) ghLoadTreeList();
+        });
+        renderDepotList();
+      })();
+
       (function initGithub() {
         var repoEl = document.getElementById("gh-repo");
         var tokenEl = document.getElementById("gh-token");
@@ -4530,11 +4929,7 @@
             }
           }).catch(function () { ghStatus("接続できませんでした。通信環境を確認してください。"); });
         });
-        var treeSaveBtn = document.getElementById("gh-tree-save");
-        if (treeSaveBtn) treeSaveBtn.addEventListener("click", ghSaveTree);
-        var treeRefreshBtn = document.getElementById("gh-tree-refresh");
-        if (treeRefreshBtn) treeRefreshBtn.addEventListener("click", ghLoadTreeList);
-        if (ghConfigured()) ghStatus("GitHub保存は設定済みです。");
+        if (ghConfigured()) ghStatus("GitHub接続は設定済みです。");
       })();
 
       renderSupply();
@@ -4569,9 +4964,9 @@
         state.fuelRecipe = keep.fuelRecipe; state.coalSupply = keep.coalSupply; state.useUnacquiredAlt = keep.useUnacquiredAlt; state.biomassSrcs = keep.biomassSrcs;
         renderSupply();
         render();
-        if (savedTab === "layout" || savedTab === "alt") switchTab(savedTab);
-      } else if (savedTab === "alt") {
-        switchTab("alt");
+        if (savedTab === "layout" || savedTab === "alt" || savedTab === "depot") switchTab(savedTab);
+      } else if (savedTab === "alt" || savedTab === "depot") {
+        switchTab(savedTab);
       }
       /* GitHub sync runs last and only when configured: a newer
          remote alts.json is folded in over the restored local state */
