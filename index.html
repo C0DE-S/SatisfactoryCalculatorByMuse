@@ -4957,7 +4957,7 @@
           ghConfig.token = tokenEl ? tokenEl.value.trim() : ghConfig.token;
           if (!ghConfigured()) { ghStatus("リポジトリ（owner/repo）とトークンを入力してください。"); return; }
           ghStatus("接続を確認しています…");
-          fetch("https://api.github.com/repos/" + ghConfig.repo.split("/").map(function (s) { return encodeURIComponent(s); }), { headers: ghHeaders() }).then(function (res) {
+          fetch("https://api.github.com/repos/" + ghConfig.repo.split("/").map(function (s) { return encodeURIComponent(s); }).join("/"), { headers: ghHeaders() }).then(function (res) {
             if (res.ok) {
               ghStatus("接続できました：" + ghConfig.repo);
               ghLoadTreeList();
