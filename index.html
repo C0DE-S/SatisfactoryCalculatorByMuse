@@ -321,22 +321,27 @@
 
       /* ---------- tabs ---------- */
       .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
-      /* four tabs share the same bar: on narrow screens the labels
-         tighten (smaller gap / padding / en tracking) so the same
-         look fits without wrapping or sideways overflow */
+      /* four tabs share the same bar, each tab built as two stacked
+         lines from the start: Japanese on the first line, English on
+         the second. The column layout is structural, so the Japanese
+         label never wraps or crushes into a vertical strip on narrow
+         screens; on those screens only the sizes tighten slightly */
       @media (max-width: 560px) {
         .tabs { gap: 6px; }
-        .tab-btn { gap: 5px; padding: 8px 4px; font-size: 14px; }
+        .tab-btn { padding: 8px 4px; }
+        .tab-btn .ja { font-size: 14px; }
         .tab-btn .en { font-size: 9.5px; letter-spacing: .12em; }
       }
       .tab-btn {
-        appearance: none; cursor: pointer; min-height: 48px; padding: 8px 10px;
+        appearance: none; cursor: pointer; min-height: 56px; padding: 8px 10px;
         background: var(--panel-2); color: var(--muted);
         border: 1px solid var(--line); border-radius: 4px;
-        font-family: inherit; font-size: 15px; font-weight: 900; letter-spacing: .08em;
-        display: flex; align-items: center; justify-content: center; gap: 9px;
+        font-family: inherit;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+        line-height: 1.25; min-width: 0;
       }
-      .tab-btn .en { font-family: "Rajdhani", sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: .22em; color: var(--faint); text-transform: uppercase; }
+      .tab-btn .ja { display: block; font-size: 15px; font-weight: 900; letter-spacing: .08em; line-height: 1.3; white-space: nowrap; }
+      .tab-btn .en { display: block; font-family: "Rajdhani", sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: .22em; color: var(--faint); text-transform: uppercase; line-height: 1.3; white-space: nowrap; }
       .tab-btn[aria-selected="true"] {
         background: linear-gradient(180deg, #2b2119, #241a10); color: var(--orange);
         border-color: var(--orange-deep); box-shadow: inset 0 0 0 1px rgba(250,149,73,.35);
@@ -705,8 +710,29 @@
       .gh-tree-meta { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
       .src-badge { flex: none; font-size: 10.5px; font-weight: 900; letter-spacing: .06em; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); background: #101114; white-space: nowrap; vertical-align: 2px; }
       .src-badge.gh { color: var(--fluid); }
-      #layout-save { margin-top: 14px; }
-      #layout-save .gen-btn { margin-top: 0; }
+      /* ---------- fixed save bar (layout tab only) ----------
+         The save entry point lives outside the scrolling column,
+         pinned to the bottom of the screen so it stays in front at
+         any scroll position. It is only shown on the layout tab once
+         a tree exists (see syncSaveBar); the button itself is the
+         same .gen-btn as the generate button. The bar's inner column
+         matches .wrap (same max-width, centring and side padding),
+         and its bottom padding keeps the safe-area inset. While the
+         bar is up, the layout tab gains bottom room of the same
+         height so the last stage can scroll clear of the button. */
+      #layout-save {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+        background: linear-gradient(180deg, rgba(13,14,16,0), rgba(13,14,16,.94) 30%);
+        padding-top: 16px;
+      }
+      #layout-save[hidden] { display: none; }
+      #layout-save .save-bar-inner {
+        max-width: 920px; margin: 0 auto;
+        padding: 0 9px;
+        padding-bottom: calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      #layout-save .gen-btn { margin-top: 0; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+      body.save-bar-on #tab-layout { padding-bottom: 96px; }
       /* destination picker in the save dialog: the alt-filter chip
          treatment (pressed = orange), with a disabled state for the
          GitHub choice while no connection is configured */
@@ -720,10 +746,10 @@
 
       <!-- TABS -->
       <div class="tabs" role="tablist" aria-label="画面切り替え">
-        <button class="tab-btn" id="tabbtn-calc" type="button" role="tab" aria-selected="true" aria-controls="tab-calc">計算<span class="en">Calc</span></button>
-        <button class="tab-btn" id="tabbtn-layout" type="button" role="tab" aria-selected="false" aria-controls="tab-layout">配置<span class="en">Layout</span></button>
-        <button class="tab-btn" id="tabbtn-alt" type="button" role="tab" aria-selected="false" aria-controls="tab-alt">代替<span class="en">Alt</span></button>
-        <button class="tab-btn" id="tabbtn-depot" type="button" role="tab" aria-selected="false" aria-controls="tab-depot">倉庫<span class="en">Depot</span></button>
+        <button class="tab-btn" id="tabbtn-calc" type="button" role="tab" aria-selected="true" aria-controls="tab-calc"><span class="ja">計算</span><span class="en">Calc</span></button>
+        <button class="tab-btn" id="tabbtn-layout" type="button" role="tab" aria-selected="false" aria-controls="tab-layout"><span class="ja">配置</span><span class="en">Layout</span></button>
+        <button class="tab-btn" id="tabbtn-alt" type="button" role="tab" aria-selected="false" aria-controls="tab-alt"><span class="ja">代替</span><span class="en">Alt</span></button>
+        <button class="tab-btn" id="tabbtn-depot" type="button" role="tab" aria-selected="false" aria-controls="tab-depot"><span class="ja">倉庫</span><span class="en">Depot</span></button>
       </div>
 
       <div id="tab-calc" role="tabpanel">
@@ -843,12 +869,6 @@
            body they were inset by its padding on both sides, which made
            this tab's cards read narrower than the calc tab's) -->
       <div id="layout-stages"></div>
-      <!-- the one save entry point: shown once a tree exists, and
-           always tappable (the dialog itself handles where the tree
-           can go) -->
-      <div id="layout-save" hidden>
-        <button class="gen-btn" id="btn-save-tree" type="button">このツリーを保存</button>
-      </div>
       </div><!-- /tab-layout -->
 
       <div id="tab-alt" role="tabpanel" hidden>
@@ -930,6 +950,16 @@
       </div><!-- /tab-depot -->
 
       <div class="hazard" aria-hidden="true" style="margin-top:14px"></div>
+    </div>
+
+    <!-- the one save entry point: a bar fixed to the bottom of the
+         screen, shown only on the layout tab once a tree exists, so
+         it stays tappable at any scroll position (the dialog itself
+         handles where the tree can go) -->
+    <div id="layout-save" hidden>
+      <div class="save-bar-inner">
+        <button class="gen-btn" id="btn-save-tree" type="button">このツリーを保存</button>
+      </div>
     </div>
 
     <!-- confirmation shown when a locked (unacquired) alternate chip is tapped -->
@@ -3081,6 +3111,16 @@
       var layoutStagesEl = document.getElementById("layout-stages");
       var legendOpen = false; /* the legend stays closed until opened */
 
+      /* the fixed save bar belongs to the layout tab alone, and only
+         once a tree exists; every place that changes either fact
+         (tab switch, generation, restore) funnels through here */
+      function syncSaveBar() {
+        var sa = document.getElementById("layout-save");
+        var show = currentTab === "layout" && !!layoutSnapshot;
+        if (sa) sa.hidden = !show;
+        document.body.classList.toggle("save-bar-on", show);
+      }
+
       function switchTab(name) {
         currentTab = name;
         saveState();
@@ -3088,6 +3128,7 @@
         document.getElementById("tab-layout").hidden = name !== "layout";
         document.getElementById("tab-alt").hidden = name !== "alt";
         document.getElementById("tab-depot").hidden = name !== "depot";
+        syncSaveBar();
         document.getElementById("tabbtn-calc").setAttribute("aria-selected", name === "calc" ? "true" : "false");
         document.getElementById("tabbtn-layout").setAttribute("aria-selected", name === "layout" ? "true" : "false");
         document.getElementById("tabbtn-alt").setAttribute("aria-selected", name === "alt" ? "true" : "false");
@@ -4058,8 +4099,7 @@
         });
         layoutSnapshot = { target: state.target, rate: state.rate, gen: state.gen, fuel: state.fuel, fuelRecipe: state.fuelRecipe, coalSupply: state.coalSupply, useUnacquiredAlt: state.useUnacquiredAlt, biomassSrcs: state.biomassSrcs.slice(), altMap: autoAltMap(optimizedOverrides(), buildOverrides()) };
         saveState();
-        var saveArea = document.getElementById("layout-save");
-        if (saveArea) saveArea.hidden = false;
+        syncSaveBar();
         drawThroughLines();
       }
 
@@ -4864,10 +4904,7 @@
       (function initDepot() {
         var saveBtn = document.getElementById("btn-save-tree");
         if (saveBtn) saveBtn.addEventListener("click", function () { openSaveModal(false); });
-        if (layoutSnapshot) {
-          var sa = document.getElementById("layout-save");
-          if (sa) sa.hidden = false;
-        }
+        syncSaveBar();
         var dl = document.getElementById("dest-local");
         if (dl) dl.addEventListener("click", function () { setSaveDest("local"); });
         var dg = document.getElementById("dest-gh");
