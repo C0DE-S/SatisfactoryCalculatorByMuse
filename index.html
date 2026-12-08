@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0d0e10" />
     <link rel="icon" href="data:," />
     <title>Satisfactory Calculator</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -35,7 +36,7 @@
          scrollbar gutter even on tabs too short to scroll (otherwise
          the column shifts sideways when the scrollbar comes and goes),
          and never let a stray wide element stretch the page sideways */
-      html { scrollbar-gutter: stable; overflow-x: hidden; overflow-x: clip; }
+      html { scrollbar-gutter: stable; overflow-x: hidden; overflow-x: clip; background-color: var(--bg); }
       body { overflow-x: hidden; overflow-x: clip; }
       /* zoom gestures are suppressed app-wide (this is a tool, not a
          document): touch-action: manipulation removes the double-tap
