@@ -320,7 +320,7 @@
       @media (max-width: 560px) { .alt-grid { grid-template-columns: 1fr; } .alt-actions { margin-left: 0; } }
 
       /* ---------- tabs ---------- */
-      .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+      .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 14px; }
       /* four tabs share the same bar, each tab built as two stacked
          lines from the start: Japanese on the first line, English on
          the second. The column layout is structural, so the Japanese
@@ -738,6 +738,128 @@
          GitHub choice while no connection is configured */
       .dest-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
       .dest-btn[disabled] { opacity: .45; cursor: default; }
+      /* ---------- tools tab: load balancer ----------
+         The diagram reuses the layout tab's manifold parts (.mani-track,
+         .mani-bar, .mani-drop, .nd, .mani-labels, .plug-*) as they are;
+         only the pieces with no layout counterpart live here: the
+         settings rows, the leftward merge markers, the single-input
+         entry strip, the output number boxes and the warning box */
+      .bal-set-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+      .bal-set-label { flex: none; width: 104px; white-space: nowrap; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
+      .bal-select { flex: 1; min-width: 0; min-height: 44px; padding: 9px 12px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: inherit; font-size: 14.5px; outline: none; }
+      .bal-select:focus { border-color: var(--orange-deep); }
+      .bal-rate-input { flex: 1; min-width: 0; min-height: 44px; padding: 9px 12px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 17px; text-align: right; outline: none; }
+      .bal-rate-input:focus { border-color: var(--orange-deep); }
+      .bal-unit { flex: none; color: var(--muted); font-size: 13px; font-weight: 700; }
+      .switch[disabled] { opacity: .45; cursor: default; }
+      .bal-warn { border: 1px solid var(--orange-deep); border-radius: 4px; background: rgba(250,149,73,.08); padding: 9px 12px; margin-top: 12px; font-size: 12.5px; line-height: 1.65; }
+      .bal-warn p { margin: 0 0 3px; }
+      .bal-warn p:last-child { margin-bottom: 0; }
+      .bal-plate { position: relative; }
+      /* diagram viewport: the canvas is laid out at its natural
+         width (it may be wider than the plate) and shown through
+         this clipped viewport, starting fitted to the whole
+         diagram; the zoom buttons in the stage head step the
+         scale (fit at the bottom, 3x fit at the top) and dragging
+         pans the view like a map (see setupBalView) */
+      .bal-zoom { display: inline-flex; gap: 6px; flex: none; }
+      .bal-zbtn { appearance: none; cursor: pointer; min-width: 38px; min-height: 32px; padding: 4px 10px; background: var(--panel-3); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 16px; line-height: 1; }
+      .bal-zbtn.fit { font-family: inherit; font-size: 12.5px; }
+      .bal-zbtn[disabled] { opacity: .45; cursor: default; }
+      .bal-view { position: relative; overflow: hidden; min-height: 120px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+      .bal-view.drag { cursor: grabbing; }
+      .bal-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+      /* leftward flow (merge bus, return line) is drawn exactly
+         like rightward flow — belt colour plus the repeating Mk
+         digit tile — in the tile's leftward variant from the style
+         block (.bmk-l-N): the chevrons point left while the digit
+         glyph itself is drawn upright, never mirrored or rotated,
+         and the rate numbers live in the separate label layer as
+         always. With the Mk colour scheme off there is no digit
+         tile at all, and the plain chevron tile is mirrored
+         instead; the upward variant (.bmk-u-N / .bal-flip-v) does
+         the same for the return riser */
+      .chevs.bal-flip { transform: scaleX(-1); }
+      .chevs-v.bal-flip-v { transform: scaleY(-1); }
+      /* merge marker for leftward flow: the .out triangle mirrored */
+      .mani-track.out .nd.merge-l::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+      /* the diagram's coordinate space: ONE relative box whose
+         height the renderer computes by stacking the bands (label
+         blocks at their computed heights, tracks at the
+         stylesheet's 20px, the fixed gaps between a block and its
+         track). Every node — inputs, splitters, mergers, output
+         ports, the return junction — has an anchor in this space:
+         x as a percentage of the plate width (leaf / input column
+         centres, plate edges), y as an accumulated band offset.
+         Bars, drops, the riser, markers and label blocks are all
+         absolutely positioned from those anchors, and each belt run
+         spans exactly the distance between the two anchors it
+         joins, so every corner shares one coordinate by
+         construction and no run is ever measured or hand-sized.
+         The track geometry vars live here now that no .mani-track
+         wraps the parts */
+      .bal-grid { position: relative; --track-h: 20px; --bar-h: 8px; --drop-w: 8px; }
+      .bal-grid .mani-labels { margin: 0; }
+      .bal-grid .mani-drop { border-radius: 0 0 2px 2px; }
+      .bal-grid .nd { position: absolute; transform: translate(-50%, -50%); z-index: 2; }
+      /* one continuous vertical run of the balancer diagram: ONE
+         element per column, spanning from its top anchor to its
+         bottom anchor. Its centre x and width come from the column
+         alone (never from the stage or label that happens to sit
+         there), so every part of the run shares the same left and
+         right edges and the line is straight by construction. Where
+         the Mk changes along the run, the colour change is a hard
+         stop of this element's own background gradient and the
+         digit pattern lives on clipped layers inside this same
+         box, each layer's pattern anchored to the run's top edge
+         — the box is never split into stacked segment elements,
+         so no seam can open and the chevron / digit phase runs
+         unbroken from the run's top to its bottom. Node markers
+         (.nd, z-index 2) are laid over the run afterwards, so the
+         belt passes straight behind them */
+      .bal-vrun { position: absolute; width: var(--drop-w); transform: translateX(-50%); overflow: hidden; border-radius: 2px; }
+      /* merge glyphs inside the grid: the same triangles the track
+         rules draw, keyed on the marker's own class instead */
+      .bal-grid .nd.merge::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+      .bal-grid .nd.merge-l::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+      /* single-input entry: the label sits beside the trunk drop at
+         the plate's centre (both positioned by the renderer) */
+      .bal-entry-label { font-size: 12px; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 7px; }
+      .bal-entry-label b { color: var(--ink); font-family: "Rajdhani", sans-serif; font-size: 14px; }
+      /* caption pinned to the left of a labels row (the return line) */
+      .bal-cap-in { position: absolute; left: 14px; top: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--faint); line-height: 1.35; }
+      /* output ports: one numbered box per leaf column, aligned with
+         the final bus's drops by the same repeat(K, 1fr) grid; every
+         port carries the same rate, so only the number is shown (the
+         rate itself is in the stats and the final segment labels) */
+      .bal-outs { display: grid; gap: 0; margin-top: 10px; }
+      .bal-out { margin: 0 4px; min-width: 0; overflow: hidden; background: var(--panel-3); border: 1px solid var(--line); border-top: 3px solid var(--orange-deep); border-radius: 3px; padding: 3px 0; text-align: center; font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 11px; line-height: 1.2; }
+      .bal-outs.dense .bal-out { margin: 0 1px; font-size: 9.5px; padding: 2px 0; }
+      /* ---------- tools tab: power map ----------
+         The map is one inline SVG inside the usual stage plate: the
+         abstract grid is fixed geometry (square 54-unit machine
+         boxes on a 66-unit pitch: the box plus the same 12-unit
+         gap the tall boxes had), so every coordinate derives
+         from the column / machine
+         indices and nothing is measured or hand-placed. Machine
+         boxes copy the .mbox treatment (panel-3 ground, line
+         border, orange top edge, gray number badge); poles are the
+         .nd-style node (a panel-3 plate with an orange centre)
+         drawn on the trunk line */
+      .pw-svg { display: block; width: 100%; height: auto; }
+      .pw-spine, .pw-trunk { stroke: #8b939e; stroke-width: 3.5; stroke-linecap: round; }
+      .pw-wire { stroke: #69707a; stroke-width: 2.5; }
+      .pw-tap { fill: #8b939e; }
+      .pw-pole { fill: var(--panel-3); stroke: var(--line); stroke-width: 2; }
+      .pw-pole-dot { fill: var(--orange); }
+      .pw-lab { font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 15px; fill: var(--muted); text-anchor: middle; }
+      .pw-mach { fill: var(--panel-3); stroke: var(--line); stroke-width: 1.5; }
+      .pw-mach-top { fill: var(--orange-deep); }
+      .pw-mnum { fill: #5d646e; }
+      .pw-mnum-t { font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 12.5px; fill: #fff; text-anchor: middle; }
+      .pw-col-lab { font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 14px; fill: var(--orange); text-anchor: middle; letter-spacing: .05em; }
+      .pw-in { fill: var(--orange); }
+      .pw-in-lab { font-weight: 700; font-size: 14px; fill: var(--ink); }
     </style>
   </head>
   <body>
@@ -750,6 +872,7 @@
         <button class="tab-btn" id="tabbtn-layout" type="button" role="tab" aria-selected="false" aria-controls="tab-layout"><span class="ja">配置</span><span class="en">Layout</span></button>
         <button class="tab-btn" id="tabbtn-alt" type="button" role="tab" aria-selected="false" aria-controls="tab-alt"><span class="ja">代替</span><span class="en">Alt</span></button>
         <button class="tab-btn" id="tabbtn-depot" type="button" role="tab" aria-selected="false" aria-controls="tab-depot"><span class="ja">倉庫</span><span class="en">Depot</span></button>
+        <button class="tab-btn" id="tabbtn-tools" type="button" role="tab" aria-selected="false" aria-controls="tab-tools"><span class="ja">道具</span><span class="en">Tools</span></button>
       </div>
 
       <div id="tab-calc" role="tabpanel">
@@ -948,6 +1071,104 @@
         </div>
       </div>
       </div><!-- /tab-depot -->
+
+      <div id="tab-tools" role="tabpanel" hidden>
+      <!-- the two standalone tools share this tab; the switch is the
+           same pill treatment as the alt-tab filters -->
+      <div class="alt-filters" role="group" aria-label="ツールの切り替え" style="margin-top:14px">
+        <button class="alt-filter" id="toolsw-balancer" type="button" aria-pressed="true">バランサー</button>
+        <button class="alt-filter" id="toolsw-power" type="button" aria-pressed="false">配電マップ</button>
+      </div>
+
+      <div id="tool-balancer">
+      <!-- 07 BALANCER SETTINGS -->
+      <section class="panel" aria-labelledby="h-balancer">
+        <div class="panel-head">
+          <span class="no">07</span>
+          <h2 id="h-balancer">ロードバランサー</h2>
+          <span class="en">Load Balancer</span>
+        </div>
+        <div class="panel-body">
+          <div class="bal-set-row"><span class="bal-set-label">入力ベルト</span><select class="bal-select" id="bal-incount" aria-label="入力ベルトの本数"></select></div>
+          <div id="bal-inputs"></div>
+          <div class="bal-set-row"><span class="bal-set-label">出力（分割数）</span><select class="bal-select" id="bal-outcount" aria-label="出力ベルトの本数（分割数）"></select></div>
+          <div class="depth-setting">
+            <div class="alt-setting-txt"><span class="alt-setting-name">スマートスプリッター</span><span class="alt-setting-desc">将来用の切替です。今は使えません。</span></div>
+            <button class="switch" type="button" role="switch" aria-checked="false" disabled aria-label="スマートスプリッター（将来用）"><span class="knob" aria-hidden="true"></span></button>
+          </div>
+          <div id="bal-stats" style="margin-top:12px"></div>
+          <div id="bal-warnings" hidden></div>
+        </div>
+      </section>
+      <!-- the diagram card is filled by renderBalOutput, outside the
+           settings panel like the layout stages -->
+      <div id="bal-diagram"></div>
+      <div class="legend-panel">
+        <button class="legend-head fold-head" type="button" aria-expanded="false"><span class="tick" aria-hidden="true"></span>補足<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>
+        <div class="legend-body" hidden>
+          <div class="guide">
+            <h4 class="guide-h">構成</h4>
+            <ul>
+              <li>入力が複数ある場合は、合流器で1本の幹線にまとめてから分配します。</li>
+              <li>分配は2と3のツリーで組みます。割り切れない分割数は、割り切れる本数まで分配し、余りを合流させて入力へ戻す帰還ループで均等にします。</li>
+            </ul>
+            <h4 class="guide-h">流量</h4>
+            <ul>
+              <li>図の区間流量は、帰還分を含んだ、実際にベルトを流れる量です。</li>
+              <li>出口の流量はすべて均等で、合計入力÷出口数です。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      </div><!-- /tool-balancer -->
+
+      <div id="tool-power" hidden>
+      <!-- 07 POWER SETTINGS -->
+      <section class="panel" aria-labelledby="h-power">
+        <div class="panel-head">
+          <span class="no">07</span>
+          <h2 id="h-power">配電マップ</h2>
+          <span class="en">Power Map</span>
+        </div>
+        <div class="panel-body">
+          <div class="bal-set-row"><span class="bal-set-label">列数</span><select class="bal-select" id="pow-rowcount" aria-label="列数"></select></div>
+          <div id="pow-rows"></div>
+          <div class="bal-set-row"><span class="bal-set-label">電柱</span><select class="bal-select" id="pow-pole" aria-label="電柱の種類">
+            <option value="1">Mk.1（4接続）</option>
+            <option value="2">Mk.2（7接続）</option>
+            <option value="3">Mk.3（10接続）</option>
+          </select></div>
+          <div id="pow-stats" style="margin-top:12px"></div>
+        </div>
+      </section>
+      <!-- the map card is filled by renderPowOutput, outside the
+           settings panel like the balancer diagram -->
+      <div id="pow-diagram"></div>
+      <div class="legend-panel">
+        <button class="legend-head fold-head" type="button" aria-expanded="false"><span class="tick" aria-hidden="true"></span>補足<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>
+        <div class="legend-body" hidden>
+          <div class="guide">
+            <h4 class="guide-h">構成</h4>
+            <ul>
+              <li>機械は列ごとに縦に並べ、電柱は列と列の間のラインに沿って縦に立てます。各機械は一番近い電柱につながります。</li>
+              <li>電源は上端の入力点から入り、上辺の幹線を通って各列のラインへ分かれます。</li>
+            </ul>
+            <h4 class="guide-h">接続数</h4>
+            <ul>
+              <li>電柱の接続数には、電柱同士をつなぐ幹線の分も含まれます。その分を差し引いて、1本の電柱につなぐ機械の台数を決めています。</li>
+              <li>図の電柱の横の数字は、その電柱の接続数（使用／上限）です。</li>
+            </ul>
+            <h4 class="guide-h">必要素材</h4>
+            <ul>
+              <li>電柱の素材は、選んだ電柱1本分の建築コストに、必要な本数を掛けて計算しています。</li>
+              <li>電線の長さは、1マスを8m（土台1枚分）として、図の座標から求めています。</li>
+              <li>ケーブルは25mごとに1個必要で、電線1本ごとに切り上げて合計しています。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      </div><!-- /tool-power -->
+      </div><!-- /tab-tools -->
 
       <div class="hazard" aria-hidden="true" style="margin-top:14px"></div>
     </div>
@@ -1199,19 +1420,34 @@
          clockwise rotation that maps the tile's length onto the
          vertical axis, so digit and chevrons rotate together —
          the digit ends up on top reading along the flow and the
-         chevrons point down */
+         chevrons point down. Two more directions reuse the same
+         elements for the balancer's return loop: "l" keeps the
+         horizontal tile but flips its chevrons in place, so a
+         leftward bar is the rightward bar mirrored EXCEPT the
+         digit, which stays upright and unmirrored in the same
+         spot; "u" wraps the elements in a 90° counter-clockwise
+         rotation, so an upward run's chevrons point up and its
+         digit reads along the upward flow */
       function flowPatternUri(mk, vertical, inkColor) {
         var ink = inkColor.replace("#", "%23");
         /* the digit keeps the full ink colour; the chevrons draw the
            same ink at 60% opacity so they sit one step lighter */
         var chevTail = "' fill='none' stroke='" + ink + "' stroke-opacity='.4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E";
-        var inner = "%3Ctext x='3' y='6' font-family='Arial, sans-serif' font-size='6.5' font-weight='700' fill='" + ink + "' text-anchor='middle' dominant-baseline='central'%3E" + mk + "%3C/text%3E"
-          + "%3Cpath d='M7.2 2.4 L10.8 6 L7.2 9.6" + chevTail
+        var digit = "%3Ctext x='3' y='6' font-family='Arial, sans-serif' font-size='6.5' font-weight='700' fill='" + ink + "' text-anchor='middle' dominant-baseline='central'%3E" + mk + "%3C/text%3E";
+        var chevR = "%3Cpath d='M7.2 2.4 L10.8 6 L7.2 9.6" + chevTail
           + "%3Cpath d='M19.2 2.4 L22.8 6 L19.2 9.6" + chevTail;
-        if (vertical) {
-          return "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='24' viewBox='0 0 12 24'%3E%3Cg transform='translate(12 0) rotate(90)'%3E" + inner + "%3C/g%3E%3C/svg%3E";
+        if (vertical === "l") {
+          var chevL = "%3Cpath d='M10.8 2.4 L7.2 6 L10.8 9.6" + chevTail
+            + "%3Cpath d='M22.8 2.4 L19.2 6 L22.8 9.6" + chevTail;
+          return "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E" + digit + chevL + "%3C/svg%3E";
         }
-        return "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E" + inner + "%3C/svg%3E";
+        if (vertical === "u") {
+          return "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='24' viewBox='0 0 12 24'%3E%3Cg transform='translate(0 24) rotate(-90)'%3E" + digit + chevR + "%3C/g%3E%3C/svg%3E";
+        }
+        if (vertical) {
+          return "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='24' viewBox='0 0 12 24'%3E%3Cg transform='translate(12 0) rotate(90)'%3E" + digit + chevR + "%3C/g%3E%3C/svg%3E";
+        }
+        return "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E" + digit + chevR + "%3C/svg%3E";
       }
       /* the generated classes: .bbg-N / .pbg-N fill a bar with its
          Mk colour, .bmk-h-N / .bmk-v-N (belts) and .pmk-h-N /
@@ -1219,7 +1455,9 @@
          24px digit tile of that Mk and set its size to match
          (24x12 horizontal, 12x24 vertical); repeat and position
          stay with the base .chevs / .chevs-v rules in the
-         stylesheet.
+         stylesheet. Belts also get .bmk-l-N / .bmk-u-N, the
+         leftward and upward tile variants (the balancer's return
+         loop is the only leftward / upward flow in the app).
          The pipe selectors repeat their class so they outrank the
          stylesheet's pipe defaults (.mani-track.pipe .mani-bar and
          friends paint pipe bars blue on their own); the injected
@@ -1230,7 +1468,9 @@
         for (mk = 1; mk <= 6; mk++) {
           css += ".bbg-" + mk + "{background:" + BELT_STYLE.bg[mk] + "}"
             + ".chevs.bmk-h-" + mk + "{background-image:url(\"" + flowPatternUri(mk, false, BELT_STYLE.ink[mk]) + "\");background-size:24px 12px}"
-            + ".chevs-v.bmk-v-" + mk + "{background-image:url(\"" + flowPatternUri(mk, true, BELT_STYLE.ink[mk]) + "\");background-size:12px 24px}";
+            + ".chevs-v.bmk-v-" + mk + "{background-image:url(\"" + flowPatternUri(mk, true, BELT_STYLE.ink[mk]) + "\");background-size:12px 24px}"
+            + ".chevs.bmk-l-" + mk + "{background-image:url(\"" + flowPatternUri(mk, "l", BELT_STYLE.ink[mk]) + "\");background-size:24px 12px}"
+            + ".chevs-v.bmk-u-" + mk + "{background-image:url(\"" + flowPatternUri(mk, "u", BELT_STYLE.ink[mk]) + "\");background-size:12px 24px}";
         }
         for (mk = 1; mk <= 2; mk++) {
           css += ".pbg-" + mk + ".pbg-" + mk + ".pbg-" + mk + "{background:" + PIPE_STYLE.bg[mk] + "}"
@@ -2751,6 +2991,7 @@
       var layoutSnapshot = null; /* { target, rate } the layout was generated for */
       var currentTab = "calc";
       var savedTab = "calc";
+      var savedToolsRaw = null; /* the tools tab's saved settings, normalized below once its helpers exist */
       var state = { target: "reinforced_iron_plate", rate: 5, gen: "coal_generator", fuel: "coal", fuelRecipe: "standard", coalSupply: "mine", biomassSrcs: ["leaves"], useUnacquiredAlt: false };
       /* normalize a saved biomass-source selection (current saves hold a
          biomassSrcs array; older ones a single biomassSrc string) */
@@ -2788,8 +3029,9 @@
               biomassSrcs: normSrcs(saved.layout),
               altMap: (saved.layout.altMap && typeof saved.layout.altMap === "object") ? saved.layout.altMap : null };
           }
-          if (saved.tab === "layout" || saved.tab === "calc" || saved.tab === "alt" || saved.tab === "depot") savedTab = saved.tab;
+          if (saved.tab === "layout" || saved.tab === "calc" || saved.tab === "alt" || saved.tab === "depot" || saved.tab === "tools") savedTab = saved.tab;
           if (Array.isArray(saved.alt)) saved.alt.forEach(function (id) { if (ALT_IDS[id]) altAcquired[id] = true; });
+          if (saved.tools && typeof saved.tools === "object") savedToolsRaw = saved.tools;
         }
       } catch (e) { /* storage unavailable: run without persistence */ }
       function saveState() {
@@ -2799,10 +3041,46 @@
             gen: state.gen, fuel: state.fuel, fuelRecipe: state.fuelRecipe,
             coalSupply: state.coalSupply, useUnacquiredAlt: state.useUnacquiredAlt, biomassSrcs: state.biomassSrcs,
             layout: layoutSnapshot, tab: currentTab,
-            alt: Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; })
+            alt: Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }),
+            tools: { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powMk: balState.powMk }
           }));
         } catch (e) { /* ignore */ }
       }
+      /* ---------- tools tab state (balancer settings) ----------
+         Kept in the same save object as everything else (one extra
+         "tools" field; saves written before it existed simply lack
+         the field and fall back to the defaults here). Declared next
+         to saveState because saveState reads it. */
+      var BAL_MAX_IN = 8;
+      var POW_MAX_ROWS = 10, POW_MAX_PER = 30;
+      function balNormalize(t) {
+        var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powMk: 1 };
+        if (!t || typeof t !== "object") return d;
+        if (t.tool === "power") d.tool = "power";
+        var n = Math.floor(Number(t.inCount));
+        if (isFinite(n)) d.inCount = Math.min(BAL_MAX_IN, Math.max(1, n));
+        if (Array.isArray(t.inputs)) {
+          d.inputs = t.inputs.slice(0, BAL_MAX_IN).map(function (v) {
+            var x = Number(v); return isFinite(x) && x > 0 ? x : 0;
+          });
+        }
+        while (d.inputs.length < d.inCount) d.inputs.push(600);
+        d.inputs.length = d.inCount;
+        var o = Math.floor(Number(t.out));
+        if (isFinite(o)) d.out = Math.min(28, Math.max(2, o));
+        /* power map settings ride in the same tools object; saves
+           written before they existed simply fall back to the
+           defaults above */
+        if (Array.isArray(t.powRows) && t.powRows.length) {
+          d.powRows = t.powRows.slice(0, POW_MAX_ROWS).map(function (v) {
+            var x = Math.floor(Number(v)); return isFinite(x) ? Math.min(POW_MAX_PER, Math.max(0, x)) : 0;
+          });
+        }
+        var pm = Math.floor(Number(t.powMk));
+        if (pm === 2 || pm === 3) d.powMk = pm;
+        return d;
+      }
+      var balState = balNormalize(savedToolsRaw);
       var pickerEl = document.getElementById("picker");
       var rateEl = document.getElementById("rate");
       var outEl = document.getElementById("output");
@@ -3128,11 +3406,13 @@
         document.getElementById("tab-layout").hidden = name !== "layout";
         document.getElementById("tab-alt").hidden = name !== "alt";
         document.getElementById("tab-depot").hidden = name !== "depot";
+        document.getElementById("tab-tools").hidden = name !== "tools";
         syncSaveBar();
         document.getElementById("tabbtn-calc").setAttribute("aria-selected", name === "calc" ? "true" : "false");
         document.getElementById("tabbtn-layout").setAttribute("aria-selected", name === "layout" ? "true" : "false");
         document.getElementById("tabbtn-alt").setAttribute("aria-selected", name === "alt" ? "true" : "false");
         document.getElementById("tabbtn-depot").setAttribute("aria-selected", name === "depot" ? "true" : "false");
+        document.getElementById("tabbtn-tools").setAttribute("aria-selected", name === "tools" ? "true" : "false");
         window.scrollTo(0, 0);
         /* through runs are measured from live geometry, which only
            exists once the layout tab is visible */
@@ -3148,6 +3428,7 @@
       document.getElementById("tabbtn-layout").addEventListener("click", function () { switchTab("layout"); });
       document.getElementById("tabbtn-alt").addEventListener("click", function () { switchTab("alt"); });
       document.getElementById("tabbtn-depot").addEventListener("click", function () { switchTab("depot"); });
+      document.getElementById("tabbtn-tools").addEventListener("click", function () { switchTab("tools"); });
       var gotoCalcBtn = document.getElementById("btn-goto-calc");
       if (gotoCalcBtn) gotoCalcBtn.addEventListener("click", function () { switchTab("calc"); });
 
@@ -3498,6 +3779,20 @@
       function chevHtmlV(mk, fluid) {
         if (!mk || !BELT_STYLE.enabled) return '<span class="chevs-v" aria-hidden="true"></span>';
         return '<span class="chevs-v ' + (fluid ? "pmk-v-" : "bmk-v-") + mk + '" aria-hidden="true"></span>';
+      }
+      /* the same digit tiles for leftward and upward flow (belts
+         only): the leftward tile mirrors the rightward one's
+         chevrons while its digit stays upright, the upward tile
+         turns the marks up with the digit reading along the flow.
+         With the scheme off there are no digits to protect, so the
+         plain chevron spans are mirrored instead */
+      function chevHtmlL(mk) {
+        if (!mk || !BELT_STYLE.enabled) return '<span class="chevs bal-flip" aria-hidden="true"></span>';
+        return '<span class="chevs bmk-l-' + mk + '" aria-hidden="true"></span>';
+      }
+      function chevHtmlU(mk) {
+        if (!mk || !BELT_STYLE.enabled) return '<span class="chevs-v bal-flip-v" aria-hidden="true"></span>';
+        return '<span class="chevs-v bmk-u-' + mk + '" aria-hidden="true"></span>';
       }
       /* one manifold main bar. With the Mk colour scheme on, the bar
          is drawn as one div per run so each run carries its own Mk
@@ -4969,6 +5264,833 @@
         if (ghConfigured()) ghStatus("GitHub接続は設定済みです。");
       })();
 
+      /* ================= tools tab: load balancer =================
+         A standalone designer, independent of the calc / layout data.
+         Shape of the build, top to bottom, drawn with the layout
+         tab's manifold parts throughout:
+         - several inputs drop from above onto ONE merger bus, their
+           flow accumulating toward the bus's exit at the left: the
+           centre of the first leaf's column. The merged trunk runs
+           down that column — the spine: ONE continuous vertical
+           line from the merger bus through every level's leftmost
+           splitter to output port 1. A single input drops onto the
+           same column instead;
+         - the split tree: the outputs are padded up to K, the
+           smallest count >= N of the form 2^a * 3^b. Every splitter
+           sits on the feed column of its span's first leaf; its bar
+           runs right from there over the feed columns of its
+           remaining children (never reaching outside its own
+           span), and a drop falls from each child feed column onto
+           that same column below. Only the splitters on the spine
+           column are fed along the spine — that is the one place a
+           left-side feed has a reason to exist; every other
+           splitter is fed from directly above, so no bar turns a
+           corner it does not need. The final level's drops land on
+           the numbered output ports;
+         - when K > N, the extra K - N ports are return ports: their
+           flow merges on a bus under the tree, rises along the
+           plate's right edge, runs left along the return line above
+           the tree and rejoins the trunk at the top of the spine
+           column (the return loop), so every port ends up with
+           exactly total / N. The last return port is the exception
+           that keeps the route corner-minimal: it never drops to
+           the bus — the final level's last bar runs straight to
+           the right edge and meets the riser on its own row, and
+           with a single return port there is no bus at all.
+           Segment rates in the tree are the circulating rates
+           (return flow included), which is what the belts actually
+           carry. */
+      function balFactorK(N) {
+        var K = N;
+        while (true) {
+          var x = K, f = [];
+          while (x % 3 === 0) { f.push(3); x /= 3; }
+          while (x % 2 === 0) { f.push(2); x /= 2; }
+          if (x === 1) return { K: K, factors: f };
+          K++;
+        }
+      }
+      /* segment labels for the balancer's buses: the same parts and
+         the same stagger estimate as the layout tab's segLabels —
+         leftward buses included, since their bars now carry the Mk
+         digit tile just like rightward ones, so no label anywhere
+         needs a forced Mk chip. The block's height is returned too:
+         the renderer's band stack is accumulated from these
+         heights, which are the stylesheet's own constants (flat
+         15px / 30px, staggered 30px / 60px), never measured */
+      function balLabels(segs, side, caption, natW) {
+        var showChip = !BELT_STYLE.enabled;
+        var vw = Math.min(window.innerWidth || 920, 920);
+        var plateW = natW || Math.max(200, vw - 58);
+        var mobile = natW ? natW <= 560 : (window.innerWidth || 920) <= 560;
+        var digitW = mobile ? 5.5 : 6.3, charW = mobile ? 4.7 : 5.2, chipPad = mobile ? 6 : 8;
+        var labels = segs.map(function (s) {
+          var b = beltFor(s.rate, false);
+          return "Mk." + b.mk + (b.lines > 1 ? "×" + b.lines : "");
+        });
+        var maxW = 0;
+        segs.forEach(function (s, i) {
+          maxW = Math.max(maxW, fmt(s.rate).length * digitW, showChip ? labels[i].length * charW + chipPad : 0);
+        });
+        /* tightest spacing = the smallest gap between neighbouring
+           label centres, in px at the estimated plate width */
+        var pitchPx = Infinity, prevC = null;
+        segs.forEach(function (s) {
+          var c = (s.from + s.to) / 2;
+          if (prevC !== null) pitchPx = Math.min(pitchPx, (c - prevC) * plateW / 100);
+          prevC = c;
+        });
+        var stagger = isFinite(pitchPx) && maxW > pitchPx - 4;
+        var h = showChip ? (stagger ? 60 : 30) : (stagger ? 30 : 15);
+        var html = '<div class="mani-labels ' + side + (stagger ? " stagger" : "") + (showChip ? "" : " flat") + '">'
+          + (caption ? '<span class="bal-cap-in">' + caption + '</span>' : "")
+          + segs.map(function (s, i) {
+            return '<span class="lab' + (stagger && i % 2 === 1 ? " alt" : "") + '" style="left:' + s.from + '%;width:' + (s.to - s.from) + '%"><span class="srate num">' + fmt(s.rate)
+              + '</span>' + (showChip ? '<span class="smk">' + labels[i] + '</span>' : "") + '</span>';
+          }).join("") + '</div>';
+        return { html: html, h: h };
+      }
+      /* one bus's segment bars: tiles the segments from the first
+         one's start to the last one's end, each in its own Mk
+         colour, with the half-drop overhang on the end the flow
+         leaves by. o.top is the bar's own top edge in the diagram's
+         coordinate space (see renderBalOutput's band stack). A
+         segment's own flip flag wins over o.flip: on the merger
+         bus each segment flows toward the exit at the spine
+         column, segment by segment. flip draws the leftward
+         digit tile (chevHtmlL): the same drawing as a rightward
+         bar — belt colour and repeating Mk digits — with the
+         chevrons pointing left and the digits upright */
+      function balBarHtml(segs, o) {
+        var html = "";
+        segs.forEach(function (s, i) {
+          var b = beltFor(s.rate, false);
+          var first = i === 0, last = i === segs.length - 1;
+          var style = "left:" + (o.overStart && first ? "calc(" + s.from + "% - var(--drop-w) * 0.5)" : s.from + "%")
+            + ";width:calc(" + (s.to - s.from) + "%" + ((o.overStart && first) || (o.overEnd && last && !s.edge) ? " + var(--drop-w) * 0.5" : "") + ")"
+            + ";top:" + o.top + "px";
+          if (!first) style += ";border-radius:0";
+          var chev = (s.flip != null ? s.flip : o.flip) ? chevHtmlL(b.mk) : chevHtml(b.mk, false);
+          html += '<div class="mani-bar ' + o.cls + beltBgClass(b.mk, false) + '" style="' + style + '">' + chev + '</div>';
+        });
+        return html;
+      }
+      function renderTools() {
+        var bal = balState.tool !== "power";
+        var bEl = document.getElementById("tool-balancer");
+        var pEl = document.getElementById("tool-power");
+        if (bEl) bEl.hidden = !bal;
+        if (pEl) pEl.hidden = bal;
+        document.getElementById("toolsw-balancer").setAttribute("aria-pressed", bal ? "true" : "false");
+        document.getElementById("toolsw-power").setAttribute("aria-pressed", bal ? "false" : "true");
+      }
+      /* the settings rows above the diagram; rebuilt only when the
+         input count changes, so typing a rate never loses focus */
+      function renderBalSettings() {
+        var wrap = document.getElementById("bal-inputs");
+        if (!wrap) return;
+        var html = "", j;
+        for (j = 0; j < balState.inCount; j++) {
+          html += '<div class="bal-set-row"><span class="bal-set-label">入力' + (j + 1) + '</span>'
+            + '<input class="bal-rate-input num" type="number" inputmode="decimal" min="0" step="any" data-bal-in="' + j + '" value="' + balState.inputs[j] + '" aria-label="入力' + (j + 1) + 'の流量（個/分）" />'
+            + '<span class="bal-unit">個/分</span></div>';
+        }
+        wrap.innerHTML = html;
+        wrap.querySelectorAll("[data-bal-in]").forEach(function (inp) {
+          inp.addEventListener("input", function () {
+            var j = Number(inp.getAttribute("data-bal-in"));
+            var v = Number(inp.value);
+            balState.inputs[j] = isFinite(v) && v > 0 ? v : 0;
+            saveState();
+            renderBalOutput();
+          });
+        });
+        document.getElementById("bal-incount").value = String(balState.inCount);
+        document.getElementById("bal-outcount").value = String(balState.out);
+      }
+      function renderBalOutput() {
+        var st = document.getElementById("bal-stats");
+        var wn = document.getElementById("bal-warnings");
+        var dg = document.getElementById("bal-diagram");
+        if (!st || !dg) return;
+        var m = balState.inCount, N = balState.out, j, i;
+        var T = 0;
+        balState.inputs.forEach(function (v) { T += v; });
+        var fk = balFactorK(N), K = fk.K, factors = fk.factors, r = K - N;
+        /* the diagram's natural width: wide enough that every leaf
+           column keeps a readable pitch, however many outputs the
+           split tree has. The plate shows a fitted view of this
+           canvas and the rest is reached by zooming and panning */
+        var natW = Math.max(640, K * 40);
+        var Tp = T * K / N, leaf = T / N, R = leaf * r;
+        var mergers = (m - 1) + (r > 0 ? r : 0);
+        st.innerHTML = '<div class="stats">'
+          + '<div class="stat"><div class="k">合計入力</div><div class="v num">' + fmt(T) + '<span class="u">個/分</span></div></div>'
+          + '<div class="stat hero"><div class="k">出口 ×' + N + '（各）</div><div class="v num">' + fmt(leaf) + '<span class="u">個/分</span></div></div>'
+          + '<div class="stat"><div class="k">部品</div><div class="v sm num">分配器 ' + (K - 1) + '</div><div class="note">合流器 ' + mergers + '</div></div>'
+          + '</div>';
+        var warns = [];
+        balState.inputs.forEach(function (v, jj) {
+          if (v > 1200) warns.push('入力' + (jj + 1) + 'の流量がベルト上限（1,200個/分）を超えています。');
+        });
+        if (T > 1200) warns.push('入力の合計が1,200個/分を超えています。合流した幹線は1本のベルトに乗り切らないため、入力を分けるか流量を下げてください。');
+        else if (Tp > 1200) warns.push('帰還ループで循環する流量が最大 ' + fmt(Tp) + ' 個/分になり、ベルト上限を超える区間があります。');
+        wn.innerHTML = warns.length ? '<div class="bal-warn">' + warns.map(function (w) { return '<p>' + w + '</p>'; }).join("") + '</div>' : "";
+        wn.hidden = !warns.length;
+
+        /* ---- pass 1: the split tree's levels (groups, segments,
+           drops) and the return bus's segments. Nothing is drawn
+           yet: pass 2 first stacks the bands, then places every
+           part from the node anchors. The tree is recursive and
+           left-fed: a group owns a run of leaves and its splitter
+           sits on the feed column of its first leaf (the centre of
+           that leaf's column). Its bar runs right from there over
+           the feed columns of its remaining children, never
+           leaving its own span, and a drop falls from each child
+           feed column onto that same column below — so every
+           splitter off the spine column is fed from directly
+           above. The segment between two neighbouring child feed
+           columns carries the flow of the children beyond it (to
+           its right) and always runs rightward. The first child's
+           drop is the group's own column continuing down: along
+           the leftmost path those drops chain with the trunk into
+           the spine ---- */
+        var levels = [];
+        var groups = [{ a: 0, b: 100, flow: Tp, leafStart: 0, leaves: K }];
+        factors.forEach(function (f, li) {
+          var isFinal = li === factors.length - 1;
+          var levelGroups = [], segsAll = [];
+          groups.forEach(function (g) {
+            var childFlow = g.flow / f, childLeaves = g.leaves / f;
+            var feeds = [], segs = [], drops = [];
+            for (i = 0; i < f; i++) {
+              feeds.push((g.leafStart + i * childLeaves + 0.5) * 100 / K);
+              drops.push({ x: feeds[i], leaf: isFinal ? g.leafStart + i * childLeaves : -1 });
+            }
+            for (i = 0; i + 1 < f; i++) {
+              segs.push({ from: feeds[i], to: feeds[i + 1], rate: childFlow * (f - 1 - i), flip: false, fluid: false });
+            }
+            segsAll = segsAll.concat(segs);
+            levelGroups.push({ g: g, f: f, feedX: feeds[0], segs: segs, drops: drops });
+          });
+          levels.push({ groups: levelGroups, labSegs: segsAll, isFinal: isFinal });
+          var next = [];
+          groups.forEach(function (g) {
+            for (var i2 = 0; i2 < f; i2++) next.push({ a: g.a + (g.b - g.a) * i2 / f, b: g.a + (g.b - g.a) * (i2 + 1) / f, flow: g.flow / f, leafStart: g.leafStart + i2 * (g.leaves / f), leaves: g.leaves / f });
+          });
+          groups = next;
+        });
+        /* the return bus's segments (under the tree): the return
+           ports' drops land on it and the flow accumulates
+           rightward toward the riser. The LAST return port never
+           drops: it sits one column from the riser, so its drop
+           would only dip down to the bus and climb straight back
+           up — a fold-back with two corners for nothing. Its
+           final-level bar segment is extended to the plate's
+           right edge instead (below) and meets the riser on the
+           bar's own row; the bus therefore collects only the
+           remaining return ports, and with a single return port
+           there is no bus at all */
+        var rbSegs = [];
+        if (r > 0) {
+          var cum = 0;
+          for (i = N; i < K - 1; i++) {
+            cum += leaf;
+            rbSegs.push({ from: (i + 0.5) * 100 / K, to: i === K - 2 ? 100 : (i + 1.5) * 100 / K, rate: cum, fluid: false });
+          }
+        }
+        if (r > 0) {
+          var lastLg = levels[levels.length - 1].groups;
+          var lastSeg = lastLg[lastLg.length - 1].segs;
+          lastSeg = lastSeg[lastSeg.length - 1];
+          lastSeg.to = 100;
+          lastSeg.edge = true;
+        }
+        /* the spine column: the centre of the first leaf's
+           column. The merged flow leaves the merger bus down this
+           column, the return loop rejoins it there, and the same
+           column is the spine the whole tree hangs off */
+        var spineX = 50 / K;
+        /* the merger bus's segments (several inputs): the bar
+           joins the input centres and the exit at spineX, and the
+           flow accumulates toward that exit — right of it the
+           flow runs leftward, left of it rightward, and a segment
+           carries the inputs beyond it, away from the exit. The
+           exit is one of the bar's nodes, so no segment ever
+           straddles it */
+        var msegs = null;
+        if (m >= 2) {
+          msegs = [];
+          var nodes = [spineX];
+          for (j = 0; j < m; j++) {
+            var ixj = (j + 0.5) * 100 / m;
+            if (Math.abs(ixj - spineX) > 0.001) nodes.push(ixj);
+          }
+          nodes.sort(function (a, b) { return a - b; });
+          for (j = 0; j + 1 < nodes.length; j++) {
+            var na = nodes[j], nb = nodes[j + 1], segRate = 0;
+            if (nb <= spineX + 0.001) {
+              balState.inputs.forEach(function (v, jj) { if ((jj + 0.5) * 100 / m <= na + 0.001) segRate += v; });
+              msegs.push({ from: na, to: nb, rate: segRate, flip: false, fluid: false });
+            } else {
+              balState.inputs.forEach(function (v, jj) { if ((jj + 0.5) * 100 / m >= nb - 0.001) segRate += v; });
+              msegs.push({ from: na, to: nb, rate: segRate, flip: true, fluid: false });
+            }
+          }
+        }
+
+        /* ---- pass 2: the band stack. Every band's top edge is
+           the running sum of the bands above it — label blocks at
+           their computed heights, tracks at the stylesheet's 20px,
+           the same fixed gaps the flow layout put between a block
+           and its track (6px, 10px above the output row, the 26px
+           single-input entry strip). All y coordinates in the
+           diagram come from this stack and from nothing else: no
+           measured layout, no hand-tuned lengths ---- */
+        var TRACK = 20, GAP = 6;
+        var mlab = msegs ? balLabels(msegs, "out", null, natW) : null;
+        var retLab = r > 0 ? balLabels([{ from: spineX, to: 100, rate: R, fluid: false }], "in", "帰還", natW) : null;
+        var rbLab = r > 0 ? balLabels(rbSegs, "out", null, natW) : null;
+        levels.forEach(function (level) { level.lab = balLabels(level.labSegs, "in", null, natW); });
+        var y = 0, B = {};
+        if (m >= 2) { B.merger = y; y += TRACK; B.mlab = y + GAP; y += GAP + mlab.h; }
+        else { B.entry = y; y += 26; }
+        if (r > 0) { B.retLab = y; y += retLab.h + GAP; B.ret = y; y += TRACK; }
+        levels.forEach(function (level) { level.labY = y; y += level.lab.h + GAP; level.trackY = y; y += TRACK; });
+        if (rbSegs.length) { B.retBus = y; y += TRACK; B.rbLab = y + GAP; y += GAP + rbLab.h; }
+        B.outs = y + 10; y += 10 + (K > 16 ? 20 : 24);
+        var gridH = y;
+
+        /* ---- pass 3: place every part from the node anchors.
+           An "in" bar's top edge is its track's top; an "out" bar
+           sits at its track's bottom (top + 12). Vertical runs are
+           NOT drawn per stage: every stage only contributes a
+           segment (column x, top anchor, bottom anchor, Mk) to
+           vSegs, and renderVruns then draws each column's chain of
+           touching segments as ONE .bal-vrun element spanning the
+           chain's top anchor to its bottom anchor. The element's
+           centre x comes from the column alone — the spine
+           included: its centre is the first leaf's column for
+           EVERY segment, never one x for one stage and an offset
+           for another — so the run's left and right edges are one
+           straight line over its whole length, and node markers
+           laid over it never bend it ---- */
+        var vSegs = [];
+        function addV(xPct, yTop, yBot, mk) {
+          vSegs.push({ x: Math.round(xPct * 10000) / 10000, top: yTop, bot: yBot, mk: mk });
+        }
+        /* the centre x of a column as CSS: plate-edge columns sit
+           half a drop width inside the edge (their outer edge flush
+           with the bars that start / end there); interior columns
+           sit on their percentage. Used for runs AND markers alike,
+           so a marker's centre always lands on its run's centre */
+        function colX(xPct) {
+          if (xPct <= 0) return "calc(var(--drop-w) * 0.5)";
+          if (xPct >= 100) return "calc(100% - var(--drop-w) * 0.5)";
+          return xPct + "%";
+        }
+        function renderVruns() {
+          var byCol = {};
+          vSegs.forEach(function (s) {
+            var k = String(s.x);
+            if (!byCol[k]) byCol[k] = [];
+            byCol[k].push(s);
+          });
+          var html = "";
+          Object.keys(byCol).forEach(function (k) {
+            var segs = byCol[k].slice().sort(function (a, b) { return a.top - b.top || a.bot - b.bot; });
+            /* chain touching / overlapping segments into runs */
+            var runs = [], run = null;
+            segs.forEach(function (s) {
+              if (!run || s.top > run.bot + 0.5) { run = { x: s.x, top: s.top, bot: s.bot, segs: [] }; runs.push(run); }
+              if (s.bot > run.bot) run.bot = s.bot;
+              run.segs.push(s);
+            });
+            runs.forEach(function (rn) {
+              var totalH = rn.bot - rn.top;
+              if (totalH <= 0) return;
+              /* partition the run at every segment boundary; each
+                 elementary interval takes the Mk of the latest
+                 segment covering it (in an overlap at a bar, that
+                 is the segment leaving the bar downward) */
+              var pts = [rn.top, rn.bot];
+              rn.segs.forEach(function (s) {
+                pts.push(Math.max(rn.top, Math.min(rn.bot, s.top)));
+                pts.push(Math.max(rn.top, Math.min(rn.bot, s.bot)));
+              });
+              pts = pts.sort(function (a, b) { return a - b; }).filter(function (v, i2, a) { return i2 === 0 || v > a[i2 - 1]; });
+              var parts = [];
+              for (var pi = 0; pi + 1 < pts.length; pi++) {
+                var pTop = pts[pi], pBot = pts[pi + 1], pick = null;
+                rn.segs.forEach(function (s) {
+                  if (s.top <= pTop + 0.01 && s.bot >= pBot - 0.01 && (!pick || s.top >= pick.top)) pick = s;
+                });
+                if (!pick) pick = rn.segs[0];
+                var last = parts[parts.length - 1];
+                if (last && last.mk === pick.mk) last.bot = pBot;
+                else parts.push({ top: pTop, bot: pBot, mk: pick.mk });
+              }
+              /* the run's fill: one background on the ONE element —
+                 a solid colour, or a hard-stop gradient where the
+                 Mk (and with it the belt colour) changes mid-run */
+              var bgOf = function (mk) { return BELT_STYLE.enabled ? BELT_STYLE.bg[mk] : "#d7dbe0"; };
+              var bg = parts.length === 1
+                ? bgOf(parts[0].mk)
+                : "linear-gradient(to bottom, " + parts.map(function (p) {
+                    return bgOf(p.mk) + " " + (p.top - rn.top) + "px " + (p.bot - rn.top) + "px";
+                  }).join(", ") + ")";
+              /* the pattern: one clipped layer per part inside the
+                 same box; the layer's tile span is shifted up by
+                 the part's offset and sized to the FULL run, so
+                 its background stays anchored to the run's top —
+                 chevrons keep their 12px pitch and digits stay on
+                 the odd marks counted from the run's top, across
+                 every part boundary */
+              var layers = parts.map(function (p) {
+                var off = p.top - rn.top, ph = p.bot - p.top;
+                var cls = BELT_STYLE.enabled ? "chevs-v bmk-v-" + p.mk : "chevs-v";
+                return '<span style="position:absolute;left:0;width:100%;top:' + off + 'px;height:' + ph + 'px;overflow:hidden" aria-hidden="true">'
+                  + '<span class="' + cls + '" style="top:-' + off + 'px;height:' + totalH + 'px;bottom:auto" aria-hidden="true"></span></span>';
+              }).join("");
+              html += '<span class="bal-vrun" style="left:' + colX(rn.x) + ';top:' + rn.top + 'px;height:' + totalH + 'px;background:' + bg + '">' + layers + '</span>';
+            });
+          });
+          return html;
+        }
+        function labAt(lab, yy) {
+          return '<div style="position:absolute;left:0;width:100%;top:' + yy + 'px">' + lab.html + '</div>';
+        }
+        var tpMk = beltFor(Tp, false).mk;
+        var bars = "", marks = "", labs = "", riser = "";
+        if (m >= 2) {
+          bars += balBarHtml(msegs, { cls: "out", overStart: true, overEnd: true, top: B.merger + 12 });
+          balState.inputs.forEach(function (v, jj) {
+            var ix = (jj + 0.5) * 100 / m;
+            addV(ix, 0, B.merger + TRACK, beltFor(v, false).mk);
+            /* an input off the exit turns onto the bus toward
+               the exit (the triangle points the way its flow
+               runs); an input on the spine column drops straight
+               through as the trunk itself, no marker */
+            if (Math.abs(ix - spineX) > 0.001) marks += '<span class="nd ' + (ix < spineX ? "merge" : "merge-l") + '" style="left:' + ix + '%;top:' + (B.merger + 16) + 'px" aria-hidden="true"></span>';
+          });
+          labs += labAt(mlab, B.mlab);
+        }
+        /* the trunk: one drop down the spine column, from the
+           merger bar (or, for a single input, from the grid's top
+           edge) to the root splitter's bar. It crosses the return
+           line on the same column, where the return flow joins
+           it. renderVruns chains it with the root's first-child
+           drop below — and with every leftmost drop under that —
+           as ONE element: the spine, one straight line from the
+           top of the plate to port 1. An input whose centre is
+           the spine column chains onto it from above the merger
+           bar too */
+        addV(spineX, m >= 2 ? B.merger + 12 : 0, levels[0].trackY + 8, tpMk);
+        if (r > 0) {
+          bars += balBarHtml([{ from: spineX, to: 100, rate: R, fluid: false }], { cls: "in", flip: true, overStart: true, top: B.ret });
+          marks += '<span class="nd merge-v" style="left:' + spineX + '%;top:' + (B.ret + 4) + 'px" aria-hidden="true"></span>';
+          labs += labAt(retLab, B.retLab);
+        }
+        levels.forEach(function (level, li) {
+          level.groups.forEach(function (lg) {
+            /* the bar runs from the group's feed column over its
+               child feed columns and stays inside the group's
+               span; the splitter marker sits on the feed column,
+               where the drop from the level above lands (on the
+               spine column, where the spine itself arrives) */
+            bars += balBarHtml(lg.segs, { cls: "in", top: level.trackY, overStart: true, overEnd: true });
+            marks += '<span class="nd split" style="left:' + colX(lg.feedX) + ';top:' + (level.trackY + 4) + 'px" aria-hidden="true"></span>';
+            lg.drops.forEach(function (d) {
+              /* the last leaf's drop is the one the extended bar
+                 replaces: when it is a return port it rides the
+                 bar straight to the riser instead of dropping */
+              if (level.isFinal && r > 0 && d.leaf === K - 1) return;
+              var rate = level.isFinal ? leaf : lg.g.flow / lg.f;
+              var mk = beltFor(rate, false).mk;
+              var yBot = level.isFinal ? (d.leaf < N ? B.outs : B.retBus + TRACK) : levels[li + 1].trackY + 8;
+              addV(d.x, level.trackY, yBot, mk);
+            });
+          });
+          labs += labAt(level.lab, level.labY);
+        });
+        if (rbSegs.length) {
+          bars += balBarHtml(rbSegs, { cls: "out", overStart: true, top: B.retBus + 12 });
+          for (i = N + 1; i < K - 1; i++) {
+            marks += '<span class="nd merge" style="left:' + ((i + 0.5) * 100 / K) + '%;top:' + (B.retBus + 16) + 'px" aria-hidden="true"></span>';
+          }
+          labs += labAt(rbLab, B.rbLab);
+        }
+        if (r > 0) {
+          /* the riser: one run up the right edge whose span is
+             exactly the distance between the two bars it joins —
+             the return line's bar above the tree and, below it,
+             the return bus's bar (or, when the only return port
+             rides the final bar straight in, that bar itself) —
+             drawn with the upward digit tile, no element
+             rotation. The extended final bar joins it on the
+             way up, on the final track's own row */
+          var riserMk = beltFor(R, false).mk;
+          var riserBot = rbSegs.length ? B.retBus + TRACK : levels[levels.length - 1].trackY + 8;
+          riser = '<span class="mani-thru bal-riser' + beltBgClass(riserMk, false) + '" style="left:calc(100% - var(--drop-w) * 0.5);top:' + B.ret + 'px;height:' + (riserBot - B.ret) + 'px" aria-hidden="true">' + chevHtmlU(riserMk) + '</span>';
+        }
+        var grid = '<div class="bal-grid" style="height:' + gridH + 'px">' + bars + renderVruns() + riser + marks + labs;
+        if (m < 2) {
+          var v0 = balState.inputs[0] || 0;
+          grid += '<span class="bal-entry-label" style="position:absolute;left:calc(' + spineX + '% + 10px);top:4px">入力ベルト <b class="num">' + fmt(v0) + '</b> 個/分'
+            + (BELT_STYLE.enabled ? "" : '<span class="plug-mk">' + plugMkLabel(v0, false) + '</span>')
+            + '</span>';
+        }
+        grid += '<div class="bal-outs' + (K > 16 ? " dense" : "") + '" style="position:absolute;left:0;width:100%;top:' + B.outs + 'px;margin:0;grid-template-columns:repeat(' + K + ',minmax(0,1fr))">';
+        for (i = 0; i < K; i++) grid += i < N ? '<div class="bal-out num">' + (i + 1) + '</div>' : '<div></div>';
+        grid += '</div></div>';
+
+        var html = "";
+        if (m >= 2) {
+          /* gap:0 so each plug column's centre is exactly the
+             (j + 0.5) / m column centre the grid's input runs use —
+             the entrance belt above the grid and the run below it
+             then share one centre x and read as one straight line */
+          html += '<div class="plug-inputs" style="grid-template-columns:repeat(' + m + ',minmax(0,1fr));gap:0">';
+          balState.inputs.forEach(function (v, jj) {
+            var mk = beltFor(v, false).mk;
+            html += '<div class="plug-col"><div class="plug-label"><span class="plug-name"><span class="pname">入力' + (jj + 1) + '</span></span>'
+              + '<span class="plug-rate num">' + fmt(v) + '<span class="pu"> 個/分</span></span>'
+              + (BELT_STYLE.enabled ? "" : '<span class="plug-mk">' + plugMkLabel(v, false) + '</span>')
+              + '</div><div class="plug-bar' + beltBgClass(mk, false) + '">' + chevHtmlV(mk, false) + '</div></div>';
+          });
+          html += '</div>';
+        }
+        html += grid;
+        dg.innerHTML = '<div class="stage"><div class="stage-head"><span class="step">図</span>'
+          + '<span class="st-name">バランサー設計図</span>'
+          + '<span class="st-meta">入力 ' + m + ' 本 → 出口 ' + N + ' 本' + (r > 0 ? '（帰還ループ）' : '') + '</span>'
+          + '<span class="bal-zoom" role="group" aria-label="設計図の表示倍率">'
+          + '<button class="bal-zbtn" type="button" id="bal-zout" aria-label="縮小">−</button>'
+          + '<button class="bal-zbtn" type="button" id="bal-zin" aria-label="拡大">+</button>'
+          + '<button class="bal-zbtn fit" type="button" id="bal-zfit">全体表示</button></span></div>'
+          + '<div class="plate bal-plate"><div class="bal-view" id="bal-view"><div class="bal-canvas" id="bal-canvas" style="width:' + natW + 'px">' + html + '</div></div></div></div>';
+        setupBalView();
+      }
+      /* the diagram viewport's zoom and pan. The scale starts at
+         the fit (the whole canvas inside the viewport), the zoom
+         buttons step it between the fit and 3x the fit around the
+         viewport centre, and a pointer drag pans like a map, on
+         touch and mouse alike. Nothing is persisted: every render
+         starts fitted again. The tools tab starts hidden, so a
+         render can run before the viewport has any size — the
+         setup then waits until the view first comes on screen */
+      function setupBalView() {
+        var view = document.getElementById("bal-view");
+        var canvas = document.getElementById("bal-canvas");
+        if (!view || !canvas) return;
+        var zin = document.getElementById("bal-zin");
+        var zout = document.getElementById("bal-zout");
+        var zfit = document.getElementById("bal-zfit");
+        var ready = false;
+        function init() {
+          if (ready || !view.clientWidth) return;
+          ready = true;
+          var natW = canvas.offsetWidth, natH = canvas.offsetHeight;
+          var fit = view.clientWidth / natW, max = fit * 3;
+          var s = fit, tx = 0, ty = 0;
+          view.style.height = Math.round(natH * fit) + "px";
+          function apply() {
+            tx = Math.min(0, Math.max(view.clientWidth - natW * s, tx));
+            ty = Math.min(0, Math.max(view.clientHeight - natH * s, ty));
+            canvas.style.transform = "translate(" + tx + "px, " + ty + "px) scale(" + s + ")";
+            if (zout) zout.disabled = s <= fit * 1.001;
+            if (zin) zin.disabled = s >= max * 0.999;
+          }
+          function zoomStep(f) {
+            var ns = Math.min(max, Math.max(fit, s * f));
+            if (ns !== s) {
+              var cx = view.clientWidth / 2, cy = view.clientHeight / 2;
+              tx = cx - (cx - tx) * ns / s;
+              ty = cy - (cy - ty) * ns / s;
+              s = ns;
+            }
+            apply();
+          }
+          if (zin) zin.addEventListener("click", function () { zoomStep(1.3); });
+          if (zout) zout.addEventListener("click", function () { zoomStep(1 / 1.3); });
+          if (zfit) zfit.addEventListener("click", function () { s = fit; tx = 0; ty = 0; apply(); });
+          var drag = null;
+          view.addEventListener("pointerdown", function (e) {
+            drag = { id: e.pointerId, x: e.clientX, y: e.clientY, tx: tx, ty: ty };
+            try { view.setPointerCapture(e.pointerId); } catch (err) {}
+            view.classList.add("drag");
+          });
+          view.addEventListener("pointermove", function (e) {
+            if (!drag || e.pointerId !== drag.id) return;
+            tx = drag.tx + e.clientX - drag.x;
+            ty = drag.ty + e.clientY - drag.y;
+            apply();
+          });
+          function endDrag(e) {
+            if (drag && e.pointerId === drag.id) { drag = null; view.classList.remove("drag"); }
+          }
+          view.addEventListener("pointerup", endDrag);
+          view.addEventListener("pointercancel", endDrag);
+          apply();
+        }
+        if (view.clientWidth) init();
+        else if ("IntersectionObserver" in window) {
+          var io = new IntersectionObserver(function (entries) {
+            for (var i = 0; i < entries.length; i++) {
+              if (entries[i].isIntersecting) { init(); if (ready) { io.disconnect(); break; } }
+            }
+          });
+          io.observe(view);
+        }
+      }
+      /* ================= tools tab: power map =================
+         A standalone designer, independent of the calc / layout
+         data. Machines sit packed in columns on an abstract grid —
+         a column is a vertical run, so its machines stack top to
+         bottom — and each column gets a pole lane in the gap to
+         its left (between that column and the one before), so no
+         wire ever crosses a machine box. Poles chain down their
+         lane and tap a spine that runs along the top edge from
+         the single input point; every machine wires sideways to
+         the nearest pole on its own column's lane, and since both
+         poles and machines are ordered top to bottom, the wires
+         fan out without crossing. A pole's connection budget is
+         its Mk cap minus the trunk connections it spends (the
+         spine tap and the links to its neighbours on the lane). */
+      var POW_CAP = { 1: 4, 2: 7, 3: 10 };
+      /* pole build cost per pole, by Mk (game data) */
+      var POW_COST = {
+        1: [["wire", 3], ["iron_rod", 1], ["concrete", 1]],
+        2: [["quickwire", 6], ["iron_rod", 2], ["concrete", 2]],
+        3: [["high_speed_connector", 2], ["steel_pipe", 2], ["rubber", 2]]
+      };
+      /* grid scale: one cell (100 svg units) is one foundation =
+         8 m, and a power line takes one cable per 25 m of length,
+         rounded up per wire */
+      var POW_M_PER_CELL = 8, POW_M_PER_CABLE = 25;
+      /* one row's pole plan: the smallest pole count whose machine
+         slots (cap minus trunk) cover the row, with the machines
+         spread over the poles as evenly as their slots allow */
+      function powRowPlan(n, cap) {
+        if (n <= 0) return [];
+        function slots(p) { return p === 1 ? cap - 1 : (p - 1) * (cap - 2) + (cap - 1); }
+        var p = 1;
+        while (slots(p) < n) p++;
+        var plan = [], left = n;
+        for (var i = 0; i < p; i++) {
+          var trunk = p === 1 ? 1 : (i === p - 1 ? 1 : 2);
+          var take = Math.min(cap - trunk, Math.ceil(left / (p - i)));
+          plan.push({ n: take, trunk: trunk, used: take + trunk });
+          left -= take;
+        }
+        return plan;
+      }
+      /* the settings rows above the map; rebuilt only when the row
+         count changes, so typing a count never loses focus */
+      function renderPowSettings() {
+        var wrap = document.getElementById("pow-rows");
+        if (!wrap) return;
+        var html = "";
+        balState.powRows.forEach(function (n, i) {
+          html += '<div class="bal-set-row"><span class="bal-set-label">列' + (i + 1) + '</span>'
+            + '<input class="bal-rate-input num" type="number" inputmode="numeric" min="0" max="' + POW_MAX_PER + '" step="1" data-pow-row="' + i + '" value="' + n + '" aria-label="列' + (i + 1) + 'の機械台数" />'
+            + '<span class="bal-unit">台</span></div>';
+        });
+        wrap.innerHTML = html;
+        wrap.querySelectorAll("[data-pow-row]").forEach(function (inp) {
+          inp.addEventListener("input", function () {
+            var i = Number(inp.getAttribute("data-pow-row"));
+            var v = Math.floor(Number(inp.value));
+            balState.powRows[i] = isFinite(v) ? Math.min(POW_MAX_PER, Math.max(0, v)) : 0;
+            saveState();
+            renderPowOutput();
+          });
+        });
+        document.getElementById("pow-rowcount").value = String(balState.powRows.length);
+        document.getElementById("pow-pole").value = String(balState.powMk);
+      }
+      function renderPowOutput() {
+        var st = document.getElementById("pow-stats");
+        var dg = document.getElementById("pow-diagram");
+        if (!st || !dg) return;
+        var cap = POW_CAP[balState.powMk] || 4;
+        var rows = balState.powRows.map(function (n) { return { n: n, plan: powRowPlan(n, cap) }; });
+        var total = 0, poles = 0;
+        rows.forEach(function (r) { total += r.n; poles += r.plan.length; });
+        var drawn = rows.filter(function (r) { return r.n > 0; });
+        /* fixed grid geometry: every coordinate derives from the
+           column / machine indices, never from measured layout.
+           Columns run left to right; machines stack top to bottom
+           inside a column; each column's pole lane sits in the gap
+           to its left, under a spine that runs along the top */
+        var SPINE_Y = 76, IN_X = 40, X0 = 108, COL_PITCH = 132, LANE_DX = 39;
+        var Y0 = 128, VPITCH = 66, BOX_W = 54, BOX_H = 54;
+        function laneX(ci) { return X0 + ci * COL_PITCH - LANE_DX; }
+        function colX(ci) { return X0 + ci * COL_PITCH; }
+        function machCY(j) { return Y0 + j * VPITCH + BOX_H / 2; }
+        /* each drawn column's poles, placed at the centre of the
+           machine span they serve, plus the full list of wire
+           segments the map draws (spine runs along the top, trunks
+           run down each lane, machine wires run sideways). The
+           segment list drives both the wire count and the cable
+           total, so the numbers always match the map */
+        var colsData = drawn.map(function (r, ci) {
+          var spans = [], at = 0;
+          r.plan.forEach(function (pp) {
+            spans.push({ a: at, b: at + pp.n - 1, pole: pp, y: (machCY(at) + machCY(at + pp.n - 1)) / 2 });
+            at += pp.n;
+          });
+          return { n: r.n, spans: spans, lx: laneX(ci), cx: colX(ci) };
+        });
+        var segs = [];
+        if (colsData.length) {
+          var prevX = IN_X;
+          colsData.forEach(function (cd) { segs.push([prevX, SPINE_Y, cd.lx, SPINE_Y]); prevX = cd.lx; });
+          colsData.forEach(function (cd) {
+            var prevY = SPINE_Y;
+            cd.spans.forEach(function (sp) { segs.push([cd.lx, prevY, cd.lx, sp.y]); prevY = sp.y; });
+            cd.spans.forEach(function (sp) {
+              for (var c = sp.a; c <= sp.b; c++) segs.push([cd.lx, sp.y, cd.cx, machCY(c)]);
+            });
+          });
+        }
+        var wires = segs.length;
+        var cables = 0;
+        segs.forEach(function (sg) {
+          var lenM = Math.sqrt(Math.pow(sg[2] - sg[0], 2) + Math.pow(sg[3] - sg[1], 2)) * POW_M_PER_CELL / 100;
+          cables += Math.ceil(lenM / POW_M_PER_CABLE);
+        });
+        var statsHtml = '<div class="stats">'
+          + '<div class="stat"><div class="k">機械</div><div class="v num">' + total + '<span class="u">台</span></div></div>'
+          + '<div class="stat hero"><div class="k">電柱</div><div class="v num">' + poles + '<span class="u">本</span></div></div>'
+          + '<div class="stat"><div class="k">電線</div><div class="v num">' + wires + '<span class="u">本</span></div></div>'
+          + '</div>';
+        if (poles > 0) {
+          var mats = {};
+          (POW_COST[balState.powMk] || POW_COST[1]).forEach(function (mc) { mats[mc[0]] = mc[1] * poles; });
+          mats.cable = cables;
+          statsHtml += '<div class="sub-head"><span class="tick" aria-hidden="true"></span>必要素材</div><div class="raw-grid">'
+            + Object.keys(mats).map(function (id) {
+                /* the cable count comes from the map's abstract
+                   lengths, so it is marked as an estimate; the pole
+                   materials are exact build costs */
+                return '<div class="raw-cell"><div class="n">' + iconImg(id, ITEMS[id].ja) + esc(ITEMS[id].ja) + '</div><div class="v num">' + mats[id] + ' <span class="u">個</span>' + (id === "cable" ? ' <span class="u">目安</span>' : '') + '</div></div>';
+              }).join("")
+            + '</div>';
+        }
+        st.innerHTML = statsHtml;
+        if (!drawn.length) {
+          dg.innerHTML = '<div class="stage"><div class="stage-head"><span class="step">図</span>'
+            + '<span class="st-name">配電マップ</span></div>'
+            + '<div class="plate"><p class="empty-note">機械がありません。列の台数を入力してください。</p></div></div>';
+          return;
+        }
+        var maxN = 0;
+        drawn.forEach(function (r) { maxN = Math.max(maxN, r.n); });
+        var W = colX(colsData.length - 1) + BOX_W + 24;
+        var H = Y0 + (maxN - 1) * VPITCH + BOX_H + 20;
+        var lastLaneX = colsData[colsData.length - 1].lx;
+        var s = '<svg class="pw-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="配電マップ">';
+        s += '<line class="pw-spine" x1="' + IN_X + '" y1="' + SPINE_Y + '" x2="' + lastLaneX + '" y2="' + SPINE_Y + '" />';
+        colsData.forEach(function (cd, ci) {
+          var lastPoleY = cd.spans[cd.spans.length - 1].y;
+          s += '<line class="pw-trunk" x1="' + cd.lx + '" y1="' + SPINE_Y + '" x2="' + cd.lx + '" y2="' + lastPoleY + '" />';
+          s += '<circle class="pw-tap" cx="' + cd.lx + '" cy="' + SPINE_Y + '" r="3.5" />';
+          s += '<text class="pw-col-lab" x="' + (cd.cx + BOX_W / 2) + '" y="' + (Y0 - 14) + '">' + (ci + 1) + '列目</text>';
+          cd.spans.forEach(function (sp) {
+            for (var c = sp.a; c <= sp.b; c++) {
+              s += '<line class="pw-wire" x1="' + cd.lx + '" y1="' + sp.y + '" x2="' + cd.cx + '" y2="' + machCY(c) + '" />';
+            }
+          });
+          for (var c2 = 0; c2 < cd.n; c2++) {
+            var by = Y0 + c2 * VPITCH;
+            var mlabel = (ci + 1) + '-' + (c2 + 1);
+            var bw = Math.min(BOX_W - 4, Math.max(24, mlabel.length * 7 + 10));
+            s += '<rect class="pw-mach" x="' + cd.cx + '" y="' + by + '" width="' + BOX_W + '" height="' + BOX_H + '" rx="3" />'
+              + '<rect class="pw-mach-top" x="' + cd.cx + '" y="' + by + '" width="' + BOX_W + '" height="3" />'
+              + '<rect class="pw-mnum" x="' + cd.cx + '" y="' + by + '" width="' + bw + '" height="16" rx="2" />'
+              + '<text class="pw-mnum-t" x="' + (cd.cx + bw / 2) + '" y="' + (by + 12.5) + '">' + mlabel + '</text>';
+          }
+          cd.spans.forEach(function (sp) {
+            s += '<circle class="pw-pole" cx="' + cd.lx + '" cy="' + sp.y + '" r="9" />'
+              + '<circle class="pw-pole-dot" cx="' + cd.lx + '" cy="' + sp.y + '" r="3.5" />'
+              + '<text class="pw-lab" text-anchor="end" x="' + (cd.lx - 14) + '" y="' + (sp.y + 5) + '">' + sp.pole.used + '/' + cap + '</text>';
+          });
+        });
+        s += '<rect class="pw-in" x="' + (IN_X - 9) + '" y="' + (SPINE_Y - 9) + '" width="18" height="18" rx="3" />'
+          + '<text class="pw-in-lab" x="' + (IN_X - 9) + '" y="' + (SPINE_Y - 16) + '">電源</text>';
+        s += '</svg>';
+        dg.innerHTML = '<div class="stage"><div class="stage-head"><span class="step">図</span>'
+          + '<span class="st-name">配電マップ</span>'
+          + '<span class="st-meta">機械 ' + total + ' 台 ・ 電柱 Mk.' + balState.powMk + '（' + cap + '接続）</span></div>'
+          + '<div class="plate">' + s + '</div></div>';
+      }
+      (function initTools() {
+        var inc = document.getElementById("bal-incount");
+        var outc = document.getElementById("bal-outcount");
+        if (!inc || !outc) return;
+        var s = "", i;
+        for (i = 1; i <= BAL_MAX_IN; i++) s += '<option value="' + i + '">' + i + ' 本</option>';
+        inc.innerHTML = s;
+        s = "";
+        for (i = 2; i <= 28; i++) s += '<option value="' + i + '">' + i + ' 本</option>';
+        outc.innerHTML = s;
+        inc.addEventListener("change", function () {
+          var n = Number(inc.value);
+          balState.inCount = n;
+          while (balState.inputs.length < n) balState.inputs.push(600);
+          balState.inputs.length = n;
+          saveState();
+          renderBalSettings();
+          renderBalOutput();
+        });
+        outc.addEventListener("change", function () {
+          balState.out = Number(outc.value);
+          saveState();
+          renderBalOutput();
+        });
+        document.getElementById("toolsw-balancer").addEventListener("click", function () {
+          if (balState.tool !== "balancer") { balState.tool = "balancer"; saveState(); renderTools(); }
+        });
+        document.getElementById("toolsw-power").addEventListener("click", function () {
+          if (balState.tool !== "power") { balState.tool = "power"; saveState(); renderTools(); }
+        });
+        var prc = document.getElementById("pow-rowcount");
+        var ppl = document.getElementById("pow-pole");
+        if (prc && ppl) {
+          var ps = "";
+          for (i = 1; i <= POW_MAX_ROWS; i++) ps += '<option value="' + i + '">' + i + ' 列</option>';
+          prc.innerHTML = ps;
+          prc.addEventListener("change", function () {
+            var n = Number(prc.value);
+            while (balState.powRows.length < n) balState.powRows.push(6);
+            balState.powRows.length = n;
+            saveState();
+            renderPowSettings();
+            renderPowOutput();
+          });
+          ppl.addEventListener("change", function () {
+            balState.powMk = Number(ppl.value);
+            saveState();
+            renderPowOutput();
+          });
+        }
+        renderTools();
+        renderBalSettings();
+        renderBalOutput();
+        renderPowSettings();
+        renderPowOutput();
+      })();
+      /* the label stagger is estimated from the plate width, so a
+         resize re-renders the diagram (debounced) — its geometry
+         itself is pure coordinate arithmetic and never measured */
+      var balResizeTimer = null;
+      window.addEventListener("resize", function () {
+        if (currentTab !== "tools") return;
+        if (balResizeTimer) clearTimeout(balResizeTimer);
+        balResizeTimer = setTimeout(renderBalOutput, 150);
+      });
+
       renderSupply();
       render();
       /* restore a layout generated before the page was closed / reloaded:
@@ -5001,8 +6123,8 @@
         state.fuelRecipe = keep.fuelRecipe; state.coalSupply = keep.coalSupply; state.useUnacquiredAlt = keep.useUnacquiredAlt; state.biomassSrcs = keep.biomassSrcs;
         renderSupply();
         render();
-        if (savedTab === "layout" || savedTab === "alt" || savedTab === "depot") switchTab(savedTab);
-      } else if (savedTab === "alt" || savedTab === "depot") {
+        if (savedTab === "layout" || savedTab === "alt" || savedTab === "depot" || savedTab === "tools") switchTab(savedTab);
+      } else if (savedTab === "alt" || savedTab === "depot" || savedTab === "tools") {
         switchTab(savedTab);
       }
       /* GitHub sync runs last and only when configured: a newer
