@@ -959,6 +959,81 @@
       }
       #layout-save .gen-btn { margin-top: 0; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
       body.save-bar-on #tab-layout { padding-bottom: 117px; }
+      /* ---------- wide screens (tablet landscape and up) ----------
+         Below 1024px the one phone column is untouched, so an
+         iPad in portrait (768-834px) reads like a phone. From
+         1024px (iPad landscape and PC) the page stops pretending
+         to be a phone: .wrap widens to
+         1600px so the layout tab can spend the side margins, while
+         the tab bar and every other tab's blocks cap at 1180px
+         centred, so they widen moderately instead of stretching
+         across a desktop monitor. The layout tab itself splits
+         into two columns — the plan panel (step index, stats,
+         legend), the required-actions panel and the surplus /
+         guide notes stack in the side column, and the diagram
+         card takes the remaining width, where its viewport fits
+         the whole plan at that wider size. The side column is
+         clamped so a desktop caps the
+         column instead of letting it grow with the window. The
+         last grid row takes the slack (1fr) so a tall diagram
+         never stretches gaps between the side blocks. Before a
+         tree exists there is no diagram, so the plan panel spans
+         the centred 1180px measure like the other tabs. */
+      @media (min-width: 1024px) {
+        .wrap { max-width: 1600px; padding-left: 16px; padding-right: 16px; }
+        .tabs { max-width: 1180px; margin-left: auto; margin-right: auto; }
+        #tab-calc > *, #tab-alt > *, #tab-depot > *, #tab-tools > * {
+          max-width: 1180px; margin-left: auto; margin-right: auto;
+        }
+        #tab-layout {
+          display: grid;
+          grid-template-columns: clamp(300px, 26%, 360px) minmax(0, 1fr);
+          grid-template-rows: auto auto 1fr;
+          grid-template-areas: "plan diagram" "actions diagram" "notes diagram";
+          column-gap: 14px;
+          align-items: start;
+        }
+        /* display:grid above would override the hidden attribute's
+           display:none, so the hidden tab needs it spelled out */
+        #tab-layout[hidden] { display: none; }
+        .layout-plan-panel { grid-area: plan; min-width: 0; max-width: 100%; }
+        #layout-actions { grid-area: actions; min-width: 0; max-width: 100%; }
+        #layout-notes { grid-area: notes; min-width: 0; max-width: 100%; }
+        #layout-stages { grid-area: diagram; min-width: 0; max-width: 100%; }
+        #tab-layout:has(> #layout-stages:empty) {
+          grid-template-columns: minmax(0, 1180px);
+          grid-template-areas: "plan" "actions" "notes";
+          justify-content: center;
+        }
+        /* the side column is narrower than a phone, so the plan
+           panel's parts take the phone's compact forms: the step
+           index meta wraps instead of holding one nowrap line, and
+           the stats stack the foundation count over the splitter /
+           merger pair instead of squeezing three across */
+        #tab-layout .panel-head h2 { flex: none; white-space: nowrap; }
+        #tab-layout .toc-row { padding: 8px 9px; gap: 7px; }
+        #tab-layout .toc-row .step { padding: 2px 5px; font-size: 11px; }
+        #tab-layout .toc-row img { width: 22px; height: 22px; }
+        #tab-layout .toc-names { flex: 1 1 84px; min-width: 64px; }
+        #tab-layout .toc-names .ja { font-size: 13px; }
+        #tab-layout .toc-meta { flex: 0 1 auto; min-width: 0; max-width: 52%; white-space: normal; font-size: 11px; }
+        #tab-layout .stats { grid-template-columns: 1fr 1fr; gap: 6px; }
+        #tab-layout .stat.hero { grid-column: 1 / -1; }
+        #tab-layout .stat { padding: 8px 10px; overflow: hidden; }
+        #tab-layout .stat .v { font-size: 24px; }
+        #tab-layout .stat .v .u { font-size: 12px; }
+        .panel-head .en { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* the save bar follows the same two tracks as the columns
+           above it, with the button in the side track: it stays
+           under the plan column instead of spanning the diagram */
+        #layout-save .save-bar-inner {
+          max-width: 1600px; padding-left: 16px; padding-right: 16px;
+          display: grid;
+          grid-template-columns: clamp(300px, 26%, 360px) minmax(0, 1fr);
+          column-gap: 14px;
+        }
+        #layout-save .gen-btn { grid-column: 1; min-width: 0; }
+      }
       /* destination picker in the save dialog: the alt-filter chip
          treatment (pressed = orange), with a disabled state for the
          GitHub choice while no connection is configured */
@@ -1205,7 +1280,7 @@
           <div class="guide">
             <h4 class="guide-h">計算の前提</h4>
             <ul>
-              <li>台数は、選んだクロック上限（100%／150%／200%／250%）の中で需要をまかなえる最小の設置台数です。クロックは上限を基準にし、最後の1台だけ端数分に調整します（例：100%×4台＋90%×1台）。配置で専用ラインに分けた工程では、消費先グループごとに同じ決め方をします。電力はゲームのクロック曲線（基本電力×クロック^1.321928）を機械ごとの実クロックで合計します。クロック100%超の機械にはパワーシャードが必要です。</li>
+              <li>台数は、選んだクロック上限（100%／150%／200%／250%）の中で需要をまかなえる最小の設置台数です。クロックは上限を基準にし、最後の1台だけ端数分に調整します（例：100%×4台＋90%×1台）。配置で専用ラインに分けた工程では、消費先グループごとに同じ決め方をします。電力はゲームのクロック曲線（基本電力×クロック^1.321928）を機械ごとの実クロックで合計します。クロック100%超の機械にはパワー・シャードが必要です。</li>
               <li>オーバークロックはMAM研究「生産のオーバークロック」で解放されます。未完了の間は、「未研究のレシピを含める」がOFFなら上限100%で計算し、ONなら上限を使った上で配置の前提条件に研究が表示されます。</li>
               <li>計算モードは2つあります。「目標生産数」は指定した流量を上限に計算します。「ノード限界」は、原材料で指定した鉱脈ノードの供給量で作れる限界の生産率を出し、ボトルネックの資源を表示します。ノードが未指定の資源は制約なしで、全資源未指定の場合は目標生産数モードで計算します。指定したノードの供給が0の資源があると限界率は0になります（その資源がボトルネックです）。原材料の行は残るので、その場で個数を増やし戻せます。</li>
             </ul>
@@ -1242,7 +1317,7 @@
 
       <div id="tab-layout" role="tabpanel" hidden>
       <!-- 04 LAYOUT -->
-      <section class="panel" aria-labelledby="h-layout">
+      <section class="panel layout-plan-panel" aria-labelledby="h-layout">
         <div class="panel-head">
           <span class="no">04</span>
           <h2 id="h-layout">配置プラン</h2>
@@ -1253,13 +1328,18 @@
           <p style="text-align:center;margin:0 0 6px"><button class="default-rate-btn" id="btn-goto-calc" type="button" style="margin-top:0">計算タブへ</button></p>
         </div>
       </section>
-      <!-- generated stages live OUTSIDE the panel above, as direct
-           children of the tab panel, so a stage card spans exactly the
+      <!-- the diagram card, the required-actions panel and the
+           surplus / guide notes live OUTSIDE the plan panel above, as
+           direct children of the tab panel, so each spans exactly the
            same width as the panels in the other tabs (inside the panel
            body they were inset by its padding on both sides, which made
-           this tab's cards read narrower than the calc tab's) -->
+           this tab's cards read narrower than the calc tab's). The
+           three boxes are also the two-column split at 1024px and up:
+           plan + actions + notes stack in the side column, the
+           diagram takes the wide column (see the wide-screen CSS) -->
       <div id="layout-actions"></div>
       <div id="layout-stages"></div>
+      <div id="layout-notes"></div>
       </div><!-- /tab-layout -->
 
       <div id="tab-alt" role="tabpanel" hidden>
@@ -1631,17 +1711,17 @@
       document.addEventListener("wheel", function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
       /* ================= DATA (game v1.x standard recipes, per-minute rates at 100% clock) ================= */
       var MACHINES = {
-        smelter:     { ja: "精錬所",   en: "Smelter",     mw: 4 },
+        smelter:     { ja: "製錬炉",   en: "Smelter",     mw: 4 },
         constructor: { ja: "製作機",   en: "Constructor", mw: 4 },
         assembler:   { ja: "組立機",   en: "Assembler",   mw: 15 },
         manufacturer:{ ja: "製造機",   en: "Manufacturer",mw: 55 },
-        foundry:     { ja: "鋳造所",   en: "Foundry",     mw: 16 },
-        refinery:    { ja: "精製所",   en: "Refinery",    mw: 30 },
-        blender:     { ja: "ブレンダー", en: "Blender",   mw: 75 },
+        foundry:     { ja: "鋳造炉",   en: "Foundry",     mw: 16 },
+        refinery:    { ja: "精製機",   en: "Refinery",    mw: 30 },
+        blender:     { ja: "混合機", en: "Blender",   mw: 75 },
         particle_accelerator: { ja: "粒子加速器", en: "Particle Accelerator", mw: 1000 },
-        converter:   { ja: "変換器",   en: "Converter",   mw: 250 },
+        converter:   { ja: "変換機",   en: "Converter",   mw: 250 },
         quantum_encoder: { ja: "量子エンコーダー", en: "Quantum Encoder", mw: 1000 },
-        packager:    { ja: "包装機",   en: "Packager",    mw: 10 }
+        packager:    { ja: "充填機",   en: "Packager",    mw: 10 }
       };
       /* conveyor belts (items/min) and pipes (m3/min), vanilla Mk tiers,
          each with the tier whose milestone unlocks it (belt Mk.1 = tier 0
@@ -1969,7 +2049,7 @@
       var ITEMS = {
         iron_ore:      { ja: "鉄鉱石", en: "Iron Ore", raw: true },
         copper_ore:    { ja: "銅鉱石", en: "Copper Ore", raw: true },
-        limestone:     { ja: "石灰石", en: "Limestone", raw: true },
+        limestone:     { ja: "石灰岩", en: "Limestone", raw: true },
         coal:          { ja: "石炭", en: "Coal", raw: true },
         crude_oil:     { ja: "原油", en: "Crude Oil", raw: true, fluid: true },
         water:         { ja: "水", en: "Water", raw: true, fluid: true },
@@ -1978,40 +2058,40 @@
         bauxite:       { ja: "ボーキサイト", en: "Bauxite", raw: true },
         nitrogen_gas:  { ja: "窒素ガス", en: "Nitrogen Gas", raw: true, fluid: true },
 
-        iron_ingot:    { ja: "鉄インゴット", en: "Iron Ingot", recipe: { m: "smelter", in: { iron_ore: 30 }, out: 30 } },
+        iron_ingot:    { ja: "鉄のインゴット", en: "Iron Ingot", recipe: { m: "smelter", in: { iron_ore: 30 }, out: 30 } },
         iron_plate:    { ja: "鉄板", en: "Iron Plate", recipe: { m: "constructor", in: { iron_ingot: 30 }, out: 20 } },
-        iron_rod:      { ja: "鉄棒", en: "Iron Rod", recipe: { m: "constructor", in: { iron_ingot: 15 }, out: 15 } },
+        iron_rod:      { ja: "鉄のロッド", en: "Iron Rod", recipe: { m: "constructor", in: { iron_ingot: 15 }, out: 15 } },
         screw:         { ja: "ネジ", en: "Screw", recipe: { m: "constructor", in: { iron_rod: 10 }, out: 40 } },
         reinforced_iron_plate: { ja: "強化鉄板", en: "Reinforced Iron Plate", recipe: { m: "assembler", in: { iron_plate: 30, screw: 60 }, out: 5 } },
         rotor:         { ja: "ローター", en: "Rotor", recipe: { m: "assembler", in: { iron_rod: 20, screw: 100 }, out: 4 } },
-        modular_frame: { ja: "モジュラーフレーム", en: "Modular Frame", recipe: { m: "assembler", in: { reinforced_iron_plate: 3, iron_rod: 12 }, out: 2 } },
-        smart_plating: { ja: "スマートプレーティング", en: "Smart Plating", recipe: { m: "assembler", in: { reinforced_iron_plate: 2, rotor: 2 }, out: 2 } },
+        modular_frame: { ja: "モジュラー・フレーム", en: "Modular Frame", recipe: { m: "assembler", in: { reinforced_iron_plate: 3, iron_rod: 12 }, out: 2 } },
+        smart_plating: { ja: "スマート・プレート", en: "Smart Plating", recipe: { m: "assembler", in: { reinforced_iron_plate: 2, rotor: 2 }, out: 2 } },
 
-        copper_ingot:  { ja: "銅インゴット", en: "Copper Ingot", recipe: { m: "smelter", in: { copper_ore: 30 }, out: 30 } },
+        copper_ingot:  { ja: "銅のインゴット", en: "Copper Ingot", recipe: { m: "smelter", in: { copper_ore: 30 }, out: 30 } },
         wire:          { ja: "ワイヤー", en: "Wire", recipe: { m: "constructor", in: { copper_ingot: 15 }, out: 30 } },
         cable:         { ja: "ケーブル", en: "Cable", recipe: { m: "constructor", in: { wire: 60 }, out: 30 } },
         copper_sheet:  { ja: "銅板", en: "Copper Sheet", recipe: { m: "constructor", in: { copper_ingot: 20 }, out: 10 } },
-        caterium_ingot:{ ja: "カテリウムインゴット", en: "Caterium Ingot", recipe: { m: "smelter", in: { caterium_ore: 45 }, out: 15 } },
+        caterium_ingot:{ ja: "カテリウムのインゴット", en: "Caterium Ingot", recipe: { m: "smelter", in: { caterium_ore: 45 }, out: 15 } },
         quickwire:     { ja: "クイックワイヤー", en: "Quickwire", recipe: { m: "constructor", in: { caterium_ingot: 12 }, out: 60 } },
         ai_limiter:    { ja: "AIリミッター", en: "AI Limiter", recipe: { m: "assembler", in: { copper_sheet: 25, quickwire: 100 }, out: 5 } },
 
-        steel_ingot:   { ja: "鋼インゴット", en: "Steel Ingot", recipe: { m: "foundry", in: { iron_ore: 45, coal: 45 }, out: 45 } },
+        steel_ingot:   { ja: "鋼鉄のインゴット", en: "Steel Ingot", recipe: { m: "foundry", in: { iron_ore: 45, coal: 45 }, out: 45 } },
         steel_beam:    { ja: "鋼梁", en: "Steel Beam", recipe: { m: "constructor", in: { steel_ingot: 60 }, out: 15 } },
         steel_pipe:    { ja: "鋼管", en: "Steel Pipe", recipe: { m: "constructor", in: { steel_ingot: 30 }, out: 20 } },
-        encased_industrial_beam: { ja: "ケース入り産業梁", en: "Encased Industrial Beam", recipe: { m: "assembler", in: { steel_beam: 24, concrete: 30 }, out: 6 } },
+        encased_industrial_beam: { ja: "コンクリート被覆型鋼梁", en: "Encased Industrial Beam", recipe: { m: "assembler", in: { steel_beam: 24, concrete: 30 }, out: 6 } },
         concrete:      { ja: "コンクリート", en: "Concrete", recipe: { m: "constructor", in: { limestone: 45 }, out: 15 } },
-        stator:        { ja: "ステーター", en: "Stator", recipe: { m: "assembler", in: { steel_pipe: 15, wire: 40 }, out: 5 } },
+        stator:        { ja: "固定子", en: "Stator", recipe: { m: "assembler", in: { steel_pipe: 15, wire: 40 }, out: 5 } },
         motor:         { ja: "モーター", en: "Motor", recipe: { m: "assembler", in: { rotor: 10, stator: 10 }, out: 5 } },
-        versatile_framework: { ja: "多用途フレームワーク", en: "Versatile Framework", recipe: { m: "assembler", in: { modular_frame: 2.5, steel_beam: 30 }, out: 5 } },
-        automated_wiring: { ja: "自動配線", en: "Automated Wiring", recipe: { m: "assembler", in: { stator: 2.5, cable: 50 }, out: 2.5 } },
-        heavy_modular_frame: { ja: "重量モジュラーフレーム", en: "Heavy Modular Frame", recipe: { m: "manufacturer", in: { modular_frame: 10, steel_pipe: 40, encased_industrial_beam: 10, screw: 200 }, out: 2 } },
+        versatile_framework: { ja: "多目的フレームワーク", en: "Versatile Framework", recipe: { m: "assembler", in: { modular_frame: 2.5, steel_beam: 30 }, out: 5 } },
+        automated_wiring: { ja: "自動ワイヤー", en: "Automated Wiring", recipe: { m: "assembler", in: { stator: 2.5, cable: 50 }, out: 2.5 } },
+        heavy_modular_frame: { ja: "ヘビー・モジュラー・フレーム", en: "Heavy Modular Frame", recipe: { m: "manufacturer", in: { modular_frame: 10, steel_pipe: 40, encased_industrial_beam: 10, screw: 200 }, out: 2 } },
 
         plastic:       { ja: "プラスチック", en: "Plastic", recipe: { m: "refinery", in: { crude_oil: 30 }, out: 20, by: { heavy_oil_residue: 10 } } },
         rubber:        { ja: "ゴム", en: "Rubber", recipe: { m: "refinery", in: { crude_oil: 30 }, out: 20, by: { heavy_oil_residue: 20 } } },
         fuel:          { ja: "燃料", en: "Fuel", fluid: true, recipe: { m: "refinery", in: { crude_oil: 60 }, out: 40, by: { polymer_resin: 30 } } },
-        heavy_oil_residue: { ja: "重油残渣", en: "Heavy Oil Residue", fluid: true, viaByproduct: true,
+        heavy_oil_residue: { ja: "廃重油", en: "Heavy Oil Residue", fluid: true, viaByproduct: true,
                              recipe: { m: "refinery", in: { crude_oil: 30 }, out: 10, by: { plastic: 20 }, note: "プラスチック精製の副産物として生産" } },
-        polymer_resin: { ja: "ポリマー樹脂", en: "Polymer Resin" },
+        polymer_resin: { ja: "合成樹脂", en: "Polymer Resin" },
         petroleum_coke:{ ja: "石油コークス", en: "Petroleum Coke", recipe: { m: "refinery", in: { heavy_oil_residue: 40 }, out: 120 } },
 
         circuit_board: { ja: "回路基板", en: "Circuit Board", recipe: { m: "assembler", in: { copper_sheet: 15, plastic: 30 }, out: 7.5 } },
@@ -2024,28 +2104,28 @@
         crystal_oscillator: { ja: "水晶発振器", en: "Crystal Oscillator", recipe: { m: "manufacturer", in: { quartz_crystal: 18, cable: 14, reinforced_iron_plate: 2.5 }, out: 1 } },
 
         alumina_solution: { ja: "アルミナ溶液", en: "Alumina Solution", fluid: true, recipe: { m: "refinery", in: { bauxite: 120, water: 180 }, out: 120, by: { silica: 50 } } },
-        aluminum_scrap:   { ja: "アルミニウムのスクラップ", en: "Aluminum Scrap", recipe: { m: "refinery", in: { alumina_solution: 90, coal: 60 }, out: 270, by: { water: 50 } } },
-        aluminum_ingot:   { ja: "アルミニウムインゴット", en: "Aluminum Ingot", recipe: { m: "foundry", in: { aluminum_scrap: 40, silica: 20 }, out: 30 } },
-        alclad_aluminum_sheet: { ja: "アルクラッド・アルミニウム板", en: "Alclad Aluminum Sheet", recipe: { m: "assembler", in: { aluminum_ingot: 30, copper_ingot: 10 }, out: 30 } },
-        aluminum_casing:  { ja: "アルミニウム・ケーシング", en: "Aluminum Casing", recipe: { m: "constructor", in: { aluminum_ingot: 30 }, out: 20 } },
+        aluminum_scrap:   { ja: "アルミのスクラップ", en: "Aluminum Scrap", recipe: { m: "refinery", in: { alumina_solution: 90, coal: 60 }, out: 270, by: { water: 50 } } },
+        aluminum_ingot:   { ja: "アルミのインゴット", en: "Aluminum Ingot", recipe: { m: "foundry", in: { aluminum_scrap: 40, silica: 20 }, out: 30 } },
+        alclad_aluminum_sheet: { ja: "アルクラッド・アルミシート", en: "Alclad Aluminum Sheet", recipe: { m: "assembler", in: { aluminum_ingot: 30, copper_ingot: 10 }, out: 30 } },
+        aluminum_casing:  { ja: "アルミ筐体", en: "Aluminum Casing", recipe: { m: "constructor", in: { aluminum_ingot: 30 }, out: 20 } },
         heat_sink:     { ja: "ヒートシンク", en: "Heat Sink", recipe: { m: "assembler", in: { alclad_aluminum_sheet: 37.5, copper_sheet: 22.5 }, out: 7.5 } },
         cooling_system:{ ja: "冷却システム", en: "Cooling System", recipe: { m: "blender", in: { heat_sink: 12, rubber: 12, water: 30, nitrogen_gas: 150 }, out: 6 } },
         radio_control_unit: { ja: "無線制御ユニット", en: "Radio Control Unit", recipe: { m: "manufacturer", in: { aluminum_casing: 40, crystal_oscillator: 1.25, computer: 2.5 }, out: 2.5 } },
 
         modular_engine: { ja: "モジュラーエンジン", en: "Modular Engine", recipe: { m: "manufacturer", in: { motor: 2, rubber: 15, smart_plating: 2 }, out: 1 } },
-        adaptive_control_unit: { ja: "適応制御ユニット", en: "Adaptive Control Unit", recipe: { m: "manufacturer", in: { automated_wiring: 5, circuit_board: 5, heavy_modular_frame: 1, computer: 2 }, out: 1 } },
-        turbo_motor:   { ja: "ターボモーター", en: "Turbo Motor", recipe: { m: "manufacturer", in: { cooling_system: 7.5, radio_control_unit: 3.75, motor: 7.5, rubber: 45 }, out: 1.875 } },
+        adaptive_control_unit: { ja: "自律制御ユニット", en: "Adaptive Control Unit", recipe: { m: "manufacturer", in: { automated_wiring: 5, circuit_board: 5, heavy_modular_frame: 1, computer: 2 }, out: 1 } },
+        turbo_motor:   { ja: "ターボ・モーター", en: "Turbo Motor", recipe: { m: "manufacturer", in: { cooling_system: 7.5, radio_control_unit: 3.75, motor: 7.5, rubber: 45 }, out: 1.875 } },
 
         /* ---- power / fuel chains (added for the supply calculation) ---- */
         sulfur:        { ja: "硫黄", en: "Sulfur", raw: true },
         uranium:       { ja: "ウラン", en: "Uranium", raw: true },
-        sam_ore:       { ja: "SAM鉱石", en: "SAM Ore", raw: true },
+        sam_ore:       { ja: "SAM", en: "SAM Ore", raw: true },
         /* manual: gathered by hand, no node cap. external: produced by
            burning fuel in nuclear plants, supplied from outside the chain */
         leaves:        { ja: "葉", en: "Leaves", raw: true, manual: true },
         wood:          { ja: "木", en: "Wood", raw: true, manual: true },
         mycelia:       { ja: "菌糸", en: "Mycelia", raw: true, manual: true },
-        power_shard:   { ja: "パワーシャード", en: "Power Shard", raw: true, manual: true },
+        power_shard:   { ja: "パワー・シャード", en: "Power Shard", raw: true, manual: true },
         uranium_waste: { ja: "ウラン廃棄物", en: "Uranium Waste", raw: true, external: true },
         plutonium_waste: { ja: "プルトニウム廃棄物", en: "Plutonium Waste", raw: true, external: true },
 
@@ -2057,43 +2137,43 @@
         nitric_acid:   { ja: "硝酸", en: "Nitric Acid", fluid: true, recipe: { m: "blender", in: { nitrogen_gas: 120, water: 30, iron_plate: 10 }, out: 30 } },
         turbofuel:     { ja: "ターボ燃料", en: "Turbofuel", fluid: true, recipe: { m: "refinery", in: { fuel: 22.5, compacted_coal: 15 }, out: 18.75 } },
         rocket_fuel:   { ja: "ロケット燃料", en: "Rocket Fuel", fluid: true, recipe: { m: "blender", in: { turbofuel: 60, nitric_acid: 10 }, out: 100, by: { compacted_coal: 10 } } },
-        ionized_fuel:  { ja: "イオン化燃料", en: "Ionized Fuel", fluid: true, recipe: { m: "refinery", in: { rocket_fuel: 40, power_shard: 2.5 }, out: 40, by: { compacted_coal: 5 } } },
+        ionized_fuel:  { ja: "イオン燃料", en: "Ionized Fuel", fluid: true, recipe: { m: "refinery", in: { rocket_fuel: 40, power_shard: 2.5 }, out: 40, by: { compacted_coal: 5 } } },
 
-        encased_uranium_cell: { ja: "ケース入りウランセル", en: "Encased Uranium Cell", recipe: { m: "blender", in: { uranium: 50, concrete: 15, sulfuric_acid: 40 }, out: 25, by: { sulfuric_acid: 10 } } },
+        encased_uranium_cell: { ja: "被覆型ウラン･セル", en: "Encased Uranium Cell", recipe: { m: "blender", in: { uranium: 50, concrete: 15, sulfuric_acid: 40 }, out: 25, by: { sulfuric_acid: 10 } } },
         electromagnetic_control_rod: { ja: "電磁制御棒", en: "Electromagnetic Control Rod", recipe: { m: "assembler", in: { stator: 6, ai_limiter: 4 }, out: 4 } },
         uranium_fuel_rod: { ja: "ウラン燃料棒", en: "Uranium Fuel Rod", recipe: { m: "manufacturer", in: { encased_uranium_cell: 20, encased_industrial_beam: 1.2, electromagnetic_control_rod: 2 }, out: 0.4 } },
         non_fissile_uranium: { ja: "非分裂性ウラン", en: "Non-fissile Uranium", recipe: { m: "blender", in: { uranium_waste: 37.5, silica: 25, nitric_acid: 15, sulfuric_acid: 15 }, out: 50, by: { water: 15 } } },
-        plutonium_pellet: { ja: "プルトニウムペレット", en: "Plutonium Pellet", recipe: { m: "particle_accelerator", mw: 500, in: { non_fissile_uranium: 100, uranium_waste: 25 }, out: 30 } },
-        encased_plutonium_cell: { ja: "ケース入りプルトニウムセル", en: "Encased Plutonium Cell", recipe: { m: "assembler", in: { plutonium_pellet: 10, concrete: 20 }, out: 5 } },
+        plutonium_pellet: { ja: "プルトニウム・ペレット", en: "Plutonium Pellet", recipe: { m: "particle_accelerator", mw: 500, in: { non_fissile_uranium: 100, uranium_waste: 25 }, out: 30 } },
+        encased_plutonium_cell: { ja: "被覆型プルトニウム・セル", en: "Encased Plutonium Cell", recipe: { m: "assembler", in: { plutonium_pellet: 10, concrete: 20 }, out: 5 } },
         plutonium_fuel_rod: { ja: "プルトニウム燃料棒", en: "Plutonium Fuel Rod", recipe: { m: "manufacturer", in: { encased_plutonium_cell: 7.5, steel_beam: 4.5, electromagnetic_control_rod: 1.5, heat_sink: 2.5 }, out: 0.25 } },
 
-        reanimated_sam: { ja: "リアニメイテッドSAM", en: "Reanimated SAM", recipe: { m: "constructor", in: { sam_ore: 120 }, out: 30 } },
-        dark_matter_residue: { ja: "ダークマター残渣", en: "Dark Matter Residue", fluid: true, recipe: { m: "converter", in: { reanimated_sam: 50 }, out: 100 } },
-        excited_photonic_matter: { ja: "励起光子物質", en: "Excited Photonic Matter", fluid: true, recipe: { m: "converter", in: {}, out: 200 } },
-        ficsite_ingot: { ja: "フィクサイトインゴット", en: "Ficsite Ingot", recipe: { m: "converter", in: { reanimated_sam: 60, aluminum_ingot: 120 }, out: 30 } },
-        ficsite_trigon: { ja: "フィクサイト・トリゴン", en: "Ficsite Trigon", recipe: { m: "constructor", in: { ficsite_ingot: 10 }, out: 30 } },
+        reanimated_sam: { ja: "活性SAM", en: "Reanimated SAM", recipe: { m: "constructor", in: { sam_ore: 120 }, out: 30 } },
+        dark_matter_residue: { ja: "ダークマターの残留物", en: "Dark Matter Residue", fluid: true, recipe: { m: "converter", in: { reanimated_sam: 50 }, out: 100 } },
+        excited_photonic_matter: { ja: "励起フォトニック物質", en: "Excited Photonic Matter", fluid: true, recipe: { m: "converter", in: {}, out: 200 } },
+        ficsite_ingot: { ja: "FICSITEのインゴット", en: "Ficsite Ingot", recipe: { m: "converter", in: { reanimated_sam: 60, aluminum_ingot: 120 }, out: 30 } },
+        ficsite_trigon: { ja: "FICSITEの三角板", en: "Ficsite Trigon", recipe: { m: "constructor", in: { ficsite_ingot: 10 }, out: 30 } },
         diamond: { ja: "ダイヤモンド", en: "Diamonds", recipe: { m: "particle_accelerator", mw: 500, in: { coal: 600 }, out: 30 } },
-        dark_matter_crystal: { ja: "ダークマター結晶", en: "Dark Matter Crystal", recipe: { m: "particle_accelerator", mw: 1000, in: { diamond: 30, dark_matter_residue: 150 }, out: 30 } },
+        dark_matter_crystal: { ja: "ダークマターの結晶", en: "Dark Matter Crystal", recipe: { m: "particle_accelerator", mw: 1000, in: { diamond: 30, dark_matter_residue: 150 }, out: 30 } },
         copper_powder: { ja: "銅粉", en: "Copper Powder", recipe: { m: "constructor", in: { copper_ingot: 300 }, out: 50 } },
-        fused_modular_frame: { ja: "溶融モジュラーフレーム", en: "Fused Modular Frame", recipe: { m: "blender", in: { heavy_modular_frame: 1.5, aluminum_casing: 75, nitrogen_gas: 37.5 }, out: 1.5 } },
+        fused_modular_frame: { ja: "溶融モジュラー・フレーム", en: "Fused Modular Frame", recipe: { m: "blender", in: { heavy_modular_frame: 1.5, aluminum_casing: 75, nitrogen_gas: 37.5 }, out: 1.5 } },
         pressure_conversion_cube: { ja: "圧力変換キューブ", en: "Pressure Conversion Cube", recipe: { m: "assembler", in: { fused_modular_frame: 1, radio_control_unit: 2 }, out: 1 } },
-        nuclear_pasta: { ja: "ニュークリアパスタ", en: "Nuclear Pasta", recipe: { m: "particle_accelerator", mw: 1000, in: { copper_powder: 100, pressure_conversion_cube: 0.5 }, out: 0.5 } },
+        nuclear_pasta: { ja: "核パスタ", en: "Nuclear Pasta", recipe: { m: "particle_accelerator", mw: 1000, in: { copper_powder: 100, pressure_conversion_cube: 0.5 }, out: 0.5 } },
         singularity_cell: { ja: "シンギュラリティセル", en: "Singularity Cell", recipe: { m: "manufacturer", in: { nuclear_pasta: 1, dark_matter_crystal: 20, iron_plate: 100, concrete: 200 }, out: 10 } },
-        ficsonium: { ja: "フィクソニウム", en: "Ficsonium", recipe: { m: "particle_accelerator", mw: 1000, in: { plutonium_waste: 10, singularity_cell: 10, dark_matter_residue: 200 }, out: 10 } },
-        ficsonium_fuel_rod: { ja: "フィクソニウム燃料棒", en: "Ficsonium Fuel Rod", recipe: { m: "quantum_encoder", in: { ficsonium: 5, electromagnetic_control_rod: 5, ficsite_trigon: 100, excited_photonic_matter: 50 }, out: 2.5, by: { dark_matter_residue: 50 } } },
+        ficsonium: { ja: "FICSONIUM", en: "Ficsonium", recipe: { m: "particle_accelerator", mw: 1000, in: { plutonium_waste: 10, singularity_cell: 10, dark_matter_residue: 200 }, out: 10 } },
+        ficsonium_fuel_rod: { ja: "FICSONIUM燃料棒", en: "Ficsonium Fuel Rod", recipe: { m: "quantum_encoder", in: { ficsonium: 5, electromagnetic_control_rod: 5, ficsite_trigon: 100, excited_photonic_matter: 50 }, out: 2.5, by: { dark_matter_residue: 50 } } },
 
         /* ---- materials used by the last alternate recipes (battery, time
            crystal, dissolved silica, and the packaging chain for the
            packaged fluids): standard recipes are registered so their
            chains close back to raw resources like every other item ---- */
         battery:       { ja: "バッテリー", en: "Battery", recipe: { m: "blender", in: { sulfuric_acid: 50, alumina_solution: 40, aluminum_casing: 20 }, out: 20, by: { water: 30 } } },
-        time_crystal:  { ja: "タイムクリスタル", en: "Time Crystal", recipe: { m: "converter", in: { diamond: 12 }, out: 6 } },
+        time_crystal:  { ja: "時の結晶", en: "Time Crystal", recipe: { m: "converter", in: { diamond: 12 }, out: 6 } },
         dissolved_silica: { ja: "溶解シリカ", en: "Dissolved Silica", fluid: true, viaByproduct: true,
-                            recipe: { m: "refinery", in: { raw_quartz: 120, nitric_acid: 10 }, out: 60, by: { quartz_crystal: 75 }, note: "石英精製の副産物として生産" } },
-        empty_canister:   { ja: "空キャニスター", en: "Empty Canister", recipe: { m: "constructor", in: { plastic: 30 }, out: 60 } },
-        empty_fluid_tank: { ja: "空の流体タンク", en: "Empty Fluid Tank", recipe: { m: "constructor", in: { aluminum_ingot: 60 }, out: 60 } },
+                            recipe: { m: "refinery", in: { raw_quartz: 120, nitric_acid: 10 }, out: 60, by: { quartz_crystal: 75 }, note: "精製石英結晶の副産物として生産" } },
+        empty_canister:   { ja: "空の容器", en: "Empty Canister", recipe: { m: "constructor", in: { plastic: 30 }, out: 60 } },
+        empty_fluid_tank: { ja: "空の液体タンク", en: "Empty Fluid Tank", recipe: { m: "constructor", in: { aluminum_ingot: 60 }, out: 60 } },
         packaged_nitrogen_gas: { ja: "包装済み窒素ガス", en: "Packaged Nitrogen Gas", recipe: { m: "packager", in: { nitrogen_gas: 240, empty_fluid_tank: 60 }, out: 60 } },
-        packaged_turbofuel:    { ja: "包装済みターボ燃料", en: "Packaged Turbofuel", recipe: { m: "packager", in: { turbofuel: 20, empty_canister: 20 }, out: 20 } },
+        packaged_turbofuel:    { ja: "容器入りターボ燃料", en: "Packaged Turbofuel", recipe: { m: "packager", in: { turbofuel: 20, empty_canister: 20 }, out: 20 } },
         packaged_rocket_fuel:  { ja: "包装済みロケット燃料", en: "Packaged Rocket Fuel", recipe: { m: "packager", in: { rocket_fuel: 120, empty_fluid_tank: 60 }, out: 60 } }
       };
 
@@ -2102,15 +2182,15 @@
          the plan scales fuel (and water) by the actual load, as in game.
          Geothermal output varies 100-300 MW with node purity: 200 average. */
       var GENERATORS = {
-        biomass_burner: { ja: "バイオマス燃焼器", en: "Biomass Burner", mw: 30, fuels: [
+        biomass_burner: { ja: "バイオマス・バーナー", en: "Biomass Burner", mw: 30, fuels: [
           { id: "biomass", burn: 10 }, { id: "solid_biofuel", burn: 4 }, { id: "liquid_biofuel", burn: 2.4 } ] },
-        coal_generator: { ja: "石炭発電所", en: "Coal-Powered Generator", mw: 75, water: 45, fuels: [
+        coal_generator: { ja: "石炭発電機", en: "Coal-Powered Generator", mw: 75, water: 45, fuels: [
           { id: "coal", burn: 15 }, { id: "compacted_coal", burn: 60 / 8.4 }, { id: "petroleum_coke", burn: 25 } ] },
-        fuel_generator: { ja: "石油発電所", en: "Fuel-Powered Generator", mw: 250, fuels: [
+        fuel_generator: { ja: "燃料式発電機", en: "Fuel-Powered Generator", mw: 250, fuels: [
           { id: "fuel", burn: 20 }, { id: "turbofuel", burn: 7.5 }, { id: "rocket_fuel", burn: 25 / 6 }, { id: "ionized_fuel", burn: 3 } ] },
         nuclear_plant: { ja: "原子力発電所", en: "Nuclear Power Plant", mw: 2500, water: 240, fuels: [
           { id: "uranium_fuel_rod", burn: 0.2 }, { id: "plutonium_fuel_rod", burn: 0.1 }, { id: "ficsonium_fuel_rod", burn: 1 } ] },
-        geothermal: { ja: "地熱発電所", en: "Geothermal Generator", mw: 200, fuels: [] }
+        geothermal: { ja: "地熱発電機", en: "Geothermal Generator", mw: 200, fuels: [] }
       };
       var GEN_ORDER = ["biomass_burner", "coal_generator", "fuel_generator", "nuclear_plant", "geothermal"];
       /* biomass can be made from any of the three gathered organics;
@@ -2126,109 +2206,109 @@
          Rates are per-minute at 100% clock. in = inputs per minute, out = output per minute. */
       var ALT_RECIPES = [
         { id: "cast_screw", ja: "鋳造ネジ", en: "Cast Screw", out: "screw", m: "constructor", in: { iron_ingot: 12.5 }, outRate: 50 },
-        { id: "steel_screw", ja: "鋼製ネジ", en: "Steel Screw", out: "screw", m: "constructor", in: { steel_beam: 5 }, outRate: 260 },
-        { id: "iron_wire", ja: "鉄ワイヤー", en: "Iron Wire", out: "wire", m: "constructor", in: { iron_ingot: 12.5 }, outRate: 22.5 },
+        { id: "steel_screw", ja: "鋼鉄のネジ", en: "Steel Screw", out: "screw", m: "constructor", in: { steel_beam: 5 }, outRate: 260 },
+        { id: "iron_wire", ja: "鉄のワイヤー", en: "Iron Wire", out: "wire", m: "constructor", in: { iron_ingot: 12.5 }, outRate: 22.5 },
         { id: "fused_wire", ja: "溶融ワイヤー", en: "Fused Wire", out: "wire", m: "assembler", in: { copper_ingot: 20, caterium_ingot: 10 }, outRate: 90 },
-        { id: "caterium_wire", ja: "カテリウムワイヤー", en: "Caterium Wire", out: "wire", m: "constructor", in: { caterium_ingot: 15 }, outRate: 120 },
-        { id: "iron_alloy_ingot", ja: "鉄合金インゴット", en: "Iron Alloy Ingot", out: "iron_ingot", m: "foundry", in: { iron_ore: 20, copper_ore: 20 }, outRate: 50 },
-        { id: "copper_alloy_ingot", ja: "銅合金インゴット", en: "Copper Alloy Ingot", out: "copper_ingot", m: "foundry", in: { copper_ore: 50, iron_ore: 25 }, outRate: 100 },
-        { id: "solid_steel_ingot", ja: "固体鋼インゴット", en: "Solid Steel Ingot", out: "steel_ingot", m: "foundry", in: { iron_ingot: 40, coal: 40 }, outRate: 60 },
-        { id: "coke_steel_ingot", ja: "コークス鋼インゴット", en: "Coke Steel Ingot", out: "steel_ingot", m: "foundry", in: { iron_ore: 75, petroleum_coke: 75 }, outRate: 100 },
-        { id: "bolted_iron_plate", ja: "ボルト鉄板", en: "Bolted Iron Plate", out: "reinforced_iron_plate", m: "assembler", in: { iron_plate: 90, screw: 250 }, outRate: 15 },
-        { id: "stitched_iron_plate", ja: "ステッチ鉄板", en: "Stitched Iron Plate", out: "reinforced_iron_plate", m: "assembler", in: { iron_plate: 18.75, wire: 50 }, outRate: 5.625 },
-        { id: "copper_rotor", ja: "銅ローター", en: "Copper Rotor", out: "rotor", m: "assembler", in: { copper_sheet: 22.5, screw: 195 }, outRate: 11.25 },
-        { id: "steel_rotor", ja: "鋼ローター", en: "Steel Rotor", out: "rotor", m: "assembler", in: { steel_pipe: 10, wire: 30 }, outRate: 5 },
-        { id: "steel_rod", ja: "鋼棒", en: "Steel Rod", out: "iron_rod", m: "constructor", in: { steel_ingot: 12 }, outRate: 48 },
-        { id: "encased_industrial_pipe", ja: "ケース入り産業パイプ", en: "Encased Industrial Pipe", out: "encased_industrial_beam", m: "assembler", in: { steel_pipe: 28, concrete: 20 }, outRate: 4 },
-        { id: "heavy_encased_frame", ja: "重量ケースフレーム", en: "Heavy Encased Frame", out: "heavy_modular_frame", m: "manufacturer", in: { modular_frame: 7.5, encased_industrial_beam: 9.375, steel_pipe: 33.75, concrete: 20.625 }, outRate: 2.8125 },
-        { id: "electrode_circuit_board", ja: "電極回路基板", en: "Electrode Circuit Board", out: "circuit_board", m: "assembler", in: { rubber: 30, petroleum_coke: 45 }, outRate: 5 },
+        { id: "caterium_wire", ja: "カテリウム・ワイヤー", en: "Caterium Wire", out: "wire", m: "constructor", in: { caterium_ingot: 15 }, outRate: 120 },
+        { id: "iron_alloy_ingot", ja: "鉄合金のインゴット", en: "Iron Alloy Ingot", out: "iron_ingot", m: "foundry", in: { iron_ore: 20, copper_ore: 20 }, outRate: 50 },
+        { id: "copper_alloy_ingot", ja: "銅合金のインゴット", en: "Copper Alloy Ingot", out: "copper_ingot", m: "foundry", in: { copper_ore: 50, iron_ore: 25 }, outRate: 100 },
+        { id: "solid_steel_ingot", ja: "高密度鋼のインゴット", en: "Solid Steel Ingot", out: "steel_ingot", m: "foundry", in: { iron_ingot: 40, coal: 40 }, outRate: 60 },
+        { id: "coke_steel_ingot", ja: "コークス鋼のインゴット", en: "Coke Steel Ingot", out: "steel_ingot", m: "foundry", in: { iron_ore: 75, petroleum_coke: 75 }, outRate: 100 },
+        { id: "bolted_iron_plate", ja: "ネジ留め鉄板", en: "Bolted Iron Plate", out: "reinforced_iron_plate", m: "assembler", in: { iron_plate: 90, screw: 250 }, outRate: 15 },
+        { id: "stitched_iron_plate", ja: "縫合鉄板", en: "Stitched Iron Plate", out: "reinforced_iron_plate", m: "assembler", in: { iron_plate: 18.75, wire: 50 }, outRate: 5.625 },
+        { id: "copper_rotor", ja: "銅のローター", en: "Copper Rotor", out: "rotor", m: "assembler", in: { copper_sheet: 22.5, screw: 195 }, outRate: 11.25 },
+        { id: "steel_rotor", ja: "鋼鉄のローター", en: "Steel Rotor", out: "rotor", m: "assembler", in: { steel_pipe: 10, wire: 30 }, outRate: 5 },
+        { id: "steel_rod", ja: "鋼鉄のロッド", en: "Steel Rod", out: "iron_rod", m: "constructor", in: { steel_ingot: 12 }, outRate: 48 },
+        { id: "encased_industrial_pipe", ja: "コンクリート被覆型鋼管", en: "Encased Industrial Pipe", out: "encased_industrial_beam", m: "assembler", in: { steel_pipe: 28, concrete: 20 }, outRate: 4 },
+        { id: "heavy_encased_frame", ja: "被覆型ヘビー・フレーム", en: "Heavy Encased Frame", out: "heavy_modular_frame", m: "manufacturer", in: { modular_frame: 7.5, encased_industrial_beam: 9.375, steel_pipe: 33.75, concrete: 20.625 }, outRate: 2.8125 },
+        { id: "electrode_circuit_board", ja: "黒鉛電極・回路基板", en: "Electrode Circuit Board", out: "circuit_board", m: "assembler", in: { rubber: 30, petroleum_coke: 45 }, outRate: 5 },
         { id: "silicon_circuit_board", ja: "シリコン回路基板", en: "Silicon Circuit Board", out: "circuit_board", m: "assembler", in: { copper_sheet: 27.5, silica: 27.5 }, outRate: 12.5 },
         { id: "caterium_circuit_board", ja: "カテリウム回路基板", en: "Caterium Circuit Board", out: "circuit_board", m: "assembler", in: { plastic: 12.5, quickwire: 37.5 }, outRate: 8.75 },
-        { id: "crystal_computer", ja: "水晶コンピューター", en: "Crystal Computer", out: "computer", m: "manufacturer", in: { crystal_oscillator: 3.333, circuit_board: 10 }, outRate: 3.333 },
-        { id: "caterium_computer", ja: "カテリウムコンピューター", en: "Caterium Computer", out: "computer", m: "manufacturer", in: { circuit_board: 26.25, quickwire: 105, rubber: 45 }, outRate: 3.75 },
-        { id: "recycled_plastic", ja: "リサイクルプラスチック", en: "Recycled Plastic", out: "plastic", m: "refinery", in: { rubber: 30, fuel: 30 }, outRate: 60 },
+        { id: "crystal_computer", ja: "クリスタル・コンピューター", en: "Crystal Computer", out: "computer", m: "manufacturer", in: { crystal_oscillator: 3.333, circuit_board: 10 }, outRate: 3.333 },
+        { id: "caterium_computer", ja: "カテリウム・コンピューター", en: "Caterium Computer", out: "computer", m: "manufacturer", in: { circuit_board: 26.25, quickwire: 105, rubber: 45 }, outRate: 3.75 },
+        { id: "recycled_plastic", ja: "リサイクル・プラスチック", en: "Recycled Plastic", out: "plastic", m: "refinery", in: { rubber: 30, fuel: 30 }, outRate: 60 },
         { id: "residual_plastic", ja: "残留プラスチック", en: "Residual Plastic", out: "plastic", m: "refinery", in: { polymer_resin: 60, water: 20 }, outRate: 20 },
-        { id: "recycled_rubber", ja: "リサイクルゴム", en: "Recycled Rubber", out: "rubber", m: "refinery", in: { plastic: 30, fuel: 30 }, outRate: 60 },
+        { id: "recycled_rubber", ja: "リサイクル・ゴム", en: "Recycled Rubber", out: "rubber", m: "refinery", in: { plastic: 30, fuel: 30 }, outRate: 60 },
         { id: "residual_rubber", ja: "残留ゴム", en: "Residual Rubber", out: "rubber", m: "refinery", in: { polymer_resin: 40, water: 40 }, outRate: 20 },
         { id: "diluted_fuel", ja: "希釈燃料", en: "Diluted Fuel", out: "fuel", m: "blender", in: { heavy_oil_residue: 50, water: 100 }, outRate: 100 },
-        { id: "fine_concrete", ja: "微細コンクリート", en: "Fine Concrete", out: "concrete", m: "assembler", in: { silica: 7.5, limestone: 30 }, outRate: 25 },
-        { id: "wet_concrete", ja: "湿式コンクリート", en: "Wet Concrete", out: "concrete", m: "refinery", in: { limestone: 120, water: 100 }, outRate: 80 },
-        { id: "rubber_concrete", ja: "ゴムコンクリート", en: "Rubber Concrete", out: "concrete", m: "assembler", in: { limestone: 50, rubber: 10 }, outRate: 45 },
-        { id: "cheap_silica", ja: "安価シリカ", en: "Cheap Silica", out: "silica", m: "assembler", in: { raw_quartz: 11.25, limestone: 26.25 }, outRate: 52.5 },
-        { id: "pure_quartz_crystal", ja: "純粋石英結晶", en: "Pure Quartz Crystal", out: "quartz_crystal", m: "refinery", in: { raw_quartz: 52.5, water: 45 }, outRate: 52.5 },
-        { id: "sloppy_alumina", ja: "ずさんなアルミナ溶液", en: "Sloppy Alumina", out: "alumina_solution", m: "refinery", in: { bauxite: 200, water: 200 }, outRate: 240 },
-        { id: "instant_scrap", ja: "インスタントスクラップ", en: "Instant Scrap", out: "aluminum_scrap", m: "blender", in: { alumina_solution: 150, petroleum_coke: 20 }, outRate: 300 },
-        { id: "pure_aluminum_ingot", ja: "純粋アルミニウムインゴット", en: "Pure Aluminum Ingot", out: "aluminum_ingot", m: "foundry", in: { aluminum_scrap: 60 }, outRate: 30 },
+        { id: "fine_concrete", ja: "上質コンクリート", en: "Fine Concrete", out: "concrete", m: "assembler", in: { silica: 7.5, limestone: 30 }, outRate: 25 },
+        { id: "wet_concrete", ja: "生コンクリート", en: "Wet Concrete", out: "concrete", m: "refinery", in: { limestone: 120, water: 100 }, outRate: 80 },
+        { id: "rubber_concrete", ja: "ラバー・コンクリート", en: "Rubber Concrete", out: "concrete", m: "assembler", in: { limestone: 50, rubber: 10 }, outRate: 45 },
+        { id: "cheap_silica", ja: "廉価シリカ", en: "Cheap Silica", out: "silica", m: "assembler", in: { raw_quartz: 11.25, limestone: 26.25 }, outRate: 52.5 },
+        { id: "pure_quartz_crystal", ja: "純石英結晶", en: "Pure Quartz Crystal", out: "quartz_crystal", m: "refinery", in: { raw_quartz: 52.5, water: 45 }, outRate: 52.5 },
+        { id: "sloppy_alumina", ja: "汚濁アルミナ溶液", en: "Sloppy Alumina", out: "alumina_solution", m: "refinery", in: { bauxite: 200, water: 200 }, outRate: 240 },
+        { id: "instant_scrap", ja: "即席スクラップ", en: "Instant Scrap", out: "aluminum_scrap", m: "blender", in: { alumina_solution: 150, petroleum_coke: 20 }, outRate: 300 },
+        { id: "pure_aluminum_ingot", ja: "純アルミニウムのインゴット", en: "Pure Aluminum Ingot", out: "aluminum_ingot", m: "foundry", in: { aluminum_scrap: 60 }, outRate: 30 },
         { id: "radio_control_system", ja: "無線制御システム", en: "Radio Control System", out: "radio_control_unit", m: "manufacturer", in: { crystal_oscillator: 1.5625, cooling_system: 1.25, rubber: 45 }, outRate: 3.125 },
         { id: "turbo_electric_motor", ja: "ターボ電動モーター", en: "Turbo Electric Motor", out: "turbo_motor", m: "manufacturer", in: { motor: 6.5625, cooling_system: 8.4375, radio_control_unit: 3.75, rubber: 41.25 }, outRate: 2.8125 },
         { id: "insulated_cable", ja: "絶縁ケーブル", en: "Insulated Cable", out: "cable", m: "assembler", in: { wire: 45, rubber: 30 }, outRate: 100 },
         { id: "insulated_crystal_oscillator", ja: "絶縁水晶発振器", en: "Insulated Crystal Oscillator", out: "crystal_oscillator", m: "manufacturer", in: { quartz_crystal: 18.75, rubber: 13.125, ai_limiter: 1.875 }, outRate: 1.875 },
-        { id: "quickwire_stator", ja: "クイックワイヤーステーター", en: "Quickwire Stator", out: "stator", m: "assembler", in: { steel_pipe: 16, quickwire: 60 }, outRate: 8 },
-        { id: "automated_speed_wiring", ja: "自動高速配線", en: "Automated Speed Wiring", out: "automated_wiring", m: "manufacturer", in: { stator: 3.75, wire: 75, high_speed_connector: 1.875 }, outRate: 7.5 },
+        { id: "quickwire_stator", ja: "クイックワイヤー固定子", en: "Quickwire Stator", out: "stator", m: "assembler", in: { steel_pipe: 16, quickwire: 60 }, outRate: 8 },
+        { id: "automated_speed_wiring", ja: "自動スピードワイヤー", en: "Automated Speed Wiring", out: "automated_wiring", m: "manufacturer", in: { stator: 3.75, wire: 75, high_speed_connector: 1.875 }, outRate: 7.5 },
         { id: "charcoal", ja: "木炭", en: "Charcoal", out: "coal", m: "constructor", in: { wood: 15 }, outRate: 150 },
-        { id: "bio_coal", ja: "バイオ石炭", en: "Biocoal", out: "coal", m: "assembler", in: { biomass: 37.5 }, outRate: 45 },
-        { id: "turbo_heavy_fuel", ja: "ターボ重燃料", en: "Turbo Heavy Fuel", out: "turbofuel", m: "refinery", in: { heavy_oil_residue: 37.5, compacted_coal: 30 }, outRate: 30 },
-        { id: "turbo_blend_fuel", ja: "ターボブレンド燃料", en: "Turbo Blend Fuel", out: "turbofuel", m: "blender", in: { fuel: 15, heavy_oil_residue: 30, sulfur: 22.5, petroleum_coke: 22.5 }, outRate: 45 },
+        { id: "bio_coal", ja: "バイオ炭", en: "Biocoal", out: "coal", m: "assembler", in: { biomass: 37.5 }, outRate: 45 },
+        { id: "turbo_heavy_fuel", ja: "ターボ重油", en: "Turbo Heavy Fuel", out: "turbofuel", m: "refinery", in: { heavy_oil_residue: 37.5, compacted_coal: 30 }, outRate: 30 },
+        { id: "turbo_blend_fuel", ja: "混合ターボ燃料", en: "Turbo Blend Fuel", out: "turbofuel", m: "blender", in: { fuel: 15, heavy_oil_residue: 30, sulfur: 22.5, petroleum_coke: 22.5 }, outRate: 45 },
         { id: "nitro_rocket_fuel", ja: "ニトロロケット燃料", en: "Nitro Rocket Fuel", out: "rocket_fuel", m: "blender", in: { fuel: 100, nitrogen_gas: 75, sulfur: 100, coal: 50 }, outRate: 150, by: { compacted_coal: 25 } },
-        { id: "pure_iron_ingot", ja: "純粋鉄インゴット", en: "Pure Iron Ingot", out: "iron_ingot", m: "refinery", in: { iron_ore: 35, water: 20 }, outRate: 65 },
-        { id: "pure_copper_ingot", ja: "純粋銅インゴット", en: "Pure Copper Ingot", out: "copper_ingot", m: "refinery", in: { copper_ore: 15, water: 10 }, outRate: 37.5 },
-        { id: "pure_caterium_ingot", ja: "純粋カテリウムインゴット", en: "Pure Caterium Ingot", out: "caterium_ingot", m: "refinery", in: { caterium_ore: 24, water: 24 }, outRate: 12 },
-        { id: "leached_iron_ingot", ja: "浸出鉄インゴット", en: "Leached Iron Ingot", out: "iron_ingot", m: "refinery", in: { iron_ore: 50, sulfuric_acid: 10 }, outRate: 100 },
-        { id: "leached_copper_ingot", ja: "浸出銅インゴット", en: "Leached Copper Ingot", out: "copper_ingot", m: "refinery", in: { copper_ore: 45, sulfuric_acid: 25 }, outRate: 110 },
-        { id: "leached_caterium_ingot", ja: "浸出カテリウムインゴット", en: "Leached Caterium Ingot", out: "caterium_ingot", m: "refinery", in: { caterium_ore: 54, sulfuric_acid: 30 }, outRate: 36 },
-        { id: "tempered_copper_ingot", ja: "焼戻し銅インゴット", en: "Tempered Copper Ingot", out: "copper_ingot", m: "foundry", in: { copper_ore: 25, petroleum_coke: 40 }, outRate: 60 },
-        { id: "tempered_caterium_ingot", ja: "焼戻しカテリウムインゴット", en: "Tempered Caterium Ingot", out: "caterium_ingot", m: "foundry", in: { caterium_ore: 45, petroleum_coke: 15 }, outRate: 22.5 },
-        { id: "basic_iron_ingot", ja: "基本鉄インゴット", en: "Basic Iron Ingot", out: "iron_ingot", m: "foundry", in: { iron_ore: 25, limestone: 40 }, outRate: 50 },
-        { id: "compacted_steel_ingot", ja: "圧縮鋼鉄インゴット", en: "Compacted Steel Ingot", out: "steel_ingot", m: "foundry", in: { iron_ore: 5, compacted_coal: 2.5 }, outRate: 10 },
-        { id: "coated_iron_plate", ja: "コーティング鉄板", en: "Coated Iron Plate", out: "iron_plate", m: "assembler", in: { iron_ingot: 37.5, plastic: 7.5 }, outRate: 75 },
-        { id: "steel_cast_plate", ja: "鋼鋳造板", en: "Steel Cast Plate", out: "iron_plate", m: "foundry", in: { iron_ingot: 15, steel_ingot: 15 }, outRate: 45 },
+        { id: "pure_iron_ingot", ja: "純鉄のインゴット", en: "Pure Iron Ingot", out: "iron_ingot", m: "refinery", in: { iron_ore: 35, water: 20 }, outRate: 65 },
+        { id: "pure_copper_ingot", ja: "純銅のインゴット", en: "Pure Copper Ingot", out: "copper_ingot", m: "refinery", in: { copper_ore: 15, water: 10 }, outRate: 37.5 },
+        { id: "pure_caterium_ingot", ja: "純カテリウムのインゴット", en: "Pure Caterium Ingot", out: "caterium_ingot", m: "refinery", in: { caterium_ore: 24, water: 24 }, outRate: 12 },
+        { id: "leached_iron_ingot", ja: "抽出鉄のインゴット", en: "Leached Iron Ingot", out: "iron_ingot", m: "refinery", in: { iron_ore: 50, sulfuric_acid: 10 }, outRate: 100 },
+        { id: "leached_copper_ingot", ja: "抽出銅のインゴット", en: "Leached Copper Ingot", out: "copper_ingot", m: "refinery", in: { copper_ore: 45, sulfuric_acid: 25 }, outRate: 110 },
+        { id: "leached_caterium_ingot", ja: "抽出カテリウムのインゴット", en: "Leached Caterium Ingot", out: "caterium_ingot", m: "refinery", in: { caterium_ore: 54, sulfuric_acid: 30 }, outRate: 36 },
+        { id: "tempered_copper_ingot", ja: "焼き戻し銅のインゴット", en: "Tempered Copper Ingot", out: "copper_ingot", m: "foundry", in: { copper_ore: 25, petroleum_coke: 40 }, outRate: 60 },
+        { id: "tempered_caterium_ingot", ja: "焼き戻しカテリウムのインゴット", en: "Tempered Caterium Ingot", out: "caterium_ingot", m: "foundry", in: { caterium_ore: 45, petroleum_coke: 15 }, outRate: 22.5 },
+        { id: "basic_iron_ingot", ja: "標準の鉄のインゴット", en: "Basic Iron Ingot", out: "iron_ingot", m: "foundry", in: { iron_ore: 25, limestone: 40 }, outRate: 50 },
+        { id: "compacted_steel_ingot", ja: "圧縮鋼のインゴット", en: "Compacted Steel Ingot", out: "steel_ingot", m: "foundry", in: { iron_ore: 5, compacted_coal: 2.5 }, outRate: 10 },
+        { id: "coated_iron_plate", ja: "被覆鉄板", en: "Coated Iron Plate", out: "iron_plate", m: "assembler", in: { iron_ingot: 37.5, plastic: 7.5 }, outRate: 75 },
+        { id: "steel_cast_plate", ja: "鋳造鋼板", en: "Steel Cast Plate", out: "iron_plate", m: "foundry", in: { iron_ingot: 15, steel_ingot: 15 }, outRate: 45 },
         { id: "adhered_iron_plate", ja: "接着鉄板", en: "Adhered Iron Plate", out: "reinforced_iron_plate", m: "assembler", in: { iron_plate: 11.25, rubber: 3.75 }, outRate: 3.75 },
-        { id: "bolted_frame", ja: "ボルトフレーム", en: "Bolted Frame", out: "modular_frame", m: "assembler", in: { reinforced_iron_plate: 7.5, screw: 140 }, outRate: 5 },
-        { id: "steeled_frame", ja: "鋼製フレーム", en: "Steeled Frame", out: "modular_frame", m: "assembler", in: { reinforced_iron_plate: 2, steel_pipe: 10 }, outRate: 3 },
-        { id: "molded_beam", ja: "成形鋼梁", en: "Molded Beam", out: "steel_beam", m: "foundry", in: { steel_ingot: 120, concrete: 80 }, outRate: 45 },
+        { id: "bolted_frame", ja: "ネジ留めフレーム", en: "Bolted Frame", out: "modular_frame", m: "assembler", in: { reinforced_iron_plate: 7.5, screw: 140 }, outRate: 5 },
+        { id: "steeled_frame", ja: "鋼鉄のフレーム", en: "Steeled Frame", out: "modular_frame", m: "assembler", in: { reinforced_iron_plate: 2, steel_pipe: 10 }, outRate: 3 },
+        { id: "molded_beam", ja: "成形された梁", en: "Molded Beam", out: "steel_beam", m: "foundry", in: { steel_ingot: 120, concrete: 80 }, outRate: 45 },
         { id: "molded_steel_pipe", ja: "成形鋼管", en: "Molded Steel Pipe", out: "steel_pipe", m: "foundry", in: { steel_ingot: 50, concrete: 30 }, outRate: 50 },
-        { id: "iron_pipe", ja: "鉄鋼管", en: "Iron Pipe", out: "steel_pipe", m: "constructor", in: { iron_ingot: 100 }, outRate: 25 },
-        { id: "aluminum_beam", ja: "アルミニウム梁", en: "Aluminum Beam", out: "steel_beam", m: "constructor", in: { aluminum_ingot: 22.5 }, outRate: 22.5 },
-        { id: "aluminum_rod", ja: "アルミニウム棒", en: "Aluminum Rod", out: "iron_rod", m: "constructor", in: { aluminum_ingot: 7.5 }, outRate: 52.5 },
-        { id: "plastic_smart_plating", ja: "プラスチックスマートプレーティング", en: "Plastic Smart Plating", out: "smart_plating", m: "manufacturer", in: { reinforced_iron_plate: 2.5, rotor: 2.5, plastic: 7.5 }, outRate: 5 },
-        { id: "flexible_framework", ja: "柔軟フレームワーク", en: "Flexible Framework", out: "versatile_framework", m: "manufacturer", in: { modular_frame: 3.75, steel_beam: 22.5, rubber: 30 }, outRate: 7.5 },
-        { id: "heavy_flexible_frame", ja: "重量柔軟フレーム", en: "Heavy Flexible Frame", out: "heavy_modular_frame", m: "manufacturer", in: { modular_frame: 18.75, encased_industrial_beam: 11.25, rubber: 75, screw: 390 }, outRate: 3.75 },
+        { id: "iron_pipe", ja: "鉄のパイプ", en: "Iron Pipe", out: "steel_pipe", m: "constructor", in: { iron_ingot: 100 }, outRate: 25 },
+        { id: "aluminum_beam", ja: "アルミ梁", en: "Aluminum Beam", out: "steel_beam", m: "constructor", in: { aluminum_ingot: 22.5 }, outRate: 22.5 },
+        { id: "aluminum_rod", ja: "アルミ棒", en: "Aluminum Rod", out: "iron_rod", m: "constructor", in: { aluminum_ingot: 7.5 }, outRate: 52.5 },
+        { id: "plastic_smart_plating", ja: "プラスチック・スマート・プレート", en: "Plastic Smart Plating", out: "smart_plating", m: "manufacturer", in: { reinforced_iron_plate: 2.5, rotor: 2.5, plastic: 7.5 }, outRate: 5 },
+        { id: "flexible_framework", ja: "フレキシブル・フレームワーク", en: "Flexible Framework", out: "versatile_framework", m: "manufacturer", in: { modular_frame: 3.75, steel_beam: 22.5, rubber: 30 }, outRate: 7.5 },
+        { id: "heavy_flexible_frame", ja: "ヘビー・フレキシブル・フレーム", en: "Heavy Flexible Frame", out: "heavy_modular_frame", m: "manufacturer", in: { modular_frame: 18.75, encased_industrial_beam: 11.25, rubber: 75, screw: 390 }, outRate: 3.75 },
         { id: "fused_quickwire", ja: "溶融クイックワイヤー", en: "Fused Quickwire", out: "quickwire", m: "assembler", in: { caterium_ingot: 7.5, copper_ingot: 37.5 }, outRate: 90 },
-        { id: "coated_cable", ja: "コーティングケーブル", en: "Coated Cable", out: "cable", m: "refinery", in: { wire: 37.5, heavy_oil_residue: 15 }, outRate: 67.5 },
-        { id: "quickwire_cable", ja: "クイックワイヤーケーブル", en: "Quickwire Cable", out: "cable", m: "assembler", in: { quickwire: 7.5, rubber: 5 }, outRate: 27.5 },
+        { id: "coated_cable", ja: "被覆ケーブル", en: "Coated Cable", out: "cable", m: "refinery", in: { wire: 37.5, heavy_oil_residue: 15 }, outRate: 67.5 },
+        { id: "quickwire_cable", ja: "クイックワイヤー・ケーブル", en: "Quickwire Cable", out: "cable", m: "assembler", in: { quickwire: 7.5, rubber: 5 }, outRate: 27.5 },
         { id: "plastic_ai_limiter", ja: "プラスチックAIリミッター", en: "Plastic AI Limiter", out: "ai_limiter", m: "assembler", in: { quickwire: 120, plastic: 28 }, outRate: 8 },
         { id: "silicon_high_speed_connector", ja: "シリコン高速コネクター", en: "Silicon High-Speed Connector", out: "high_speed_connector", m: "manufacturer", in: { quickwire: 90, silica: 37.5, circuit_board: 3 }, outRate: 3 },
-        { id: "rigor_motor", ja: "リガーモーター", en: "Rigor Motor", out: "motor", m: "manufacturer", in: { rotor: 3.75, stator: 3.75, crystal_oscillator: 1.25 }, outRate: 7.5 },
+        { id: "rigor_motor", ja: "精密モーター", en: "Rigor Motor", out: "motor", m: "manufacturer", in: { rotor: 3.75, stator: 3.75, crystal_oscillator: 1.25 }, outRate: 7.5 },
         { id: "electric_motor", ja: "電動モーター", en: "Electric Motor", out: "motor", m: "assembler", in: { electromagnetic_control_rod: 3.75, rotor: 7.5 }, outRate: 7.5 },
         { id: "electromagnetic_connection_rod", ja: "電磁接続棒", en: "Electromagnetic Connection Rod", out: "electromagnetic_control_rod", m: "assembler", in: { stator: 8, high_speed_connector: 4 }, outRate: 8 },
-        { id: "oc_supercomputer", ja: "OCスーパーコンピューター", en: "OC Supercomputer", out: "supercomputer", m: "assembler", in: { radio_control_unit: 6, cooling_system: 6 }, outRate: 3 },
+        { id: "oc_supercomputer", ja: "オーバークロック・スーパーコンピューター", en: "OC Supercomputer", out: "supercomputer", m: "assembler", in: { radio_control_unit: 6, cooling_system: 6 }, outRate: 3 },
         { id: "radio_connection_unit", ja: "無線接続ユニット", en: "Radio Connection Unit", out: "radio_control_unit", m: "manufacturer", in: { heat_sink: 15, high_speed_connector: 7.5, quartz_crystal: 45 }, outRate: 3.75 },
-        { id: "alt_heavy_oil_residue", ja: "重油残渣", en: "Heavy Oil Residue", out: "heavy_oil_residue", m: "refinery", in: { crude_oil: 30 }, outRate: 40, by: { polymer_resin: 20 } },
-        { id: "alt_polymer_resin", ja: "ポリマー樹脂", en: "Polymer Resin", out: "polymer_resin", m: "refinery", in: { crude_oil: 60 }, outRate: 130, by: { heavy_oil_residue: 20 } },
+        { id: "alt_heavy_oil_residue", ja: "廃重油", en: "Heavy Oil Residue", out: "heavy_oil_residue", m: "refinery", in: { crude_oil: 30 }, outRate: 40, by: { polymer_resin: 20 } },
+        { id: "alt_polymer_resin", ja: "合成樹脂", en: "Polymer Resin", out: "polymer_resin", m: "refinery", in: { crude_oil: 60 }, outRate: 130, by: { heavy_oil_residue: 20 } },
         { id: "residual_fuel", ja: "残留燃料", en: "Residual Fuel", out: "fuel", m: "refinery", in: { heavy_oil_residue: 60 }, outRate: 40 },
-        { id: "electrode_aluminum_scrap", ja: "電極アルミニウムスクラップ", en: "Electrode Aluminum Scrap", out: "aluminum_scrap", m: "refinery", in: { alumina_solution: 180, petroleum_coke: 60 }, outRate: 300, by: { water: 105 } },
-        { id: "alclad_casing", ja: "アルクラッド・ケーシング", en: "Alclad Casing", out: "aluminum_casing", m: "assembler", in: { aluminum_ingot: 150, copper_ingot: 75 }, outRate: 112.5 },
+        { id: "electrode_aluminum_scrap", ja: "電極アルミ・スクラップ", en: "Electrode Aluminum Scrap", out: "aluminum_scrap", m: "refinery", in: { alumina_solution: 180, petroleum_coke: 60 }, outRate: 300, by: { water: 105 } },
+        { id: "alclad_casing", ja: "アルクラッド筐体", en: "Alclad Casing", out: "aluminum_casing", m: "assembler", in: { aluminum_ingot: 150, copper_ingot: 75 }, outRate: 112.5 },
         { id: "heat_exchanger", ja: "熱交換器", en: "Heat Exchanger", out: "heat_sink", m: "assembler", in: { aluminum_casing: 30, rubber: 30 }, outRate: 10 },
         { id: "cooling_device", ja: "冷却装置", en: "Cooling Device", out: "cooling_system", m: "blender", in: { heat_sink: 10, motor: 2.5, nitrogen_gas: 60 }, outRate: 5 },
-        { id: "steamed_copper_sheet", ja: "蒸気銅板", en: "Steamed Copper Sheet", out: "copper_sheet", m: "refinery", in: { copper_ingot: 22.5, water: 22.5 }, outRate: 22.5 },
-        { id: "fused_quartz_crystal", ja: "溶融石英結晶", en: "Fused Quartz Crystal", out: "quartz_crystal", m: "foundry", in: { raw_quartz: 75, coal: 36 }, outRate: 54 },
-        { id: "quartz_purification", ja: "石英精製", en: "Quartz Purification", out: "quartz_crystal", m: "refinery", in: { raw_quartz: 120, nitric_acid: 10 }, outRate: 75, by: { dissolved_silica: 60 } },
-        { id: "infused_uranium_cell", ja: "注入ウランセル", en: "Infused Uranium Cell", out: "encased_uranium_cell", m: "manufacturer", in: { uranium: 25, silica: 15, sulfur: 25, quickwire: 75 }, outRate: 20 },
+        { id: "steamed_copper_sheet", ja: "蒸気加熱銅板", en: "Steamed Copper Sheet", out: "copper_sheet", m: "refinery", in: { copper_ingot: 22.5, water: 22.5 }, outRate: 22.5 },
+        { id: "fused_quartz_crystal", ja: "融合石英結晶", en: "Fused Quartz Crystal", out: "quartz_crystal", m: "foundry", in: { raw_quartz: 75, coal: 36 }, outRate: 54 },
+        { id: "quartz_purification", ja: "精製石英結晶", en: "Quartz Purification", out: "quartz_crystal", m: "refinery", in: { raw_quartz: 120, nitric_acid: 10 }, outRate: 75, by: { dissolved_silica: 60 } },
+        { id: "infused_uranium_cell", ja: "注入型ウラン・セル", en: "Infused Uranium Cell", out: "encased_uranium_cell", m: "manufacturer", in: { uranium: 25, silica: 15, sulfur: 25, quickwire: 75 }, outRate: 20 },
         { id: "uranium_fuel_unit", ja: "ウラン燃料ユニット", en: "Uranium Fuel Unit", out: "uranium_fuel_rod", m: "manufacturer", in: { encased_uranium_cell: 20, electromagnetic_control_rod: 2, crystal_oscillator: 0.6, rotor: 2 }, outRate: 0.6 },
-        { id: "fertile_uranium", ja: "肥沃ウラン", en: "Fertile Uranium", out: "non_fissile_uranium", m: "blender", in: { uranium: 25, uranium_waste: 25, nitric_acid: 15, sulfuric_acid: 25 }, outRate: 100, by: { water: 40 } },
-        { id: "instant_plutonium_cell", ja: "即席プルトニウムセル", en: "Instant Plutonium Cell", out: "encased_plutonium_cell", m: "particle_accelerator", in: { non_fissile_uranium: 75, aluminum_casing: 10 }, outRate: 10 },
+        { id: "fertile_uranium", ja: "親物質性ウラン", en: "Fertile Uranium", out: "non_fissile_uranium", m: "blender", in: { uranium: 25, uranium_waste: 25, nitric_acid: 15, sulfuric_acid: 25 }, outRate: 100, by: { water: 40 } },
+        { id: "instant_plutonium_cell", ja: "即席プルトニウム・セル", en: "Instant Plutonium Cell", out: "encased_plutonium_cell", m: "particle_accelerator", in: { non_fissile_uranium: 75, aluminum_casing: 10 }, outRate: 10 },
         { id: "plutonium_fuel_unit", ja: "プルトニウム燃料ユニット", en: "Plutonium Fuel Unit", out: "plutonium_fuel_rod", m: "assembler", in: { encased_plutonium_cell: 10, pressure_conversion_cube: 0.5 }, outRate: 0.5 },
-        { id: "heat_fused_frame", ja: "熱溶融フレーム", en: "Heat-Fused Frame", out: "fused_modular_frame", m: "blender", in: { heavy_modular_frame: 3, aluminum_ingot: 150, nitric_acid: 24, fuel: 30 }, outRate: 3 },
-        { id: "cloudy_diamonds", ja: "曇りダイヤモンド", en: "Cloudy Diamonds", out: "diamond", m: "particle_accelerator", in: { coal: 240, limestone: 480 }, outRate: 20 },
-        { id: "oil_based_diamonds", ja: "油性ダイヤモンド", en: "Oil-Based Diamonds", out: "diamond", m: "particle_accelerator", in: { crude_oil: 200 }, outRate: 40 },
-        { id: "petroleum_diamonds", ja: "石油ダイヤモンド", en: "Petroleum Diamonds", out: "diamond", m: "particle_accelerator", in: { petroleum_coke: 720 }, outRate: 30 },
-        { id: "pink_diamonds", ja: "ピンクダイヤモンド", en: "Pink Diamonds", out: "diamond", m: "converter", in: { coal: 120, quartz_crystal: 45 }, outRate: 15 },
-        { id: "dark_matter_crystallization", ja: "ダークマター結晶化", en: "Dark Matter Crystallization", out: "dark_matter_crystal", m: "particle_accelerator", in: { dark_matter_residue: 200 }, outRate: 20 },
+        { id: "heat_fused_frame", ja: "熱融合フレーム", en: "Heat-Fused Frame", out: "fused_modular_frame", m: "blender", in: { heavy_modular_frame: 3, aluminum_ingot: 150, nitric_acid: 24, fuel: 30 }, outRate: 3 },
+        { id: "cloudy_diamonds", ja: "ダイヤモンド(曇り)", en: "Cloudy Diamonds", out: "diamond", m: "particle_accelerator", in: { coal: 240, limestone: 480 }, outRate: 20 },
+        { id: "oil_based_diamonds", ja: "ダイヤモンド(油性)", en: "Oil-Based Diamonds", out: "diamond", m: "particle_accelerator", in: { crude_oil: 200 }, outRate: 40 },
+        { id: "petroleum_diamonds", ja: "ダイヤモンド(石油)", en: "Petroleum Diamonds", out: "diamond", m: "particle_accelerator", in: { petroleum_coke: 720 }, outRate: 30 },
+        { id: "pink_diamonds", ja: "ダイヤモンド(ピンク)", en: "Pink Diamonds", out: "diamond", m: "converter", in: { coal: 120, quartz_crystal: 45 }, outRate: 15 },
+        { id: "dark_matter_crystallization", ja: "ダークマターの結晶化", en: "Dark Matter Crystallization", out: "dark_matter_crystal", m: "particle_accelerator", in: { dark_matter_residue: 200 }, outRate: 20 },
         { id: "distilled_silica", ja: "蒸留シリカ", en: "Distilled Silica", out: "silica", m: "blender", in: { dissolved_silica: 120, limestone: 50, water: 100 }, outRate: 270, by: { water: 80 } },
-        { id: "dark_matter_trap", ja: "ダークマタートラップ", en: "Dark Matter Trap", out: "dark_matter_crystal", m: "particle_accelerator", in: { time_crystal: 30, dark_matter_residue: 150 }, outRate: 60 },
-        { id: "super_state_computer", ja: "スーパーステートコンピューター", en: "Super-State Computer", out: "supercomputer", m: "manufacturer", in: { computer: 7.2, electromagnetic_control_rod: 2.4, battery: 24, wire: 60 }, outRate: 2.4 },
-        { id: "turbo_pressure_motor", ja: "ターボ圧力モーター", en: "Turbo Pressure Motor", out: "turbo_motor", m: "manufacturer", in: { motor: 7.5, pressure_conversion_cube: 1.875, packaged_nitrogen_gas: 45, stator: 15 }, outRate: 3.75 },
-        { id: "turbo_diamonds", ja: "ターボダイヤモンド", en: "Turbo Diamonds", out: "diamond", m: "particle_accelerator", in: { coal: 600, packaged_turbofuel: 40 }, outRate: 60 },
+        { id: "dark_matter_trap", ja: "ダークマターのトラップ", en: "Dark Matter Trap", out: "dark_matter_crystal", m: "particle_accelerator", in: { time_crystal: 30, dark_matter_residue: 150 }, outRate: 60 },
+        { id: "super_state_computer", ja: "超性能コンピューター", en: "Super-State Computer", out: "supercomputer", m: "manufacturer", in: { computer: 7.2, electromagnetic_control_rod: 2.4, battery: 24, wire: 60 }, outRate: 2.4 },
+        { id: "turbo_pressure_motor", ja: "ターボ・プレッシャー・モーター", en: "Turbo Pressure Motor", out: "turbo_motor", m: "manufacturer", in: { motor: 7.5, pressure_conversion_cube: 1.875, packaged_nitrogen_gas: 45, stator: 15 }, outRate: 3.75 },
+        { id: "turbo_diamonds", ja: "ダイヤモンド(ターボ)", en: "Turbo Diamonds", out: "diamond", m: "particle_accelerator", in: { coal: 600, packaged_turbofuel: 40 }, outRate: 60 },
         { id: "dark_ion_fuel", ja: "ダークイオン燃料", en: "Dark-Ion Fuel", out: "ionized_fuel", m: "converter", in: { packaged_rocket_fuel: 240, dark_matter_crystal: 80 }, outRate: 200, by: { compacted_coal: 40 } }
       ];
       var ALT_IDS = {};
@@ -2360,8 +2440,6 @@
         { badge: "MAM", label: "MAM研究（カテリウム・石英）", items: ["caterium_ingot", "quickwire", "ai_limiter", "high_speed_connector", "silica", "quartz_crystal", "crystal_oscillator"] },
         { badge: "Power", label: "電力・燃料", items: ["biomass", "solid_biofuel", "liquid_biofuel", "compacted_coal", "turbofuel", "rocket_fuel", "ionized_fuel", "uranium_fuel_rod", "plutonium_fuel_rod", "ficsonium_fuel_rod"] }
       ];
-      /* item / generator icons, embedded as data URLs so this single
-         file needs no assets folder (single-file build for GitHub Pages) */
       var ICON_DATA = {
         "adaptive_control_unit": "data:image/webp;base64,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",
         "ai_limiter": "data:image/webp;base64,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",
@@ -4374,7 +4452,7 @@
         html += '<div class="stats">'
           + '<div class="stat hero"><div class="k">合計電力</div><div class="v num">' + fmtMw(totals.mw) + '<span class="u">MW</span></div></div>'
           + '<div class="stat"><div class="k">設置台数</div><div class="v num">' + totals.machines + '<span class="u">台</span></div>'
-          + '<div class="note">パワーシャード ×' + totals.shards + '個</div></div>'
+          + '<div class="note">パワー・シャード ×' + totals.shards + '個</div></div>'
           + '<div class="stat"><div class="k">原材料</div><div class="v num">' + displayRaws.length + '<span class="u">種</span></div></div>'
           + "</div>";
 
@@ -4462,7 +4540,7 @@
           if ((r.machine === "particle_accelerator" || r.machine === "converter" || r.machine === "quantum_encoder") && varNames.indexOf(MACHINES[r.machine].ja) === -1) varNames.push(MACHINES[r.machine].ja);
         });
         if (varNames.length) notes.push(varNames.join("・") + "は消費電力がレシピごとに変動する機械なので、レシピごとの平均値で計算しています。");
-        if (plan.gen && state.gen === "geothermal") notes.push("地熱発電所の出力は純度で100〜300MWと変動するため平均200MWで計算しています。");
+        if (plan.gen && state.gen === "geothermal") notes.push("地熱発電機の出力は純度で100〜300MWと変動するため平均200MWで計算しています。");
         var manNames = [], extNames = [];
         displayRaws.forEach(function (r) {
           if (ITEMS[r.id].manual) manNames.push(ITEMS[r.id].ja);
@@ -4532,6 +4610,7 @@
          the per-line breakdown (74/分（37/分×2ライン）). */
       var layoutEl = document.getElementById("layout");
       var layoutStagesEl = document.getElementById("layout-stages");
+      var layoutNotesEl = document.getElementById("layout-notes");
       var legendOpen = false; /* the legend stays closed until opened */
       /* the plan diagram's viewport (the balancer's manner: fitted
          whole at first, − / ＋ / 全体表示 stepping the scale to at
@@ -5035,7 +5114,7 @@
           var mineChip = supplyChip("採掘", cs === "mine");
           mineChip.addEventListener("click", function () { state.coalSupply = "mine"; renderSupply(); render(); });
           cc.appendChild(mineChip);
-          [{ id: "charcoal", ja: "木炭" }, { id: "bio_coal", ja: "バイオ石炭" }].forEach(function (o) {
+          [{ id: "charcoal", ja: "木炭" }, { id: "bio_coal", ja: "バイオ炭" }].forEach(function (o) {
             if (altUsable(o.id)) {
               var b = supplyChip(o.ja, cs === o.id);
               b.addEventListener("click", function () { state.coalSupply = o.id; renderSupply(); render(); });
@@ -5894,7 +5973,7 @@
               + (clockBreakdown(row.cp)
                   ? ' ・ クロック ' + clockBreakdown(row.cp)
                   : row.groupInfo ? ' ・ クロック 100%' : '')
-              + (row.shards > 0 ? ' ・ パワーシャード ×' + row.shards + '個' : '')
+              + (row.shards > 0 ? ' ・ パワー・シャード ×' + row.shards + '個' : '')
               + ' ・ 生産 ' + fmt(row.produced) + ' ' + unit(iid)
               + ' ・ 土台 約' + fnd.count + '枚（横' + fnd.cols + '×縦' + fnd.depth + '）</span></div>';
             html += '<div class="plate"'
@@ -7614,16 +7693,18 @@
           + '<div class="lg-row"><span class="li">縦線＝アイテムごとの<b>幹線</b>（専用ラインは1本ごとに別の縦線、プレート端の縦線はライン間の分配・合流です）。分岐で各STEPへ取り出し、合流で幹線へ戻ります。区間の数字はその区間の流量（/分）で、<b>74/分（37/分×2ライン）</b>は合計74/分を37/分ずつ2本の並行ラインで運ぶ束表示です</span></div>'
           + '</div></div>';
 
-        /* stages, surplus and the closing note go to the full-width
-           container outside the panel (see #layout-stages in the
-           markup); only the summary head stays inside the panel.
-           The diagram itself — extraction and the STEP plates —
-           rides the balancer-style viewport: fitted whole at first,
-           zoom buttons in the card head, drag to pan on both axes
-           like a map. The stats,
-           the step index above and the surplus / guide below stay
-           in the page's normal scroll, outside the viewport. */
-        var flowHtml = '<div class="stage layout-view-card" id="layout-view-card"><div class="stage-head"><span class="step">図</span>'
+        /* the diagram card goes to its own container outside the
+           panel (see #layout-stages in the markup) and the surplus /
+           closing guide to #layout-notes; only the summary head stays
+           inside the panel. On a phone the three stack in that order;
+           at 1024px and up the notes join the plan in the side column
+           and the diagram takes the wide column. The diagram itself
+           — extraction and the STEP plates — rides the balancer-style
+           viewport: fitted whole at first, zoom buttons in the card
+           head, drag to pan on both axes like a map. The stats, the
+           step index above and the surplus / guide stay in the page's
+           normal scroll, outside the viewport. */
+        var diagramHtml = '<div class="stage layout-view-card" id="layout-view-card"><div class="stage-head"><span class="step">図</span>'
           + '<span class="st-name">配置図</span>'
           + '<span class="bal-zoom" role="group" aria-label="配置図の表示倍率">'
           + '<button class="bal-zbtn" type="button" id="layout-zout" aria-label="縮小">−</button>'
@@ -7633,12 +7714,13 @@
           + body
           + '</div></div></div></div>';
 
+        var notesHtml = "";
         if (res.surplus.length) {
-          flowHtml += '<p class="sub-head green"><span class="tick" aria-hidden="true"></span>余剰（行き場のない副産物）</p><div class="raw-grid">';
+          notesHtml += '<p class="sub-head green"><span class="tick" aria-hidden="true"></span>余剰（行き場のない副産物）</p><div class="raw-grid">';
           res.surplus.forEach(function (r) {
-            flowHtml += '<div class="raw-cell surplus"><div class="n">' + iconImg(r.id, ITEMS[r.id].ja) + esc(ITEMS[r.id].ja) + '</div><div class="v num">' + fmt(r.rate) + ' <span class="u">' + unit(r.id) + '</span></div></div>';
+            notesHtml += '<div class="raw-cell surplus"><div class="n">' + iconImg(r.id, ITEMS[r.id].ja) + esc(ITEMS[r.id].ja) + '</div><div class="v num">' + fmt(r.rate) + ' <span class="u">' + unit(r.id) + '</span></div></div>';
           });
-          flowHtml += '</div>';
+          notesHtml += '</div>';
         }
 
         /* the closing guide is structured — a title, short headed
@@ -7683,7 +7765,7 @@
         guideHtml += '<h4 class="guide-h">前提</h4>'
           + '<ul>'
           + '<li>分岐はマニフォールド方式（幹線に分配器を直列に並べて取り出す方式）です。ステップ間の比率分割はしません</li>'
-          + '<li>台数はクロック上限の中で需要をまかなえる最小の設置台数で、クロックは上限を基準に最後の1台だけ端数分に調整します（専用ラインのグループごとにも同じ決め方です。プレート見出しにクロックの内訳とパワーシャード数を表示します）</li>'
+          + '<li>台数はクロック上限の中で需要をまかなえる最小の設置台数で、クロックは上限を基準に最後の1台だけ端数分に調整します（専用ラインのグループごとにも同じ決め方です。プレート見出しにクロックの内訳とパワー・シャード数を表示します）</li>'
           + '<li>土台枚数は機械の設置面積＋前後のライン幅からの概算です（1列8台までで折り返し）</li>'
           + '</ul>'
           + '<h4 class="guide-h">採掘・抽出とノード指定</h4>'
@@ -7702,11 +7784,12 @@
             ? '<p>燃料チェーンの最後には、発電施設そのもののステップがあります。燃料（水を使う施設では水も）が施設へ差し込まれ、出口は電力です。</p>'
             : '<p>発電施設そのもののステップがあります。燃料の入力はなく、出口は電力です。</p>');
         guideHtml += '</div>';
-        flowHtml += guideHtml;
+        notesHtml += guideHtml;
         transportCapTier = 9; /* the cap was for this plan's HTML only */
 
         layoutEl.innerHTML = html;
-        layoutStagesEl.innerHTML = flowHtml;
+        layoutStagesEl.innerHTML = diagramHtml;
+        layoutNotesEl.innerHTML = notesHtml;
         layoutEl.querySelectorAll("[data-goto-step]").forEach(function (b) {
           b.addEventListener("click", function () {
             var el = document.getElementById("stage-step-" + b.getAttribute("data-goto-step"));
