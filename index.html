@@ -1500,7 +1500,7 @@
           <div class="rate-row" id="rate-row">
             <div class="rate-box">
               <button class="step-btn" id="btn-minus" type="button" aria-label="レートを下げる">−</button>
-              <input id="rate" type="number" inputmode="decimal" min="0" step="any" value="5" aria-label="目標レート（毎分）" />
+              <input id="rate" type="text" value="5" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="目標レート（毎分）" />
               <span class="rate-unit">個/分</span>
               <button class="step-btn" id="btn-plus" type="button" aria-label="レートを上げる">＋</button>
             </div>
@@ -4392,6 +4392,45 @@
       }
       function unit(id) { return ITEMS[id].fluid ? "m³/分" : "個/分"; }
       function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+      /* target-rate input: a plain number ("5", "3.02") or a
+         fraction ("10/3", "151/50") for rates that do not end
+         in decimal. The numeric value is what every calculation
+         and save uses; a fraction's text is kept alongside it
+         (state.rateText) only so the input can show it back.
+         Anything else — empty, letters, a zero denominator, a
+         negative or non-finite result — is invalid and reads
+         as 0, the same as an unusable number did before.
+         Full-width digits and the full-width slash are accepted
+         as typed. */
+      function parseRateText(s) {
+        if (typeof s !== "string") return null;
+        var t = s.trim().replace(/[０-９．／＋－−]/g, function (c) {
+          if (c >= "０" && c <= "９") return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+          return { "．": ".", "／": "/", "＋": "+", "－": "-", "−": "-" }[c];
+        });
+        var num = "[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?";
+        var m = new RegExp("^(" + num + ")(?:\\s*/\\s*(" + num + "))?$").exec(t);
+        if (!m) return null;
+        var v = parseFloat(m[1]);
+        if (m[2] !== undefined) {
+          var d = parseFloat(m[2]);
+          if (d === 0) return null;
+          v = v / d;
+        }
+        if (!isFinite(v) || v < 0) return null;
+        return { value: v, fraction: m[2] !== undefined };
+      }
+      /* a saved fraction text is shown back only when it still
+         parses to the saved numeric rate; the number stays
+         authoritative, so saves without the text (every save
+         from before fractions) and mismatched texts simply
+         show the number */
+      function validRateText(text, rate) {
+        if (typeof text !== "string" || typeof rate !== "number") return null;
+        var p = parseRateText(text);
+        if (!p || !p.fraction) return null;
+        return Math.abs(p.value - rate) <= 1e-12 * Math.max(1, Math.abs(rate)) ? text.trim() : null;
+      }
 
       /* ================= UI ================= */
       /* The current inputs and the generated layout are kept in the
@@ -4435,7 +4474,7 @@
          layout snapshot / depot trees below */
       /* node-limit is the default calculation mode (first chip in
          the conditions panel); a saved mode always wins over it */
-      var state = { target: "reinforced_iron_plate", rate: 5, mode: "limit", ocCap: 1, useUnacquiredAlt: false, tier: 1, useTierAlt: false, useUnresearchedAlt: false };
+      var state = { target: "reinforced_iron_plate", rate: 5, rateText: null, mode: "limit", ocCap: 1, useUnacquiredAlt: false, tier: 1, useTierAlt: false, useUnresearchedAlt: false };
       /* while true, saveState does not treat the current conditions
          as a user change for the repository sync below: the layout
          restore temporarily swaps the snapshot's conditions in, and
@@ -4450,7 +4489,10 @@
         var saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
         if (saved) {
           if (isTargetId(saved.target)) state.target = saved.target;
-          if (typeof saved.rate === "number" && isFinite(saved.rate) && saved.rate >= 0) state.rate = saved.rate;
+          if (typeof saved.rate === "number" && isFinite(saved.rate) && saved.rate >= 0) {
+            state.rate = saved.rate;
+            state.rateText = validRateText(saved.rateText, saved.rate);
+          }
           if (saved.mode === "target" || saved.mode === "limit") state.mode = saved.mode;
           if ([1, 1.5, 2, 2.5].indexOf(saved.ocCap) !== -1) state.ocCap = saved.ocCap;
           if (typeof saved.useUnacquiredAlt === "boolean") state.useUnacquiredAlt = saved.useUnacquiredAlt;
@@ -4465,7 +4507,7 @@
           if (saved.layout && isTargetId(saved.layout.target)
               && typeof saved.layout.rate === "number" && isFinite(saved.layout.rate)
               && (saved.layout.rate > 0 || saved.layout.mode === "limit")) {
-            layoutSnapshot = { target: saved.layout.target, rate: saved.layout.rate,
+            layoutSnapshot = { target: saved.layout.target, rate: saved.layout.rate, rateText: validRateText(saved.layout.rateText, saved.layout.rate),
               /* snapshots from before the mode / clock cap were
                  recorded read as target mode at 100% */
               mode: saved.layout.mode === "limit" ? "limit" : "target",
@@ -4493,7 +4535,7 @@
       function saveState() {
         try {
           localStorage.setItem(SAVE_KEY, JSON.stringify({
-            target: state.target, rate: state.rate, mode: state.mode, ocCap: state.ocCap,
+            target: state.target, rate: state.rate, rateText: state.rateText || undefined, mode: state.mode, ocCap: state.ocCap,
             useUnacquiredAlt: state.useUnacquiredAlt,
             tier: state.tier, useTierAlt: state.useTierAlt, useUnresearchedAlt: state.useUnresearchedAlt,
             progressView: progressView,
@@ -4551,7 +4593,10 @@
       var outEl = document.getElementById("output");
       var echoEl = document.getElementById("target-echo");
       var defaultRateBtn = document.getElementById("btn-default-rate");
-      rateEl.value = state.rate;
+      /* the input shows the fraction text when the rate was
+         given as one, the plain number otherwise */
+      function rateInputText() { return state.rateText || String(state.rate); }
+      rateEl.value = rateInputText();
 
       var tierRecs = [];
       var pickerSearchEl = document.getElementById("picker-search");
@@ -4640,15 +4685,15 @@
         c.type = "button";
         c.className = "chip num";
         c.textContent = fmt(v) + " /分";
-        c.addEventListener("click", function () { state.rate = v; rateEl.value = v; render(); });
+        c.addEventListener("click", function () { state.rate = v; state.rateText = null; rateEl.value = v; render(); });
         chipsEl.appendChild(c);
       });
 
       function step(dir) {
-        var cur = parseFloat(rateEl.value);
-        if (isNaN(cur)) cur = 0;
+        var p = parseRateText(rateEl.value);
+        var cur = p ? p.value : 0;
         var next = Math.max(0, Math.round((cur + dir) * 100) / 100);
-        state.rate = next; rateEl.value = next; render();
+        state.rate = next; state.rateText = null; rateEl.value = next; render();
       }
       /* step size scales with magnitude: <10 ->1, <60 ->5, else 10 */
       function stepSize() { var r = state.rate || 0; return r >= 60 ? 10 : (r >= 10 ? 5 : 1); }
@@ -4657,12 +4702,13 @@
       if (defaultRateBtn) {
         defaultRateBtn.addEventListener("click", function () {
           var def = ITEMS[state.target] && ITEMS[state.target].recipe ? ITEMS[state.target].recipe.out : 0;
-          state.rate = def; rateEl.value = def; render();
+          state.rate = def; state.rateText = null; rateEl.value = def; render();
         });
       }
       rateEl.addEventListener("input", function () {
-        var v = parseFloat(rateEl.value);
-        state.rate = isNaN(v) || v < 0 ? 0 : v;
+        var p = parseRateText(rateEl.value);
+        state.rate = p ? p.value : 0;
+        state.rateText = p && p.fraction ? rateEl.value.trim() : null;
         render();
       });
       /* calculation mode and overclock cap chips: persisted
@@ -11534,7 +11580,7 @@
           || Object.keys(groupsMap).some(function (k) {
             return groupsMap[k].groups.some(function (g) { return g.clock > 1 + 1e-9; });
           });
-        layoutSnapshot = { target: state.target, rate: state.rate, mode: state.mode, ocCap: state.ocCap, useUnresearchedAlt: state.useUnresearchedAlt, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), altMap: autoAltMap(optimizedOverrides()) };
+        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, mode: state.mode, ocCap: state.ocCap, useUnresearchedAlt: state.useUnresearchedAlt, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), altMap: autoAltMap(optimizedOverrides()) };
         saveState();
         syncSaveBar();
         renderLayoutActions();
@@ -12053,7 +12099,7 @@
         var spec = normNodeSpec(nodeSpec), sorted = {};
         Object.keys(spec).sort().forEach(function (id) { sorted[id] = spec[id]; });
         return {
-          target: state.target, rate: state.rate, mode: state.mode,
+          target: state.target, rate: state.rate, rateText: state.rateText || undefined, mode: state.mode,
           ocCap: state.ocCap, tier: state.tier, nodeSpec: sorted
         };
       }
@@ -12120,12 +12166,15 @@
       function applyRemoteSettings(remote) {
         settingsSyncGuard = true;
         if (isTargetId(remote.target)) state.target = remote.target;
-        if (typeof remote.rate === "number" && isFinite(remote.rate) && remote.rate >= 0) state.rate = remote.rate;
+        if (typeof remote.rate === "number" && isFinite(remote.rate) && remote.rate >= 0) {
+          state.rate = remote.rate;
+          state.rateText = validRateText(remote.rateText, remote.rate);
+        }
         if (remote.mode === "target" || remote.mode === "limit") state.mode = remote.mode;
         if ([1, 1.5, 2, 2.5].indexOf(remote.ocCap) !== -1) state.ocCap = remote.ocCap;
         if (typeof remote.tier === "number" && isFinite(remote.tier)) state.tier = Math.min(9, Math.max(1, Math.floor(remote.tier)));
         if (remote.nodeSpec && typeof remote.nodeSpec === "object") nodeSpec = normNodeSpec(remote.nodeSpec);
-        rateEl.value = state.rate;
+        rateEl.value = rateInputText();
         pickerEl.querySelectorAll(".item-btn").forEach(function (x) {
           x.setAttribute("aria-pressed", x.dataset.item === state.target ? "true" : "false");
         });
@@ -12240,7 +12289,7 @@
       function ghCurrentSnapshot() {
         if (layoutSnapshot) return JSON.parse(JSON.stringify(layoutSnapshot));
         return {
-          target: state.target, rate: state.rate, mode: state.mode, ocCap: state.ocCap,
+          target: state.target, rate: state.rate, rateText: state.rateText || undefined, mode: state.mode, ocCap: state.ocCap,
           useUnresearchedAlt: state.useUnresearchedAlt,
           nodeSpecEdited: JSON.parse(JSON.stringify(nodeSpec)),
           useUnacquiredAlt: state.useUnacquiredAlt,
@@ -12253,7 +12302,7 @@
         var snap = ghCurrentSnapshot();
         return {
           version: 2, kind: "tree", name: name, savedAt: new Date().toISOString(),
-          target: snap.target, rate: snap.rate,
+          target: snap.target, rate: snap.rate, rateText: snap.rateText || undefined,
           /* mode / clock cap; old snapshots have neither and the
              fields stay out, so old trees read as target / 100% */
           mode: snap.mode === "limit" ? "limit" : undefined,
@@ -12292,6 +12341,7 @@
       function applyTreeSnapshot(snap) {
         state.target = snap.target;
         state.rate = snap.rate;
+        state.rateText = validRateText(snap.rateText, snap.rate);
         state.mode = snap.mode === "limit" ? "limit" : "target";
         state.ocCap = [1, 1.5, 2, 2.5].indexOf(snap.ocCap) !== -1 ? snap.ocCap : 1;
         state.useUnresearchedAlt = snap.useUnresearchedAlt === true;
@@ -12299,7 +12349,7 @@
         /* power-generation fields in old tree files (gen / fuel /
            fuelRecipe / coalSupply / biomassSrcs / powerOn) are
            ignored */
-        rateEl.value = state.rate;
+        rateEl.value = rateInputText();
         pickerEl.querySelectorAll(".item-btn").forEach(function (x) {
           x.setAttribute("aria-pressed", x.dataset.item === state.target ? "true" : "false");
         });
@@ -13804,8 +13854,8 @@
            regeneration; they are not a user change, so the
            repository sync must not pick them up */
         settingsSyncGuard = true;
-        var keep = { target: state.target, rate: state.rate, mode: state.mode, ocCap: state.ocCap, useUnresearchedAlt: state.useUnresearchedAlt, useUnacquiredAlt: state.useUnacquiredAlt };
-        state.target = layoutSnapshot.target; state.rate = layoutSnapshot.rate;
+        var keep = { target: state.target, rate: state.rate, rateText: state.rateText, mode: state.mode, ocCap: state.ocCap, useUnresearchedAlt: state.useUnresearchedAlt, useUnacquiredAlt: state.useUnacquiredAlt };
+        state.target = layoutSnapshot.target; state.rate = layoutSnapshot.rate; state.rateText = layoutSnapshot.rateText || null;
         state.mode = layoutSnapshot.mode || "target";
         state.ocCap = layoutSnapshot.ocCap || 1;
         state.useUnresearchedAlt = layoutSnapshot.useUnresearchedAlt === true;
@@ -13835,7 +13885,7 @@
         layoutTransportPin = null;
         layoutNodePin = null;
         layoutNodeEditedPin = null;
-        state.target = keep.target; state.rate = keep.rate; state.mode = keep.mode; state.ocCap = keep.ocCap; state.useUnresearchedAlt = keep.useUnresearchedAlt;
+        state.target = keep.target; state.rate = keep.rate; state.rateText = keep.rateText; state.mode = keep.mode; state.ocCap = keep.ocCap; state.useUnresearchedAlt = keep.useUnresearchedAlt;
         state.useUnacquiredAlt = keep.useUnacquiredAlt;
         render();
         settingsSyncGuard = false;
