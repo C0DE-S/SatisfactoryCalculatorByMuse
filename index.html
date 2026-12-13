@@ -449,10 +449,18 @@
       /* line samples match the plate bars exactly (same 8px height, same
          chevron pitch) so the legend reads at diagram scale */
       .line-sample { width: 60px; height: 8px; flex: none; position: relative; overflow: hidden; background: #d7dbe0; border-radius: 2px; }
-      /* a bundle sample takes the bundle connector's own 12px
-         height, so the sample and the connector that butts it
-         share both edges, not just their centreline */
-      .line-sample.bundle { height: 12px; }
+      /* a run carrying more than one line's cap — only a single
+         machine's or extractor's own flow can, since every other
+         flow is split over parallel lines — keeps the one line's
+         8px height and takes a red frame instead of widening:
+         the plan cannot be built as drawn at that spot, and the
+         frame says so where a thicker bar used to hide it */
+      .line-sample.over, .bus-hbar.over, .bus-vpart.over,
+      .mani-bar.over, .mani-drop.over, .mani-thru.over, .plug-bar.over,
+      .term-bar.over, .term-drop.over {
+        box-shadow: inset 0 0 0 2px var(--bad);
+      }
+      .over-tag { display: inline-flex; align-items: center; flex: none; font-size: 10.5px; font-weight: 900; letter-spacing: .04em; color: #1a0d0a; background: var(--bad); border-radius: 3px; padding: 1px 6px; white-space: nowrap; }
       .line-sample.pipe { background: var(--fluid); }
       /* flow chevrons are an SVG background, not text glyphs: always centered
          vertically, fixed 12px pitch at any line length, never overflowing.
@@ -568,14 +576,15 @@
       .mani-labels.flat { height: 15px; }
       .mani-labels.flat.stagger { height: 30px; }
       .mani-labels.flat.stagger .lab.alt { top: 15px; }
-      /* a bundle segment keeps its breakdown row even with the Mk
-         scheme on (the digit tile shows the per-line Mk, not the
-         split): the label block takes the two-row height again */
+      /* an over-cap segment keeps its warning row even with the
+         Mk scheme on: the label block takes the two-row height
+         again */
       .mani-labels.flat.tall { height: 30px; }
       .mani-labels.flat.tall.stagger { height: 60px; }
       .mani-labels.flat.tall.stagger .lab.alt { top: 30px; }
       .mani-labels .srate { display: block; font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 11.5px; line-height: 1.15; color: var(--ink); white-space: nowrap; }
-      .mani-labels .sbundle { display: block; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 600; font-size: 10px; line-height: 1.35; color: var(--muted); white-space: nowrap; }
+      .mani-labels .sover { display: block; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 10px; line-height: 1.35; color: var(--bad); white-space: nowrap; }
+      .mani-labels .sbundle { display: block; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 10px; line-height: 1.35; color: var(--muted); white-space: nowrap; }
       .mani-labels .smk { display: inline-block; font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 10px; color: var(--orange-ink); background: var(--orange); border-radius: 2px; padding: 0 4px; line-height: 1.4; white-space: nowrap; }
       .mani-labels .lab.pipe .smk { background: var(--fluid); color: #0a141b; }
       /* junction geometry is declared ONCE, as custom properties on the
@@ -781,20 +790,25 @@
          one/two-column layout, a gutter in each column gap in
          the wide layout; the stage plates sit in the columns
          either side of them (see the coordinate-layout note
-         in the script). Spines and connectors are drawn into an
-         overlay from the placed port coordinates. Bars reuse the
-         plate bars' construction — 8px, belt gray / pipe blue, the
-         Mk colour + digit pattern classes — and a segment over one
-         line's cap widens to a 12px bundle whose label gives the
-         total and the per-line breakdown (74/分（37/分×2ライン）).
-         Labels are small dark chips so they stay readable where a
-         tap crosses the neighbouring spines */
+         in the script). A spine whose flow exceeds one line's
+         cap stands as that many parallel verticals side by
+         side, each a real line carrying at most the cap, with
+         its merged flow on a small tag at its head; no segment
+         ever carries the item's total on one bar. Spines and
+         connectors are drawn into an overlay from the placed
+         port coordinates. Bars reuse the plate bars'
+         construction — 8px, belt gray / pipe blue, the Mk
+         colour + digit pattern classes. Labels are small dark
+         chips so they stay readable where a tap crosses the
+         neighbouring spines */
       .bus-plan { position: relative; }
       .bus-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
       .bus-vbar { position: absolute; width: 8px; transform: translateX(-50%); background: #d7dbe0; overflow: hidden; }
       .bus-hbar { position: absolute; height: 8px; transform: translateY(-50%); background: #d7dbe0; overflow: hidden; }
-      .bus-vbar.bundle { width: 12px; }
-      .bus-hbar.bundle { height: 12px; }
+      /* one parallel line's head tag: the flow merged into that
+         line, centred on its vertical in staggered rows above
+         (or below) the spine end, under the lane's own chip */
+      .bus-line-lab { position: absolute; z-index: 4; transform: translateX(-50%); font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 10px; font-weight: 700; line-height: 1.3; color: var(--ink); background: rgba(16,17,20,.9); border: 1px solid var(--line-soft); border-radius: 3px; padding: 0 4px; white-space: nowrap; }
       .bus-vbar.pipe, .bus-hbar.pipe { background: var(--fluid); }
       .bus-vbar.pipe .chevs-v { background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.2 3.5 L6 8.5 L9.8 3.5' fill='none' stroke='%23eef4f8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
       .bus-hbar.pipe .chevs { background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3.5 2.2 L8.5 6 L3.5 9.8' fill='none' stroke='%23eef4f8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
@@ -907,11 +921,12 @@
       .bus-plan .stage-foot { padding: 8px 12px; display: block; }
       .bus-plan .foot-row { height: 30px; display: flex; align-items: center; gap: 7px; white-space: nowrap; overflow: hidden; }
       .bus-plan .foot-row .out-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-      /* a bundle exit / byproduct label (ベルト Mk.1（37/分×2ライン）)
-         does not fit beside the total and the sample without
-         ellipsising the total, so it takes its own 16px sub-row
-         under the row — the sample stays centred in the 30px row
-         above it, where its connector expects it */
+      /* an exit label naming several drawn lines (ベルト
+         Mk.1（60/分×12ライン）) does not fit beside the total
+         and the sample without ellipsising the total, so it
+         takes its own 16px sub-row under the row — the sample
+         stays centred in the 30px row above it, where its
+         connector expects it */
       .bus-plan .foot-sub { height: 16px; display: flex; align-items: center; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; }
       .bus-plan .foot-row .line-sample { flex: none; }
       /* a terminal tag is the belt's destination, never a label
@@ -931,10 +946,13 @@
       .bus-plan .term-drop, .bus-plan .term-bar { position: absolute; z-index: 5; overflow: hidden; background: #d7dbe0; }
       .bus-plan .term-drop { transform: translateX(-50%); }
       .bus-plan .term-bar { height: 8px; }
-      .bus-plan .term-bar.bundle { height: 12px; }
       .bus-plan .term-drop.pipe, .bus-plan .term-bar.pipe { background: var(--fluid); }
       .bus-plan .term-nd { position: absolute; z-index: 6; transform: translate(-50%, -50%); }
       .bus-plan .ext-row { height: 56px; padding: 6px 12px; display: block; overflow: hidden; }
+      /* a raw split over parallel lines: the first row carries
+         the node description at the full height, each further
+         line is a compact row of its own sample and rate */
+      .bus-plan .ext-row.sub { height: 34px; }
       .bus-plan .ext-main { height: 26px; display: flex; align-items: center; gap: 9px; white-space: nowrap; overflow: hidden; }
       .bus-plan .ext-main .flow { margin-left: auto; flex-wrap: nowrap; }
       .bus-plan .ext-row.side-r .ext-main .flow { margin-left: 0; order: -1; }
@@ -1999,14 +2017,27 @@
         }
         return res;
       }
-      /* the bundle breakdown, one form everywhere a bundle is
-         labelled: the per-line share and the line count
-         (37/分×2ライン), always beside the total it splits
-         (74/分（37/分×2ライン）) — a bare ×2ライン next to the
-         total read as "74 on each of 2 lines". "" for one line */
+      /* the bundle breakdown, kept for the tools tab's balancer
+         alone: its segment labels still name the per-line share
+         and the line count (37/分×2ライン) beside the total it
+         splits. The layout diagram draws parallel lines as
+         parallel lines instead, so nothing there reads this */
       function bundleBreakdown(rate, fluid) {
         var b = beltFor(rate, fluid);
         return b.lines > 1 ? fmt(rate / b.lines) + "/分×" + b.lines + "ライン" : "";
+      }
+      /* whether one line at the generation tier's cap cannot
+         carry this rate: in the layout diagram every flow that
+         can be split is split over parallel lines, so an
+         over-cap run is always a single machine's or
+         extractor's own flow, drawn framed in red with an
+         上限超過 tag rather than widened into a bundle */
+      function overCap(rate, fluid) {
+        var t = transportTable(fluid);
+        return rate > t[t.length - 1].cap + 1e-9;
+      }
+      function overClass(rate, fluid) {
+        return overCap(rate, fluid) ? " over" : "";
       }
       /* estimated text width at a label's font size, for the
          coordinate placement that must not measure the DOM:
@@ -2019,8 +2050,9 @@
         return w;
       }
       function beltLabel(rate, fluid) {
-        var b = beltFor(rate, fluid), bd = bundleBreakdown(rate, fluid);
-        return (fluid ? "パイプ Mk." : "ベルト Mk.") + b.mk + (bd ? "（" + bd + "）" : "");
+        var b = beltFor(rate, fluid);
+        return (fluid ? "パイプ Mk." : "ベルト Mk.") + b.mk
+          + (overCap(rate, fluid) ? "（上限超過）" : "");
       }
       /* ===== miners and node specification =====
          Miner unlocks: Mk.1 = Tier 0 HUB Upgrade 5 (always available
@@ -5037,9 +5069,12 @@
          the highest belt / pipe Mk the generation tier has unlocked
          (uncapped: belt 1200/min, pipe 600 m3/min) — is split into balanced
          independent lines, each with its own manifolds and its own spine
-         tap / merge, like in game; a spine segment over the cap is drawn
-         as a bundle of parallel lines, labelled with the total and
-         the per-line breakdown (74/分（37/分×2ライン）). */
+         tap / merge, like in game; a spine over the cap likewise stands
+         as parallel vertical lines, each carrying at most the cap with
+         its own head tag, so no segment ever carries an item's total
+         on one bar. Only a single machine's or extractor's own flow
+         can still exceed the cap, and that run is framed in red with
+         an 上限超過 tag instead of being widened. */
       var layoutEl = document.getElementById("layout");
       var layoutStagesEl = document.getElementById("layout-stages");
       var layoutNotesEl = document.getElementById("layout-notes");
@@ -5595,7 +5630,9 @@
             + ";width:calc(" + (x1 - x0) + "% + var(--drop-w) * 0.5)";
           var legacyPhase = "background-position:"
             + (2 - (phaseBase + x0 * groupW / 100 - (overEnd === "l" ? 4 : 0))) + "px 50%";
-          return '<div class="mani-bar ' + side + '" data-flow="' + flow0 + '" style="' + legacy + '">'
+          return '<div class="mani-bar ' + side
+            + (segs.some(function (sg) { return overCap(sg.rate, fluid); }) ? " over" : "")
+            + '" data-flow="' + flow0 + '" style="' + legacy + '">'
             + (dir < 0 ? chevHtmlL(null, fluid, legacyPhase) : chevHtml(null, fluid, legacyPhase)) + '</div>';
         }
         var n = segs.length, html = "";
@@ -5614,7 +5651,7 @@
             + ")";
           var phase = "background-position:"
             + (2 - (phaseBase + sg.from * groupW / 100 - (overL ? 4 : 0))) + "px 50%";
-          html += '<div class="mani-bar ' + side + beltBgClass(b.mk, fluid)
+          html += '<div class="mani-bar ' + side + overClass(sg.rate, fluid) + beltBgClass(b.mk, fluid)
             + '" data-flow="' + (sd < 0 ? "l" : "r") + '" style="' + style + '">'
             + (!BELT_STYLE.enabled
                 ? (sd < 0 ? chevHtmlL(null, fluid, phase) : chevHtml(null, fluid, phase))
@@ -5641,19 +5678,23 @@
          chip carries the merged flow, the bar's own pattern the
          Mk), so the band collapses to nothing and only the small
          gap beside the track remains; the labels return whole
-         when the scheme is reverted off. */
+         when the scheme is reverted off. An over-cap segment —
+         one machine faster than the belt — keeps its warning
+         row in the band either way. */
       function segLabelInfo(segs, groupW) {
-        if (BELT_STYLE.enabled) {
+        var anyOver = segs.some(function (sg) {
+          return overCap(sg.rate, sg.fluid);
+        });
+        if (BELT_STYLE.enabled && !anyOver) {
           return { stagger: false, showChip: false, tall: false, h: 0 };
         }
         var showChip = !BELT_STYLE.enabled;
-        var maxW = 0, anyBundle = false;
+        var maxW = 0;
         segs.forEach(function (sg) {
           var chip = plugMkLabel(sg.rate, sg.fluid);
-          var bd = bundleBreakdown(sg.rate, sg.fluid);
-          if (bd) anyBundle = true;
           maxW = Math.max(maxW, fmt(sg.rate).length * 6.3,
-            showChip ? estTextW(chip, 5.2, 10) + 8 : estTextW(bd, 5.4, 10));
+            showChip ? estTextW(chip, 5.2, 10) + 8
+              : estTextW("上限超過", 5.4, 10));
         });
         var pitchPx = Infinity, prevC = null;
         segs.forEach(function (sg) {
@@ -5662,23 +5703,23 @@
           prevC = c;
         });
         var stagger = isFinite(pitchPx) && maxW > pitchPx - 4;
-        /* two rows when the Mk chip shows, or when a bundle
-           breakdown row shows in its place */
-        var tall = anyBundle && !showChip;
+        /* two rows when the Mk chip shows, or when an over-cap
+           warning row shows in its place */
+        var tall = anyOver && !showChip;
         var rowH = showChip || tall ? 30 : 15;
         return { stagger: stagger, showChip: showChip, tall: tall,
           h: stagger ? rowH * 2 : rowH };
       }
       function segLabelsHtml(segs, side, info) {
-        if (BELT_STYLE.enabled) return "";
+        if (BELT_STYLE.enabled && !info.tall) return "";
         return '<div class="mani-labels ' + side + (info.stagger ? " stagger" : "")
           + (info.showChip ? "" : " flat") + (info.tall ? " tall" : "") + '">'
           + segs.map(function (sg, i) {
-            var bd = bundleBreakdown(sg.rate, sg.fluid);
+            var over = overCap(sg.rate, sg.fluid);
             return '<span class="lab' + (sg.fluid ? " pipe" : "") + (info.stagger && i % 2 === 1 ? " alt" : "")
               + '" style="left:' + sg.from + '%;width:' + (sg.to - sg.from) + '%"><span class="srate num">' + fmt(sg.rate)
               + '</span>' + (info.showChip ? '<span class="smk">' + plugMkLabel(sg.rate, sg.fluid)
-                + '</span>' : bd ? '<span class="sbundle">' + bd + '</span>' : "") + '</span>';
+                + '</span>' : over ? '<span class="sover">上限超過</span>' : "") + '</span>';
           }).join("") + '</div>';
       }
       /* one line's capacity is the top Mk of its transport the
@@ -5692,12 +5733,19 @@
          holding the lighter remainder machine may hold one more
          (see stageLineCounts). */
       function topCap(fluid) { var t = transportTable(fluid); return t[t.length - 1].cap; }
-      function machinesPerLine(inputs, perOut, fluidOut) {
+      function machinesPerLine(inputs, perOut, fluidOut, bys) {
         var limit = Infinity;
         inputs.forEach(function (inp) {
           if (inp.per > 0) limit = Math.min(limit, Math.floor(topCap(inp.fluid) / inp.per + 1e-9));
         });
         if (perOut > 0) limit = Math.min(limit, Math.floor(topCap(fluidOut) / perOut + 1e-9));
+        /* a byproduct collects along the line like the main
+           output, so its per-machine rate bounds the line too —
+           otherwise the footer could hide an over-cap collection
+           behind one sample */
+        (bys || []).forEach(function (b) {
+          if (b.per > 0) limit = Math.min(limit, Math.floor(topCap(b.fluid) / b.per + 1e-9));
+        });
         return isFinite(limit) && limit >= 1 ? limit : 1;
       }
       /* ================= coordinate layout =================
@@ -5835,11 +5883,12 @@
             stub of spine the event separation forced between
             them.
 
-         3. ROUTING. Each spine is ONE element spanning its first
-            to last junction (plus the exit / surplus tail), split
-            into clipped pattern layers only where Mk, bundle width
-            or flow direction changes, the tile phase anchored to
-            the spine's top. Each tap/merge connector to an inner
+         3. ROUTING. Each spine stands as one vertical element
+            per parallel line, spanning its first to last live
+            segment (plus the exit / surplus tail), split into
+            clipped pattern layers only where Mk or flow
+            direction changes, the tile phase anchored to the
+            line's top. Each tap/merge connector to an inner
             plate is ONE horizontal element from spine to port, in
             the flow's direction along its whole length; to an
             outer plate it is the corridor horizontal, the channel
@@ -5902,24 +5951,25 @@
            26px main line the exit sample centres in — the port's
            dy is that sample's centre, derived from these three,
            never the row's own centre (the sample sits above it) */
-        extRow: 56, extPadY: 6, extMain: 26,
+        extRow: 56, extSubRow: 34, extPadY: 6, extMain: 26,
         gap: 14, eventSep: 24,
         /* every plate — extraction, production, generator — shares
            this standard width and only grows past it when its
            machine row / plug columns need the room, so plates in
            one column line up on the same edge */
         plateW: 360 };
-      /* half the height of the horizontal run that carries a flow:
-         4px for a single line, 6px for a bundle. A corner cell is
-         this tall, and the vertical run extends exactly to its
-         edge */
+      /* half the height of the horizontal run that carries a
+         flow: 4px, one line's 8px bar, over-cap or not — an
+         over-cap run is framed red, never widened. A corner
+         cell is this tall, and the vertical run extends
+         exactly to its edge */
       function connHalfH(rate, fluid) {
-        return beltFor(rate, fluid).lines > 1 ? 6 : 4;
+        return 4;
       }
       /* the plug area's height: the label band, then the connector
          stack — one 20px step per input past the first, so the
-         lines (8px, 12px as a bundle) and their rate labels both
-         clear each other — then the nearest line's drop to the
+         lines and their rate labels both clear each other —
+         then the nearest line's drop to the
          machine. The machine tile sits below the whole stack */
       function plugInputsH(inputs) {
         return !inputs.length ? 0 : inputs.length === 1 ? 50
@@ -6040,7 +6090,7 @@
         var drops = "", j, idx;
         for (j = 0; j < grp.g; j++) {
           idx = grp.start + j;
-          drops += '<span class="mani-drop' + beltBgClass(dropMk, inp.fluid) + '" data-flow="d" style="left:'
+          drops += '<span class="mani-drop' + overClass(inp.per, inp.fluid) + beltBgClass(dropMk, inp.fluid) + '" data-flow="d" style="left:'
             + m.dropPct(j) + '%">' + chevHtmlV(dropMk, inp.fluid) + '</span>';
           var lastInFlow = dir > 0 ? idx >= grp.lineStart + grp.lineCount - 1 : idx <= grp.lineStart;
           if (grp.lineCount > 1 && !lastInFlow) {
@@ -6065,7 +6115,7 @@
         var drops = "", j, idx;
         for (j = 0; j < grp.g; j++) {
           idx = grp.start + j;
-          drops += '<span class="mani-drop' + beltBgClass(dropMk, fluidOut) + '" data-flow="d" style="left:'
+          drops += '<span class="mani-drop' + overClass(perOut, fluidOut) + beltBgClass(dropMk, fluidOut) + '" data-flow="d" style="left:'
             + centerPct(j, grp.g) + '%">' + chevHtmlV(dropMk, fluidOut) + '</span>';
           if (terminal) {
             /* the outermost drops are plain bends (their flow
@@ -6101,13 +6151,20 @@
           + drops + '</div>'
           + segLabelsHtml(segs, "out", grp.outInfo) + '</div>';
       }
-      /* the Mk chip beside a rate: the Mk one line rides, plus
-         the bundle breakdown when the rate splits over parallel
-         lines — the total itself is the rate the chip sits next
-         to, so the pair reads 74 … Mk.1（37/分×2ライン） */
-      function plugMkLabel(rate, fluid) {
-        var b = beltFor(rate, fluid), bd = bundleBreakdown(rate, fluid);
-        return (fluid ? "P Mk." : "Mk.") + b.mk + (bd ? "（" + bd + "）" : "");
+      /* the Mk chip beside a rate. In the layout diagram an
+         over-cap rate — one machine faster than the belt —
+         reads Mk.1（上限超過）: the flow is drawn as the one
+         line it is, framed red, never as a bundle. The tools
+         tab's balancer passes keepBundle and keeps its
+         breakdown form (74 … Mk.1（37/分×2ライン）) */
+      function plugMkLabel(rate, fluid, keepBundle) {
+        var b = beltFor(rate, fluid);
+        if (keepBundle) {
+          var bd = bundleBreakdown(rate, fluid);
+          return (fluid ? "P Mk." : "Mk.") + b.mk + (bd ? "（" + bd + "）" : "");
+        }
+        return (fluid ? "P Mk." : "Mk.") + b.mk
+          + (overCap(rate, fluid) ? "（上限超過）" : "");
       }
       /* the plug labels' Mk chip: rendered only while the Mk colour
          scheme is off — with it on, the Mk is read off the plug bar's
@@ -6138,7 +6195,7 @@
             + '<span class="plug-name">' + iconImg(one.id, ITEMS[one.id].ja) + '<span class="pname">' + esc(ITEMS[one.id].ja) + '</span></span>'
             + '<span class="plug-rate num">' + fmt(oneRate) + ' <span class="pu">' + (one.fluid ? "m³/分" : "個/分") + '</span></span>'
             + plugMkHtml(oneRate, one.fluid)
-            + '</div><span class="plug-bar' + (one.fluid ? " pipe" : "") + beltBgClass(beltFor(oneRate, one.fluid).mk, one.fluid)
+            + '</div><span class="plug-bar' + (one.fluid ? " pipe" : "") + overClass(oneRate, one.fluid) + beltBgClass(beltFor(oneRate, one.fluid).mk, one.fluid)
             + '" data-flow="d" style="height:26px" aria-hidden="true">' + chevHtmlV(beltFor(oneRate, one.fluid).mk, one.fluid) + '</span></div>';
         }
         var order = inputs.map(function (_, ii) { return ii; });
@@ -6152,7 +6209,7 @@
             + '<span class="plug-name">' + iconImg(inp.id, ITEMS[inp.id].ja) + '<span class="pname">' + esc(ITEMS[inp.id].ja) + '</span></span>'
             + '<span class="plug-rate num">' + fmt(rate) + ' <span class="pu">' + (inp.fluid ? "m³/分" : "個/分") + '</span></span>'
             + plugMkHtml(rate, inp.fluid)
-            + '</div><span class="plug-bar' + (inp.fluid ? " pipe" : "") + beltBgClass(beltFor(rate, inp.fluid).mk, inp.fluid)
+            + '</div><span class="plug-bar' + (inp.fluid ? " pipe" : "") + overClass(rate, inp.fluid) + beltBgClass(beltFor(rate, inp.fluid).mk, inp.fluid)
             + '" data-flow="d" style="height:' + barH + 'px" aria-hidden="true">'
             + chevHtmlV(beltFor(rate, inp.fluid).mk, inp.fluid) + '</span></div>';
         });
@@ -6181,7 +6238,7 @@
             + '<span class="plug-name">' + iconImg(one.id, ITEMS[one.id].ja) + '<span class="pname">' + esc(ITEMS[one.id].ja) + '</span></span>'
             + '<span class="plug-rate num">' + fmt(oneRate) + ' <span class="pu">' + (one.fluid ? "m³/分" : "個/分") + '</span></span>'
             + plugMkHtml(oneRate, one.fluid)
-            + '</div><span class="plug-bar' + (one.fluid ? " pipe" : "") + beltBgClass(beltFor(oneRate, one.fluid).mk, one.fluid)
+            + '</div><span class="plug-bar' + (one.fluid ? " pipe" : "") + overClass(oneRate, one.fluid) + beltBgClass(beltFor(oneRate, one.fluid).mk, one.fluid)
             + '" data-flow="d" style="height:' + barHs[0] + 'px;margin-top:auto" aria-hidden="true">'
             + chevHtmlV(beltFor(oneRate, one.fluid).mk, one.fluid) + '</span></div>';
         }
@@ -6195,7 +6252,7 @@
             + '<span class="plug-name">' + iconImg(inp.id, ITEMS[inp.id].ja) + '<span class="pname">' + esc(ITEMS[inp.id].ja) + '</span></span>'
             + '<span class="plug-rate num">' + fmt(rate) + ' <span class="pu">' + (inp.fluid ? "m³/分" : "個/分") + '</span></span>'
             + plugMkHtml(rate, inp.fluid)
-            + '</div><span class="plug-bar' + (inp.fluid ? " pipe" : "") + beltBgClass(beltFor(rate, inp.fluid).mk, inp.fluid)
+            + '</div><span class="plug-bar' + (inp.fluid ? " pipe" : "") + overClass(rate, inp.fluid) + beltBgClass(beltFor(rate, inp.fluid).mk, inp.fluid)
             + '" data-flow="d" style="height:' + barHs[ii] + 'px" aria-hidden="true">'
             + chevHtmlV(beltFor(rate, inp.fluid).mk, inp.fluid) + '</span></div>';
         });
@@ -6208,7 +6265,7 @@
          step below the nearest segment's level) */
       function plugOutputHtml(perOut, fluidOut, extra) {
         return '<div class="plug-output"><span class="plug-bar out' + (fluidOut ? " pipe" : "")
-          + beltBgClass(beltFor(perOut, fluidOut).mk, fluidOut) + '" data-flow="d" style="height:'
+          + overClass(perOut, fluidOut) + beltBgClass(beltFor(perOut, fluidOut).mk, fluidOut) + '" data-flow="d" style="height:'
           + (LAY.plugOut + (extra || 0)) + 'px" aria-hidden="true">'
           + chevHtmlV(beltFor(perOut, fluidOut).mk, fluidOut) + '</span></div>';
       }
@@ -6225,7 +6282,7 @@
            opposite the way a tapped sample leaves the plate */
         var dir = flow || (side > 0 ? "l" : "r");
         return '<span class="line-sample' + (fluid ? " pipe" : "")
-          + (b.lines > 1 ? " bundle" : "") + beltBgClass(b.mk, fluid)
+          + overClass(rate, fluid) + beltBgClass(b.mk, fluid)
           + '" data-flow="' + dir + '">'
           + (dir === "l" ? chevHtmlL(b.mk, fluid, phase) : chevHtml(b.mk, fluid, phase)) + '</span>';
       }
@@ -6240,9 +6297,9 @@
          children sit inside the stage's border, hence the -1 */
       function termDropHtml(rate, fluid, x, y0, y1) {
         var b = beltFor(rate, fluid);
-        var w = b.lines > 1 ? 12 : 8;
+        var w = 8;
         return '<span class="term-drop' + (fluid ? " pipe" : "")
-          + beltBgClass(b.mk, fluid) + '" data-flow="d" style="'
+          + overClass(rate, fluid) + beltBgClass(b.mk, fluid) + '" data-flow="d" style="'
           + (x == null ? 'left:50%' : 'left:' + (x - 1) + 'px')
           + ';top:' + (y0 - 1) + 'px;width:' + w + 'px;height:'
           + Math.max(0, y1 - y0) + 'px" aria-hidden="true">'
@@ -6261,8 +6318,8 @@
          target's exit, orange) or "surplus" (leftover and
          byproduct exits, green); the kind word （出力 / 余剰 /
          副産物） is the row's existing label, kept inside the
-         tag. sub carries a bundle breakdown where the tag is
-         the only label (a spine tail) */
+         tag. sub carries a note where the tag is the only
+         label (a spine tail) */
       function exitTermHtml(iconId, kindWord, name, rateText, kind, sub) {
         return '<span class="exit-term ' + kind + '"><span class="et-main">'
           + '<span class="et-kind">' + esc(kindWord) + '</span>'
@@ -6276,41 +6333,82 @@
       /* ---- plate models ---- */
       function extractionModel(raws, cond, specMap) {
         var width = LAY.plateW;
-        var ports = raws.map(function (rw, i) {
-          return { anchor: "ext:" + rw.id, item: rw.id, kind: "merge",
-            /* the exit sample's centre in its row (top padding +
-               half the main line), so the connector outside the
-               plate is the sample's own height continued, flush
-               into the spine's corner — not the row's centre,
-               which sits 9px below the sample */
-            dy: LAY.header + i * LAY.extRow + LAY.extPadY + LAY.extMain / 2,
-            dxR: 13, dxL: width - 13 };
+        /* each raw's parallel lines (see extractionLineRates):
+           one compact row per line under the raw's first row,
+           which carries the node description and the total.
+           Every line is its own port and its own spine merge,
+           so no connector ever carries the raw's total */
+        var rows = [], ports = [], y = LAY.header, overCount = 0;
+        raws.forEach(function (rw) {
+          var fl = !!ITEMS[rw.id].fluid;
+          var lines = extractionLineRates(rw.rate, fl);
+          var spec = (specMap && specMap[rw.id])
+            || autoNodeSpec(rw.id, rw.rate, cond);
+          /* the lines each need an extractor output of their
+             own at most the cap: when the specified nodes are
+             fewer than the lines, one node's output would have
+             to split past the cap before any splitter, so the
+             row warns instead of letting the split look free */
+          var nodeTotal = 0;
+          Object.keys(spec).forEach(function (k) {
+            nodeTotal += spec[k] || 0;
+          });
+          var warn = nodeKind(rw.id) && lines.length > 1
+            && nodeTotal < lines.length;
+          if (warn) overCount++;
+          lines.forEach(function (rate, li) {
+            var h = li === 0 ? LAY.extRow : LAY.extSubRow;
+            rows.push({ rw: rw, rate: rate, li: li,
+              lines: lines.length, top: y, h: h, warn: warn });
+            ports.push({ anchor: "ext:" + rw.id + "#" + li,
+              item: rw.id, kind: "merge",
+              /* the exit sample's centre in its row (top
+                 padding + half the main line), so the connector
+                 outside the plate is the sample's own height
+                 continued, flush into the spine's corner */
+              dy: y + LAY.extPadY + LAY.extMain / 2,
+              dxR: 13, dxL: width - 13 });
+            y += h;
+          });
         });
         return {
           kind: "extraction", step: 0, depth: -1, width: width,
           /* header band (border + head) + rows + the bottom
              border the header band does not carry */
-          height: LAY.header + raws.length * LAY.extRow + 1,
-          ports: ports, plugBars: [],
+          height: y + 1,
+          ports: ports, plugBars: [], overCount: overCount,
           render: function (orient, left, top) {
             var html = '<div class="stage" id="stage-step-0" style="left:' + left + 'px;top:' + top
               + 'px;width:' + width + 'px;height:' + this.height + 'px">'
               + '<div class="stage-head"><span class="step">STEP 0</span>'
               + '<span class="st-name">採掘・抽出</span>'
               + '<span class="st-meta">指定ノードから幹線へ供給</span></div><div>';
-            raws.forEach(function (rw) {
-              var fl = !!ITEMS[rw.id].fluid;
+            rows.forEach(function (row) {
+              var rw = row.rw, fl = !!ITEMS[rw.id].fluid;
               /* each raw leaves toward its own lane's gap, which
                  in a wide layout may sit on either side */
               var side = (orient.itemSide && orient.itemSide[rw.id])
                 || orient.outSide;
-              html += '<div class="ext-row ' + (side > 0 ? "side-r" : "side-l") + '"><div class="ext-main">'
+              html += '<div class="ext-row' + (row.li > 0 ? " sub" : "")
+                + ' ' + (side > 0 ? "side-r" : "side-l") + '"><div class="ext-main">'
                 + iconImg(rw.id, ITEMS[rw.id].ja)
                 + '<span class="en2">' + esc(ITEMS[rw.id].ja) + '</span>'
-                + '<span class="flow">' + exitSampleHtml(rw.rate, fl, side, exitSampleX(side, left, width))
-                + (BELT_STYLE.enabled ? "" : '<span class="mk-chip' + (fl ? " pipe" : "") + '">' + esc(beltLabel(rw.rate, fl)) + '</span>')
-                + '<span class="num" style="font-weight:700">' + fmt(rw.rate) + ' ' + unit(rw.id) + '</span></span></div>'
-                + '<span class="em">' + extractionDesc(rw.id, rw.rate, cond, (specMap && specMap[rw.id]) || autoNodeSpec(rw.id, rw.rate, cond)) + '</span></div>';
+                + (row.lines > 1
+                    ? '<span class="num" style="color:var(--muted)">'
+                      + (row.li + 1) + '/' + row.lines + 'ライン</span>'
+                    : "")
+                + '<span class="flow">' + exitSampleHtml(row.rate, fl, side, exitSampleX(side, left, width))
+                + (BELT_STYLE.enabled ? "" : '<span class="mk-chip' + (fl ? " pipe" : "") + '">' + esc(beltLabel(row.rate, fl)) + '</span>')
+                + '<span class="num" style="font-weight:700">' + fmt(row.rate) + ' ' + unit(rw.id) + '</span></span></div>'
+                + (row.li === 0
+                    ? '<span class="em">'
+                      + (row.warn
+                          ? '<span class="short">⚠ ライン数分のノードが必要</span> ・ '
+                          : "")
+                      + extractionDesc(rw.id, rw.rate, cond, (specMap && specMap[rw.id]) || autoNodeSpec(rw.id, rw.rate, cond))
+                      + '</span>'
+                    : "")
+                + '</div>';
             });
             return html + '</div></div>';
           }
@@ -6371,6 +6469,22 @@
         var outSegN = exitSegs ? exitSegs.length : numLines;
         if (fluidOut) totals.junction += n + (numLines - outSegN);
         else totals.merge += n - outSegN;
+        /* a byproduct collects along each line and leaves in
+           cap-sized segments like the main output (see
+           byproductSegments), so its mergers count the same way */
+        lcInfo.bys.forEach(function (b) {
+          var segN = byproductSegments(row, b.id).length;
+          if (b.fluid) totals.junction += n + (numLines - segN);
+          else totals.merge += n - segN;
+        });
+        /* one machine faster than the belt / pipe at its clock:
+           no line split can fix its own in / out / byproduct
+           run, so the plate heads itself with an 上限超過 tag
+           and those runs draw framed in red */
+        var plateOver = overCap(perOut, fluidOut)
+          || inputs.some(function (inp) { return overCap(inp.per, inp.fluid); })
+          || lcInfo.bys.some(function (b) { return overCap(b.per, b.fluid); });
+        if (plateOver) totals.over = (totals.over || 0) + 1;
         var fnd = stageFoundations(row.machine, n);
         totals.found += fnd.count;
         totals.machines += n;
@@ -6405,9 +6519,17 @@
            belt, so its mergers count here like a manifold's */
         var outTerm = feed && !feed.output
           ? (row.isTarget ? "final" : "surplus") : null;
+        /* a plug row whose total exceeds the cap collects per
+           feed segment along the edge channels like a stacked
+           plate, each segment dropping into the tag on its own
+           line; only a one-segment row collects to the centre,
+           so no collection bar ever carries the total */
+        var termSegCount = outTerm
+          ? feedBins(lcInfo.lineOut, fluidOut).length : 0;
         var termCenter = !!outTerm
-          && (plugRow || (numLines === 1 && lineCounts[0] <= 6));
-        if (outTerm && plugRow) {
+          && ((plugRow && termSegCount === 1)
+            || (numLines === 1 && lineCounts[0] <= 6));
+        if (outTerm && plugRow && termCenter) {
           if (fluidOut) totals.junction += numLines - 1;
           else totals.merge += numLines - 1;
         }
@@ -6464,13 +6586,13 @@
         var plugPitch = 20;
         var plugBodyH = 0, plugInH = 0;
         if (plugRow) {
-          /* a terminal plug row collects on ONE level: every
-             unit's bar ends at the shared collection bar that
-             runs toward the centre drop, so no unit steps below
-             another for a feed segment that does not exist */
+          /* a terminal plug row collects per feed segment, one
+             level per segment like a tapped row: a one-segment
+             row shares the centre collection level, a wider
+             total steps its segments toward the edge channels
+             instead of merging into one over-cap bar */
           var outSegsLvl = outTerm
-            ? [{ lines: lineCounts.map(function (_, li) { return li; }),
-                rate: row.produced }]
+            ? feedBins(lcInfo.lineOut, fluidOut)
             : (feed && feed.output)
               || feedBins(lcInfo.lineOut, fluidOut);
           var outSegOf = [];
@@ -6618,29 +6740,36 @@
         y += LAY.padY;
         var byKeys = rBy ? Object.keys(rBy) : [];
         var footerTop = y;
-        /* bundle labels in the footer take a 16px sub-row under
-           their row (see .foot-sub), so the footer height and
-           the byproduct ports count them. A terminal plate's
-           sub-row names the belt(s) that drop into its tag: the
-           one collected belt's bundle, or the edge channels'
-           count — not the line count it collected from */
+        /* an exit label naming several drawn lines takes a 16px
+           sub-row under its row (see .foot-sub), so the footer
+           height and the byproduct ports count it. A terminal
+           plate's sub-row names the lines that drop into its
+           tag: the edge channels' count, not the line count it
+           collected from; a centre-collected over-cap total
+           names its warning there instead. A byproduct leaves
+           in cap-sized segments, one footer row and one port
+           per segment, so no row's sample carries its total */
         var exitSub = outTerm
           ? (termCenter
-              ? !!bundleBreakdown(row.produced, fluidOut)
-              : feedBins(lcInfo.lineOut, fluidOut).length > 1)
+              ? overCap(row.produced, fluidOut)
+              : termSegCount > 1)
           : outSegN > 1;
-        var bySubs = byKeys.map(function (k) {
-          return !!bundleBreakdown(row.machines * rBy[k], !!ITEMS[k].fluid);
+        var bySegs = {};
+        byKeys.forEach(function (k) {
+          bySegs[k] = byproductSegments(row, k);
         });
         var footRowsH = LAY.footRow + (exitSub ? 16 : 0);
-        byKeys.forEach(function (k, bi) {
-          ports.push({ anchor: "by:" + anchorKey + ":" + k, item: k, kind: "merge", by: true,
-            /* the byproduct row's sample centre: the footer's
-               top border and padding, past the exit row and any
-               sub-rows above this row, half this row */
-            dy: footerTop + 1 + LAY.footPad / 2 + footRowsH + LAY.footRow / 2,
-            dxR: 13, dxL: width - 13 });
-          footRowsH += LAY.footRow + (bySubs[bi] ? 16 : 0);
+        byKeys.forEach(function (k) {
+          bySegs[k].forEach(function (seg, si) {
+            ports.push({ anchor: "by:" + anchorKey + ":" + k + "#" + si,
+              item: k, kind: "merge", by: true,
+              /* the byproduct row's sample centre: the footer's
+                 top border and padding, past the exit row and
+                 any rows above this one, half this row */
+              dy: footerTop + 1 + LAY.footPad / 2 + footRowsH + LAY.footRow / 2,
+              dxR: 13, dxL: width - 13 });
+            footRowsH += LAY.footRow;
+          });
         });
         /* +1 +1: the footer's top border and the stage's bottom
            border (the header band carries the top one) */
@@ -6766,12 +6895,13 @@
             addFeedBar("out", iid, fluidOut, seg, outRates, outPorts);
           });
         }
-        /* a stacked terminal plate collects along the same edge
-           channels a tapped plate would leave by — the same cap
-           bundling of its lines — except each channel turns down
-           at the footer and drops into the output tag instead of
-           leaving the plate. Its mergers count like a tapped
-           plate's: every line past the segment count merges */
+        /* a terminal plate that does not collect to the centre
+           collects along the same edge channels a tapped plate
+           would leave by — the same cap segments of its lines —
+           except each channel turns down at the footer and
+           drops into the output tag instead of leaving the
+           plate. Its mergers count like a tapped plate's: every
+           line past the segment count merges */
         var termSegs = null;
         if (outTerm && !termCenter) {
           termSegs = feedBins(lcInfo.lineOut, fluidOut);
@@ -6832,6 +6962,7 @@
               + '<span class="st-name">' + esc(it.ja) + '</span>'
               + (row.altId && ALT_BY_ID[row.altId] ? '<span class="alt-tag">' + esc(ALT_BY_ID[row.altId].ja) + '</span>' : '')
               + (row.groupInfo ? '<span class="src-tag">専用ライン → STEP ' + row.groupInfo.consumerStep + '</span>' : '')
+              + (plateOver ? '<span class="over-tag">⚠ 上限超過</span>' : '')
               + '<span class="st-meta">' + esc(mc.ja) + ' ×' + n + '台'
               + (clockBreakdown(row.cp)
                   ? ' ・ クロック ' + clockBreakdown(row.cp)
@@ -6909,7 +7040,7 @@
                 var runTop = bandTop + LAY.inLabel + grp.inInfos[slotIdx].h + LAY.labelGap + LAY.track;
                 var dropMk = beltFor(inp.per, inp.fluid).mk;
                 for (var j = 0; j < grp.g; j++) {
-                  html += '<span class="mani-thru' + (inp.fluid ? " pipe" : "") + beltBgClass(dropMk, inp.fluid)
+                  html += '<span class="mani-thru' + (inp.fluid ? " pipe" : "") + overClass(inp.per, inp.fluid) + beltBgClass(dropMk, inp.fluid)
                     + '" data-flow="d" style="left:' + m.dropPct(j) + '%;top:' + runTop
                     + 'px;height:' + (grp.machineTop - runTop) + 'px" aria-hidden="true">'
                     + chevHtmlV(dropMk, inp.fluid, "background-position:50% -10px") + '</span>';
@@ -7014,10 +7145,10 @@
                   var phase = "background-position:"
                     + (2 - (left + sg.x0 - overL)) + "px 50%";
                   termHtml += '<span class="term-bar' + (fluidOut ? " pipe" : "")
-                    + (bb.lines > 1 ? " bundle" : "") + beltBgClass(bb.mk, fluidOut)
+                    + overClass(sg.rate, fluidOut) + beltBgClass(bb.mk, fluidOut)
                     + '" data-flow="' + sg.dir + '" style="left:'
                     + (sg.x0 - overL - 1) + 'px;top:'
-                    + (dropTopY - (bb.lines > 1 ? 12 : 8) - 1)
+                    + (dropTopY - 8 - 1)
                     + 'px;width:' + (sg.x1 - sg.x0 + overL + overR)
                     + 'px" aria-hidden="true">'
                     + (sg.dir === "l" ? chevHtmlL(bb.mk, fluidOut, phase)
@@ -7081,27 +7212,36 @@
                   + (exitSub ? "" : '<span>' + esc(outLabel) + '</span>'))
               + '</div>'
               + (exitSub ? '<div class="foot-sub">' + esc(outLabel) + '</div>' : "");
-            byKeys.forEach(function (k, bi) {
-              var br = row.machines * rBy[k], bf = !!ITEMS[k].fluid;
+            byKeys.forEach(function (k) {
+              var bf = !!ITEMS[k].fluid;
               var bySide = itemDir(k);
               var byTerm = feed && feed.byTapped && !feed.byTapped[k]
                 ? (k === state.target ? "final" : "surplus") : null;
-              html += '<div class="foot-row ' + (bySide > 0 ? "side-r" : "side-l")
-                + (byTerm ? " term-by" : "") + '">'
-                + (byTerm
-                  ? exitTermHtml(k, byTerm === "final" ? "出力" : "副産物",
-                      ITEMS[k].ja, fmt(br) + ' ' + unit(k), byTerm)
-                    /* the byproduct belt butts the tag's side and
-                       runs into it, centred as one unit — the same
-                       destination reading as the main output */
-                    + exitSampleHtml(br, bf, bySide, left + width / 2,
-                        bySide > 0 ? "r" : "l")
-                  : '<span class="out-line">副産物：' + esc(ITEMS[k].ja)
-                    + ' ' + fmt(br) + ' ' + unit(k) + '</span>'
-                    + exitSampleHtml(br, bf, bySide, exitSampleX(bySide, left, width))
-                    + (bySubs[bi] ? "" : '<span>' + esc(beltLabel(br, bf)) + '</span>'))
-                + '</div>'
-                + (bySubs[bi] ? '<div class="foot-sub">' + esc(beltLabel(br, bf)) + '</div>' : "");
+              /* one row per cap-sized segment: the sample and
+                 the rate are that line's own, never the total */
+              bySegs[k].forEach(function (seg, si) {
+                var br = seg.rate;
+                html += '<div class="foot-row ' + (bySide > 0 ? "side-r" : "side-l")
+                  + (byTerm ? " term-by" : "") + '">'
+                  + (byTerm
+                    ? exitTermHtml(k, byTerm === "final" ? "出力" : "副産物",
+                        ITEMS[k].ja, fmt(br) + ' ' + unit(k), byTerm)
+                      /* the byproduct belt butts the tag's side
+                         and runs into it, centred as one unit —
+                         the same destination reading as the main
+                         output */
+                      + exitSampleHtml(br, bf, bySide, left + width / 2,
+                          bySide > 0 ? "r" : "l")
+                    : '<span class="out-line">副産物：' + esc(ITEMS[k].ja)
+                      + ' ' + fmt(br) + ' ' + unit(k)
+                      + (bySegs[k].length > 1
+                          ? '（' + (si + 1) + '/' + bySegs[k].length + 'ライン）'
+                          : "")
+                      + '</span>'
+                      + exitSampleHtml(br, bf, bySide, exitSampleX(bySide, left, width))
+                      + '<span>' + esc(beltLabel(br, bf)) + '</span>')
+                  + '</div>';
+              });
             });
             html += '</div>' + termHtml + '</div>';
             return html;
@@ -7113,29 +7253,40 @@
       /* ---------- item buses （幹線） ----------
          Between steps, flow rides one vertical spine per item in
          the gutter — never an exact-ratio split, which the game's
-         splitters cannot build. A producer's whole output merges
-         into the spine; consumers tap off it in STEP order with
-         splitters, so the flow left in each segment is the running
-         total after that segment's upper event: it drops at every
-         tap and rises at every merge (the screw case: 74 merged,
-         24 tapped, 50 left, 50 tapped, 0). A byproduct merged
-         below its consumer makes the segment between them run
-         upward, drawn with upward chevrons. Extraction merges in
-         at the top, and whatever is left at the bottom is the
-         target's exit and/or surplus. A stage split into lines
-         still taps and merges per plate: one external line per
-         feed bundle of its lines (see feedBins), distributed /
-         collected along the plate's edge run. Segment Mk and bundle
-         counts come from beltFor under the generation tier cap,
-         segment by segment. The exception is a dedicated-line
-         item (see planGroups): each of its links rides its own
-         gutter lane, one lane per link, so separate groups never
-         share a vertical. */
+         splitters cannot build. A producer's output merges into
+         the spine in cap-sized segments; consumers tap off it
+         with splitters, so the flow left in each segment is the
+         running total after that segment's upper event: it drops
+         at every tap and rises at every merge. A byproduct
+         merged below its consumer makes the segment between them
+         run upward, drawn with upward chevrons. Extraction
+         merges in at the top in cap-sized lines of its own, and
+         whatever is left at the bottom is the target's exit
+         and/or surplus. A stage split into lines still taps and
+         merges per plate: one external line per feed bundle of
+         its lines (see feedBins), distributed / collected along
+         the plate's edge run. When a spine's flow exceeds one
+         line's cap it stands as parallel vertical lines, each
+         carrying at most the cap (see assignLane) — no segment
+         ever carries the item's total on one bar. The exception
+         is a dedicated-line item (see planGroups): each of its
+         links rides its own gutter lane, one lane per link, so
+         separate groups never share a vertical. */
       /* lane pitch packs down as the spine count grows, so a large
-         plan's gutter stays a gutter and not half the canvas */
+         plan's gutter stays a gutter and not half the canvas. A
+         parallel spine's verticals stand at a fixed 16px pitch
+         with 12px of padding either side, wide enough for each
+         line's head tag to stagger over its neighbours */
       function busLaneW(count) {
         return count <= 2 ? 46 : count <= 4 ? 38 : count <= 8 ? 32
           : count <= 16 ? 26 : 20;
+      }
+      var LANE_PITCH = 16;
+      function laneWidthOf(L, singleW) {
+        return L.nLines > 1 ? 24 + (L.nLines - 1) * LANE_PITCH : singleW;
+      }
+      function laneVerticalX(cx, L, v) {
+        return cx + (v - (L.nLines - 1) / 2) * LANE_PITCH;
       }
       var busModel = null;
       /* one stage's line split, shared by the plate drawing and the
@@ -7178,7 +7329,13 @@
           return { id: k, total: total, rates: rates,
             per: Math.max.apply(null, rates.concat(0)), fluid: !!ITEMS[k].fluid };
         });
-        var maxPerLine = machinesPerLine(inputs, perOut, !!ITEMS[iid].fluid);
+        var bys = Object.keys(row.by || {}).map(function (k) {
+          var total = row.machines * row.by[k];
+          var rates = ratesFor(total);
+          return { id: k, total: total, rates: rates,
+            per: Math.max.apply(null, rates.concat(0)), fluid: !!ITEMS[k].fluid };
+        });
+        var maxPerLine = machinesPerLine(inputs, perOut, !!ITEMS[iid].fluid, bys);
         var numLines = Math.ceil(n / maxPerLine);
         var lineCounts = [], lc;
         /* the remainder machine is lighter than a full-clock one,
@@ -7202,6 +7359,10 @@
             && inputs.every(function (inp) {
               return sumRates(inp.rates, lastFrom, n)
                 <= topCap(inp.fluid) + 1e-9;
+            })
+            && bys.every(function (b) {
+              return sumRates(b.rates, lastFrom, n)
+                <= topCap(b.fluid) + 1e-9;
             });
         }
         if (lastFits) {
@@ -7211,9 +7372,10 @@
           for (lc = 0; lc < numLines; lc++) lineCounts.push(Math.floor(n / numLines) + (lc < n % numLines ? 1 : 0));
         }
         inputs.forEach(function (inp) { inp.lineRates = lineSums(inp.rates, lineCounts); });
+        bys.forEach(function (b) { b.lineRates = lineSums(b.rates, lineCounts); });
         return { n: n, perOut: perOut, outRates: outRates,
           lineOut: lineSums(outRates, lineCounts),
-          inputs: inputs, lineCounts: lineCounts };
+          inputs: inputs, bys: bys, lineCounts: lineCounts };
       }
       function sumRates(rates, from, to) {
         var s = 0;
@@ -7232,10 +7394,10 @@
          (see stageModel's feed bars), so the spine sees one tap
          per bundle — iron rod 73.55/min taps 15.48 + 25 + 7.26 +
          25.81 for its four consumer plates, not the line-sized
-         taps the consumers' internal line splits would force. A single
-         line whose own flow is over the cap (one machine faster
-         than the belt) stays one bundle and draws as a bundle,
-         as before. */
+         taps the consumers' internal line splits would force. A
+         single line whose own flow is over the cap (one machine
+         faster than the belt) stays one segment and draws framed
+         in red as 上限超過. */
       function feedBins(amounts, fluid) {
         var cap = topCap(fluid), bins = [], lines = [], sum = 0;
         amounts.forEach(function (a, li) {
@@ -7261,23 +7423,47 @@
       function outputLineAmounts(rowLike) {
         return stageLineCounts(rowLike).lineOut.slice();
       }
+      /* an extraction row's parallel lines: the raw total split
+         evenly into the fewest lines that each fit the cap, one
+         drawn row and one spine merge per line — the extraction
+         plate and the bus model read this one split, so the
+         rows and the merges always agree. Whether the specified
+         nodes can feed that many lines is the extraction row's
+         own warning (see extractionModel) */
+      function extractionLineRates(rate, fluid) {
+        var cap = topCap(fluid);
+        var n = Math.max(1, Math.ceil(rate / cap - 1e-9));
+        var out = [], i;
+        for (i = 0; i < n; i++) out.push(rate / n);
+        return out;
+      }
+      /* a byproduct's external segments: its per-line amounts
+         bundled by the cap like the main output, one footer row
+         and one spine merge per segment */
+      function byproductSegments(rowLike, item) {
+        var info = stageLineCounts(rowLike), by = null;
+        info.bys.forEach(function (b) { if (b.id === item) by = b; });
+        if (!by) return [];
+        return feedBins(by.lineRates, by.fluid);
+      }
       /* ---------- dedicated-line grouping ----------
-         The manifold is the default between steps. It stops being
-         buildable when a bus segment over one line's cap cannot
-         feed its taps from the parallel lines the bundle drawing
-         shows: the segment rides nLines = ceil(total / cap)
-         lines of total / nLines each, and every tap — one per
-         feed bundle of a consumer plate (see feedBins), in STEP
+         The manifold is the default between steps, drawn as
+         parallel lines when its flow exceeds one line's cap
+         (see assignLane). It switches to dedicated lines when
+         its taps cannot be fed whole from equal parallel lines:
+         the segment rides nLines = ceil(total / cap) lines of
+         total / nLines each, and every tap — one per feed
+         bundle of a consumer plate (see feedBins), in STEP
          order — must fit whole in one line's remaining flow.
          Equal taps often assign one-to-one (two 64.52/min taps
          on two 64.52/min lines) and keep the manifold; mix a
-         61.94/min tap in with them and no assignment exists,
-         because the remainders would have to merge first, which
-         the bundle drawing hid (the original screw case: 74/min
-         on a 60/min cap is two 37/min lines, and the 50/min tap
-         fits neither). The decision is that assignment
-         simulation alone — never the consumer count or the line
-         split by itself.
+         61.94/min tap in with them and no whole-tap assignment
+         exists (the original screw case: 74/min on a 60/min cap
+         is two 37/min lines, and the 50/min tap fits neither),
+         so the producer groups per consumer instead of the
+         tap collecting remainders across lines. The decision
+         is that assignment simulation alone — never the
+         consumer count or the line split by itself.
          Those items switch to dedicated lines. The grouping
          unit is the consumer plate: the producer's machines
          split into one group per consumer plate, each sized and
@@ -7334,8 +7520,8 @@
              order, candidate lines tightest-first, identical
              remainders tried once. The node budget only guards
              pathological packings: past it the item groups,
-             which is always buildable, rather than risk
-             leaving an unbuildable bundle */
+             which is always buildable, rather than risk a
+             manifold whose taps no line assignment can serve */
           function tapsFit(taps, lineFlow, nLines) {
             var sum = 0, ti;
             for (ti = 0; ti < taps.length; ti++) {
@@ -7410,7 +7596,11 @@
                 pseudo.produced = demand;
                 pseudo.machines = demand / prodPlate.row.outRate;
                 pseudo.count = cp.count; pseudo.clock = cp.clock; pseudo.cp = cp;
-                pseudo.shards = cp.shards; pseudo.by = null;
+                pseudo.shards = cp.shards;
+                /* the group's byproduct share rides with it:
+                   by is per machine, so the group plate's footer
+                   and spine merges carry exactly its machines'
+                   share, and the shares sum to the step's total */
                 var supplies = outputLineAmounts(pseudo);
                 var consumerLineDemands = inputLineAmounts(c, item);
                 var linkSegments = null;
@@ -7461,7 +7651,8 @@
                   id: prodPlate.id, itemId: prodPlate.itemId,
                   inputs: prodPlate.inputs, produced: g.demand,
                   machines: g.demand / prodPlate.row.outRate,
-                  count: g.count, clock: g.clock, cp: g.cp, shards: g.shards, by: null,
+                  count: g.count, clock: g.clock, cp: g.cp, shards: g.shards,
+                  by: prodPlate.by,
                   groupInfo: { item: item, consumerKey: g.consumerKey,
                     consumerStep: g.consumerStep, demand: g.demand,
                     linkSegments: g.linkSegments,
@@ -7564,7 +7755,7 @@
         });
         return parts;
       }
-      function buildBusModel(units, orderedRaws, groupsMap, feedParts) {
+      function buildBusModel(units, orderedRaws, groupsMap, feedParts, exitRate) {
         var byItem = {};
         function lane(id) {
           if (!byItem[id]) byItem[id] = { id: id, fluid: !!ITEMS[id].fluid, events: [], taps: 0, total: 0 };
@@ -7572,7 +7763,12 @@
         }
         orderedRaws.forEach(function (rw) {
           var L = lane(rw.id);
-          L.events.push({ kind: "merge", rate: rw.rate, step: 0, sub: 0, anchor: "ext:" + rw.id });
+          /* one merge per drawn extraction line, each within
+             the cap — never the raw's total on one connector */
+          extractionLineRates(rw.rate, L.fluid).forEach(function (rate, li) {
+            L.events.push({ kind: "merge", rate: rate, step: 0,
+              sub: li, anchor: "ext:" + rw.id + "#" + li });
+          });
           L.total += rw.rate;
         });
         units.forEach(function (u, i) {
@@ -7606,9 +7802,15 @@
             });
           }
           if (u.by) Object.keys(u.by).forEach(function (k, bi) {
-            var BL = lane(k), rate = u.machines * u.by[k];
-            BL.events.push({ kind: "merge", rate: rate, step: step, sub: 600 + bi, anchor: "by:" + anchorKey + ":" + k });
-            BL.total += rate;
+            var BL = lane(k);
+            /* one merge per drawn byproduct segment, each
+               within the cap, from its own footer row */
+            byproductSegments(u, k).forEach(function (seg, si) {
+              BL.events.push({ kind: "merge", rate: seg.rate, step: step,
+                sub: 600 + bi * 100 + si,
+                anchor: "by:" + anchorKey + ":" + k + "#" + si });
+              BL.total += seg.rate;
+            });
           });
         });
         /* dedicated lines: ONE gutter lane per dedicated link —
@@ -7715,13 +7917,17 @@
               else counts[ev.junction]++;
             }
             /* note the Mk this flow rides on for the prerequisite
-               list, while the generation tally is live */
+               list, while the generation tally is live: a spine
+               segment rides its parallel lines at most the cap
+               each, so the tally reads the capped segment flow */
             beltFor(ev.rate, L.fluid);
-            if (i < L.events.length - 1) beltFor(Math.abs(cum), L.fluid);
+            if (i < L.events.length - 1) {
+              beltFor(Math.min(Math.abs(cum), topCap(L.fluid)), L.fluid);
+            }
           });
           L.leftover = cum;
-          L.exit = L.id === state.target && plan.rate > 0
-            ? Math.min(plan.rate, Math.max(0, cum)) : 0;
+          L.exit = L.id === state.target && exitRate > 0
+            ? Math.min(exitRate, Math.max(0, cum)) : 0;
           L.surplus = Math.max(0, cum - L.exit);
           /* the tail really splits when both the target's exit and
              a surplus leave the spine's end */
@@ -7736,6 +7942,30 @@
           return a.firstStep - b.firstStep || b.total - a.total || (a.id < b.id ? -1 : 1);
         });
         var laneW = busLaneW(lanes.length);
+        /* each spine's parallel line count: enough lines that
+           no segment — bounded by the merged total above and
+           the tapped total below — exceeds one line's cap. The
+           assignment itself waits for the placed junction
+           heights (assignLane); the width is reserved here so
+           every placement candidate spends the same gutter */
+        var anyParallel = false, overBranches = 0;
+        lanes.forEach(function (L) {
+          L.cap = topCap(L.fluid);
+          var tapTotal = 0;
+          L.events.forEach(function (ev) {
+            if (ev.kind === "tap") tapTotal += ev.rate;
+            if (ev.rate > L.cap + 1e-9) overBranches++;
+          });
+          L.tapTotal = tapTotal;
+          L.nLines = L.direct ? 1
+            : Math.max(1, Math.ceil(
+                Math.max(L.total, tapTotal) / L.cap - 1e-9));
+          L.width = laneWidthOf(L, laneW);
+          if (L.nLines > 1) anyParallel = true;
+        });
+        var gutterW = lanes.length
+          ? lanes.reduce(function (s, L) { return s + L.width; }, 0) + 10
+          : 0;
         return {
           lanes: lanes,
           laneW: laneW,
@@ -7744,103 +7974,343 @@
              taken; the top margin is one chip row plus the small
              plate margin, so even a chip wider than its gutter
              (a one-lane plan) has a clear row above the plates
-             to stagger into instead of covering a plate edge */
-          padTop: lanes.length ? 44 : 0,
-          gutterW: lanes.length ? lanes.length * laneW + 10 : 0,
+             to stagger into instead of covering a plate edge. A
+             parallel spine's per-line tags take three staggered
+             rows between the chip and the spine end */
+          padTop: lanes.length ? 44 + (anyParallel ? 58 : 0) : 0,
+          gutterW: gutterW,
+          anyParallel: anyParallel, overBranches: overBranches,
           split: counts.split, merge: counts.merge, junction: counts.junction,
           reverse: reverse, cond: null
         };
       }
 
-      /* ---- spine geometry from placed junction heights ----
-         A spine is a vertical bus: its junctions sit where the
-         plates put them, and the flow on the segment between
-         two junctions is the net supply from above (merges
-         above minus taps above, downward positive). In the
-         one/two-column layout the junctions land in STEP order
-         top to bottom, so this is exactly the manifold
-         cumulative the bus model counted; in the wide layout a
-         producer in the left column's lower half feeds a
-         consumer at the next column's top, so the segment
-         between them simply runs upward (negative flow) and a
-         merge between two taps splits both ways. Either way
-         the segment flows, the junction classification (split
-         / merge / plain bend, from the branches that really
-         meet) and the device counts all read off this one
-         geometry, so the drawing and the totals never disagree.
-         pts[i] is the placed port of L.events[i] (its y is the
-         junction height, its side the connector's side) ---- */
-      function spineGeometry(L, pts) {
+      /* ---- parallel-line assignment from placed junction
+         heights ----
+         A spine's junctions sit where the plates put them; the
+         flow between two junctions is the net supply from above
+         (merges above minus taps above, downward positive). In
+         the one/two-column layout the junctions land in STEP
+         order, so this is exactly the manifold cumulative the
+         bus model counted; in the wide layout a producer in the
+         left column's lower half feeds a consumer at the next
+         column's top, so the segment between them runs upward
+         (negative flow) and a merge between two taps splits
+         both ways.
+
+         When that flow exceeds one line's cap the spine stands
+         as L.nLines parallel verticals, and this assignment
+         deals every junction's exchange across them so each
+         vertical's segment flow stays within the cap: a merge
+         connector splits its flow into the verticals at
+         splitter junctions, a tap connector collects from them
+         at mergers, and the horizontal pieces between verticals
+         carry only the part still to exchange — never the
+         item's total on one bar, and never a merge-then-split
+         of the whole flow. Production and consumption therefore
+         group line by line in the drawing itself, for
+         extraction, byproducts, exits and upward recycle flow
+         alike, through this one algorithm.
+
+         The deal works junction group by junction group (events
+         at one height exchange together). The group's net
+         exchange is allocated to the verticals in cap-sized
+         chunks: a merge chunk first raises upward-running
+         verticals back to zero, most negative first, then fills
+         the emptiest verticals toward the cap; a tap chunk
+         first drains downward verticals to zero, fullest first,
+         then draws the verticals nearest zero down toward the
+         negative cap. Vertical flows therefore never stand
+         positive and negative at once, so the leftover at the
+         bottom is non-negative on every line and the exit /
+         surplus tags hang straight off the verticals. The
+         group's own branches then decompose onto the verticals
+         (a same-height merge and tap pass through one host
+         vertical, chosen for the fewest junction devices), and
+         each junction's splitter / merger classification reads
+         off the branches that really meet there — the drawing
+         and the totals never disagree. pts[i] is the placed
+         port of L.events[i] (its y is the junction height, its
+         side the connector's side) ---- */
+      function assignLane(L, pts) {
+        var EPS = 1e-9, cap = L.cap, n = L.nLines;
         var items = L.events.map(function (ev, i) {
           return { ev: ev, pt: pts[i] };
         }).sort(function (a, b) { return a.pt.y - b.pt.y; });
-        var groups = [];
+        var rawGroups = [];
         items.forEach(function (it) {
-          var g = groups[groups.length - 1];
+          var g = rawGroups[rawGroups.length - 1];
           if (!g || Math.abs(it.pt.y - g.y) > 0.5) {
             g = { y: it.pt.y, items: [] };
-            groups.push(g);
+            rawGroups.push(g);
           }
           g.items.push(it);
         });
-        var flowAbove = 0;
-        groups.forEach(function (g) {
-          g.flowAbove = flowAbove;
-          g.items.forEach(function (it) {
-            flowAbove += it.ev.kind === "merge"
-              ? it.ev.rate : -it.ev.rate;
+        var flows = [], merged = [], tapped = [];
+        for (var v0 = 0; v0 < n; v0++) {
+          flows.push(0); merged.push(0); tapped.push(0);
+        }
+        var branches = {};
+        var groups = [];
+        var devices = { split: 0, merge: 0, junction: 0 };
+        /* deal one signed net exchange across the verticals,
+           mutating flows, and return the per-vertical delta */
+        function allocate(net) {
+          var delta = flows.map(function () { return 0; });
+          if (n === 1) {
+            /* one vertical carries the whole net: when a single
+               machine's branch exceeds the cap the segment
+               itself is over and draws framed in red, rather
+               than the assignment clamping it to the cap */
+            flows[0] += net; delta[0] = net;
+            return delta;
+          }
+          var rest = net;
+          while (Math.abs(rest) > EPS) {
+            var chunk = Math.sign(rest) * Math.min(cap, Math.abs(rest));
+            var left = chunk;
+            var order = flows.map(function (f, v) { return v; });
+            if (chunk > 0) {
+              /* raise upward verticals to zero, most negative
+                 first; then fill the emptiest toward the cap */
+              order.sort(function (a, b) { return flows[a] - flows[b]; });
+              order.forEach(function (v) {
+                if (left <= EPS || flows[v] >= -EPS) return;
+                var take = Math.min(left, -flows[v]);
+                flows[v] += take; delta[v] += take; left -= take;
+              });
+              order.sort(function (a, b) { return flows[a] - flows[b]; });
+              order.forEach(function (v) {
+                if (left <= EPS) return;
+                var take = Math.min(left, cap - flows[v]);
+                if (take <= EPS) return;
+                flows[v] += take; delta[v] += take; left -= take;
+              });
+            } else {
+              /* drain downward verticals to zero, fullest first;
+                 then draw the ones nearest zero toward -cap */
+              order.sort(function (a, b) { return flows[b] - flows[a]; });
+              order.forEach(function (v) {
+                if (left >= -EPS || flows[v] <= EPS) return;
+                var take = Math.max(left, -flows[v]);
+                flows[v] += take; delta[v] += take; left -= take;
+              });
+              order.sort(function (a, b) { return flows[b] - flows[a]; });
+              order.forEach(function (v) {
+                if (left >= -EPS) return;
+                var take = Math.max(left, -cap - flows[v]);
+                if (take >= -EPS) return;
+                flows[v] += take; delta[v] += take; left -= take;
+              });
+            }
+            rest -= chunk - left;
+            if (Math.abs(left) > 1e-6) {
+              /* cannot happen while nLines covers the merged
+                 and tapped totals; keep conservation anyway */
+              flows[0] += left; delta[0] += left;
+              break;
+            }
+          }
+          return delta;
+        }
+        /* decompose per-vertical amounts onto branches of one
+           kind: fullest branch against fullest vertical first,
+           so a branch splits across verticals only when it must */
+        function decompose(branchItems, alloc) {
+          var rem = alloc.slice();
+          var sorted = branchItems.slice().sort(function (a, b) {
+            return b.ev.rate - a.ev.rate;
           });
-          g.flowBelow = flowAbove;
+          var parts = {};
+          sorted.forEach(function (it) {
+            var need = it.ev.rate, mine = [];
+            var order = rem.map(function (a, v) { return v; })
+              .sort(function (a, b) { return rem[b] - rem[a]; });
+            order.forEach(function (v) {
+              if (need <= EPS || rem[v] <= EPS) return;
+              var take = Math.min(need, rem[v]);
+              rem[v] -= take; need -= take;
+              mine.push({ v: v, amt: take });
+            });
+            parts[it.ev.anchor] = mine;
+          });
+          return parts;
+        }
+        /* one vertical's junction at one group: classify the
+           branches that meet (above, below, and each connector's
+           toward-plate and away pieces) into splitter / merger
+           devices and a marker class */
+        function junctionAt(gItems, partsOf, v, flowAbove, flowBelow,
+                            hasBelow) {
+          var inN = 0, outN = 0, outBranch = null;
+          if (flowAbove > EPS) inN++;
+          else if (flowAbove < -EPS) { outN++; outBranch = "up"; }
+          if (hasBelow && flowBelow > EPS) {
+            outN++; outBranch = "down";
+          } else if (hasBelow && flowBelow < -EPS) inN++;
+          gItems.forEach(function (it) {
+            var parts = partsOf[it.ev.anchor] || [];
+            var side = it.pt.side;
+            /* signed exchange at v and at every vertical farther
+               from the plate than v */
+            var atV = 0, farther = 0;
+            parts.forEach(function (p) {
+              var signed = it.ev.kind === "merge" ? p.amt : -p.amt;
+              if (p.v === v) atV += signed;
+              else if (side > 0 ? p.v < v : p.v > v) farther += signed;
+            });
+            /* a connector that only passes over this vertical
+               on its way to a farther one crosses with a bridge
+               cut, not a junction: no branches meet here */
+            if (Math.abs(atV) <= EPS) return;
+            /* connector flow toward the plate on each side of
+               this junction: positive leaves the junction toward
+               the plate, and enters it from the away side */
+            var toward = -(atV + farther), away = -farther;
+            if (toward > EPS) { outN++; outBranch = side > 0 ? "r" : "l"; }
+            else if (toward < -EPS) inN++;
+            if (Math.abs(farther) > EPS) {
+              if (away > EPS) inN++;
+              else { outN++; outBranch = side > 0 ? "l" : "r"; }
+            }
+          });
+          var dev = { split: 0, merge: 0, junction: 0 }, cls = null;
+          if (L.fluid) {
+            if (inN + outN >= 3) { dev.junction = 1; cls = "split"; }
+          } else {
+            if (outN > 1) dev.split = Math.ceil((outN - 1) / 2);
+            if (inN > 1) dev.merge = Math.ceil((inN - 1) / 2);
+            if (dev.split && dev.merge) cls = "both";
+            else if (dev.split) cls = "split";
+            else if (dev.merge) {
+              cls = outBranch === "down" ? "merge-v"
+                : outBranch === "up" ? "merge-v-up"
+                : outBranch === "r" ? "merge-r" : "merge-l";
+            }
+          }
+          return { v: v, inN: inN, outN: outN, cls: cls, dev: dev };
+        }
+        rawGroups.forEach(function (g, gi) {
+          var flowAbove = flows.slice();
+          var net = 0, mergeItems = [], tapItems = [];
+          g.items.forEach(function (it) {
+            if (it.ev.kind === "merge") { net += it.ev.rate; mergeItems.push(it); }
+            else { net -= it.ev.rate; tapItems.push(it); }
+          });
+          var delta = allocate(net);
+          var flowBelow = flows.slice();
+          var hasBelow = gi + 1 < rawGroups.length
+            || L.exit > EPS || L.surplus > EPS;
+          var posDelta = 0, mergeTotal = 0;
+          delta.forEach(function (d) { if (d > 0) posDelta += d; });
+          mergeItems.forEach(function (it) { mergeTotal += it.ev.rate; });
+          /* through-flow: the part of the group's merges that
+             feeds its own taps at this height passes through one
+             host vertical, so the other verticals exchange only
+             their net delta */
+          var through = mergeTotal - posDelta;
+          var best = null;
+          var hosts = through > EPS
+            ? delta.map(function (_, v) { return v; }) : [-1];
+          hosts.forEach(function (host) {
+            var mergeAlloc = delta.map(function (d, v) {
+              return Math.max(d, 0) + (v === host ? through : 0);
+            });
+            var tapAlloc = delta.map(function (d, v) {
+              return Math.max(-d, 0) + (v === host ? through : 0);
+            });
+            var partsOf = {};
+            var mp = decompose(mergeItems, mergeAlloc);
+            var tp = decompose(tapItems, tapAlloc);
+            Object.keys(mp).forEach(function (k) { partsOf[k] = mp[k]; });
+            Object.keys(tp).forEach(function (k) { partsOf[k] = tp[k]; });
+            var junctions = [], devTotal = 0;
+            for (var v = 0; v < n; v++) {
+              var j = junctionAt(g.items, partsOf, v,
+                flowAbove[v], flowBelow[v], hasBelow);
+              junctions.push(j);
+              devTotal += j.dev.split + j.dev.merge + j.dev.junction;
+            }
+            if (!best || devTotal < best.devTotal) {
+              best = { partsOf: partsOf, junctions: junctions,
+                mergeAlloc: mergeAlloc, tapAlloc: tapAlloc,
+                devTotal: devTotal };
+            }
+          });
+          for (var v2 = 0; v2 < n; v2++) {
+            merged[v2] += best.mergeAlloc[v2];
+            tapped[v2] += best.tapAlloc[v2];
+            devices.split += best.junctions[v2].dev.split;
+            devices.merge += best.junctions[v2].dev.merge;
+            devices.junction += best.junctions[v2].dev.junction;
+          }
+          g.items.forEach(function (it) {
+            branches[it.ev.anchor] = {
+              ev: it.ev, pt: it.pt,
+              parts: (best.partsOf[it.ev.anchor] || [])
+                .filter(function (p) { return p.amt > EPS; })
+            };
+          });
+          groups.push({ y: g.y, items: g.items, delta: delta,
+            flowAbove: flowAbove, flowBelow: flowBelow,
+            junctions: best.junctions });
         });
         var topY = groups.length ? groups[0].y : 0;
         var botY = groups.length ? groups[groups.length - 1].y : 0;
-        var tail = (L.exit > 1e-9 || L.surplus > 1e-9) ? 40 : 0;
-        var segments = [];
-        groups.forEach(function (g, i) {
-          var y1 = i + 1 < groups.length ? groups[i + 1].y
-            : g.y + tail;
-          if (y1 > g.y) {
-            segments.push({ y0: g.y, y1: y1, flow: g.flowBelow });
-          }
-        });
-        if (L.exit > 1e-9 && L.surplus > 1e-9) {
-          segments.push({ y0: botY + 40, y1: botY + 64,
-            flow: L.surplus });
-        }
-        var devices = { split: 0, merge: 0, junction: 0 };
-        groups.forEach(function (g, i) {
-          var inN = 0, outN = 0, outBranch = null;
-          if (g.flowAbove > 1e-9) inN++;
-          else if (g.flowAbove < -1e-9) { outN++; outBranch = "up"; }
-          var below = i + 1 < groups.length || tail > 0;
-          if (below && g.flowBelow > 1e-9) {
-            outN++; outBranch = "down";
-          } else if (below && g.flowBelow < -1e-9) inN++;
-          g.items.forEach(function (it) {
-            if (it.ev.kind === "merge") inN++;
-            else { outN++; outBranch = it.pt.side > 0 ? "r" : "l"; }
+        /* the leftover stands non-negative on every vertical
+           (see the allocation invariant); the exit fills whole
+           verticals first so at most one line splits between
+           the exit and the surplus tag */
+        var leftover = flows.slice();
+        var exitParts = leftover.map(function () { return 0; });
+        var exitRest = L.exit;
+        leftover.map(function (f, v) { return v; })
+          .sort(function (a, b) { return leftover[b] - leftover[a]; })
+          .forEach(function (v) {
+            if (exitRest <= EPS) return;
+            var take = Math.min(exitRest, Math.max(0, leftover[v]));
+            exitParts[v] = take; exitRest -= take;
           });
-          g.inN = inN; g.outN = outN;
-          g.cls = null;
-          if (inN === 1 && outN >= 2) g.cls = "split";
-          else if (inN >= 2 && outN === 1) {
-            g.cls = outBranch === "down" ? "merge-v"
-              : outBranch === "up" ? "merge-v-up"
-              : outBranch === "r" ? "merge-r" : "merge-l";
-          } else if (inN >= 2 && outN >= 2) g.cls = "split";
-          if (L.fluid) {
-            if (inN + outN >= 3 && g.cls) devices.junction++;
-          } else {
-            if (inN === 1 && outN >= 2) devices.split++;
-            else if (inN >= 2 && outN === 1) devices.merge++;
-            else if (inN >= 2 && outN >= 2) {
-              devices.split++; devices.merge++;
-            }
+        var verticals = [];
+        for (var v3 = 0; v3 < n; v3++) {
+          var surplusPart = Math.max(0, leftover[v3] - exitParts[v3]);
+          var tailSplit = exitParts[v3] > EPS && surplusPart > EPS;
+          if (tailSplit) {
+            if (L.fluid) devices.junction++;
+            else devices.split++;
           }
-        });
-        if (L.tailSplit) {
-          if (L.fluid) devices.junction++;
-          else devices.split++;
+          var segments = [];
+          groups.forEach(function (g, gi) {
+            var y1 = gi + 1 < groups.length ? groups[gi + 1].y
+              : g.y + (leftover[v3] > EPS ? 40 : 0);
+            if (y1 <= g.y) return;
+            segments.push({ y0: g.y, y1: y1, flow: g.flowBelow[v3],
+              live: Math.abs(g.flowBelow[v3]) > EPS });
+          });
+          if (tailSplit) {
+            segments.push({ y0: botY + 40, y1: botY + 64,
+              flow: surplusPart, live: true });
+          }
+          /* trim dead ends: a vertical is drawn only between its
+             first and last live segment */
+          var first = -1, last = -1;
+          segments.forEach(function (sg, si) {
+            if (!sg.live) return;
+            if (first < 0) first = si;
+            last = si;
+          });
+          segments = first < 0 ? [] : segments.slice(first, last + 1);
+          var maxFlow = 0;
+          segments.forEach(function (sg) {
+            maxFlow = Math.max(maxFlow, Math.abs(sg.flow));
+          });
+          verticals.push({ v: v3, merged: merged[v3],
+            tapped: tapped[v3], leftover: leftover[v3],
+            maxFlow: maxFlow,
+            exit: exitParts[v3], surplus: surplusPart,
+            tailSplit: tailSplit, segments: segments,
+            used: segments.length > 0
+              || merged[v3] > EPS || tapped[v3] > EPS });
         }
         /* where the lane's supply enters: the rate-weighted
            height of its merges, which end of the spine the
@@ -7852,9 +8322,9 @@
             / (mergeW + it.ev.rate);
           mergeW += it.ev.rate;
         });
-        return { groups: groups, segments: segments,
-          topY: topY, botY: botY, mergeY: mergeY,
-          devices: devices };
+        return { groups: groups, verticals: verticals,
+          branches: branches, topY: topY, botY: botY,
+          mergeY: mergeY, devices: devices };
       }
 
       /* ---- placement: schedule the plate models into the
@@ -8520,6 +8990,65 @@
             channelW, vLane, colBottom, vLaneInner, innerZoneW);
         }
 
+        /* the parallel-line assignment of every lane at this
+           placement, and the device correction against the bus
+           model's STEP-order count: the placed geometry is what
+           gets drawn, so its splitter / merger / junction count
+           is the total, in either layout. Direct lanes assign
+           too (one vertical) for their head placement, but
+           their consumer mergers were counted across lanes in
+           the bus model and stay counted there */
+        function assignAllLanes(portsByAnchor) {
+          var byBus = bus.lanes.map(function (L) {
+            return assignLane(L, L.events.map(function (ev) {
+              return portsByAnchor[ev.anchor];
+            }));
+          });
+          var coSaved = { split: 0, merge: 0, junction: 0 };
+          bus.lanes.forEach(function (L, li) {
+            if (L.direct) return;
+            var base = { split: 0, merge: 0, junction: 0 };
+            L.events.forEach(function (ev) {
+              if (!ev.junction) return;
+              if (L.fluid) base.junction++;
+              else base[ev.junction]++;
+            });
+            if (L.tailSplit) {
+              if (L.fluid) base.junction++;
+              else base.split++;
+            }
+            var geo = byBus[li].devices;
+            coSaved.split += base.split - geo.split;
+            coSaved.merge += base.merge - geo.merge;
+            coSaved.junction += base.junction - geo.junction;
+          });
+          return { byBus: byBus, coSaved: coSaved };
+        }
+        /* the height a lane needs below its bottom junction:
+           its per-line exit / surplus tags (40px below, the
+           surplus 24px under a same-line exit), and in the wide
+           layout a bottom head chip with its per-line tags when
+           the supply enters nearer the bottom end */
+        function laneBottomReserve(L, assign, wide) {
+          var tail = 0;
+          assign.verticals.forEach(function (vt) {
+            if (vt.exit > 1e-9) tail = Math.max(tail, 40 + 16);
+            if (vt.surplus > 1e-9) {
+              tail = Math.max(tail,
+                (vt.exit > 1e-9 ? 64 : 40) + 16);
+            }
+          });
+          var reserve = assign.botY + tail + 2;
+          if (wide && Math.abs(assign.mergeY - assign.botY)
+              < Math.abs(assign.mergeY - assign.topY)) {
+            reserve = Math.max(reserve, assign.botY
+              + (L.nLines > 1 ? 110
+                : (L.exit > 1e-9 && L.surplus > 1e-9 ? 64
+                  : L.exit > 1e-9 || L.surplus > 1e-9 ? 40 : 0) + 42));
+          }
+          return reserve;
+        }
+
         function finalize(colSet, placed, colW, colCount,
             channelW, vLane, colBottom, vLaneInner, innerZoneW) {
           /* column x positions from the left: outer column,
@@ -8691,8 +9220,17 @@
             }
           }
           orderedLanes = laneOrder.map(function (li) { return bus.lanes[li]; });
-          var laneCx = orderedLanes.map(function (_, i) {
-            return gutterX + innerZoneW[-1] + bus.laneW / 2 + i * bus.laneW;
+          /* lane centres accumulate each lane's own width: a
+             parallel spine takes the room its verticals stand
+             in, a single spine the packed lane pitch */
+          var laneCx = [], laneEdge = gutterX + innerZoneW[-1];
+          orderedLanes.forEach(function (L) {
+            laneCx.push(laneEdge + L.width / 2);
+            laneEdge += L.width;
+          });
+          var assigned = assignAllLanes(portsByAnchor);
+          var laneAssign = laneOrder.map(function (li) {
+            return assigned.byBus[li];
           });
           var connLen = 0, travelLen = 0, bentN = 0;
           orderedLanes.forEach(function (L, li) {
@@ -8703,21 +9241,11 @@
                 + Math.abs(port.portY - port.y);
               travelLen += Math.abs(port.portY - port.y);
               if (Math.abs(port.portY - port.y) > 0.5) bentN++;
-              /* the terminal tags' room: exit centred 40px below
-                 the last junction, surplus 24px under it when
-                 both leave; a bundle tag carries its breakdown
-                 under the main row, so its half-height is the
-                 larger one */
-              var tail = 0;
-              if (ev === L.events[L.events.length - 1]) {
-                if (L.exit > 1e-9) tail = Math.max(tail,
-                  40 + (bundleBreakdown(L.exit, L.fluid) ? 24 : 16));
-                if (L.surplus > 1e-9) tail = Math.max(tail,
-                  (L.exit > 1e-9 ? 64 : 40)
-                  + (bundleBreakdown(L.surplus, L.fluid) ? 24 : 16));
-              }
-              if (port.y + tail + 2 > H) H = port.y + tail + 2;
             });
+            /* the per-line terminal tags' room below the lane's
+               bottom junction */
+            var reserve = laneBottomReserve(L, laneAssign[li], false);
+            if (reserve > H) H = reserve;
           });
           /* the original size score: it decides between the
              one- and two-column candidates at every width,
@@ -8780,26 +9308,11 @@
                 + (colSet.length - 1 - ranks[ranks.length - 1])
                   / rankSpan))
             + 0.35 * (lastBottomGap + firstTopGap);
-          /* a shared junction is ONE splitter (or pipeline
-             junction), where the bus model counted each tap's
-             junction on its own: when both taps classified as
-             splits, one of the two counts is the same device.
-             The caller takes this off the totals */
-          var coSaved = { split: 0, junction: 0 };
-          bus.lanes.forEach(function (L) {
-            if (L.direct) return;
-            L.events.forEach(function (ev, i) {
-              if (i === 0) return;
-              var prev = L.events[i - 1];
-              var a = portsByAnchor[prev.anchor], b = portsByAnchor[ev.anchor];
-              if (!a || !b || Math.abs(a.y - b.y) > 1e-9
-                  || a.side !== -b.side
-                  || Math.abs(a.col) !== 1 || Math.abs(b.col) !== 1) return;
-              if (prev.junction === "split" && ev.junction === "split") {
-                if (L.fluid) coSaved.junction++; else coSaved.split++;
-              }
-            });
-          });
+          /* device totals follow the placed assignment (see
+             assignAllLanes): a shared junction is one device,
+             and a parallel spine's junctions count per line.
+             The caller takes this correction off the totals */
+          var coSaved = assigned.coSaved;
           return { cols: colSet.length,
             /* the assignment is part of the key: a width change
                can pick a different assignment inside the same
@@ -8809,6 +9322,7 @@
             }).join(","),
             placed: placed, W: W, H: H, gutterX: gutterX,
             laneCx: laneCx, orderedLanes: orderedLanes,
+            laneAssign: laneAssign,
             portsByAnchor: portsByAnchor,
             plugBarsAbs: plugBarsAbs, feedBarsAbs: feedBarsAbs,
             channelVerticals: channelVerticals,
@@ -8855,7 +9369,7 @@
            entry gap runs straight in at its port height, the
            spine segment between two junctions carries the net
            supply from above (upward when the producer sits
-           below its consumer; see spineGeometry), and only a
+           below its consumer; see assignLane), and only a
            connector crossing columns bends through a corridor
            near its port height. The one/two-column placement
            above is untouched, so phone widths draw exactly as
@@ -9497,7 +10011,9 @@
             leftZone[g] = lc ? 14 + lc * 14 : 8;
             rightZone[g] = rc ? 14 + rc * 14 : 8;
             var lanesW = lanesByGap[g].length
-              ? lanesByGap[g].length * bus.laneW + 8 : 8;
+              ? lanesByGap[g].reduce(function (s, li) {
+                  return s + bus.lanes[li].width;
+                }, 0) + 8 : 8;
             gapW[g] = Math.max(60, leftZone[g] + lanesW + rightZone[g]);
           }
           var colX = [], x = 0, rank;
@@ -9514,9 +10030,11 @@
             H = Math.max(H, b - LAY.gap);
           });
           var cxByLane = bus.lanes.map(function (L, li) {
-            var gg = laneGap[li];
-            return gapX[gg] + leftZone[gg] + 4 + bus.laneW / 2
-              + lanePos[li] * bus.laneW;
+            var gg = laneGap[li], off = 0;
+            lanesByGap[gg].forEach(function (qi) {
+              if (lanePos[qi] < lanePos[li]) off += bus.lanes[qi].width;
+            });
+            return gapX[gg] + leftZone[gg] + 4 + off + L.width / 2;
           });
           var orderedIdx = bus.lanes.map(function (_, li) { return li; })
             .sort(function (a, b) {
@@ -9614,28 +10132,16 @@
               travelLen += Math.abs(port.portY - port.y);
               if (Math.abs(port.portY - port.y) > 0.5) bentN++;
             });
-            /* the exit / surplus tail leaves the spine's bottom
-               end, and a lane whose supply enters nearer that
-               end carries its head chip below it (see
-               busOverlayHtml): reserve both in the height */
-            var geo = spineGeometry(L, L.events.map(function (ev) {
-              return portsByAnchor[ev.anchor];
-            }));
-            var tail = 0;
-            if (L.exit > 1e-9) tail = Math.max(tail,
-              40 + (bundleBreakdown(L.exit, L.fluid) ? 24 : 16));
-            if (L.surplus > 1e-9) tail = Math.max(tail,
-              (L.exit > 1e-9 ? 64 : 40)
-              + (bundleBreakdown(L.surplus, L.fluid) ? 24 : 16));
-            if (geo.botY + tail + 2 > H) H = geo.botY + tail + 2;
-            if (Math.abs(geo.mergeY - geo.botY)
-                < Math.abs(geo.mergeY - geo.topY)) {
-              var chipBot = geo.botY
-                + (L.exit > 1e-9 && L.surplus > 1e-9 ? 64
-                  : L.exit > 1e-9 || L.surplus > 1e-9 ? 40 : 0)
-                + 42;
-              if (chipBot > H) H = chipBot;
-            }
+          });
+          /* the exit / surplus tags leave each line's bottom
+             end, and a lane whose supply enters nearer that end
+             carries its head chip and per-line tags below it
+             (see busOverlayHtml): reserve both in the height */
+          var assignedWide = assignAllLanes(portsByAnchor);
+          bus.lanes.forEach(function (L, li) {
+            var reserve = laneBottomReserve(L,
+              assignedWide.byBus[li], true);
+            if (reserve > H) H = reserve;
           });
           /* size score plus the same flat corner charge per
              bent connector as the central-gutter layout */
@@ -9665,32 +10171,13 @@
               + 0.35 * (ranks[0] / rankSpan
                 + (k - 1 - ranks[ranks.length - 1]) / rankSpan))
             + 0.35 * (lastBottomGap + firstTopGap);
-          /* device totals follow the placed geometry: the bus
-             model counted junctions in STEP order, the wide
-             spine meets them in height order, and a shared
-             junction is one device either way. coSaved is the
+          /* device totals follow the placed assignment (see
+             assignAllLanes): the bus model counted junctions in
+             STEP order, the wide spine meets them in height
+             order across its parallel lines. coSaved is the
              difference (negative when the geometry needs a
              device the STEP-order count did not) */
-          var coSaved = { split: 0, merge: 0, junction: 0 };
-          bus.lanes.forEach(function (L) {
-            if (L.direct) return;
-            var busDev = { split: 0, merge: 0, junction: 0 };
-            L.events.forEach(function (ev) {
-              if (!ev.junction) return;
-              if (L.fluid) busDev.junction++;
-              else busDev[ev.junction]++;
-            });
-            if (L.tailSplit) {
-              if (L.fluid) busDev.junction++;
-              else busDev.split++;
-            }
-            var geoDev = spineGeometry(L, L.events.map(
-              function (ev) { return portsByAnchor[ev.anchor]; }
-            )).devices;
-            coSaved.split += busDev.split - geoDev.split;
-            coSaved.merge += busDev.merge - geoDev.merge;
-            coSaved.junction += busDev.junction - geoDev.junction;
-          });
+          var coSaved = assignedWide.coSaved;
           return { cols: k,
             key: colSet.join(",") + "|" + placed.map(function (pl) {
               return pl.col;
@@ -9698,6 +10185,9 @@
             placed: placed, W: W, H: H,
             gutterX: gapX[1] || 0,
             laneCx: laneCx, orderedLanes: orderedLanes,
+            laneAssign: orderedIdx.map(function (li) {
+              return assignedWide.byBus[li];
+            }),
             laneGap: orderedIdx.map(function (li) {
               return laneGap[li];
             }),
@@ -9883,17 +10373,30 @@
         var lanePts = lanes.map(function (L) {
           return L.events.map(function (ev) { return layout.portsByAnchor[ev.anchor]; });
         });
+        /* the parallel-line assignment the placement settled
+           on: which vertical each junction exchanges with, and
+           each vertical's segment flows (see assignLane) */
         var laneGeo = lanes.map(function (L, li) {
-          return spineGeometry(L, lanePts[li]);
+          return (layout.laneAssign && layout.laneAssign[li])
+            || assignLane(L, lanePts[li]);
         });
         var laneSegs = lanes.map(function (L, li) {
+          var cx = layout.laneCx[li];
           if (L.direct) {
             return L.links.map(function (lk) {
               var a = layout.portsByAnchor[lk.from], b = layout.portsByAnchor[lk.to];
-              return { y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y), flow: lk.rate };
+              return { x: cx, y0: Math.min(a.y, b.y),
+                y1: Math.max(a.y, b.y), flow: lk.rate };
             });
           }
-          return laneGeo[li].segments;
+          var segs = [];
+          laneGeo[li].verticals.forEach(function (vt) {
+            vt.segments.forEach(function (sg) {
+              segs.push({ x: laneVerticalX(cx, L, vt.v),
+                y0: sg.y0, y1: sg.y1, flow: sg.flow, v: vt.v });
+            });
+          });
+          return segs;
         });
 
         /* ---- label placement: head chips and flow labels are
@@ -9942,14 +10445,25 @@
         lanes.forEach(function (L, li) {
           var cx = layout.laneCx[li];
           laneSegs[li].forEach(function (sg) {
-            lineRects.push({ x: cx - 6, y: sg.y0, w: 12,
+            lineRects.push({ x: sg.x - 6, y: sg.y0, w: 12,
               h: sg.y1 - sg.y0, lane: li });
           });
-          lanePts[li].forEach(function (pt) {
+          lanePts[li].forEach(function (pt, ei) {
             var targetX = pt.barX != null ? pt.barX : pt.x;
             var x1 = pt.vx != null ? pt.vx : targetX;
-            lineRects.push({ x: Math.min(cx, x1), y: pt.y - 4,
-              w: Math.abs(x1 - cx), h: 8, lane: li });
+            /* the connector reaches the farthest vertical it
+               exchanges with, not just the lane centre */
+            var branch = laneGeo[li].branches[L.events[ei].anchor];
+            var farX = cx;
+            if (branch && branch.parts.length) {
+              var xs = branch.parts.map(function (p) {
+                return laneVerticalX(cx, L, p.v);
+              });
+              farX = targetX > cx ? Math.min.apply(null, xs)
+                : Math.max.apply(null, xs);
+            }
+            lineRects.push({ x: Math.min(farX, x1), y: pt.y - 4,
+              w: Math.abs(x1 - farX), h: 8, lane: li });
             if (pt.vx != null) {
               lineRects.push({ x: pt.vx - 6,
                 y: Math.min(pt.y, pt.portY), w: 12,
@@ -10011,33 +10525,33 @@
           placedRects.push(chosen);
           return chosen;
         }
-        /* a flow label's box: the total on the main line (with
-           /分 spelled out when a breakdown follows), the bundle
-           breakdown under it — 74/分 over 37/分×2ライン */
+        /* a flow label's box: the rate on the main line, and
+           under it the 上限超過 warning when the run it names
+           exceeds one line's cap — a single machine's own run,
+           the one case no line split can fix */
         function labBox(main, sub, cls) {
           return { main: main, sub: sub, cls: cls || "",
             w: Math.max(estTextW(main, 6, 11), sub ? estTextW(sub, 5.4, 10) : 0) + 12,
             h: sub ? 33 : 19 };
         }
         function flowLabBox(rate, fluid, prefix, cls) {
-          var bd = bundleBreakdown(rate, fluid);
-          return labBox((prefix || "") + fmt(rate) + (bd ? "/分" : ""), bd, cls);
+          var over = overCap(rate, fluid);
+          return labBox((prefix || "") + fmt(rate) + (over ? "/分" : ""),
+            over ? "⚠ 上限超過" : null, cls);
         }
         /* a spine tail's terminal tag as a solver box: the same
            .exit-term the plate footers carry, estimated wide
            like every label here (kind word, icon, name, rate,
-           gaps and padding), taller when a bundle breakdown
-           rides under the main row */
+           gaps and padding). One tag per line, at that line's
+           own rate, so no breakdown rides under it */
         function termLabBox(L, rate, kindWord, kind) {
-          var bd = bundleBreakdown(rate, L.fluid);
           var rateText = fmt(rate) + (L.fluid ? " m³/分" : " 個/分");
           var w = 58 + estTextW(kindWord, 6, 11)
             + estTextW(ITEMS[L.id].ja, 6, 11.5)
             + estTextW(rateText, 6, 11.5);
-          if (bd) w = Math.max(w, estTextW(bd, 5.4, 10) + 16);
           return { term: exitTermHtml(L.id, kindWord, ITEMS[L.id].ja,
-              rateText, kind, bd),
-            w: w, h: bd ? 46 : 30 };
+              rateText, kind),
+            w: w, h: 30 };
         }
         var labHtmls = [];
         function renderLab(box, rect) {
@@ -10077,6 +10591,45 @@
           return Math.abs(geo.mergeY - geo.botY)
             < Math.abs(geo.mergeY - geo.topY);
         });
+        /* a parallel spine's per-line tags: the largest flow
+           each vertical carries on any segment, centred on it
+           in three staggered rows between the head chip and
+           the spine end, so every line's rate reads off the
+           drawing and never reads over the cap (a line tapped
+           and merged again carries more in total than on any
+           one segment). They are placed deterministically and
+           registered as occupied, so chips and tail tags step
+           around them */
+        var headLabHtmls = [];
+        lanes.forEach(function (L, li) {
+          if (L.direct || L.nLines <= 1) return;
+          var cx = layout.laneCx[li], geo = laneGeo[li];
+          var bottom = headAtBottom[li];
+          /* a spine end near the canvas edge shifts its tag
+             rows inward as a block instead of overflowing */
+          var labShift = 0;
+          if (bottom) {
+            labShift = Math.min(0, layout.H - 10 - (geo.botY + 50));
+          } else {
+            labShift = Math.max(0, 10 - (geo.topY - 50));
+          }
+          geo.verticals.forEach(function (vt) {
+            /* a line that only passes a same-height exchange
+               through its junction carries no segment to name */
+            if (!vt.used || !vt.maxFlow) return;
+            var vx = laneVerticalX(cx, L, vt.v);
+            var cy = (bottom
+              ? geo.botY + 14 + (vt.v % 3) * 18
+              : geo.topY - 14 - (vt.v % 3) * 18) + labShift;
+            var text = fmt(vt.maxFlow)
+              + (L.fluid ? " m³/分" : "/分");
+            var w = estTextW(text, 5.4, 10) + 10;
+            placedRects.push({ x: vx - w / 2, y: cy - 8, w: w, h: 16 });
+            headLabHtmls.push('<span class="bus-line-lab" style="left:'
+              + vx + 'px;top:' + (cy - 8) + 'px">'
+              + esc(text) + '</span>');
+          });
+        });
         var headRects = lanes.map(function () { return null; });
         lanes.map(function (L, li) { return li; })
           .sort(function (a, b) {
@@ -10092,20 +10645,28 @@
             var w = 37 + estTextW(ITEMS[L.id].ja, 6, 11)
               + estTextW(headRateText(L), 6, 11);
             var bottom = headAtBottom[li];
+            /* a parallel spine's chip clears its per-line tag
+               rows: three rows plus the leader, on either end */
             var baseTop = bottom
               ? laneGeo[li].botY
-                + (L.exit > 1e-9 && L.surplus > 1e-9 ? 64
-                  : L.exit > 1e-9 || L.surplus > 1e-9 ? 40 : 0)
-                + 14 /* leader */
-              : laneGeo[li].topY - 38; /* chip + leader */
+                + (L.nLines > 1 ? 72
+                  : (L.exit > 1e-9 && L.surplus > 1e-9 ? 64
+                    : L.exit > 1e-9 || L.surplus > 1e-9 ? 40 : 0)
+                    + 14) /* leader */
+              : laneGeo[li].topY - (L.nLines > 1 ? 96 : 38);
             var cands = [], row, d;
-            for (row = 0; row <= 14; row++) {
+            var dxMax = Math.max(168, L.width / 2 + 80);
+            for (row = -14; row <= 14; row++) {
               var dxs = [0];
-              for (d = 4; d <= 168; d += 4) { dxs.push(d); dxs.push(-d); }
+              for (d = 4; d <= dxMax; d += 4) { dxs.push(d); dxs.push(-d); }
               dxs.forEach(function (dx) {
+                /* rows stagger away from the spine end first;
+                   the inward rows are the fallback for a spine
+                   end too near the canvas edge to stagger out */
                 cands.push({ x: cx + dx - w / 2,
                   y: baseTop + (bottom ? row * 27 : -row * 27),
-                  score: row * 27 + Math.abs(dx) * 1.6 + (dx ? 6 : 0) });
+                  score: Math.abs(row) * 27 + (row < 0 ? 40 : 0)
+                    + Math.abs(dx) * 1.6 + (dx ? 6 : 0) });
               });
             }
             headRects[li] = pickRect(cands, w, 24,
@@ -10148,18 +10709,25 @@
         }
         /* connectors first (under the spines): chevrons in the
            flow's direction along the whole run, bridge-masked
-           where a horizontal crosses another spine or a channel
-           vertical that is really there at that height. Both
-           ends are corner cells, not centre points: at the spine
-           the run spans the spine's full width (the wider of the
-           segments above and below the junction) and ends flush
-           with its far edge, and at a plug bar it likewise spans
-           the bar's full width flush with the bar's far edge — so
-           the L is filled whole, with no notch or tab. At a
-           manifold bar's end or an exit sample it butts the bar's
-           edge exactly, on the same canvas tile grid, at the
-           sample's own centre height and (as a bundle) its own
-           height. An outer plate's connector is three runs: the
+           where a horizontal crosses another lane's vertical, a
+           channel vertical, or a vertical of its own lane it
+           does not exchange with — a crossing reads as passing
+           under, never as a junction. A connector exchanges
+           with the verticals its assignment dealt it (see
+           assignLane): it is drawn in pieces between those
+           verticals, each piece carrying only the flow still to
+           exchange beyond it, at its own Mk — the plate-adjacent
+           piece carries the branch's whole rate, so a single
+           machine over the cap shows framed in red there while
+           its verticals stay within the cap. Both ends are
+           corner cells, not centre points: at a vertical the
+           piece ends flush with its far edge, and at a plug bar
+           it likewise spans the bar's full width flush with the
+           bar's far edge — so the L is filled whole, with no
+           notch or tab. At a manifold bar's end or an exit
+           sample it butts the bar's edge exactly, on the same
+           canvas tile grid, at the sample's own centre height.
+           An outer plate's connector is three runs: the
            corridor horizontal at the junction height, threading
            the inner column's gap, the channel vertical (drawn
            over the horizontals like a spine, its corner cells
@@ -10171,41 +10739,45 @@
           var evItems = L.direct
             ? L.links.reduce(function (acc, lk) {
                 acc.push({ ev: { kind: "merge", rate: lk.rate },
-                  port: layout.portsByAnchor[lk.from], label: true });
+                  port: layout.portsByAnchor[lk.from], label: true,
+                  branch: null });
                 acc.push({ ev: { kind: "tap", rate: lk.first ? lk.demand : lk.rate },
-                  port: layout.portsByAnchor[lk.to], label: lk.first });
+                  port: layout.portsByAnchor[lk.to], label: lk.first,
+                  branch: null });
                 return acc;
               }, [])
             : L.events.map(function (ev, i) {
-                return { ev: ev, port: lanePts[li][i], label: true };
+                return { ev: ev, port: lanePts[li][i], label: true,
+                  branch: laneGeo[li].branches[ev.anchor] };
               });
           evItems.forEach(function (item) {
             var ev = item.ev, port = item.port;
-            var spineHalf = 4;
-            laneSegs[li].forEach(function (sg) {
-              if (Math.abs(sg.y0 - port.y) < 0.5 || Math.abs(sg.y1 - port.y) < 0.5) {
-                spineHalf = Math.max(spineHalf,
-                  beltFor(Math.abs(sg.flow), L.fluid).lines > 1 ? 6 : 4);
-              }
-            });
-            /* a consolidated feed's connector ends at the
-               plate-edge run (port.barX), spanning its width
-               like a plug bar; the stub inside carries the
-               first / last line's own rate */
             var targetX = port.barX != null ? port.barX : port.x;
-            var b = beltFor(ev.rate, L.fluid);
-            var half = b.lines > 1 ? 6 : 4;
             var side = targetX > cx ? 1 : -1;
             var dir = (ev.kind === "tap" ? 1 : -1) * side;
-            function hbar(xa, xb, y) {
+            /* the verticals this connector exchanges with,
+               nearest the plate first, and the flow each piece
+               between them carries */
+            var parts = item.branch && item.branch.parts.length
+              ? item.branch.parts.slice().sort(function (a, b) {
+                  return -side * (a.v - b.v);
+                })
+              : [{ v: (L.nLines - 1) / 2, amt: ev.rate }];
+            var exchanged = {};
+            parts.forEach(function (p) { exchanged[p.v] = true; });
+            function hbar(xa, xb, y, rate) {
               var x0 = Math.min(xa, xb), x1 = Math.max(xa, xb);
+              if (x1 - x0 < 0.5) return;
+              var bb = beltFor(rate, L.fluid);
               var cuts = [];
-              layout.laneCx.forEach(function (c, ci) {
-                if (ci === li || c <= x0 + 8 || c >= x1 - 8) return;
-                var present = laneSegs[ci].some(function (sg) {
-                  return y >= sg.y0 - 1 && y <= sg.y1 + 1;
+              lanes.forEach(function (QL, ci) {
+                laneSegs[ci].forEach(function (sg) {
+                  if (sg.x <= x0 + 8 || sg.x >= x1 - 8) return;
+                  if (ci === li && exchanged[sg.v]) return;
+                  if (y >= sg.y0 - 1 && y <= sg.y1 + 1) {
+                    cuts.push([sg.x - 7 - x0, sg.x + 7 - x0]);
+                  }
                 });
-                if (present) cuts.push([c - 7 - x0, c + 7 - x0]);
               });
               (layout.channelVerticals || []).forEach(function (cv) {
                 if (cv.x <= x0 + 8 || cv.x >= x1 - 8) return;
@@ -10217,36 +10789,48 @@
               var mask = bridgeMask(x0, x1, cuts);
               var phase = "background-position:" + (2 - x0) + "px 50%";
               html += '<div class="bus-hbar' + (L.fluid ? " pipe" : "")
-                + (b.lines > 1 ? " bundle" : "") + beltBgClass(b.mk, L.fluid)
+                + overClass(rate, L.fluid) + beltBgClass(bb.mk, L.fluid)
                 + '" data-flow="' + (dir > 0 ? "r" : "l") + '" style="left:' + x0
                 + 'px;top:' + y + 'px;width:' + (x1 - x0) + 'px' + mask + '">'
-                + (dir > 0 ? chevHtml(b.mk, L.fluid, phase) : chevHtmlL(b.mk, L.fluid, phase))
+                + (dir > 0 ? chevHtml(bb.mk, L.fluid, phase) : chevHtmlL(bb.mk, L.fluid, phase))
                 + '</div>';
+            }
+            /* the pieces from a starting edge (the plate, or the
+               channel vertical) to each exchanged vertical */
+            function pieces(startX, y) {
+              var rest = ev.rate, prevX = startX;
+              parts.forEach(function (p, pi) {
+                var vx = laneVerticalX(cx, L, p.v);
+                hbar(prevX, vx - side * 4, y, rest);
+                rest -= p.amt;
+                prevX = vx + side * 4;
+              });
             }
             var plateEndX = targetX
               + (port.plug || port.barX != null ? side * 4 : 0);
             if (port.vx == null) {
-              hbar(cx - side * spineHalf, plateEndX, port.y);
+              pieces(plateEndX, port.y);
             } else {
-              hbar(cx - side * spineHalf, port.vx + side * half, port.y);
-              var vTop = Math.min(port.y, port.portY) - half;
-              var vH = Math.abs(port.portY - port.y) + half * 2;
+              pieces(port.vx + side * 4, port.y);
+              var b = beltFor(ev.rate, L.fluid);
+              var vTop = Math.min(port.y, port.portY) - 4;
+              var vH = Math.abs(port.portY - port.y) + 8;
               var vDir = (ev.kind === "tap" ? 1 : -1)
                 * (port.portY > port.y ? 1 : -1);
               html += '<span class="bus-vrun" style="left:' + port.vx
                 + 'px;top:' + vTop + 'px;width:12px;height:' + vH + 'px">'
                 + '<span class="bus-vpart' + (L.fluid ? " pipe" : "")
+                + overClass(ev.rate, L.fluid)
                 + beltBgClass(b.mk, L.fluid) + '" data-flow="'
                 + (vDir > 0 ? "d" : "u")
-                + '" style="top:0px;width:' + (b.lines > 1 ? 12 : 8)
-                + 'px;height:' + vH + 'px;background:'
+                + '" style="top:0px;width:8px;height:' + vH + 'px;background:'
                 + (BELT_STYLE.enabled
                     ? (L.fluid ? PIPE_STYLE.bg[b.mk] : BELT_STYLE.bg[b.mk])
                     : (L.fluid ? "var(--fluid)" : "#d7dbe0")) + '">'
                 + (vDir > 0 ? chevHtmlV(b.mk, L.fluid, "background-position:50% 2px")
                     : chevHtmlU(b.mk, L.fluid, "background-position:50% 2px"))
                 + '</span></span>';
-              hbar(port.vx - side * half, plateEndX, port.portY);
+              hbar(port.vx - side * 4, plateEndX, port.portY, ev.rate);
             }
             if (showFlowLabs && item.label) connLabs.push({ box: flowLabBox(ev.rate, L.fluid), port: port });
             /* no marker where the connector meets the plate: a
@@ -10266,9 +10850,9 @@
               html += '<span class="bus-vrun" style="left:' + cx + 'px;top:' + top
                 + 'px;width:12px;height:' + hgt + 'px">'
                 + '<span class="bus-vpart' + (L.fluid ? " pipe" : "")
+                + overClass(lk.rate, L.fluid)
                 + beltBgClass(bb.mk, L.fluid) + '" data-flow="' + (up ? "u" : "d")
-                + '" style="top:0px;width:' + (bb.lines > 1 ? 12 : 8)
-                + 'px;height:' + hgt + 'px;background:'
+                + '" style="top:0px;width:8px;height:' + hgt + 'px;background:'
                 + (BELT_STYLE.enabled
                     ? (L.fluid ? PIPE_STYLE.bg[bb.mk] : BELT_STYLE.bg[bb.mk])
                     : (L.fluid ? "var(--fluid)" : "#d7dbe0")) + '">'
@@ -10307,7 +10891,7 @@
             var mask = bridgeMask(x0, x1, crossCuts(x0, x1, y));
             var phase = "background-position:" + (2 - x0) + "px 50%";
             html += '<div class="bus-hbar feed-stub' + (bar.fluid ? " pipe" : "")
-              + (bb.lines > 1 ? " bundle" : "") + beltBgClass(bb.mk, bar.fluid)
+              + overClass(rate, bar.fluid) + beltBgClass(bb.mk, bar.fluid)
               + '" data-flow="' + (dir > 0 ? "r" : "l") + '" style="left:' + x0
               + 'px;top:' + y + 'px;width:' + (x1 - x0) + 'px' + mask + '">'
               + (dir > 0 ? chevHtml(bb.mk, bar.fluid, phase)
@@ -10357,9 +10941,10 @@
               + (si === bar.segs.length - 1 ? 4 : 0);
             var phase = "background-position:50% " + (2 - top) + "px";
             return '<span class="bus-vpart' + (bar.fluid ? " pipe" : "")
+              + overClass(Math.abs(sg.flow), bar.fluid)
               + beltBgClass(b.mk, bar.fluid) + '" data-flow="'
               + (sg.flow < -1e-9 ? "u" : "d") + '" style="top:'
-              + top + 'px;width:' + (b.lines > 1 ? 12 : 8) + 'px;height:'
+              + top + 'px;width:8px;height:'
               + hgt + 'px;background:'
               + (BELT_STYLE.enabled
                   ? (bar.fluid ? PIPE_STYLE.bg[b.mk] : BELT_STYLE.bg[b.mk])
@@ -10374,70 +10959,116 @@
           }
         });
 
-        /* spines: ONE element per lane from its top junction to
-           its tail, pattern layers clipped per Mk / direction /
-           bundle part, phase anchored to the spine's top. Segment
-           and exit labels are collected for the solver, markers
+        /* spines: one vertical element per parallel line, its
+           segment parts clipped per Mk / direction, phase
+           anchored to the line's top. Every segment flow is
+           within the cap by construction (see assignLane); a
+           segment over it would draw framed in red. Segment and
+           exit labels are collected for the solver, markers
            drawn here */
         lanes.forEach(function (L, li) {
           if (L.direct) return;
-          var cx = layout.laneCx[li], segs = laneSegs[li];
-          if (segs.length) {
+          var cx = layout.laneCx[li], geo = laneGeo[li];
+          geo.verticals.forEach(function (vt) {
+            var vx = laneVerticalX(cx, L, vt.v);
+            var segs = vt.segments;
+            if (!segs.length) {
+              /* a line that only passes a same-height exchange
+                 through its junction carries no segment; a short
+                 stub still marks the line at that junction */
+              if (!vt.used) return;
+              var stubY = null;
+              geo.groups.forEach(function (g) {
+                var j = g.junctions[vt.v];
+                if (stubY == null && j.inN + j.outN > 0) stubY = g.y;
+              });
+              if (stubY == null) return;
+              var sb = beltFor(0, L.fluid);
+              html += '<span class="bus-vrun" style="left:' + vx + 'px;top:'
+                + (stubY - 10) + 'px;width:12px;height:20px">'
+                + '<span class="bus-vpart' + (L.fluid ? " pipe" : "")
+                + beltBgClass(sb.mk, L.fluid) + '" data-flow="d"'
+                + ' style="top:0px;width:8px;height:20px;background:'
+                + (BELT_STYLE.enabled
+                    ? (L.fluid ? PIPE_STYLE.bg[sb.mk] : BELT_STYLE.bg[sb.mk])
+                    : (L.fluid ? "var(--fluid)" : "#d7dbe0")) + '">'
+                + chevHtmlV(sb.mk, L.fluid, "background-position:50% 2px")
+                + '</span></span>';
+              return;
+            }
             var top = segs[0].y0, bot = segs[segs.length - 1].y1;
             var parts = segs.map(function (sg) {
               var b = beltFor(Math.abs(sg.flow), L.fluid);
               var up = sg.flow < -1e-9;
               var phase = "background-position:50% " + (2 - (sg.y0 - top)) + "px";
               return '<span class="bus-vpart' + (L.fluid ? " pipe" : "")
+                + overClass(Math.abs(sg.flow), L.fluid)
                 + beltBgClass(b.mk, L.fluid) + '" data-flow="' + (up ? "u" : "d")
-                + '" style="top:' + (sg.y0 - top) + 'px;width:' + (b.lines > 1 ? 12 : 8)
-                + 'px;height:' + (sg.y1 - sg.y0) + 'px;background:'
+                + '" style="top:' + (sg.y0 - top) + 'px;width:8px'
+                + ';height:' + (sg.y1 - sg.y0) + 'px;background:'
                 + (BELT_STYLE.enabled
                     ? (L.fluid ? PIPE_STYLE.bg[b.mk] : BELT_STYLE.bg[b.mk])
                     : (L.fluid ? "var(--fluid)" : "#d7dbe0")) + '">'
                 + (up ? chevHtmlU(b.mk, L.fluid, phase) : chevHtmlV(b.mk, L.fluid, phase))
                 + '</span>';
             }).join("");
-            html += '<span class="bus-vrun" style="left:' + cx + 'px;top:' + top
+            html += '<span class="bus-vrun" style="left:' + vx + 'px;top:' + top
               + 'px;width:12px;height:' + (bot - top) + 'px">' + parts + '</span>';
             segs.forEach(function (sg) {
               if (!showFlowLabs || sg.y1 - sg.y0 < 20 || Math.abs(sg.flow) < 1e-9) return;
               segLabs.push({ box: flowLabBox(Math.abs(sg.flow), L.fluid),
-                cx: cx, y0: sg.y0, y1: sg.y1, toRight: cx < layout.W / 2 });
+                cx: vx, y0: sg.y0, y1: sg.y1, toRight: cx < layout.W / 2 });
             });
-          }
-          /* junction markers on the spine: only where the flow
-             really splits (1 in, 2 out) or merges (2 in, 1 out),
-             read off the placed geometry (spineGeometry) — the
-             same classification the splitter / merger totals
-             count. A one-in-one-out bend gets no marker. The
-             merge triangle points along the single outgoing
-             branch: down or up the spine, or sideways into the
-             plate when a tap collects flow from both spine
-             directions. Junctions placed at one height are one
-             shared device, marked once */
-          laneGeo[li].groups.forEach(function (g) {
-            if (!g.cls) return;
-            html += '<span class="nd ' + g.cls
-              + (L.fluid ? " pipe" : "") + '" style="left:' + cx + 'px;top:'
-              + g.y + 'px" aria-hidden="true"></span>';
           });
-          var botY = laneGeo[li].botY;
-          if (L.tailSplit) {
-            html += '<span class="nd split' + (L.fluid ? " pipe" : "")
-              + '" style="left:' + cx + 'px;top:' + (botY + 40)
-              + 'px" aria-hidden="true"></span>';
-          }
-          if (L.exit > 1e-9) {
-            exitLabs.push({ box: termLabBox(L, L.exit, "出力", "final"),
-              cx: cx, cy: botY + 40, lane: li, rate: L.exit,
-              fluid: L.fluid, split: !!L.tailSplit });
-          }
-          if (L.surplus > 1e-9) {
-            exitLabs.push({ box: termLabBox(L, L.surplus, "余剰", "surplus"),
-              cx: cx, cy: botY + (L.exit > 1e-9 ? 64 : 40), lane: li,
-              rate: L.surplus, fluid: L.fluid, split: false });
-          }
+          /* junction markers on each vertical: only where the
+             flow really splits or merges, read off the placed
+             assignment — the same classification the splitter /
+             merger totals count. A one-in-one-out bend gets no
+             marker. The merge triangle points along the single
+             outgoing branch: down or up the line, or sideways
+             into the plate when a tap collects flow from both
+             directions. A junction that both splits and merges
+             carries both markers, offset either side of it */
+          geo.groups.forEach(function (g) {
+            g.junctions.forEach(function (j) {
+              if (!j.cls) return;
+              var vx = laneVerticalX(cx, L, j.v);
+              if (j.cls === "both") {
+                html += '<span class="nd split' + (L.fluid ? " pipe" : "")
+                  + '" style="left:' + vx + 'px;top:' + (g.y - 8)
+                  + 'px" aria-hidden="true"></span>'
+                  + '<span class="nd merge-v' + (L.fluid ? " pipe" : "")
+                  + '" style="left:' + vx + 'px;top:' + (g.y + 8)
+                  + 'px" aria-hidden="true"></span>';
+                return;
+              }
+              html += '<span class="nd ' + j.cls
+                + (L.fluid ? " pipe" : "") + '" style="left:' + vx + 'px;top:'
+                + g.y + 'px" aria-hidden="true"></span>';
+            });
+          });
+          /* terminal tags hang off each line's own leftover:
+             the exit fills whole lines first, so at most one
+             line splits between its exit and surplus tags */
+          var botY = geo.botY;
+          geo.verticals.forEach(function (vt) {
+            var vx = laneVerticalX(cx, L, vt.v);
+            if (vt.tailSplit) {
+              html += '<span class="nd split' + (L.fluid ? " pipe" : "")
+                + '" style="left:' + vx + 'px;top:' + (botY + 40)
+                + 'px" aria-hidden="true"></span>';
+            }
+            if (vt.exit > 1e-9) {
+              exitLabs.push({ box: termLabBox(L, vt.exit, "出力", "final"),
+                cx: vx, cy: botY + 40, lane: li, rate: vt.exit,
+                fluid: L.fluid, split: !!vt.tailSplit });
+            }
+            if (vt.surplus > 1e-9) {
+              exitLabs.push({ box: termLabBox(L, vt.surplus, "余剰", "surplus"),
+                cx: vx, cy: botY + (vt.exit > 1e-9 ? 64 : 40), lane: li,
+                rate: vt.surplus, fluid: L.fluid, split: false });
+            }
+          });
         });
 
         /* head chips with their elbow leaders: vertical at the
@@ -10450,7 +11081,8 @@
           var bottom = headAtBottom[li];
           var endY = bottom
             ? laneGeo[li].botY
-              + (L.exit > 1e-9 && L.surplus > 1e-9 ? 64
+              + (L.nLines > 1 ? 0
+                : L.exit > 1e-9 && L.surplus > 1e-9 ? 64
                 : L.exit > 1e-9 || L.surplus > 1e-9 ? 40 : 0)
             : laneGeo[li].topY;
           var edgeY = bottom ? hr.y : hr.y + 24;
@@ -10468,6 +11100,7 @@
             + iconImg(L.id, ITEMS[L.id].ja) + esc(ITEMS[L.id].ja)
             + '<span class="bh-rate num">' + headRateText(L) + '</span></span>';
         });
+        html += headLabHtmls.join("");
 
         /* connector labels: above the connector at the plate
            edge by default, below it or slid toward the lane when
@@ -10520,7 +11153,7 @@
           var rectCx = rect.x + box.w / 2, rectCy = rect.y + box.h / 2;
           if (Math.abs(rectCx - el.cx) > 1 || Math.abs(rectCy - el.cy) > 1) {
             var bb = beltFor(el.rate, el.fluid);
-            var half = bb.lines > 1 ? 6 : 4;
+            var half = 4;
             var edgeX = rectCx > el.cx ? rect.x : rect.x + box.w;
             var dirR = edgeX > el.cx;
             if (Math.abs(rectCy - el.cy) > 1) {
@@ -10529,9 +11162,9 @@
               html += '<span class="bus-vrun" style="left:' + el.cx
                 + 'px;top:' + vTop + 'px;width:12px;height:' + vH + 'px">'
                 + '<span class="bus-vpart' + (el.fluid ? " pipe" : "")
+                + overClass(el.rate, el.fluid)
                 + beltBgClass(bb.mk, el.fluid) + '" data-flow="'
-                + (rectCy > el.cy ? "d" : "u") + '" style="top:0px;width:'
-                + (bb.lines > 1 ? 12 : 8) + 'px;height:' + vH
+                + (rectCy > el.cy ? "d" : "u") + '" style="top:0px;width:8px;height:' + vH
                 + 'px;background:'
                 + (BELT_STYLE.enabled
                     ? (el.fluid ? PIPE_STYLE.bg[bb.mk] : BELT_STYLE.bg[bb.mk])
@@ -10545,7 +11178,7 @@
             var hx1 = Math.max(el.cx, edgeX) + (dirR ? 0 : half);
             var hPhase = "background-position:" + (2 - hx0) + "px 50%";
             html += '<div class="bus-hbar' + (el.fluid ? " pipe" : "")
-              + (bb.lines > 1 ? " bundle" : "") + beltBgClass(bb.mk, el.fluid)
+              + overClass(el.rate, el.fluid) + beltBgClass(bb.mk, el.fluid)
               + '" data-flow="' + (dirR ? "r" : "l") + '" style="left:' + hx0
               + 'px;top:' + rectCy + 'px;width:' + (hx1 - hx0) + 'px">'
               + (dirR ? chevHtml(bb.mk, el.fluid, hPhase)
@@ -10593,7 +11226,7 @@
         layoutItemSet = {};
         res.rows.forEach(function (r) { layoutItemSet[r.itemId || r.id] = true; });
         res.raws.forEach(function (r) { layoutItemSet[r.id] = true; });
-        var totals = { split: 0, merge: 0, junction: 0, found: 0, machines: 0, splitLines: 0, plug: 0 };
+        var totals = { split: 0, merge: 0, junction: 0, found: 0, machines: 0, splitLines: 0, plug: 0, over: 0 };
         var units = planUnits(plan);
         /* extraction rows follow the plan's STEP order: each raw is
            placed by the first step that consumes it; ties, and raws
@@ -10669,9 +11302,9 @@
         var feedParts = feedPartitions(displayUnits, groupsMap);
         displayUnits.forEach(function (u) { u.feed = feedParts[u.anchorKey]; });
         /* the item buses between steps, built under the same tier
-           cap so their segment Mk / bundle counts and the splitter /
-           merger totals agree with the plates */
-        busModel = buildBusModel(displayUnits, orderedRaws, groupsMap, feedParts);
+           cap so their segment Mk, parallel line counts and the
+           splitter / merger totals agree with the plates */
+        busModel = buildBusModel(displayUnits, orderedRaws, groupsMap, feedParts, plan.rate);
         busModel.cond = cond;
         totals.split += busModel.split;
         totals.merge += busModel.merge;
@@ -10683,8 +11316,8 @@
           models.push(stageModel(u, u.stepNo, totals, u));
         });
         var layout = layoutPlan(models, busModel, layoutAvailW());
-        /* taps that share one junction are one splitter, not
-           the two the bus model counted tap by tap */
+        /* device totals follow the placed parallel-line
+           assignment, not the bus model's STEP-order count */
         totals.split -= layout.coSaved.split;
         totals.merge -= layout.coSaved.merge || 0;
         totals.junction -= layout.coSaved.junction;
@@ -10761,7 +11394,8 @@
           + '<div class="lg-row"><span class="li"><span class="mclock under num">50%</span><b>アンダークロック</b></span>'
           + '<span class="li"><span class="mclock over num">150%</span><b>オーバークロック</b></span>'
           + '<span class="li">機械タイルのバッジなし＝100%</span></div>'
-          + '<div class="lg-row"><span class="li">縦線＝アイテムごとの<b>幹線</b>（専用ラインは1本ごとに別の縦線、プレート端の縦線はライン間の分配・合流です）</span></div>'
+          + '<div class="lg-row"><span class="li">縦線＝アイテムごとの<b>幹線</b>（上限を超える幹線は並行ラインとして複数本並び、各ラインの流量は幹線タグの下の小タグです。専用ラインは1本ごとに別の縦線、プレート端の縦線はライン間の分配・合流です）</span></div>'
+          + '<div class="lg-row"><span class="li"><span class="line-sample over">' + chevHtml() + '</span><span class="over-tag">⚠ 上限超過</span>1台の機械（または1ノード）の流量がベルト／パイプ上限を超え、そのままでは建てられない区間です</span></div>'
           + '</div></div>';
 
         /* the diagram card goes to its own container outside the
@@ -10809,10 +11443,10 @@
           + '</ul>'
           + '<h4 class="guide-h">幹線の読み方</h4>'
           + '<ul>'
-          + '<li><b>幹線</b>：アイテムごとに1本です。採掘・抽出と生産（副産物を含みます）が合流します。</li>'
+          + '<li><b>幹線</b>：アイテムごとに1本です。採掘・抽出と生産（副産物を含みます）が、上限に収まるラインごとに合流します。</li>'
           + '<li><b>分岐・合流</b>：分岐で消費STEPへ取り出し、生産物は合流して戻ります。丸＝分配器、三角＝合流器です（曲がり角には付きません）。生産が消費より下にある幹線は上向きに流れ、流量は取り出すと減り、合流すると増えます。</li>'
           + '<li><b>終端タグ</b>：ラインの終わりのアイコンと流量です。橙色は完成品、緑色は余剰・副産物です。</li>'
-          + '<li><b>束表示</b>：上限を超える区間は太い束（並行ライン）です。流量は幹線タグに併記します。</li>'
+          + '<li><b>並行ライン</b>：流量が1本の上限を超える幹線は、複数本の縦線として並びます。各ラインの流量は幹線タグの下の小タグ、終端タグもラインごとです。合流・分岐は分配器・合流器の印の所でラインへ分かれて入ります。合計流量を1本で運ぶ区間はありません。</li>'
           + (busModel.reverse ? '<li><b>上向きの区間</b>：下流の副産物が上流へ戻る流れです。</li>' : '')
           + '</ul>'
           + '<h4 class="guide-h">プレート内の本線</h4>'
@@ -10823,7 +11457,7 @@
           + '<h4 class="guide-h">' + (BELT_STYLE.enabled ? '数字とバー' : '数字とチップ') + '</h4>'
           + '<ul>'
           + (BELT_STYLE.enabled
-            ? '<li><b>タグの数字</b>：幹線へ合流する流量（/分）です。専用ラインはその流量です。</li>'
+            ? '<li><b>タグの数字</b>：幹線タグは合流する合計流量（/分）、その下の小タグは各並行ラインの流量です。専用ラインはその流量です。</li>'
             : '<li><b>数字</b>：その区間の流量（/分）です。幹線タグにも併記します。</li>')
           + (BELT_STYLE.enabled
             ? '<li><b>バー</b>：色と数字は、必要なベルト／パイプのMk.です（凡例を参照してください）。</li>'
@@ -10832,13 +11466,19 @@
         if (totals.plug > 0) guideHtml += '<h4 class="guide-h">機械が1台のライン</h4>'
           + '<ul><li>本線は引かず、入力は機械の上辺へ、出力は下辺から直結します。</li><li>複数入力は遠いものほど上を通り、交差しません。横並びの機械の出力は同じ高さでつながります。</li></ul>';
         if (Object.keys(groupsMap).length) guideHtml += '<h4 class="guide-h">専用ライン</h4>'
-          + '<ul><li>束では取り出せない所は、生産機械を消費先ごとのグループに分け、専用ラインで直結します（見出しの「専用ライン → STEP○」です）。</li>'
-          + '<li>1本ごとに別レーンを通り、交差は切れ目で示します（合流ではありません）。採掘・抽出と副産物は幹線のままです。</li></ul>';
+          + '<ul><li>マニフォールドでは取り出せない所は、生産機械を消費先ごとのグループに分け、専用ラインで直結します（見出しの「専用ライン → STEP○」です）。</li>'
+          + '<li>1本ごとに別レーンを通り、交差は切れ目で示します（合流ではありません）。採掘・抽出と副産物は幹線へ、ラインごとに分かれて合流します。</li></ul>';
         if (totals.splitLines > 0) guideHtml += '<h4 class="guide-h">ライン分割</h4>'
           + '<ul><li>上限（ベルト最大' + topCap(false) + '個/分・パイプ最大' + topCap(true) + 'm³/分'
           + (cond.useTierAlt ? '' : '、生成時のティアで解放されている範囲')
           + '）を超える工程は、流量が上限に収まる台数ずつラインを分けます（点線枠＝1ライン。1台のラインは横並びです）。</li>'
-          + '<li>幹線との出入りはプレート単位にまとめ、上限を超える分だけ分けます。プレート端の縦線が各ラインへ分配・合流します。</li></ul>';
+          + '<li>幹線との出入りはプレート単位にまとめ、上限に収まる分ずつ分けます。プレート端の縦線が各ラインへ分配・合流し、幹線側も並行ラインに分かれて受けます。</li></ul>';
+        if (totals.over > 0 || (models[0].overCount || 0) > 0
+            || busModel.overBranches > 0) {
+          guideHtml += '<h4 class="guide-h">上限超過</h4>'
+            + '<ul><li>赤枠の区間と「⚠ 上限超過」のタグは、1台の機械の入出力（または1ノードの抽出）がベルト／パイプ上限を超えている所です。ラインを分けても解消しないため、そのままでは建てられません。</li>'
+            + '<li>クロックを下げる、ティアを上げて上のMk.を使う、ノードを増やす、のいずれかで解消します。</li></ul>';
+        }
         guideHtml += '<h4 class="guide-h">前提</h4>'
           + '<ul>'
           + '<li>分岐はマニフォールド方式です。比率分割はしません。</li>'
@@ -12169,7 +12809,7 @@
         var mobile = natW ? natW <= 560 : (window.innerWidth || 920) <= 560;
         var digitW = mobile ? 5.5 : 6.3, charW = mobile ? 4.7 : 5.2, chipPad = mobile ? 6 : 8;
         var labels = segs.map(function (s) {
-          return plugMkLabel(s.rate, false);
+          return plugMkLabel(s.rate, false, true);
         });
         var breakdowns = segs.map(function (s) {
           return bundleBreakdown(s.rate, false);
@@ -12589,7 +13229,7 @@
         if (m < 2) {
           var v0 = balState.inputs[0] || 0;
           grid += '<span class="bal-entry-label" style="position:absolute;left:calc(' + spineX + '% + 10px);top:4px">入力ベルト <b class="num">' + fmt(v0) + '</b> 個/分'
-            + (BELT_STYLE.enabled ? "" : '<span class="plug-mk">' + plugMkLabel(v0, false) + '</span>')
+            + (BELT_STYLE.enabled ? "" : '<span class="plug-mk">' + plugMkLabel(v0, false, true) + '</span>')
             + '</span>';
         }
         grid += '<div class="bal-outs' + (K > 16 ? " dense" : "") + '" style="position:absolute;left:0;width:100%;top:' + B.outs + 'px;margin:0;grid-template-columns:repeat(' + K + ',minmax(0,1fr))">';
@@ -12607,7 +13247,7 @@
             var mk = beltFor(v, false).mk;
             html += '<div class="plug-col"><div class="plug-label"><span class="plug-name"><span class="pname">入力' + (jj + 1) + '</span></span>'
               + '<span class="plug-rate num">' + fmt(v) + '<span class="pu"> 個/分</span></span>'
-              + (BELT_STYLE.enabled ? "" : '<span class="plug-mk">' + plugMkLabel(v, false) + '</span>')
+              + (BELT_STYLE.enabled ? "" : '<span class="plug-mk">' + plugMkLabel(v, false, true) + '</span>')
               + '</div><div class="plug-bar' + beltBgClass(mk, false) + '">' + chevHtmlV(mk, false) + '</div></div>';
           });
           html += '</div>';
