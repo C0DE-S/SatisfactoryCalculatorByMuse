@@ -2792,7 +2792,73 @@
         return mwEach * (cp.full * Math.pow(cp.base, 1.321928)
           + Math.pow(cp.rem, 1.321928));
       }
-      function clockPct(clock) { return fmt(clock * 100) + "%"; }
+      /* a repeating clock % is not cut at the second decimal:
+         it shows at least four decimal digits, and at least two
+         digits into the repeating part, then "..." — 85.333…%
+         reads "85.3333...%", 12.056999…% reads "12.05699...%".
+         Integers and terminating decimals keep the plain fmt()
+         form. The value arrives as a float, so the repeating
+         test first reconstructs the rational it came from
+         (continued fractions, denominator up to 10000, within
+         1e-10 — far above float noise, far below the 1e-9 gap
+         of a written-out 12.056999999): a denominator with a
+         prime factor other than 2 or 5 repeats, and its digits
+         come from exact long division. A value no such rational
+         matches but whose expansion runs one digit five or more
+         times (the 9s of 12.056999999) reads the same way, off
+         its own digits. Eight decimals cap the text so the
+         machine tile's clock badge always fits its tile. Every
+         clock display — tile badge, plate heading, step lists —
+         goes through clockPct, so the notation never differs
+         between places */
+      function repeatingClockText(x) {
+        if (!(x > 0) || !isFinite(x)) return null;
+        var num1 = 1, num2 = 0, den1 = 0, den2 = 1, b = x, i, ai, num, den;
+        for (i = 0; i < 64; i++) {
+          ai = Math.floor(b);
+          num = ai * num1 + num2;
+          den = ai * den1 + den2;
+          if (den > 10000) break;
+          num2 = num1; num1 = num; den2 = den1; den1 = den;
+          if (b - ai < 1e-15) break;
+          b = 1 / (b - ai);
+          if (!isFinite(b)) break;
+        }
+        if (den1 > 0 && Math.abs(x - num1 / den1) <= 1e-10) {
+          var d = den1, twos = 0, fives = 0;
+          while (d % 2 === 0) { d /= 2; twos++; }
+          while (d % 5 === 0) { d /= 5; fives++; }
+          if (d === 1) return null; /* terminating: plain form */
+          var pre = Math.max(twos, fives);
+          var digits = Math.min(8, Math.max(4, pre + 2));
+          var whole = Math.floor(num1 / den1), rem = num1 - whole * den1;
+          var frac = "";
+          for (i = 0; i < digits; i++) {
+            rem *= 10;
+            var dig = Math.floor(rem / den1);
+            frac += dig;
+            rem -= dig * den1;
+          }
+          return whole + "." + frac + "...";
+        }
+        var s = x.toFixed(12), dot = s.indexOf(".");
+        var fracDigits = s.slice(dot + 1);
+        for (i = 0; i < fracDigits.length; i++) {
+          if (fracDigits[i] === "0") continue;
+          var j = i;
+          while (j < fracDigits.length && fracDigits[j] === fracDigits[i]) j++;
+          if (j - i >= 5) {
+            var keep = Math.min(8, Math.max(4, i + 2));
+            return s.slice(0, dot) + "." + fracDigits.slice(0, keep) + "...";
+          }
+          i = j - 1;
+        }
+        return null;
+      }
+      function clockPct(clock) {
+        var x = clock * 100;
+        return (repeatingClockText(x) || fmt(x)) + "%";
+      }
       /* the breakdown as displayed next to the machine count,
          e.g. "100%×4＋90.33%×1"; null when every machine runs
          at 100% and there is nothing to adjust */
