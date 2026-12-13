@@ -1533,7 +1533,7 @@
           <div class="guide">
             <h4 class="guide-h">計算の前提</h4>
             <ul>
-              <li>台数は、選んだクロック上限（100%／150%／200%／250%）の中で需要をまかなえる最小の設置台数です。クロックは上限を基準にし、最後の1台だけ端数分に調整します（例：100%×4台＋90%×1台）。配置で専用ラインに分けた工程では、消費先グループごとに同じ決め方をします。電力はゲームのクロック曲線（基本電力×クロック^1.321928）を機械ごとの実クロックで合計します。クロック100%超の機械にはパワー・シャードが必要です。</li>
+              <li>台数は、選んだクロック上限（100%／150%／200%／250%）の中で需要をまかなえる最小の設置台数です。クロックは全台で均等に割ります（例：需要2.4台分なら80%×3台）。配置で専用ラインに分けた工程では、消費先グループごとに同じ決め方をします。電力はゲームのクロック曲線（基本電力×クロック^1.321928）を機械ごとの実クロックで合計します。クロック100%超の機械にはパワー・シャードが必要です。</li>
               <li>オーバークロックはMAM研究「生産のオーバークロック」で解放されます。未完了の間は、「未研究のレシピを含める」がOFFなら上限100%で計算し、ONなら上限を使った上で配置の前提条件に研究が表示されます。</li>
               <li>計算モードは2つあります。「目標生産数」は指定した流量を上限に計算します。「ノード限界」は、原材料で指定した鉱脈ノードの供給量で作れる限界の生産率を出し、ボトルネックの資源を表示します。ノードが未指定の資源は制約なしで、全資源未指定の場合は目標生産数モードで計算します。指定したノードの供給が0の資源があると限界率は0になります（その資源がボトルネックです）。原材料の行は残るので、その場で個数を増やし戻せます。</li>
             </ul>
@@ -1558,8 +1558,11 @@
             </ul>
             <h4 class="guide-h">出典</h4>
             <ul>
-              <li>レシピ数値はゲーム内データに基づきます（出典：<a href="https://satisfactorycalculator.net/recipes" target="_blank" rel="noopener">Satisfactory ゲームデータ一覧</a>）</li>
-              <li>アイテム画像はゲーム内のアイコンで、<a href="https://satisfactory.wiki.gg/" target="_blank" rel="noopener">公式Wiki（satisfactory.wiki.gg）</a>から取得したものです。ティア分けも同Wikiのマイルストーン情報に基づきます。</li>
+              <li>ゲームの数値・対応関係は、ゲーム実ファイル（CommunityResources/Docs/ja.json）と照合しています。</li>
+              <li>実ファイルに合わせているもの：標準・代替レシピの機械と入出力流量、機械の消費電力、ベルト／パイプの容量と解放ティア、採掘・抽出の基礎流量、代替レシピの必要ティアと前提、MAM研究のコストと解放内容、電柱の建築コスト、電線ケーブル換算（25mで1個）、名称（アイテム・機械・抽出機・代替レシピ・MAM研究・そのコスト／解放のアイテム名・マイルストーン見出し）。代替レシピ名の「代替:」は、代替『…』と表示するため省略しています。</li>
+              <li>実ファイル（Docs/ja.json）に記載がないため従来の値を残しているもの：MAM研究のツリー名・前提関係・ツリー配置、鉱脈ノードの純度倍率と配置、電柱の接続数。ツリー配置は研究ツリーのアセット、純度倍率とノード配置はマップとゲーム本体側の定義で、Docsの書き出し対象外です。</li>
+              <li>判断が分かれるもの：機械寸法（クリアランスとモデル寸法で定義が分かれます）、窒素ガス（地下資源抽出機の基礎流量60m³/分に、高純度サブノード前提で120m³/分としています）、蒸留シリカの解放条件（実ファイルでは前提なしのため、従来のティア7を維持しています）。</li>
+              <li>アイテム画像はゲーム内のアイコンで、<a href="https://satisfactory.wiki.gg/" target="_blank" rel="noopener">公式Wiki（satisfactory.wiki.gg）</a>から取得したものです。名称は実ゲーム（Docs/ja.json）表記に統一しています。</li>
             </ul>
           </div>
         </div>
@@ -1641,7 +1644,7 @@
             <div class="legend-body" hidden>
               <div class="guide">
                 <ul>
-                  <li><b>収録</b>：この計算機で扱うアイテムに関係する代替レシピが中心です。ゲーム全体では106種あります。</li>
+                  <li><b>収録</b>：この計算機で扱うアイテムに関係する代替レシピが中心です。ゲーム全体では110種あります。</li>
                   <li><b>数値</b>：クロック100%時の毎分レートです。</li>
                   <li><b>登録</b>：カードをタップすると獲得済み／未獲得を切り替えられます。登録はこの端末に保存されます。ハードドライブで解放したものを登録しておくと、工場設計のときに手持ちの選択肢をすぐ確認できます。</li>
                 </ul>
@@ -1718,8 +1721,8 @@
           <div id="bal-inputs"></div>
           <div class="bal-set-row"><span class="bal-set-label">出力（分割数）</span><select class="bal-select" id="bal-outcount" aria-label="出力ベルトの本数（分割数）"></select></div>
           <div class="depth-setting">
-            <div class="alt-setting-txt"><span class="alt-setting-name">スマートスプリッター</span><span class="alt-setting-desc">将来用の切替です。今は使えません。</span></div>
-            <button class="switch" type="button" role="switch" aria-checked="false" disabled aria-label="スマートスプリッター（将来用）"><span class="knob" aria-hidden="true"></span></button>
+            <div class="alt-setting-txt"><span class="alt-setting-name">スマート分岐機</span><span class="alt-setting-desc">将来用の切替です。今は使えません。</span></div>
+            <button class="switch" type="button" role="switch" aria-checked="false" disabled aria-label="スマート分岐機（将来用）"><span class="knob" aria-hidden="true"></span></button>
           </div>
           <div id="bal-stats" style="margin-top:12px"></div>
           <div id="bal-warnings" hidden></div>
@@ -1991,7 +1994,7 @@
       var FOOTPRINTS = {
         smelter: [6, 9], constructor: [8, 10], assembler: [10, 15],
         manufacturer: [18, 20], foundry: [10, 9], refinery: [10, 20], blender: [18, 16],
-        particle_accelerator: [38, 26], converter: [16, 10], quantum_encoder: [20, 24], packager: [8, 8]
+        particle_accelerator: [24, 38], converter: [16, 16], quantum_encoder: [22, 50], packager: [8, 8]
       };
       /* smallest belt/pipe Mk that carries the rate; when the rate exceeds
          one line's cap it is split into that many lines, and the Mk is the
@@ -2318,13 +2321,13 @@
         steel_ingot:   { ja: "鋼鉄のインゴット", en: "Steel Ingot", recipe: { m: "foundry", in: { iron_ore: 45, coal: 45 }, out: 45 } },
         steel_beam:    { ja: "鋼梁", en: "Steel Beam", recipe: { m: "constructor", in: { steel_ingot: 60 }, out: 15 } },
         steel_pipe:    { ja: "鋼管", en: "Steel Pipe", recipe: { m: "constructor", in: { steel_ingot: 30 }, out: 20 } },
-        encased_industrial_beam: { ja: "コンクリート被覆型鋼梁", en: "Encased Industrial Beam", recipe: { m: "assembler", in: { steel_beam: 24, concrete: 30 }, out: 6 } },
+        encased_industrial_beam: { ja: "コンクリート被覆型鋼梁", en: "Encased Industrial Beam", recipe: { m: "assembler", in: { steel_beam: 18, concrete: 36 }, out: 6 } },
         concrete:      { ja: "コンクリート", en: "Concrete", recipe: { m: "constructor", in: { limestone: 45 }, out: 15 } },
         stator:        { ja: "固定子", en: "Stator", recipe: { m: "assembler", in: { steel_pipe: 15, wire: 40 }, out: 5 } },
         motor:         { ja: "モーター", en: "Motor", recipe: { m: "assembler", in: { rotor: 10, stator: 10 }, out: 5 } },
         versatile_framework: { ja: "多目的フレームワーク", en: "Versatile Framework", recipe: { m: "assembler", in: { modular_frame: 2.5, steel_beam: 30 }, out: 5 } },
         automated_wiring: { ja: "自動ワイヤー", en: "Automated Wiring", recipe: { m: "assembler", in: { stator: 2.5, cable: 50 }, out: 2.5 } },
-        heavy_modular_frame: { ja: "ヘビー・モジュラー・フレーム", en: "Heavy Modular Frame", recipe: { m: "manufacturer", in: { modular_frame: 10, steel_pipe: 40, encased_industrial_beam: 10, screw: 200 }, out: 2 } },
+        heavy_modular_frame: { ja: "ヘビー・モジュラー・フレーム", en: "Heavy Modular Frame", recipe: { m: "manufacturer", in: { modular_frame: 10, steel_pipe: 40, encased_industrial_beam: 10, screw: 240 }, out: 2 } },
 
         plastic:       { ja: "プラスチック", en: "Plastic", recipe: { m: "refinery", in: { crude_oil: 30 }, out: 20, by: { heavy_oil_residue: 10 } } },
         rubber:        { ja: "ゴム", en: "Rubber", recipe: { m: "refinery", in: { crude_oil: 30 }, out: 20, by: { heavy_oil_residue: 20 } } },
@@ -2344,10 +2347,10 @@
         crystal_oscillator: { ja: "水晶発振器", en: "Crystal Oscillator", recipe: { m: "manufacturer", in: { quartz_crystal: 18, cable: 14, reinforced_iron_plate: 2.5 }, out: 1 } },
 
         alumina_solution: { ja: "アルミナ溶液", en: "Alumina Solution", fluid: true, recipe: { m: "refinery", in: { bauxite: 120, water: 180 }, out: 120, by: { silica: 50 } } },
-        aluminum_scrap:   { ja: "アルミのスクラップ", en: "Aluminum Scrap", recipe: { m: "refinery", in: { alumina_solution: 90, coal: 60 }, out: 270, by: { water: 50 } } },
-        aluminum_ingot:   { ja: "アルミのインゴット", en: "Aluminum Ingot", recipe: { m: "foundry", in: { aluminum_scrap: 40, silica: 20 }, out: 30 } },
+        aluminum_scrap:   { ja: "アルミのスクラップ", en: "Aluminum Scrap", recipe: { m: "refinery", in: { alumina_solution: 240, coal: 120 }, out: 360, by: { water: 120 } } },
+        aluminum_ingot:   { ja: "アルミのインゴット", en: "Aluminum Ingot", recipe: { m: "foundry", in: { aluminum_scrap: 90, silica: 75 }, out: 60 } },
         alclad_aluminum_sheet: { ja: "アルクラッド・アルミシート", en: "Alclad Aluminum Sheet", recipe: { m: "assembler", in: { aluminum_ingot: 30, copper_ingot: 10 }, out: 30 } },
-        aluminum_casing:  { ja: "アルミ筐体", en: "Aluminum Casing", recipe: { m: "constructor", in: { aluminum_ingot: 30 }, out: 20 } },
+        aluminum_casing:  { ja: "アルミ筐体", en: "Aluminum Casing", recipe: { m: "constructor", in: { aluminum_ingot: 90 }, out: 60 } },
         heat_sink:     { ja: "ヒートシンク", en: "Heat Sink", recipe: { m: "assembler", in: { alclad_aluminum_sheet: 37.5, copper_sheet: 22.5 }, out: 7.5 } },
         cooling_system:{ ja: "冷却システム", en: "Cooling System", recipe: { m: "blender", in: { heat_sink: 12, rubber: 12, water: 30, nitrogen_gas: 150 }, out: 6 } },
         radio_control_unit: { ja: "無線制御ユニット", en: "Radio Control Unit", recipe: { m: "manufacturer", in: { aluminum_casing: 40, crystal_oscillator: 1.25, computer: 2.5 }, out: 2.5 } },
@@ -2409,45 +2412,45 @@
         { id: "cast_screw", ja: "鋳造ネジ", en: "Cast Screw", out: "screw", m: "constructor", in: { iron_ingot: 12.5 }, outRate: 50 },
         { id: "steel_screw", ja: "鋼鉄のネジ", en: "Steel Screw", out: "screw", m: "constructor", in: { steel_beam: 5 }, outRate: 260 },
         { id: "iron_wire", ja: "鉄のワイヤー", en: "Iron Wire", out: "wire", m: "constructor", in: { iron_ingot: 12.5 }, outRate: 22.5 },
-        { id: "fused_wire", ja: "溶融ワイヤー", en: "Fused Wire", out: "wire", m: "assembler", in: { copper_ingot: 20, caterium_ingot: 10 }, outRate: 90 },
+        { id: "fused_wire", ja: "溶融ワイヤー", en: "Fused Wire", out: "wire", m: "assembler", in: { copper_ingot: 12, caterium_ingot: 3 }, outRate: 90 },
         { id: "caterium_wire", ja: "カテリウム・ワイヤー", en: "Caterium Wire", out: "wire", m: "constructor", in: { caterium_ingot: 15 }, outRate: 120 },
-        { id: "iron_alloy_ingot", ja: "鉄合金のインゴット", en: "Iron Alloy Ingot", out: "iron_ingot", m: "foundry", in: { iron_ore: 20, copper_ore: 20 }, outRate: 50 },
-        { id: "copper_alloy_ingot", ja: "銅合金のインゴット", en: "Copper Alloy Ingot", out: "copper_ingot", m: "foundry", in: { copper_ore: 50, iron_ore: 25 }, outRate: 100 },
+        { id: "iron_alloy_ingot", ja: "鉄合金のインゴット", en: "Iron Alloy Ingot", out: "iron_ingot", m: "foundry", in: { iron_ore: 40, copper_ore: 10 }, outRate: 75 },
+        { id: "copper_alloy_ingot", ja: "銅合金のインゴット", en: "Copper Alloy Ingot", out: "copper_ingot", m: "foundry", in: { copper_ore: 50, iron_ore: 50 }, outRate: 100 },
         { id: "solid_steel_ingot", ja: "高密度鋼のインゴット", en: "Solid Steel Ingot", out: "steel_ingot", m: "foundry", in: { iron_ingot: 40, coal: 40 }, outRate: 60 },
         { id: "coke_steel_ingot", ja: "コークス鋼のインゴット", en: "Coke Steel Ingot", out: "steel_ingot", m: "foundry", in: { iron_ore: 75, petroleum_coke: 75 }, outRate: 100 },
         { id: "bolted_iron_plate", ja: "ネジ留め鉄板", en: "Bolted Iron Plate", out: "reinforced_iron_plate", m: "assembler", in: { iron_plate: 90, screw: 250 }, outRate: 15 },
-        { id: "stitched_iron_plate", ja: "縫合鉄板", en: "Stitched Iron Plate", out: "reinforced_iron_plate", m: "assembler", in: { iron_plate: 18.75, wire: 50 }, outRate: 5.625 },
+        { id: "stitched_iron_plate", ja: "縫合鉄板", en: "Stitched Iron Plate", out: "reinforced_iron_plate", m: "assembler", in: { iron_plate: 18.75, wire: 37.5 }, outRate: 5.625 },
         { id: "copper_rotor", ja: "銅のローター", en: "Copper Rotor", out: "rotor", m: "assembler", in: { copper_sheet: 22.5, screw: 195 }, outRate: 11.25 },
         { id: "steel_rotor", ja: "鋼鉄のローター", en: "Steel Rotor", out: "rotor", m: "assembler", in: { steel_pipe: 10, wire: 30 }, outRate: 5 },
         { id: "steel_rod", ja: "鋼鉄のロッド", en: "Steel Rod", out: "iron_rod", m: "constructor", in: { steel_ingot: 12 }, outRate: 48 },
-        { id: "encased_industrial_pipe", ja: "コンクリート被覆型鋼管", en: "Encased Industrial Pipe", out: "encased_industrial_beam", m: "assembler", in: { steel_pipe: 28, concrete: 20 }, outRate: 4 },
+        { id: "encased_industrial_pipe", ja: "コンクリート被覆型鋼管", en: "Encased Industrial Pipe", out: "encased_industrial_beam", m: "assembler", in: { steel_pipe: 24, concrete: 20 }, outRate: 4 },
         { id: "heavy_encased_frame", ja: "被覆型ヘビー・フレーム", en: "Heavy Encased Frame", out: "heavy_modular_frame", m: "manufacturer", in: { modular_frame: 7.5, encased_industrial_beam: 9.375, steel_pipe: 33.75, concrete: 20.625 }, outRate: 2.8125 },
-        { id: "electrode_circuit_board", ja: "黒鉛電極・回路基板", en: "Electrode Circuit Board", out: "circuit_board", m: "assembler", in: { rubber: 30, petroleum_coke: 45 }, outRate: 5 },
+        { id: "electrode_circuit_board", ja: "黒鉛電極・回路基板", en: "Electrode Circuit Board", out: "circuit_board", m: "assembler", in: { rubber: 20, petroleum_coke: 40 }, outRate: 5 },
         { id: "silicon_circuit_board", ja: "シリコン回路基板", en: "Silicon Circuit Board", out: "circuit_board", m: "assembler", in: { copper_sheet: 27.5, silica: 27.5 }, outRate: 12.5 },
         { id: "caterium_circuit_board", ja: "カテリウム回路基板", en: "Caterium Circuit Board", out: "circuit_board", m: "assembler", in: { plastic: 12.5, quickwire: 37.5 }, outRate: 8.75 },
-        { id: "crystal_computer", ja: "クリスタル・コンピューター", en: "Crystal Computer", out: "computer", m: "manufacturer", in: { crystal_oscillator: 3.333, circuit_board: 10 }, outRate: 3.333 },
-        { id: "caterium_computer", ja: "カテリウム・コンピューター", en: "Caterium Computer", out: "computer", m: "manufacturer", in: { circuit_board: 26.25, quickwire: 105, rubber: 45 }, outRate: 3.75 },
+        { id: "crystal_computer", ja: "クリスタル・コンピューター", en: "Crystal Computer", out: "computer", m: "assembler", in: { crystal_oscillator: 5 / 3, circuit_board: 5 }, outRate: 10 / 3 },
+        { id: "caterium_computer", ja: "カテリウム・コンピューター", en: "Caterium Computer", out: "computer", m: "manufacturer", in: { circuit_board: 15, quickwire: 52.5, rubber: 22.5 }, outRate: 3.75 },
         { id: "recycled_plastic", ja: "リサイクル・プラスチック", en: "Recycled Plastic", out: "plastic", m: "refinery", in: { rubber: 30, fuel: 30 }, outRate: 60 },
         { id: "residual_plastic", ja: "残留プラスチック", en: "Residual Plastic", out: "plastic", m: "refinery", in: { polymer_resin: 60, water: 20 }, outRate: 20 },
         { id: "recycled_rubber", ja: "リサイクル・ゴム", en: "Recycled Rubber", out: "rubber", m: "refinery", in: { plastic: 30, fuel: 30 }, outRate: 60 },
         { id: "residual_rubber", ja: "残留ゴム", en: "Residual Rubber", out: "rubber", m: "refinery", in: { polymer_resin: 40, water: 40 }, outRate: 20 },
         { id: "diluted_fuel", ja: "希釈燃料", en: "Diluted Fuel", out: "fuel", m: "blender", in: { heavy_oil_residue: 50, water: 100 }, outRate: 100 },
-        { id: "fine_concrete", ja: "上質コンクリート", en: "Fine Concrete", out: "concrete", m: "assembler", in: { silica: 7.5, limestone: 30 }, outRate: 25 },
+        { id: "fine_concrete", ja: "上質コンクリート", en: "Fine Concrete", out: "concrete", m: "assembler", in: { silica: 15, limestone: 60 }, outRate: 50 },
         { id: "wet_concrete", ja: "生コンクリート", en: "Wet Concrete", out: "concrete", m: "refinery", in: { limestone: 120, water: 100 }, outRate: 80 },
-        { id: "rubber_concrete", ja: "ラバー・コンクリート", en: "Rubber Concrete", out: "concrete", m: "assembler", in: { limestone: 50, rubber: 10 }, outRate: 45 },
-        { id: "cheap_silica", ja: "廉価シリカ", en: "Cheap Silica", out: "silica", m: "assembler", in: { raw_quartz: 11.25, limestone: 26.25 }, outRate: 52.5 },
-        { id: "pure_quartz_crystal", ja: "純石英結晶", en: "Pure Quartz Crystal", out: "quartz_crystal", m: "refinery", in: { raw_quartz: 52.5, water: 45 }, outRate: 52.5 },
+        { id: "rubber_concrete", ja: "ラバー・コンクリート", en: "Rubber Concrete", out: "concrete", m: "assembler", in: { limestone: 100, rubber: 20 }, outRate: 90 },
+        { id: "cheap_silica", ja: "廉価シリカ", en: "Cheap Silica", out: "silica", m: "assembler", in: { raw_quartz: 22.5, limestone: 37.5 }, outRate: 52.5 },
+        { id: "pure_quartz_crystal", ja: "純石英結晶", en: "Pure Quartz Crystal", out: "quartz_crystal", m: "refinery", in: { raw_quartz: 67.5, water: 37.5 }, outRate: 52.5 },
         { id: "sloppy_alumina", ja: "汚濁アルミナ溶液", en: "Sloppy Alumina", out: "alumina_solution", m: "refinery", in: { bauxite: 200, water: 200 }, outRate: 240 },
-        { id: "instant_scrap", ja: "即席スクラップ", en: "Instant Scrap", out: "aluminum_scrap", m: "blender", in: { alumina_solution: 150, petroleum_coke: 20 }, outRate: 300 },
-        { id: "pure_aluminum_ingot", ja: "純アルミニウムのインゴット", en: "Pure Aluminum Ingot", out: "aluminum_ingot", m: "foundry", in: { aluminum_scrap: 60 }, outRate: 30 },
-        { id: "radio_control_system", ja: "無線制御システム", en: "Radio Control System", out: "radio_control_unit", m: "manufacturer", in: { crystal_oscillator: 1.5625, cooling_system: 1.25, rubber: 45 }, outRate: 3.125 },
-        { id: "turbo_electric_motor", ja: "ターボ電動モーター", en: "Turbo Electric Motor", out: "turbo_motor", m: "manufacturer", in: { motor: 6.5625, cooling_system: 8.4375, radio_control_unit: 3.75, rubber: 41.25 }, outRate: 2.8125 },
+        { id: "instant_scrap", ja: "即席スクラップ", en: "Instant Scrap", out: "aluminum_scrap", m: "blender", in: { bauxite: 150, coal: 100, sulfuric_acid: 50, water: 60 }, outRate: 300, by: { water: 50 } },
+        { id: "pure_aluminum_ingot", ja: "純アルミニウムのインゴット", en: "Pure Aluminum Ingot", out: "aluminum_ingot", m: "smelter", in: { aluminum_scrap: 60 }, outRate: 30 },
+        { id: "radio_control_system", ja: "無線制御システム", en: "Radio Control System", out: "radio_control_unit", m: "manufacturer", in: { crystal_oscillator: 1.5, circuit_board: 15, aluminum_casing: 90, rubber: 45 }, outRate: 4.5 },
+        { id: "turbo_electric_motor", ja: "ターボ電動モーター", en: "Turbo Electric Motor", out: "turbo_motor", m: "manufacturer", in: { motor: 6.5625, radio_control_unit: 8.4375, electromagnetic_control_rod: 4.6875, rotor: 6.5625 }, outRate: 2.8125 },
         { id: "insulated_cable", ja: "絶縁ケーブル", en: "Insulated Cable", out: "cable", m: "assembler", in: { wire: 45, rubber: 30 }, outRate: 100 },
         { id: "insulated_crystal_oscillator", ja: "絶縁水晶発振器", en: "Insulated Crystal Oscillator", out: "crystal_oscillator", m: "manufacturer", in: { quartz_crystal: 18.75, rubber: 13.125, ai_limiter: 1.875 }, outRate: 1.875 },
         { id: "quickwire_stator", ja: "クイックワイヤー固定子", en: "Quickwire Stator", out: "stator", m: "assembler", in: { steel_pipe: 16, quickwire: 60 }, outRate: 8 },
         { id: "automated_speed_wiring", ja: "自動スピードワイヤー", en: "Automated Speed Wiring", out: "automated_wiring", m: "manufacturer", in: { stator: 3.75, wire: 75, high_speed_connector: 1.875 }, outRate: 7.5 },
         { id: "charcoal", ja: "木炭", en: "Charcoal", out: "coal", m: "constructor", in: { wood: 15 }, outRate: 150 },
-        { id: "bio_coal", ja: "バイオ炭", en: "Biocoal", out: "coal", m: "assembler", in: { biomass: 37.5 }, outRate: 45 },
+        { id: "bio_coal", ja: "バイオ炭", en: "Biocoal", out: "coal", m: "constructor", in: { biomass: 37.5 }, outRate: 45 },
         { id: "turbo_heavy_fuel", ja: "ターボ重油", en: "Turbo Heavy Fuel", out: "turbofuel", m: "refinery", in: { heavy_oil_residue: 37.5, compacted_coal: 30 }, outRate: 30 },
         { id: "turbo_blend_fuel", ja: "混合ターボ燃料", en: "Turbo Blend Fuel", out: "turbofuel", m: "blender", in: { fuel: 15, heavy_oil_residue: 30, sulfur: 22.5, petroleum_coke: 22.5 }, outRate: 45 },
         { id: "pure_iron_ingot", ja: "純鉄のインゴット", en: "Pure Iron Ingot", out: "iron_ingot", m: "refinery", in: { iron_ore: 35, water: 20 }, outRate: 65 },
@@ -2486,24 +2489,27 @@
         { id: "alt_heavy_oil_residue", ja: "廃重油", en: "Heavy Oil Residue", out: "heavy_oil_residue", m: "refinery", in: { crude_oil: 30 }, outRate: 40, by: { polymer_resin: 20 } },
         { id: "alt_polymer_resin", ja: "合成樹脂", en: "Polymer Resin", out: "polymer_resin", m: "refinery", in: { crude_oil: 60 }, outRate: 130, by: { heavy_oil_residue: 20 } },
         { id: "residual_fuel", ja: "残留燃料", en: "Residual Fuel", out: "fuel", m: "refinery", in: { heavy_oil_residue: 60 }, outRate: 40 },
-        { id: "electrode_aluminum_scrap", ja: "電極アルミ・スクラップ", en: "Electrode Aluminum Scrap", out: "aluminum_scrap", m: "refinery", in: { alumina_solution: 180, petroleum_coke: 60 }, outRate: 300, by: { water: 105 } },
+        { id: "electrode_aluminum_scrap", ja: "電極アルミのスクラップ", en: "Electrode Aluminum Scrap", out: "aluminum_scrap", m: "refinery", in: { alumina_solution: 180, petroleum_coke: 60 }, outRate: 300, by: { water: 105 } },
         { id: "alclad_casing", ja: "アルクラッド筐体", en: "Alclad Casing", out: "aluminum_casing", m: "assembler", in: { aluminum_ingot: 150, copper_ingot: 75 }, outRate: 112.5 },
         { id: "heat_exchanger", ja: "熱交換器", en: "Heat Exchanger", out: "heat_sink", m: "assembler", in: { aluminum_casing: 30, rubber: 30 }, outRate: 10 },
         { id: "cooling_device", ja: "冷却装置", en: "Cooling Device", out: "cooling_system", m: "blender", in: { heat_sink: 10, motor: 2.5, nitrogen_gas: 60 }, outRate: 5 },
         { id: "steamed_copper_sheet", ja: "蒸気加熱銅板", en: "Steamed Copper Sheet", out: "copper_sheet", m: "refinery", in: { copper_ingot: 22.5, water: 22.5 }, outRate: 22.5 },
         { id: "fused_quartz_crystal", ja: "融合石英結晶", en: "Fused Quartz Crystal", out: "quartz_crystal", m: "foundry", in: { raw_quartz: 75, coal: 36 }, outRate: 54 },
-        { id: "quartz_purification", ja: "精製石英結晶", en: "Quartz Purification", out: "quartz_crystal", m: "refinery", in: { raw_quartz: 120, nitric_acid: 10 }, outRate: 75, by: { dissolved_silica: 60 } },
-        { id: "heat_fused_frame", ja: "熱融合フレーム", en: "Heat-Fused Frame", out: "fused_modular_frame", m: "blender", in: { heavy_modular_frame: 3, aluminum_ingot: 150, nitric_acid: 24, fuel: 30 }, outRate: 3 },
-        { id: "cloudy_diamonds", ja: "ダイヤモンド(曇り)", en: "Cloudy Diamonds", out: "diamond", m: "particle_accelerator", in: { coal: 240, limestone: 480 }, outRate: 20 },
-        { id: "oil_based_diamonds", ja: "ダイヤモンド(油性)", en: "Oil-Based Diamonds", out: "diamond", m: "particle_accelerator", in: { crude_oil: 200 }, outRate: 40 },
-        { id: "petroleum_diamonds", ja: "ダイヤモンド(石油)", en: "Petroleum Diamonds", out: "diamond", m: "particle_accelerator", in: { petroleum_coke: 720 }, outRate: 30 },
-        { id: "pink_diamonds", ja: "ダイヤモンド(ピンク)", en: "Pink Diamonds", out: "diamond", m: "converter", in: { coal: 120, quartz_crystal: 45 }, outRate: 15 },
+        { id: "quartz_purification", ja: "精製石英", en: "Quartz Purification", out: "quartz_crystal", m: "refinery", in: { raw_quartz: 120, nitric_acid: 10 }, outRate: 75, by: { dissolved_silica: 60 } },
+        { id: "heat_fused_frame", ja: "熱溶融フレーム", en: "Heat-Fused Frame", out: "fused_modular_frame", m: "blender", in: { heavy_modular_frame: 3, aluminum_ingot: 150, nitric_acid: 24, fuel: 30 }, outRate: 3 },
+        { id: "cloudy_diamonds", ja: "ダイヤモンド（曇り）", en: "Cloudy Diamonds", out: "diamond", m: "particle_accelerator", mw: 500, in: { coal: 240, limestone: 480 }, outRate: 20 },
+        { id: "oil_based_diamonds", ja: "ダイヤモンド（油性）", en: "Oil-Based Diamonds", out: "diamond", m: "particle_accelerator", mw: 500, in: { crude_oil: 200 }, outRate: 40 },
+        { id: "petroleum_diamonds", ja: "ダイヤモンド（石油）", en: "Petroleum Diamonds", out: "diamond", m: "particle_accelerator", mw: 500, in: { petroleum_coke: 720 }, outRate: 30 },
+        { id: "pink_diamonds", ja: "ダイヤモンド（ピンク）", en: "Pink Diamonds", out: "diamond", m: "converter", in: { coal: 120, quartz_crystal: 45 }, outRate: 15 },
         { id: "dark_matter_crystallization", ja: "ダークマターの結晶化", en: "Dark Matter Crystallization", out: "dark_matter_crystal", m: "particle_accelerator", in: { dark_matter_residue: 200 }, outRate: 20 },
         { id: "distilled_silica", ja: "蒸留シリカ", en: "Distilled Silica", out: "silica", m: "blender", in: { dissolved_silica: 120, limestone: 50, water: 100 }, outRate: 270, by: { water: 80 } },
         { id: "dark_matter_trap", ja: "ダークマターのトラップ", en: "Dark Matter Trap", out: "dark_matter_crystal", m: "particle_accelerator", in: { time_crystal: 30, dark_matter_residue: 150 }, outRate: 60 },
         { id: "super_state_computer", ja: "超性能コンピューター", en: "Super-State Computer", out: "supercomputer", m: "manufacturer", in: { computer: 7.2, electromagnetic_control_rod: 2.4, battery: 24, wire: 60 }, outRate: 2.4 },
         { id: "turbo_pressure_motor", ja: "ターボ・プレッシャー・モーター", en: "Turbo Pressure Motor", out: "turbo_motor", m: "manufacturer", in: { motor: 7.5, pressure_conversion_cube: 1.875, packaged_nitrogen_gas: 45, stator: 15 }, outRate: 3.75 },
-        { id: "turbo_diamonds", ja: "ダイヤモンド(ターボ)", en: "Turbo Diamonds", out: "diamond", m: "particle_accelerator", in: { coal: 600, packaged_turbofuel: 40 }, outRate: 60 }
+        { id: "turbo_diamonds", ja: "ダイヤモンド（ターボ）", en: "Turbo Diamonds", out: "diamond", m: "particle_accelerator", mw: 500, in: { coal: 600, packaged_turbofuel: 40 }, outRate: 60 },
+        { id: "classic_battery", ja: "クラシック・バッテリー", en: "Classic Battery", out: "battery", m: "manufacturer", in: { sulfur: 45, alclad_aluminum_sheet: 52.5, plastic: 60, wire: 90 }, outRate: 30 },
+        { id: "steel_canister", ja: "鋼鉄容器", en: "Steel Canister", out: "empty_canister", m: "constructor", in: { steel_ingot: 40 }, outRate: 40 },
+        { id: "coated_iron_canister", ja: "被覆鉄板容器", en: "Coated Iron Canister", out: "empty_canister", m: "assembler", in: { iron_plate: 30, copper_sheet: 15 }, outRate: 60 }
       ];
       var ALT_IDS = {};
       ALT_RECIPES.forEach(function (r) { ALT_IDS[r.id] = true; });
@@ -2515,20 +2521,23 @@
          are not counted). Routes are alternatives: {t} is a milestone
          tier, {r} a MAM research node name; an empty route list means
          no prerequisite beyond scanning a hard drive. */
-      var ALT_TIER = {"cast_screw":1,"steel_screw":3,"iron_wire":1,"fused_wire":1,"caterium_wire":1,"iron_alloy_ingot":3,"copper_alloy_ingot":3,"solid_steel_ingot":3,"coke_steel_ingot":5,"bolted_iron_plate":2,"stitched_iron_plate":2,"copper_rotor":2,"steel_rotor":3,"steel_rod":3,"encased_industrial_pipe":4,"heavy_encased_frame":6,"electrode_circuit_board":5,"silicon_circuit_board":5,"caterium_circuit_board":5,"crystal_computer":6,"caterium_computer":6,"recycled_plastic":5,"residual_plastic":5,"recycled_rubber":5,"residual_rubber":5,"diluted_fuel":7,"fine_concrete":1,"wet_concrete":3,"rubber_concrete":5,"cheap_silica":1,"pure_quartz_crystal":5,"sloppy_alumina":7,"instant_scrap":7,"pure_aluminum_ingot":7,"radio_control_system":7,"turbo_electric_motor":8,"insulated_cable":5,"insulated_crystal_oscillator":5,"quickwire_stator":4,"automated_speed_wiring":4,"charcoal":3,"bio_coal":3,"turbo_heavy_fuel":5,"turbo_blend_fuel":7,"pure_iron_ingot":5,"pure_copper_ingot":5,"pure_caterium_ingot":5,"leached_iron_ingot":7,"leached_copper_ingot":7,"leached_caterium_ingot":7,"tempered_copper_ingot":5,"tempered_caterium_ingot":5,"basic_iron_ingot":3,"compacted_steel_ingot":3,"coated_iron_plate":5,"steel_cast_plate":3,"adhered_iron_plate":5,"bolted_frame":2,"steeled_frame":3,"molded_beam":3,"molded_steel_pipe":3,"iron_pipe":3,"aluminum_beam":7,"aluminum_rod":7,"plastic_smart_plating":5,"flexible_framework":5,"heavy_flexible_frame":6,"fused_quickwire":1,"coated_cable":5,"quickwire_cable":5,"plastic_ai_limiter":5,"silicon_high_speed_connector":5,"rigor_motor":4,"electric_motor":8,"electromagnetic_connection_rod":8,"oc_supercomputer":7,"radio_connection_unit":8,"alt_heavy_oil_residue":5,"alt_polymer_resin":5,"residual_fuel":5,"electrode_aluminum_scrap":7,"alclad_casing":7,"heat_exchanger":8,"cooling_device":8,"steamed_copper_sheet":3,"fused_quartz_crystal":3,"quartz_purification":7,"heat_fused_frame":8,"cloudy_diamonds":9,"oil_based_diamonds":9,"petroleum_diamonds":9,"pink_diamonds":9,"dark_matter_crystallization":9,"distilled_silica":7,"dark_matter_trap":9,"super_state_computer":8,"turbo_pressure_motor":8,"turbo_diamonds":9};
-      var ALT_ROUTES = {"steel_screw":[{"t":3}],"fused_wire":[{"r":"Caterium"}],"caterium_wire":[{"r":"Caterium"}],"iron_alloy_ingot":[{"t":3}],"copper_alloy_ingot":[{"t":3}],"solid_steel_ingot":[{"t":3}],"coke_steel_ingot":[{"t":5}],"bolted_iron_plate":[{"t":2}],"stitched_iron_plate":[{"t":2}],"copper_rotor":[{"t":2}],"steel_rotor":[{"t":3}],"steel_rod":[{"t":3}],"encased_industrial_pipe":[{"t":4}],"heavy_encased_frame":[{"t":6}],"electrode_circuit_board":[{"t":5}],"silicon_circuit_board":[{"t":5},{"r":"Quartz"}],"caterium_circuit_board":[{"t":5},{"r":"Caterium Ingots"}],"crystal_computer":[{"t":6},{"r":"Quartz Crystals"}],"caterium_computer":[{"t":6},{"r":"Caterium Ingots"}],"recycled_plastic":[{"t":5}],"residual_plastic":[{"t":5}],"recycled_rubber":[{"t":5}],"residual_rubber":[{"t":5}],"diluted_fuel":[{"t":7}],"fine_concrete":[{"r":"Quartz"}],"wet_concrete":[{"t":3}],"rubber_concrete":[{"t":5}],"cheap_silica":[{"r":"Silica"}],"pure_quartz_crystal":[{"t":5},{"r":"Quartz Crystals"}],"sloppy_alumina":[{"t":7}],"instant_scrap":[{"t":7},{"t":7}],"pure_aluminum_ingot":[{"t":7}],"radio_control_system":[{"t":7}],"turbo_electric_motor":[{"t":8},{"t":8}],"insulated_cable":[{"t":5}],"insulated_crystal_oscillator":[{"t":5},{"r":"Caterium Electronics"},{"r":"Crystal Oscillator"}],"quickwire_stator":[{"t":4},{"r":"Caterium Ingots"}],"automated_speed_wiring":[{"t":4},{"r":"AI Limiter"}],"charcoal":[{"t":3},{"r":"Compacted Coal"}],"bio_coal":[{"t":3},{"r":"Compacted Coal"}],"turbo_heavy_fuel":[{"t":5},{"r":"Compacted Coal"}],"turbo_blend_fuel":[{"t":7}],"pure_iron_ingot":[{"t":5}],"pure_copper_ingot":[{"t":5}],"pure_caterium_ingot":[{"t":5},{"r":"Caterium"}],"leached_iron_ingot":[{"t":7}],"leached_copper_ingot":[{"t":7}],"leached_caterium_ingot":[{"t":7}],"tempered_copper_ingot":[{"t":5}],"tempered_caterium_ingot":[{"t":5}],"basic_iron_ingot":[{"t":3}],"compacted_steel_ingot":[{"t":3},{"r":"Compacted Coal"}],"coated_iron_plate":[{"t":5}],"steel_cast_plate":[{"t":3}],"adhered_iron_plate":[{"t":5}],"bolted_frame":[{"t":2}],"steeled_frame":[{"t":3}],"molded_beam":[{"t":3}],"molded_steel_pipe":[{"t":3}],"iron_pipe":[{"t":3}],"aluminum_beam":[{"t":7}],"aluminum_rod":[{"t":7}],"plastic_smart_plating":[{"t":5}],"flexible_framework":[{"t":5}],"heavy_flexible_frame":[{"t":6}],"fused_quickwire":[{"r":"Caterium Ingots"}],"coated_cable":[{"t":5}],"quickwire_cable":[{"t":5},{"r":"Caterium Ingots"}],"plastic_ai_limiter":[{"t":5},{"r":"AI Limiter"}],"silicon_high_speed_connector":[{"t":5},{"r":"High-Speed Connector"},{"r":"Quartz"}],"rigor_motor":[{"t":4},{"r":"Quartz Crystals"}],"electric_motor":[{"t":8}],"electromagnetic_connection_rod":[{"t":8},{"r":"AI Limiter"}],"oc_supercomputer":[{"t":7},{"t":8}],"radio_connection_unit":[{"t":8},{"r":"AI Limiter"}],"alt_heavy_oil_residue":[{"t":5}],"alt_polymer_resin":[{"t":5}],"residual_fuel":[{"t":5}],"electrode_aluminum_scrap":[{"t":7}],"alclad_casing":[{"t":7}],"heat_exchanger":[{"t":8}],"cooling_device":[{"t":8}],"steamed_copper_sheet":[{"t":3}],"fused_quartz_crystal":[{"t":3},{"r":"Quartz Crystals"}],"quartz_purification":[{"t":7}],"heat_fused_frame":[{"t":8}],"cloudy_diamonds":[{"t":9}],"oil_based_diamonds":[{"t":9}],"petroleum_diamonds":[{"t":9}],"pink_diamonds":[{"t":9}],"dark_matter_crystallization":[{"t":9}],"distilled_silica":[{"t":7}],"dark_matter_trap":[{"t":9}],"super_state_computer":[{"t":8}],"turbo_pressure_motor":[{"t":8}],"turbo_diamonds":[{"t":9},{"r":"Turbofuel"}]};
-      var MAM_NODES = [{"id":"alien_megafauna:hog_research","tree":"Alien Megafauna","name":"Hog Research","cost":"1 × Hog Remains","unlocks":"レシピ：Alien Protein（Hog Remainsから）","prereq":"なし（ツリー開始）"},{"id":"alien_megafauna:hatcher_research","tree":"Alien Megafauna","name":"Hatcher Research","cost":"1 × Hatcher Remains","unlocks":"レシピ：Alien Protein（Hatcher Remainsから）","prereq":"なし（ツリー開始）"},{"id":"alien_megafauna:stinger_research","tree":"Alien Megafauna","name":"Stinger Research","cost":"1 × Stinger Remains","unlocks":"レシピ：Alien Protein（Stinger Remainsから）","prereq":"なし（ツリー開始）"},{"id":"alien_megafauna:spitter_research","tree":"Alien Megafauna","name":"Spitter Research","cost":"1 × Plasma Spitter Remains","unlocks":"レシピ：Alien Protein（Plasma Spitter Remainsから）","prereq":"なし（ツリー開始）"},{"id":"alien_megafauna:bio_organic_properties","tree":"Alien Megafauna","name":"Bio-Organic Properties","cost":"5 × Alien Protein","unlocks":"レシピ：Alien DNA Capsule／Biomass（Alien Proteinから）","prereq":"Hog／Hatcher／Stinger／Spitter Research（いずれか1つ）"},{"id":"alien_megafauna:protein_inhaler","tree":"Alien Megafauna","name":"Protein Inhaler","cost":"2 × Alien Protein、20 × Beryl Nut、50 × Rotor","unlocks":"レシピ：Medicinal Inhaler","prereq":"Bio-Organic Properties"},{"id":"alien_megafauna:structural_analysis","tree":"Alien Megafauna","name":"Structural Analysis","cost":"5 × Alien DNA Capsule、100 × Iron Rod","unlocks":"（後段ノードの解放のみ）","prereq":"Bio-Organic Properties"},{"id":"alien_megafauna:the_rebar_gun","tree":"Alien Megafauna","name":"The Rebar Gun","cost":"25 × Rotor、50 × Reinforced Iron Plate、500 × Screw","unlocks":"装備：Rebar Gun／レシピ：Iron Rebar","prereq":"Structural Analysis"},{"id":"alien_megafauna:inflated_pocket_dimension","tree":"Alien Megafauna","name":"Inflated Pocket Dimension","cost":"3 × Alien Protein、1,000 × Cable","unlocks":"インベントリ：+6スロット","prereq":"Bio-Organic Properties"},{"id":"alien_megafauna:expanded_toolbelt","tree":"Alien Megafauna","name":"Expanded Toolbelt","cost":"5 × Alien DNA Capsule、500 × Steel Beam","unlocks":"インベントリ：手持ち装備+1スロット","prereq":"Structural Analysis"},{"id":"alien_megafauna:hostile_organism_detection","tree":"Alien Megafauna","name":"Hostile Organism Detection","cost":"10 × Alien DNA Capsule、5 × Crystal Oscillator、5 × High-Speed Connector","unlocks":"Object Scanner：敵検知モード","prereq":"Expanded Toolbelt"},{"id":"alien_technology:sam_analysis","tree":"Alien Technology","name":"SAM Analysis","cost":"10 × SAM","unlocks":"スキャン対象：SAM","prereq":"なし（ツリー開始）"},{"id":"alien_technology:sam_reanimation","tree":"Alien Technology","name":"SAM Reanimation","cost":"20 × SAM","unlocks":"レシピ：Reanimated SAM","prereq":"SAM Analysis"},{"id":"alien_technology:sam_fluctuator","tree":"Alien Technology","name":"SAM Fluctuator","cost":"10 × Reanimated SAM、100 × Steel Pipe、200 × Wire","unlocks":"レシピ：SAM Fluctuator","prereq":"SAM Reanimation"},{"id":"alien_technology:mercer_sphere_analysis","tree":"Alien Technology","name":"Mercer Sphere Analysis","cost":"1 × Mercer Sphere","unlocks":"Object Scanner：Mercer Sphereモード","prereq":"なし（ツリー開始）"},{"id":"alien_technology:somersloop_analysis","tree":"Alien Technology","name":"Somersloop Analysis","cost":"1 × Somersloop","unlocks":"Object Scanner：Somersloopモード","prereq":"なし（ツリー開始）"},{"id":"alien_technology:dimensional_depot","tree":"Alien Technology","name":"Dimensional Depot","cost":"1 × Mercer Sphere、11 × SAM Fluctuator","unlocks":"建物：Dimensional Depot Uploader","prereq":"Mercer Sphere Analysis／SAM Fluctuator（どちらか一方）"},{"id":"alien_technology:alien_energy_harvesting","tree":"Alien Technology","name":"Alien Energy Harvesting","cost":"10 × SAM Fluctuator","unlocks":"（後段ノードの解放のみ）","prereq":"SAM Fluctuator"},{"id":"alien_technology:depot_expansion_200","tree":"Alien Technology","name":"Depot Expansion (200%)","cost":"3 × Mercer Sphere、47 × SAM Fluctuator","unlocks":"Dimensional Depot：1種あたり2スタックまで保管","prereq":"Dimensional Depot"},{"id":"alien_technology:upload_upgrade_30_min","tree":"Alien Technology","name":"Upload Upgrade: 30/min","cost":"3 × Mercer Sphere、47 × SAM Fluctuator","unlocks":"Dimensional Depot：アップロード30/分","prereq":"Dimensional Depot"},{"id":"alien_technology:power_augmenter","tree":"Alien Technology","name":"Power Augmenter","cost":"1 × Somersloop、100 × SAM Fluctuator、50 × Computer","unlocks":"建物：Alien Power Augmenter","prereq":"Somersloop Analysis／Alien Energy Harvesting（どちらか一方）"},{"id":"alien_technology:production_amplifier","tree":"Alien Technology","name":"Production Amplifier","cost":"1 × Somersloop、100 × SAM Fluctuator、50 × Circuit Board","unlocks":"機能：Production Amplifier（生産増幅）","prereq":"Power Augmenter"},{"id":"alien_technology:manual_depot_uploader","tree":"Alien Technology","name":"Manual Depot Uploader","cost":"3 × Mercer Sphere、17 × Computer、29 × SAM Fluctuator","unlocks":"機能：インベントリからDepotへ直接アップロード","prereq":"Dimensional Depot"},{"id":"alien_technology:depot_expansion_300","tree":"Alien Technology","name":"Depot Expansion (300%)","cost":"7 × Mercer Sphere、103 × SAM Fluctuator","unlocks":"Dimensional Depot：1種あたり3スタックまで保管","prereq":"Depot Expansion (200%)"},{"id":"alien_technology:upload_upgrade_60_min","tree":"Alien Technology","name":"Upload Upgrade: 60/min","cost":"7 × Mercer Sphere、103 × SAM Fluctuator","unlocks":"Dimensional Depot：アップロード60/分","prereq":"Upload Upgrade: 30/min"},{"id":"alien_technology:alien_power_matrix","tree":"Alien Technology","name":"Alien Power Matrix","cost":"50 × Singularity Cell、100 × Power Shard、500 × SAM Fluctuator","unlocks":"レシピ：Alien Power Matrix","prereq":"Production Amplifier"},{"id":"alien_technology:depot_expansion_400","tree":"Alien Technology","name":"Depot Expansion (400%)","cost":"13 × Mercer Sphere、151 × SAM Fluctuator","unlocks":"Dimensional Depot：1種あたり4スタックまで保管","prereq":"Depot Expansion (300%)"},{"id":"alien_technology:upload_upgrade_120_min","tree":"Alien Technology","name":"Upload Upgrade: 120/min","cost":"13 × Mercer Sphere、151 × SAM Fluctuator","unlocks":"Dimensional Depot：アップロード120/分","prereq":"Upload Upgrade: 60/min"},{"id":"alien_technology:depot_expansion_500","tree":"Alien Technology","name":"Depot Expansion (500%)","cost":"23 × Mercer Sphere、199 × SAM Fluctuator","unlocks":"Dimensional Depot：1種あたり5スタックまで保管","prereq":"Depot Expansion (400%)"},{"id":"alien_technology:upload_upgrade_240_min","tree":"Alien Technology","name":"Upload Upgrade: 240/min","cost":"23 × Mercer Sphere、199 × SAM Fluctuator","unlocks":"Dimensional Depot：アップロード240/分","prereq":"Upload Upgrade: 120/min"},{"id":"caterium:caterium","tree":"Caterium","name":"Caterium","cost":"10 × Caterium Ore","unlocks":"スキャン対象：Caterium Ore","prereq":"なし（ツリー開始）"},{"id":"caterium:caterium_ingots","tree":"Caterium","name":"Caterium Ingots","cost":"50 × Caterium Ore","unlocks":"レシピ：Caterium Ingot","prereq":"Caterium"},{"id":"caterium:quickwire","tree":"Caterium","name":"Quickwire","cost":"50 × Caterium Ingot","unlocks":"レシピ：Quickwire／AWESOME Shop：Lights","prereq":"Caterium Ingots"},{"id":"caterium:zipline","tree":"Caterium","name":"Zipline","cost":"100 × Quickwire、50 × Cable","unlocks":"装備：Zipline","prereq":"Quickwire"},{"id":"caterium:caterium_electronics","tree":"Caterium","name":"Caterium Electronics","cost":"100 × Quickwire","unlocks":"（後段ノードの解放のみ）","prereq":"Quickwire"},{"id":"caterium:stun_rebar","tree":"Caterium","name":"Stun Rebar","cost":"50 × Quickwire、10 × Iron Rebar","unlocks":"レシピ：Stun Rebar","prereq":"Caterium Electronics"},{"id":"caterium:ai_limiter","tree":"Caterium","name":"AI Limiter","cost":"200 × Quickwire、50 × Copper Sheet","unlocks":"レシピ：AI Limiter","prereq":"Caterium Electronics"},{"id":"caterium:power_poles_mk_2","tree":"Caterium","name":"Power Poles Mk.2","cost":"300 × Quickwire","unlocks":"建物：Power Pole Mk.2","prereq":"Caterium Electronics"},{"id":"caterium:high_speed_connector","tree":"Caterium","name":"High-Speed Connector","cost":"500 × Quickwire、50 × Plastic","unlocks":"レシピ：High-Speed Connector","prereq":"Caterium Electronics"},{"id":"caterium:power_poles_mk_3","tree":"Caterium","name":"Power Poles Mk.3","cost":"50 × High-Speed Connector、200 × Steel Pipe","unlocks":"建物：Power Pole Mk.3","prereq":"High-Speed Connector"},{"id":"caterium:smart_splitter","tree":"Caterium","name":"Smart Splitter","cost":"10 × AI Limiter、50 × Reinforced Iron Plate","unlocks":"建物：Smart Splitter","prereq":"AI Limiter"},{"id":"caterium:power_switch","tree":"Caterium","name":"Power Switch","cost":"100 × Steel Beam、50 × AI Limiter","unlocks":"建物：Power Switch","prereq":"AI Limiter"},{"id":"caterium:priority_power_switch","tree":"Caterium","name":"Priority Power Switch","cost":"25 × High-Speed Connector、500 × Quickwire","unlocks":"建物：Priority Power Switch","prereq":"Power Switch"},{"id":"caterium:bullet_guidance_system","tree":"Caterium","name":"Bullet Guidance System","cost":"10 × High-Speed Connector、500 × Rifle Ammo","unlocks":"レシピ：Homing Rifle Ammo","prereq":"High-Speed Connector"},{"id":"caterium:programmable_splitter","tree":"Caterium","name":"Programmable Splitter","cost":"100 × AI Limiter、50 × Computer、50 × Heavy Modular Frame","unlocks":"建物：Programmable Splitter","prereq":"AI Limiter"},{"id":"caterium:geothermal_generator","tree":"Caterium","name":"Geothermal Generator","cost":"100 × High-Speed Connector、1,000 × Quickwire、50 × Motor","unlocks":"スキャン対象：Geyser／建物：Geothermal Generator","prereq":"High-Speed Connector"},{"id":"mycelia:mycelia","tree":"Mycelia","name":"Mycelia","cost":"5 × Mycelia","unlocks":"レシピ：Biomass（Myceliaから）","prereq":"なし（ツリー開始）"},{"id":"mycelia:fabric","tree":"Mycelia","name":"Fabric","cost":"25 × Mycelia、100 × Biomass","unlocks":"レシピ：Fabric","prereq":"Mycelia"},{"id":"mycelia:toxic_cellular_modification","tree":"Mycelia","name":"Toxic Cellular Modification","cost":"10 × Nobelisk、100 × Mycelia、200 × Biomass","unlocks":"レシピ：Gas Nobelisk","prereq":"Mycelia"},{"id":"mycelia:medical_properties","tree":"Mycelia","name":"Medical Properties","cost":"25 × Mycelia、10 × Stator","unlocks":"（後段ノードの解放のみ）","prereq":"Mycelia"},{"id":"mycelia:parachute","tree":"Mycelia","name":"Parachute","cost":"10 × Fabric、50 × Cable","unlocks":"装備：Parachute","prereq":"Fabric"},{"id":"mycelia:expanded_toolbelt","tree":"Mycelia","name":"Expanded Toolbelt","cost":"50 × Fabric、100 × Rotor","unlocks":"インベントリ：手持ち装備+1スロット","prereq":"Fabric"},{"id":"mycelia:synthetic_polyester_fabric","tree":"Mycelia","name":"Synthetic Polyester Fabric","cost":"25 × Fabric、100 × Polymer Resin","unlocks":"レシピ：Fabric（Polymer Resinから）","prereq":"Fabric"},{"id":"mycelia:gas_mask","tree":"Mycelia","name":"Gas Mask","cost":"10 × Coal、50 × Fabric、50 × Steel Pipe","unlocks":"装備：Gas Mask／レシピ：Gas Filter","prereq":"Fabric"},{"id":"mycelia:vitamin_inhaler","tree":"Mycelia","name":"Vitamin Inhaler","cost":"10 × Mycelia、5 × Paleberry","unlocks":"レシピ：Medicinal Inhaler","prereq":"Medical Properties"},{"id":"mycelia:therapeutic_inhaler","tree":"Mycelia","name":"Therapeutic Inhaler","cost":"15 × Mycelia、1 × Bacon Agaric、1 × Alien Protein","unlocks":"レシピ：Medicinal Inhaler","prereq":"Medical Properties"},{"id":"nutrients:beryl_nut","tree":"Nutrients","name":"Beryl Nut","cost":"5 × Beryl Nut","unlocks":"Object Scanner：Beryl Nutモード","prereq":"なし（ツリー開始）"},{"id":"nutrients:paleberry","tree":"Nutrients","name":"Paleberry","cost":"2 × Paleberry","unlocks":"Object Scanner：Paleberryモード","prereq":"なし（ツリー開始）"},{"id":"nutrients:bacon_agaric","tree":"Nutrients","name":"Bacon Agaric","cost":"1 × Bacon Agaric","unlocks":"Object Scanner：Bacon Agaricモード","prereq":"なし（ツリー開始）"},{"id":"nutrients:nutritional_processor","tree":"Nutrients","name":"Nutritional Processor","cost":"25 × Modular Frame、50 × Steel Pipe、500 × Wire","unlocks":"（後段ノードの解放のみ）","prereq":"Beryl Nut／Paleberry／Bacon Agaric（いずれか1つ）"},{"id":"nutrients:nutritional_inhaler","tree":"Nutrients","name":"Nutritional Inhaler","cost":"2 × Bacon Agaric、4 × Paleberry、10 × Beryl Nut","unlocks":"レシピ：Medicinal Inhaler（Myceliaなし版）","prereq":"Nutritional Processor"},{"id":"power_slugs:blue_power_slugs","tree":"Power Slugs","name":"Blue Power Slugs","cost":"1 × Blue Power Slug","unlocks":"レシピ：Power Shard（Blue Power Slugから）","prereq":"なし（ツリー開始）"},{"id":"power_slugs:slug_scanning","tree":"Power Slugs","name":"Slug Scanning","cost":"50 × Iron Rod、100 × Wire、200 × Screw","unlocks":"Object Scanner：Power Slugsモード","prereq":"Blue Power Slugs"},{"id":"power_slugs:yellow_power_shards","tree":"Power Slugs","name":"Yellow Power Shards","cost":"1 × Yellow Power Slug、25 × Rotor、100 × Cable","unlocks":"レシピ：Power Shard（Yellow Power Slugから）","prereq":"Blue Power Slugs"},{"id":"power_slugs:overclock_production","tree":"Power Slugs","name":"Overclock Production","cost":"1 × Power Shard、50 × Iron Plate、50 × Wire","unlocks":"機能：オーバークロック","prereq":"Blue Power Slugs"},{"id":"power_slugs:purple_power_shards","tree":"Power Slugs","name":"Purple Power Shards","cost":"1 × Purple Power Slug、25 × Modular Frame、100 × Copper Sheet","unlocks":"レシピ：Power Shard（Purple Power Slugから）","prereq":"Yellow Power Shards"},{"id":"power_slugs:synthetic_power_shards","tree":"Power Slugs","name":"Synthetic Power Shards","cost":"10 × Power Shard、100 × Time Crystal、200 × Quartz Crystal","unlocks":"レシピ：Power Shard（Time Crystal等から）","prereq":"Purple Power Shards"},{"id":"quartz:quartz","tree":"Quartz","name":"Quartz","cost":"10 × Raw Quartz","unlocks":"スキャン対象：Raw Quartz","prereq":"なし（ツリー開始）"},{"id":"quartz:quartz_crystals","tree":"Quartz","name":"Quartz Crystals","cost":"20 × Raw Quartz","unlocks":"レシピ：Quartz Crystal／AWESOME Shop：Signs","prereq":"Quartz"},{"id":"quartz:silica","tree":"Quartz","name":"Silica","cost":"20 × Raw Quartz","unlocks":"レシピ：Silica／AWESOME Shop：Windows & Glass Roofs","prereq":"Quartz"},{"id":"quartz:shatter_rebar","tree":"Quartz","name":"Shatter Rebar","cost":"30 × Quartz Crystal、150 × Iron Rebar","unlocks":"レシピ：Shatter Rebar","prereq":"Quartz Crystals"},{"id":"quartz:crystal_oscillator","tree":"Quartz","name":"Crystal Oscillator","cost":"100 × Quartz Crystal、50 × Reinforced Iron Plate","unlocks":"レシピ：Crystal Oscillator","prereq":"Quartz Crystals"},{"id":"quartz:blade_runners","tree":"Quartz","name":"Blade Runners","cost":"50 × Silica、10 × Modular Frame","unlocks":"装備：Blade Runners","prereq":"Silica"},{"id":"quartz:inflated_pocket_dimension","tree":"Quartz","name":"Inflated Pocket Dimension","cost":"200 × Silica","unlocks":"インベントリ：+6スロット","prereq":"Silica"},{"id":"quartz:explosive_resonance_application","tree":"Quartz","name":"Explosive Resonance Application","cost":"5 × Crystal Oscillator、100 × Nobelisk","unlocks":"レシピ：Pulse Nobelisk","prereq":"Crystal Oscillator"},{"id":"quartz:the_explorer","tree":"Quartz","name":"The Explorer","cost":"10 × Crystal Oscillator、100 × Modular Frame","unlocks":"車両：Explorer","prereq":"Crystal Oscillator"},{"id":"quartz:radio_signal_scanning","tree":"Quartz","name":"Radio Signal Scanning","cost":"100 × Crystal Oscillator、100 × Motor、1 × Object Scanner","unlocks":"Object Scanner：Crash Sitesモード","prereq":"Crystal Oscillator"},{"id":"quartz:radar_technology","tree":"Quartz","name":"Radar Technology","cost":"50 × Crystal Oscillator、50 × Heavy Modular Frame、50 × Computer","unlocks":"建物：Radar Tower","prereq":"Radio Signal Scanning"},{"id":"sulfur:sulfur","tree":"Sulfur","name":"Sulfur","cost":"10 × Sulfur","unlocks":"スキャン対象：Sulfur","prereq":"なし（ツリー開始）"},{"id":"sulfur:black_powder","tree":"Sulfur","name":"Black Powder","cost":"50 × Sulfur、25 × Coal","unlocks":"レシピ：Black Powder","prereq":"Sulfur"},{"id":"sulfur:experimental_power_generation","tree":"Sulfur","name":"Experimental Power Generation","cost":"25 × Sulfur、50 × Modular Frame、100 × Rotor","unlocks":"（後段ノードの解放のみ）","prereq":"Black Powder"},{"id":"sulfur:compacted_coal","tree":"Sulfur","name":"Compacted Coal","cost":"1 × Hard Drive、25 × Sulfur、25 × Coal","unlocks":"レシピ：Compacted Coal","prereq":"Experimental Power Generation"},{"id":"sulfur:turbofuel","tree":"Sulfur","name":"Turbofuel","cost":"1 × Hard Drive、15 × Compacted Coal、50 × Packaged Fuel","unlocks":"レシピ：Turbofuel／Packaged Turbofuel","prereq":"Compacted Coal"},{"id":"sulfur:expanded_toolbelt","tree":"Sulfur","name":"Expanded Toolbelt","cost":"100 × Black Powder、50 × Encased Industrial Beam","unlocks":"インベントリ：手持ち装備+1スロット","prereq":"Black Powder"},{"id":"sulfur:the_nobelisk_detonator","tree":"Sulfur","name":"The Nobelisk Detonator","cost":"50 × Black Powder、100 × Steel Pipe、200 × Cable","unlocks":"装備：Nobelisk Detonator／レシピ：Nobelisk","prereq":"Black Powder"},{"id":"sulfur:smokeless_powder","tree":"Sulfur","name":"Smokeless Powder","cost":"100 × Black Powder、50 × Plastic","unlocks":"レシピ：Smokeless Powder","prereq":"Black Powder"},{"id":"sulfur:rocket_fuel","tree":"Sulfur","name":"Rocket Fuel","cost":"1 × Hard Drive、10 × Empty Fluid Tank、100 × Packaged Turbofuel","unlocks":"レシピ：Rocket Fuel／Packaged Rocket Fuel","prereq":"Turbofuel"},{"id":"sulfur:ionized_fuel","tree":"Sulfur","name":"Ionized Fuel","cost":"1 × Hard Drive、100 × Power Shard、200 × Packaged Rocket Fuel","unlocks":"レシピ：Ionized Fuel／Packaged Ionized Fuel","prereq":"Rocket Fuel"},{"id":"sulfur:cluster_nobelisk","tree":"Sulfur","name":"Cluster Nobelisk","cost":"100 × Smokeless Powder、200 × Nobelisk","unlocks":"レシピ：Cluster Nobelisk","prereq":"Smokeless Powder"},{"id":"sulfur:explosive_rebar","tree":"Sulfur","name":"Explosive Rebar","cost":"200 × Smokeless Powder、200 × Iron Rebar、200 × Steel Beam","unlocks":"レシピ：Explosive Rebar","prereq":"Smokeless Powder"},{"id":"sulfur:the_rifle","tree":"Sulfur","name":"The Rifle","cost":"50 × Smokeless Powder、100 × Motor、200 × Rubber","unlocks":"装備：Rifle／レシピ：Rifle Ammo","prereq":"Smokeless Powder"},{"id":"sulfur:nuclear_deterrent_development","tree":"Sulfur","name":"Nuclear Deterrent Development","cost":"500 × Nobelisk、10 × Encased Uranium Cell、100 × AI Limiter","unlocks":"レシピ：Nuke Nobelisk","prereq":"Cluster Nobelisk"},{"id":"sulfur:turbo_rifle_ammo","tree":"Sulfur","name":"Turbo Rifle Ammo","cost":"1,000 × Rifle Ammo、50 × Packaged Turbofuel、100 × Aluminum Casing","unlocks":"レシピ：Turbo Rifle Ammo","prereq":"The Rifle"},{"id":"sulfur:inflated_pocket_dimension","tree":"Sulfur","name":"Inflated Pocket Dimension","cost":"50 × Smokeless Powder、50 × Computer","unlocks":"インベントリ：+6スロット","prereq":"Smokeless Powder"},{"id":"ficsmas_holiday_event:ficsmas_tree_base","tree":"FICSMAS Holiday Event","name":"FICSMAS Tree Base","cost":"1 × FICSMAS Data Cartridge","unlocks":"建物：Giant FICSMAS Tree／レシピ：FICSMAS Tree Branch","prereq":"なし（ツリー開始）"},{"id":"ficsmas_holiday_event:candy_cane_basher","tree":"FICSMAS Holiday Event","name":"Candy Cane Basher","cost":"50 × FICSMAS Tree Branch","unlocks":"装備：Candy Cane Basher／レシピ：Candy Cane","prereq":"FICSMAS Tree Base"},{"id":"ficsmas_holiday_event:candy_cane_decor","tree":"FICSMAS Holiday Event","name":"Candy Cane Decor","cost":"10 × Candy Cane","unlocks":"建物：Candy Cane／レシピ：FICSMAS Bow","prereq":"Candy Cane Basher"},{"id":"ficsmas_holiday_event:giant_ficsmas_tree_upgrade_1","tree":"FICSMAS Holiday Event","name":"Giant FICSMAS Tree: Upgrade 1","cost":"1 × FICSMAS Data Cartridge、20 × Candy Cane、30 × FICSMAS Bow","unlocks":"レシピ：Red FICSMAS Ornament／Blue FICSMAS Ornament／Giant Tree装飾：Candy Canes","prereq":"Candy Cane Decor"},{"id":"ficsmas_holiday_event:a_friend","tree":"FICSMAS Holiday Event","name":"A Friend","cost":"50 × Candy Cane、50 × FICSMAS Bow","unlocks":"建物：Snowman／レシピ：Actual Snow","prereq":"Giant FICSMAS Tree: Upgrade 1"},{"id":"ficsmas_holiday_event:ficsmas_gift_tree","tree":"FICSMAS Holiday Event","name":"FICSMAS Gift Tree","cost":"50 × Red FICSMAS Ornament、50 × Blue FICSMAS Ornament、50 × FICSMAS Tree Branch","unlocks":"建物：FICSMAS Gift Tree／レシピ：Copper FICSMAS Ornament／Iron FICSMAS Ornament","prereq":"A Friend"},{"id":"ficsmas_holiday_event:giant_ficsmas_tree_upgrade_2","tree":"FICSMAS Holiday Event","name":"Giant FICSMAS Tree: Upgrade 2","cost":"1 × FICSMAS Ornament Bundle、200 × Copper FICSMAS Ornament、200 × Iron FICSMAS Ornament","unlocks":"Giant Tree装飾：FICSMAS Light、Red／Blue／Copper Ornaments","prereq":"FICSMAS Gift Tree"},{"id":"ficsmas_holiday_event:ficsmas_lights","tree":"FICSMAS Holiday Event","name":"FICSMAS Lights","cost":"100 × Red FICSMAS Ornament、100 × Blue FICSMAS Ornament、50 × Copper FICSMAS Ornament、50 × Iron FICSMAS Ornament","unlocks":"建物：FICSMAS Power Light／レシピ：FICSMAS Ornament Bundle","prereq":"Giant FICSMAS Tree: Upgrade 2"},{"id":"ficsmas_holiday_event:it_s_snowing","tree":"FICSMAS Holiday Event","name":"It's Snowing!","cost":"10 × FICSMAS Ornament Bundle、100 × Actual Snow、500 × FICSMAS Tree Branch","unlocks":"建物：FICSMAS Snow Dispenser／レシピ：FICSMAS Decoration","prereq":"FICSMAS Lights"},{"id":"ficsmas_holiday_event:giant_ficsmas_tree_upgrade_3","tree":"FICSMAS Holiday Event","name":"Giant FICSMAS Tree: Upgrade 3","cost":"1 × FICSMAS Wonder Star、200 × FICSMAS Decoration、400 × FICSMAS Ornament Bundle","unlocks":"Giant Tree装飾：Iron Ornaments、Colored Gifts","prereq":"It's Snowing!"},{"id":"ficsmas_holiday_event:ficsmas_wreath","tree":"FICSMAS Holiday Event","name":"FICSMAS Wreath","cost":"100 × FICSMAS Decoration、200 × FICSMAS Ornament Bundle、500 × FICSMAS Bow","unlocks":"建物：FICSMAS Wreath／レシピ：FICSMAS Wonder Star","prereq":"Giant FICSMAS Tree: Upgrade 3"},{"id":"ficsmas_holiday_event:snowfight","tree":"FICSMAS Holiday Event","name":"Snowfight!","cost":"500 × Actual Snow、500 × Candy Cane、500 × FICSMAS Bow","unlocks":"レシピ：Snowball","prereq":"FICSMAS Wreath"},{"id":"ficsmas_holiday_event:giant_ficsmas_tree_upgrade_4","tree":"FICSMAS Holiday Event","name":"Giant FICSMAS Tree: Upgrade 4","cost":"500 × FICSMAS Wonder Star","unlocks":"Giant Tree装飾：星のツリートッパー","prereq":"Snowfight!"}];
+      var ALT_TIER = {"cast_screw":1,"steel_screw":3,"iron_wire":1,"fused_wire":1,"caterium_wire":1,"iron_alloy_ingot":3,"copper_alloy_ingot":3,"solid_steel_ingot":3,"coke_steel_ingot":5,"bolted_iron_plate":2,"stitched_iron_plate":2,"copper_rotor":2,"steel_rotor":3,"steel_rod":3,"encased_industrial_pipe":4,"heavy_encased_frame":6,"electrode_circuit_board":5,"silicon_circuit_board":5,"caterium_circuit_board":5,"crystal_computer":6,"caterium_computer":6,"recycled_plastic":5,"residual_plastic":5,"recycled_rubber":5,"residual_rubber":5,"diluted_fuel":7,"fine_concrete":1,"wet_concrete":3,"rubber_concrete":5,"cheap_silica":1,"pure_quartz_crystal":5,"sloppy_alumina":7,"instant_scrap":7,"pure_aluminum_ingot":7,"radio_control_system":7,"turbo_electric_motor":8,"insulated_cable":5,"insulated_crystal_oscillator":5,"quickwire_stator":4,"automated_speed_wiring":4,"charcoal":3,"bio_coal":3,"turbo_heavy_fuel":5,"turbo_blend_fuel":7,"pure_iron_ingot":5,"pure_copper_ingot":5,"pure_caterium_ingot":5,"leached_iron_ingot":7,"leached_copper_ingot":7,"leached_caterium_ingot":7,"tempered_copper_ingot":5,"tempered_caterium_ingot":5,"basic_iron_ingot":3,"compacted_steel_ingot":3,"coated_iron_plate":5,"steel_cast_plate":3,"adhered_iron_plate":5,"bolted_frame":2,"steeled_frame":3,"molded_beam":3,"molded_steel_pipe":3,"iron_pipe":3,"aluminum_beam":7,"aluminum_rod":7,"plastic_smart_plating":5,"flexible_framework":5,"heavy_flexible_frame":6,"fused_quickwire":1,"coated_cable":5,"quickwire_cable":5,"plastic_ai_limiter":5,"silicon_high_speed_connector":5,"rigor_motor":4,"electric_motor":8,"electromagnetic_connection_rod":8,"oc_supercomputer":8,"radio_connection_unit":8,"alt_heavy_oil_residue":5,"alt_polymer_resin":5,"residual_fuel":5,"electrode_aluminum_scrap":7,"alclad_casing":7,"heat_exchanger":8,"cooling_device":8,"steamed_copper_sheet":3,"fused_quartz_crystal":3,"quartz_purification":7,"heat_fused_frame":8,"cloudy_diamonds":9,"oil_based_diamonds":9,"petroleum_diamonds":9,"pink_diamonds":9,"dark_matter_crystallization":9,"distilled_silica":7,"dark_matter_trap":9,"super_state_computer":8,"turbo_pressure_motor":8,"turbo_diamonds":9,"classic_battery":7,"steel_canister":5,"coated_iron_canister":5};
+      var ALT_ROUTES = {"steel_screw":[{"t":3}],"fused_wire":[{"r":"Caterium"}],"caterium_wire":[{"r":"Caterium"}],"iron_alloy_ingot":[{"t":3}],"copper_alloy_ingot":[{"t":3}],"solid_steel_ingot":[{"t":3}],"coke_steel_ingot":[{"t":5}],"bolted_iron_plate":[{"t":2}],"stitched_iron_plate":[{"t":2}],"copper_rotor":[{"t":2}],"steel_rotor":[{"t":3}],"steel_rod":[{"t":3}],"encased_industrial_pipe":[{"t":4}],"heavy_encased_frame":[{"t":6}],"electrode_circuit_board":[{"t":5}],"silicon_circuit_board":[{"t":5},{"r":"Quartz"}],"caterium_circuit_board":[{"t":5},{"r":"Caterium Ingots"}],"crystal_computer":[{"t":6},{"r":"Quartz Crystals"}],"caterium_computer":[{"t":6},{"r":"Caterium Ingots"}],"recycled_plastic":[{"t":5}],"residual_plastic":[{"t":5}],"recycled_rubber":[{"t":5}],"residual_rubber":[{"t":5}],"diluted_fuel":[{"t":7}],"fine_concrete":[{"r":"Quartz"}],"wet_concrete":[{"t":3}],"rubber_concrete":[{"t":5}],"cheap_silica":[{"r":"Silica"}],"pure_quartz_crystal":[{"t":5},{"r":"Quartz Crystals"}],"sloppy_alumina":[{"t":7}],"instant_scrap":[{"t":7},{"t":7}],"pure_aluminum_ingot":[{"t":7}],"radio_control_system":[{"t":7}],"turbo_electric_motor":[{"t":8},{"t":8}],"insulated_cable":[{"t":5}],"insulated_crystal_oscillator":[{"t":5},{"r":"Caterium Electronics"},{"r":"Crystal Oscillator"}],"quickwire_stator":[{"t":4},{"r":"Caterium Ingots"}],"automated_speed_wiring":[{"t":4},{"r":"AI Limiter"}],"charcoal":[{"t":3}],"bio_coal":[{"t":3}],"turbo_heavy_fuel":[{"t":5},{"r":"Compacted Coal"}],"turbo_blend_fuel":[{"t":7}],"pure_iron_ingot":[{"t":5}],"pure_copper_ingot":[{"t":5}],"pure_caterium_ingot":[{"t":5},{"r":"Caterium"}],"leached_iron_ingot":[{"t":7}],"leached_copper_ingot":[{"t":7}],"leached_caterium_ingot":[{"t":7}],"tempered_copper_ingot":[{"t":5}],"tempered_caterium_ingot":[{"t":5}],"basic_iron_ingot":[{"t":3}],"compacted_steel_ingot":[{"t":3},{"r":"Compacted Coal"}],"coated_iron_plate":[{"t":5}],"steel_cast_plate":[{"t":3}],"adhered_iron_plate":[{"t":5}],"bolted_frame":[{"t":2}],"steeled_frame":[{"t":3}],"molded_beam":[{"t":3}],"molded_steel_pipe":[{"t":3}],"iron_pipe":[{"t":3}],"aluminum_beam":[{"t":7}],"aluminum_rod":[{"t":7}],"plastic_smart_plating":[{"t":5}],"flexible_framework":[{"t":5}],"heavy_flexible_frame":[{"t":6}],"fused_quickwire":[{"r":"Caterium Ingots"}],"coated_cable":[{"t":5}],"quickwire_cable":[{"t":5},{"r":"Caterium Ingots"}],"plastic_ai_limiter":[{"t":5},{"r":"AI Limiter"}],"silicon_high_speed_connector":[{"t":5},{"r":"High-Speed Connector"},{"r":"Quartz"}],"rigor_motor":[{"t":4},{"r":"Quartz Crystals"}],"electric_motor":[{"t":8}],"electromagnetic_connection_rod":[{"t":8},{"r":"AI Limiter"}],"oc_supercomputer":[{"t":7},{"t":8}],"radio_connection_unit":[{"t":8},{"r":"AI Limiter"}],"alt_heavy_oil_residue":[{"t":5}],"alt_polymer_resin":[{"t":5}],"residual_fuel":[{"t":5}],"electrode_aluminum_scrap":[{"t":7}],"alclad_casing":[{"t":7}],"heat_exchanger":[{"t":8}],"cooling_device":[{"t":8}],"steamed_copper_sheet":[{"t":3}],"fused_quartz_crystal":[{"t":3},{"r":"Quartz Crystals"}],"quartz_purification":[{"t":7}],"heat_fused_frame":[{"t":8}],"cloudy_diamonds":[{"t":9}],"oil_based_diamonds":[{"t":9}],"petroleum_diamonds":[{"t":9}],"pink_diamonds":[{"t":9}],"dark_matter_crystallization":[{"t":9}],"distilled_silica":[{"t":7}],"dark_matter_trap":[{"t":9}],"super_state_computer":[{"t":7},{"t":8}],"turbo_pressure_motor":[{"t":8}],"turbo_diamonds":[{"t":9},{"r":"Turbofuel"}],"classic_battery":[{"t":7}],"steel_canister":[{"t":5}],"coated_iron_canister":[{"t":5}]};
+      var MAM_NODES = [{"id":"alien_megafauna:hog_research","tree":"Alien Megafauna","name":"Hog Research","cost":"1 × Hog Remains","unlocks":"レシピ：Alien Protein（Hog Remainsから）","prereq":"なし（ツリー開始）"},{"id":"alien_megafauna:hatcher_research","tree":"Alien Megafauna","name":"Hatcher Research","cost":"1 × Hatcher Remains","unlocks":"レシピ：Alien Protein（Hatcher Remainsから）","prereq":"なし（ツリー開始）"},{"id":"alien_megafauna:stinger_research","tree":"Alien Megafauna","name":"Stinger Research","cost":"1 × Stinger Remains","unlocks":"レシピ：Alien Protein（Stinger Remainsから）","prereq":"なし（ツリー開始）"},{"id":"alien_megafauna:spitter_research","tree":"Alien Megafauna","name":"Spitter Research","cost":"1 × Plasma Spitter Remains","unlocks":"レシピ：Alien Protein（Plasma Spitter Remainsから）","prereq":"なし（ツリー開始）"},{"id":"alien_megafauna:bio_organic_properties","tree":"Alien Megafauna","name":"Bio-Organic Properties","cost":"5 × Alien Protein","unlocks":"レシピ：Alien DNA Capsule／Biomass（Alien Proteinから）","prereq":"Hog／Hatcher／Stinger／Spitter Research（いずれか1つ）"},{"id":"alien_megafauna:protein_inhaler","tree":"Alien Megafauna","name":"Protein Inhaler","cost":"2 × Alien Protein、20 × Beryl Nut、50 × Rotor","unlocks":"レシピ：Medicinal Inhaler","prereq":"Bio-Organic Properties"},{"id":"alien_megafauna:structural_analysis","tree":"Alien Megafauna","name":"Structural Analysis","cost":"5 × Alien DNA Capsule、100 × Iron Rod","unlocks":"（後段ノードの解放のみ）","prereq":"Bio-Organic Properties"},{"id":"alien_megafauna:the_rebar_gun","tree":"Alien Megafauna","name":"The Rebar Gun","cost":"25 × Rotor、50 × Reinforced Iron Plate、500 × Screw","unlocks":"装備：Rebar Gun／レシピ：Iron Rebar","prereq":"Structural Analysis"},{"id":"alien_megafauna:inflated_pocket_dimension","tree":"Alien Megafauna","name":"Inflated Pocket Dimension","cost":"3 × Alien Protein、1,000 × Cable","unlocks":"インベントリ：+6スロット","prereq":"Bio-Organic Properties"},{"id":"alien_megafauna:expanded_toolbelt","tree":"Alien Megafauna","name":"Expanded Toolbelt","cost":"5 × Alien DNA Capsule、500 × Steel Beam","unlocks":"インベントリ：手持ち装備+1スロット","prereq":"Structural Analysis"},{"id":"alien_megafauna:hostile_organism_detection","tree":"Alien Megafauna","name":"Hostile Organism Detection","cost":"10 × Alien DNA Capsule、5 × Crystal Oscillator、5 × High-Speed Connector","unlocks":"Object Scanner：敵検知モード","prereq":"Expanded Toolbelt"},{"id":"alien_technology:sam_analysis","tree":"Alien Technology","name":"SAM Analysis","cost":"10 × SAM","unlocks":"スキャン対象：SAM","prereq":"なし（ツリー開始）"},{"id":"alien_technology:sam_reanimation","tree":"Alien Technology","name":"SAM Reanimation","cost":"20 × SAM","unlocks":"レシピ：Reanimated SAM","prereq":"SAM Analysis"},{"id":"alien_technology:sam_fluctuator","tree":"Alien Technology","name":"SAM Fluctuator","cost":"10 × Reanimated SAM、100 × Steel Pipe、200 × Wire","unlocks":"レシピ：SAM Fluctuator","prereq":"SAM Reanimation"},{"id":"alien_technology:mercer_sphere_analysis","tree":"Alien Technology","name":"Mercer Sphere Analysis","cost":"1 × Mercer Sphere","unlocks":"Object Scanner：Mercer Sphereモード","prereq":"なし（ツリー開始）"},{"id":"alien_technology:somersloop_analysis","tree":"Alien Technology","name":"Somersloop Analysis","cost":"1 × Somersloop","unlocks":"Object Scanner：Somersloopモード","prereq":"なし（ツリー開始）"},{"id":"alien_technology:dimensional_depot","tree":"Alien Technology","name":"Dimensional Depot","cost":"1 × Mercer Sphere、11 × SAM Fluctuator","unlocks":"建物：Dimensional Depot Uploader","prereq":"Mercer Sphere Analysis／SAM Fluctuator（どちらか一方）"},{"id":"alien_technology:alien_energy_harvesting","tree":"Alien Technology","name":"Alien Energy Harvesting","cost":"10 × SAM Fluctuator","unlocks":"（後段ノードの解放のみ）","prereq":"SAM Fluctuator"},{"id":"alien_technology:depot_expansion_200","tree":"Alien Technology","name":"Depot Expansion (200%)","cost":"3 × Mercer Sphere、47 × SAM Fluctuator","unlocks":"Dimensional Depot：1種あたり2スタックまで保管","prereq":"Dimensional Depot"},{"id":"alien_technology:upload_upgrade_30_min","tree":"Alien Technology","name":"Upload Upgrade: 30/min","cost":"3 × Mercer Sphere、47 × SAM Fluctuator","unlocks":"Dimensional Depot：アップロード30/分","prereq":"Dimensional Depot"},{"id":"alien_technology:power_augmenter","tree":"Alien Technology","name":"Power Augmenter","cost":"1 × Somersloop、100 × SAM Fluctuator、50 × Computer","unlocks":"建物：Alien Power Augmenter","prereq":"Somersloop Analysis／Alien Energy Harvesting（どちらか一方）"},{"id":"alien_technology:production_amplifier","tree":"Alien Technology","name":"Production Amplifier","cost":"1 × Somersloop、100 × SAM Fluctuator、50 × Circuit Board","unlocks":"機能：Production Amplifier（生産増幅）","prereq":"Power Augmenter"},{"id":"alien_technology:manual_depot_uploader","tree":"Alien Technology","name":"Manual Depot Uploader","cost":"3 × Mercer Sphere、17 × Computer、29 × SAM Fluctuator","unlocks":"機能：インベントリからDepotへ直接アップロード","prereq":"Dimensional Depot"},{"id":"alien_technology:depot_expansion_300","tree":"Alien Technology","name":"Depot Expansion (300%)","cost":"7 × Mercer Sphere、103 × SAM Fluctuator","unlocks":"Dimensional Depot：1種あたり3スタックまで保管","prereq":"Depot Expansion (200%)"},{"id":"alien_technology:upload_upgrade_60_min","tree":"Alien Technology","name":"Upload Upgrade: 60/min","cost":"7 × Mercer Sphere、103 × SAM Fluctuator","unlocks":"Dimensional Depot：アップロード60/分","prereq":"Upload Upgrade: 30/min"},{"id":"alien_technology:alien_power_matrix","tree":"Alien Technology","name":"Alien Power Matrix","cost":"50 × Singularity Cell、100 × Power Shard、500 × SAM Fluctuator","unlocks":"レシピ：Alien Power Matrix","prereq":"Production Amplifier"},{"id":"alien_technology:depot_expansion_400","tree":"Alien Technology","name":"Depot Expansion (400%)","cost":"13 × Mercer Sphere、151 × SAM Fluctuator","unlocks":"Dimensional Depot：1種あたり4スタックまで保管","prereq":"Depot Expansion (300%)"},{"id":"alien_technology:upload_upgrade_120_min","tree":"Alien Technology","name":"Upload Upgrade: 120/min","cost":"13 × Mercer Sphere、151 × SAM Fluctuator","unlocks":"Dimensional Depot：アップロード120/分","prereq":"Upload Upgrade: 60/min"},{"id":"alien_technology:depot_expansion_500","tree":"Alien Technology","name":"Depot Expansion (500%)","cost":"23 × Mercer Sphere、199 × SAM Fluctuator","unlocks":"Dimensional Depot：1種あたり5スタックまで保管","prereq":"Depot Expansion (400%)"},{"id":"alien_technology:upload_upgrade_240_min","tree":"Alien Technology","name":"Upload Upgrade: 240/min","cost":"23 × Mercer Sphere、199 × SAM Fluctuator","unlocks":"Dimensional Depot：アップロード240/分","prereq":"Upload Upgrade: 120/min"},{"id":"alien_technology:spwn","tree":"Alien Technology","name":"SPWN","cost":"1 × Mercer Sphere、11 × SAM Fluctuator、20 × Steel Pipe","unlocks":"建物：SPWN","prereq":"SAM Fluctuator"},{"id":"caterium:caterium","tree":"Caterium","name":"Caterium","cost":"10 × Caterium Ore","unlocks":"スキャン対象：Caterium Ore","prereq":"なし（ツリー開始）"},{"id":"caterium:caterium_ingots","tree":"Caterium","name":"Caterium Ingots","cost":"50 × Caterium Ore","unlocks":"レシピ：Caterium Ingot","prereq":"Caterium"},{"id":"caterium:quickwire","tree":"Caterium","name":"Quickwire","cost":"50 × Caterium Ingot","unlocks":"レシピ：Quickwire／AWESOME Shop：Lights","prereq":"Caterium Ingots"},{"id":"caterium:zipline","tree":"Caterium","name":"Zipline","cost":"100 × Quickwire、50 × Cable","unlocks":"装備：Zipline","prereq":"Quickwire"},{"id":"caterium:caterium_electronics","tree":"Caterium","name":"Caterium Electronics","cost":"100 × Quickwire","unlocks":"（後段ノードの解放のみ）","prereq":"Quickwire"},{"id":"caterium:stun_rebar","tree":"Caterium","name":"Stun Rebar","cost":"50 × Quickwire、10 × Iron Rebar","unlocks":"レシピ：Stun Rebar","prereq":"Caterium Electronics"},{"id":"caterium:ai_limiter","tree":"Caterium","name":"AI Limiter","cost":"200 × Quickwire、50 × Copper Sheet","unlocks":"レシピ：AI Limiter","prereq":"Caterium Electronics"},{"id":"caterium:power_poles_mk_2","tree":"Caterium","name":"Power Poles Mk.2","cost":"300 × Quickwire","unlocks":"建物：Power Pole Mk.2","prereq":"Caterium Electronics"},{"id":"caterium:high_speed_connector","tree":"Caterium","name":"High-Speed Connector","cost":"500 × Quickwire、50 × Plastic","unlocks":"レシピ：High-Speed Connector","prereq":"Caterium Electronics"},{"id":"caterium:power_poles_mk_3","tree":"Caterium","name":"Power Poles Mk.3","cost":"50 × High-Speed Connector、200 × Steel Pipe","unlocks":"建物：Power Pole Mk.3","prereq":"High-Speed Connector"},{"id":"caterium:smart_splitter","tree":"Caterium","name":"Smart Splitter","cost":"10 × AI Limiter、50 × Reinforced Iron Plate","unlocks":"建物：Smart Splitter","prereq":"AI Limiter"},{"id":"caterium:power_switch","tree":"Caterium","name":"Power Switch","cost":"100 × Steel Beam、50 × AI Limiter","unlocks":"建物：Power Switch","prereq":"AI Limiter"},{"id":"caterium:priority_power_switch","tree":"Caterium","name":"Priority Power Switch","cost":"25 × High-Speed Connector、500 × Quickwire","unlocks":"建物：Priority Power Switch","prereq":"Power Switch"},{"id":"caterium:bullet_guidance_system","tree":"Caterium","name":"Bullet Guidance System","cost":"10 × High-Speed Connector、500 × Rifle Ammo","unlocks":"レシピ：Homing Rifle Ammo","prereq":"High-Speed Connector"},{"id":"caterium:programmable_splitter","tree":"Caterium","name":"Programmable Splitter","cost":"100 × AI Limiter、50 × Computer、50 × Heavy Modular Frame","unlocks":"建物：Programmable Splitter","prereq":"AI Limiter"},{"id":"caterium:geothermal_generator","tree":"Caterium","name":"Geothermal Generator","cost":"100 × High-Speed Connector、1,000 × Quickwire、50 × Motor","unlocks":"スキャン対象：Geyser／建物：Geothermal Generator","prereq":"High-Speed Connector"},{"id":"caterium:upgraded_power_connectors","tree":"Caterium","name":"Upgraded Power Connectors","cost":"15 × Computer、50 × High-Speed Connector、500 × Quickwire","unlocks":"機能：建物の電力接続+1（デイジーチェーン）","prereq":"Power Poles Mk.3"},{"id":"mycelia:mycelia","tree":"Mycelia","name":"Mycelia","cost":"5 × Mycelia","unlocks":"レシピ：Biomass（Myceliaから）","prereq":"なし（ツリー開始）"},{"id":"mycelia:fabric","tree":"Mycelia","name":"Fabric","cost":"25 × Mycelia、100 × Biomass","unlocks":"レシピ：Fabric","prereq":"Mycelia"},{"id":"mycelia:toxic_cellular_modification","tree":"Mycelia","name":"Toxic Cellular Modification","cost":"10 × Nobelisk、100 × Mycelia、200 × Biomass","unlocks":"レシピ：Gas Nobelisk","prereq":"Mycelia"},{"id":"mycelia:medical_properties","tree":"Mycelia","name":"Medical Properties","cost":"25 × Mycelia、10 × Stator","unlocks":"（後段ノードの解放のみ）","prereq":"Mycelia"},{"id":"mycelia:parachute","tree":"Mycelia","name":"Parachute","cost":"10 × Fabric、50 × Cable","unlocks":"装備：Parachute","prereq":"Fabric"},{"id":"mycelia:expanded_toolbelt","tree":"Mycelia","name":"Expanded Toolbelt","cost":"50 × Fabric、100 × Rotor","unlocks":"インベントリ：手持ち装備+1スロット","prereq":"Fabric"},{"id":"mycelia:synthetic_polyester_fabric","tree":"Mycelia","name":"Synthetic Polyester Fabric","cost":"25 × Fabric、100 × Polymer Resin","unlocks":"レシピ：Fabric（Polymer Resinから）","prereq":"Fabric"},{"id":"mycelia:gas_mask","tree":"Mycelia","name":"Gas Mask","cost":"10 × Coal、50 × Fabric、50 × Steel Pipe","unlocks":"装備：Gas Mask／レシピ：Gas Filter","prereq":"Fabric"},{"id":"mycelia:vitamin_inhaler","tree":"Mycelia","name":"Vitamin Inhaler","cost":"10 × Mycelia、5 × Paleberry","unlocks":"レシピ：Medicinal Inhaler","prereq":"Medical Properties"},{"id":"mycelia:therapeutic_inhaler","tree":"Mycelia","name":"Therapeutic Inhaler","cost":"15 × Mycelia、1 × Bacon Agaric、1 × Alien Protein","unlocks":"レシピ：Medicinal Inhaler","prereq":"Medical Properties"},{"id":"nutrients:beryl_nut","tree":"Nutrients","name":"Beryl Nut","cost":"5 × Beryl Nut","unlocks":"Object Scanner：Beryl Nutモード","prereq":"なし（ツリー開始）"},{"id":"nutrients:paleberry","tree":"Nutrients","name":"Paleberry","cost":"2 × Paleberry","unlocks":"Object Scanner：Paleberryモード","prereq":"なし（ツリー開始）"},{"id":"nutrients:bacon_agaric","tree":"Nutrients","name":"Bacon Agaric","cost":"1 × Bacon Agaric","unlocks":"Object Scanner：Bacon Agaricモード","prereq":"なし（ツリー開始）"},{"id":"nutrients:nutritional_processor","tree":"Nutrients","name":"Nutritional Processor","cost":"25 × Modular Frame、50 × Steel Pipe、500 × Wire","unlocks":"（後段ノードの解放のみ）","prereq":"Beryl Nut／Paleberry／Bacon Agaric（いずれか1つ）"},{"id":"nutrients:nutritional_inhaler","tree":"Nutrients","name":"Nutritional Inhaler","cost":"2 × Bacon Agaric、4 × Paleberry、10 × Beryl Nut","unlocks":"レシピ：Medicinal Inhaler（Myceliaなし版）","prereq":"Nutritional Processor"},{"id":"power_slugs:blue_power_slugs","tree":"Power Slugs","name":"Blue Power Slugs","cost":"1 × Blue Power Slug","unlocks":"レシピ：Power Shard（Blue Power Slugから）","prereq":"なし（ツリー開始）"},{"id":"power_slugs:slug_scanning","tree":"Power Slugs","name":"Slug Scanning","cost":"50 × Iron Rod、100 × Wire、200 × Screw","unlocks":"Object Scanner：Power Slugsモード","prereq":"Blue Power Slugs"},{"id":"power_slugs:yellow_power_shards","tree":"Power Slugs","name":"Yellow Power Shards","cost":"1 × Yellow Power Slug、25 × Rotor、100 × Cable","unlocks":"レシピ：Power Shard（Yellow Power Slugから）","prereq":"Blue Power Slugs"},{"id":"power_slugs:overclock_production","tree":"Power Slugs","name":"Overclock Production","cost":"1 × Power Shard、50 × Iron Plate、50 × Wire","unlocks":"機能：オーバークロック","prereq":"Blue Power Slugs"},{"id":"power_slugs:purple_power_shards","tree":"Power Slugs","name":"Purple Power Shards","cost":"1 × Purple Power Slug、25 × Modular Frame、100 × Copper Sheet","unlocks":"レシピ：Power Shard（Purple Power Slugから）","prereq":"Yellow Power Shards"},{"id":"power_slugs:synthetic_power_shards","tree":"Power Slugs","name":"Synthetic Power Shards","cost":"10 × Power Shard、100 × Time Crystal、200 × Quartz Crystal","unlocks":"レシピ：Power Shard（Time Crystal等から）","prereq":"Purple Power Shards"},{"id":"quartz:quartz","tree":"Quartz","name":"Quartz","cost":"10 × Raw Quartz","unlocks":"スキャン対象：Raw Quartz","prereq":"なし（ツリー開始）"},{"id":"quartz:quartz_crystals","tree":"Quartz","name":"Quartz Crystals","cost":"20 × Raw Quartz","unlocks":"レシピ：Quartz Crystal／AWESOME Shop：Signs","prereq":"Quartz"},{"id":"quartz:silica","tree":"Quartz","name":"Silica","cost":"20 × Raw Quartz","unlocks":"レシピ：Silica／AWESOME Shop：Windows & Glass Roofs","prereq":"Quartz"},{"id":"quartz:shatter_rebar","tree":"Quartz","name":"Shatter Rebar","cost":"30 × Quartz Crystal、150 × Iron Rebar","unlocks":"レシピ：Shatter Rebar","prereq":"Quartz Crystals"},{"id":"quartz:crystal_oscillator","tree":"Quartz","name":"Crystal Oscillator","cost":"100 × Quartz Crystal、50 × Reinforced Iron Plate","unlocks":"レシピ：Crystal Oscillator","prereq":"Quartz Crystals"},{"id":"quartz:blade_runners","tree":"Quartz","name":"Blade Runners","cost":"50 × Silica、10 × Modular Frame","unlocks":"装備：Blade Runners","prereq":"Silica"},{"id":"quartz:inflated_pocket_dimension","tree":"Quartz","name":"Inflated Pocket Dimension","cost":"200 × Silica","unlocks":"インベントリ：+6スロット","prereq":"Silica"},{"id":"quartz:explosive_resonance_application","tree":"Quartz","name":"Explosive Resonance Application","cost":"5 × Crystal Oscillator、100 × Nobelisk","unlocks":"レシピ：Pulse Nobelisk","prereq":"Crystal Oscillator"},{"id":"quartz:the_explorer","tree":"Quartz","name":"The Explorer","cost":"10 × Crystal Oscillator、100 × Modular Frame","unlocks":"車両：Explorer","prereq":"Crystal Oscillator"},{"id":"quartz:radio_signal_scanning","tree":"Quartz","name":"Radio Signal Scanning","cost":"100 × Crystal Oscillator、100 × Motor、1 × Object Scanner","unlocks":"Object Scanner：Crash Sitesモード","prereq":"Crystal Oscillator"},{"id":"quartz:radar_technology","tree":"Quartz","name":"Radar Technology","cost":"50 × Crystal Oscillator、50 × Heavy Modular Frame、50 × Computer","unlocks":"建物：Radar Tower","prereq":"Radio Signal Scanning"},{"id":"quartz:material_resonance_screening","tree":"Quartz","name":"Material Resonance Screening","cost":"15 × Crystal Oscillator、100 × Reinforced Iron Plate","unlocks":"建物：Priority Merger","prereq":"Crystal Oscillator"},{"id":"sulfur:sulfur","tree":"Sulfur","name":"Sulfur","cost":"10 × Sulfur","unlocks":"スキャン対象：Sulfur","prereq":"なし（ツリー開始）"},{"id":"sulfur:black_powder","tree":"Sulfur","name":"Black Powder","cost":"50 × Sulfur、25 × Coal","unlocks":"レシピ：Black Powder","prereq":"Sulfur"},{"id":"sulfur:experimental_power_generation","tree":"Sulfur","name":"Experimental Power Generation","cost":"25 × Sulfur、50 × Modular Frame、100 × Rotor","unlocks":"（後段ノードの解放のみ）","prereq":"Black Powder"},{"id":"sulfur:compacted_coal","tree":"Sulfur","name":"Compacted Coal","cost":"1 × Hard Drive、25 × Sulfur、25 × Coal","unlocks":"レシピ：Compacted Coal","prereq":"Experimental Power Generation"},{"id":"sulfur:turbofuel","tree":"Sulfur","name":"Turbofuel","cost":"1 × Hard Drive、15 × Compacted Coal、50 × Packaged Fuel","unlocks":"レシピ：Turbofuel／Packaged Turbofuel","prereq":"Compacted Coal"},{"id":"sulfur:expanded_toolbelt","tree":"Sulfur","name":"Expanded Toolbelt","cost":"100 × Black Powder、50 × Encased Industrial Beam","unlocks":"インベントリ：手持ち装備+1スロット","prereq":"Black Powder"},{"id":"sulfur:the_nobelisk_detonator","tree":"Sulfur","name":"The Nobelisk Detonator","cost":"50 × Black Powder、100 × Steel Pipe、200 × Cable","unlocks":"装備：Nobelisk Detonator／レシピ：Nobelisk","prereq":"Black Powder"},{"id":"sulfur:smokeless_powder","tree":"Sulfur","name":"Smokeless Powder","cost":"100 × Black Powder、50 × Plastic","unlocks":"レシピ：Smokeless Powder","prereq":"Black Powder"},{"id":"sulfur:rocket_fuel","tree":"Sulfur","name":"Rocket Fuel","cost":"1 × Hard Drive、10 × Empty Fluid Tank、100 × Packaged Turbofuel","unlocks":"レシピ：Rocket Fuel／Packaged Rocket Fuel","prereq":"Turbofuel"},{"id":"sulfur:ionized_fuel","tree":"Sulfur","name":"Ionized Fuel","cost":"1 × Hard Drive、100 × Power Shard、200 × Packaged Rocket Fuel","unlocks":"レシピ：Ionized Fuel／Packaged Ionized Fuel","prereq":"Rocket Fuel"},{"id":"sulfur:cluster_nobelisk","tree":"Sulfur","name":"Cluster Nobelisk","cost":"100 × Smokeless Powder、200 × Nobelisk","unlocks":"レシピ：Cluster Nobelisk","prereq":"Smokeless Powder"},{"id":"sulfur:explosive_rebar","tree":"Sulfur","name":"Explosive Rebar","cost":"200 × Smokeless Powder、200 × Iron Rebar、200 × Steel Beam","unlocks":"レシピ：Explosive Rebar","prereq":"Smokeless Powder"},{"id":"sulfur:the_rifle","tree":"Sulfur","name":"The Rifle","cost":"50 × Smokeless Powder、100 × Motor、200 × Rubber","unlocks":"装備：Rifle／レシピ：Rifle Ammo","prereq":"Smokeless Powder"},{"id":"sulfur:nuclear_deterrent_development","tree":"Sulfur","name":"Nuclear Deterrent Development","cost":"500 × Nobelisk、10 × Encased Uranium Cell、100 × AI Limiter","unlocks":"レシピ：Nuke Nobelisk","prereq":"Cluster Nobelisk"},{"id":"sulfur:turbo_rifle_ammo","tree":"Sulfur","name":"Turbo Rifle Ammo","cost":"1,000 × Rifle Ammo、50 × Packaged Turbofuel、100 × Aluminum Casing","unlocks":"レシピ：Turbo Rifle Ammo","prereq":"The Rifle"},{"id":"sulfur:inflated_pocket_dimension","tree":"Sulfur","name":"Inflated Pocket Dimension","cost":"50 × Smokeless Powder、50 × Computer","unlocks":"インベントリ：+6スロット","prereq":"Smokeless Powder"},{"id":"ficsmas_holiday_event:ficsmas_tree_base","tree":"FICSMAS Holiday Event","name":"FICSMAS Tree Base","cost":"1 × FICSMAS Data Cartridge (Day 1)","unlocks":"建物：Giant FICSMAS Tree／レシピ：FICSMAS Tree Branch","prereq":"なし（ツリー開始）"},{"id":"ficsmas_holiday_event:candy_cane_basher","tree":"FICSMAS Holiday Event","name":"Candy Cane Basher","cost":"50 × FICSMAS Tree Branch","unlocks":"装備：Candy Cane Basher／レシピ：Candy Cane","prereq":"FICSMAS Tree Base"},{"id":"ficsmas_holiday_event:candy_cane_decor","tree":"FICSMAS Holiday Event","name":"Candy Cane Decor","cost":"10 × Candy Cane","unlocks":"建物：Candy Cane／レシピ：FICSMAS Bow","prereq":"Candy Cane Basher"},{"id":"ficsmas_holiday_event:giant_ficsmas_tree_upgrade_1","tree":"FICSMAS Holiday Event","name":"Giant FICSMAS Tree: Upgrade 1","cost":"1 × FICSMAS Data Cartridge (Day 4)、20 × Candy Cane、30 × FICSMAS Bow","unlocks":"レシピ：Red FICSMAS Ornament／Blue FICSMAS Ornament／Giant Tree装飾：Candy Canes","prereq":"Candy Cane Decor"},{"id":"ficsmas_holiday_event:a_friend","tree":"FICSMAS Holiday Event","name":"A Friend","cost":"50 × Candy Cane、50 × FICSMAS Bow","unlocks":"建物：Snowman／レシピ：Actual Snow","prereq":"Giant FICSMAS Tree: Upgrade 1"},{"id":"ficsmas_holiday_event:ficsmas_gift_tree","tree":"FICSMAS Holiday Event","name":"FICSMAS Gift Tree","cost":"50 × Red FICSMAS Ornament、50 × Blue FICSMAS Ornament、50 × FICSMAS Tree Branch","unlocks":"建物：FICSMAS Gift Tree","prereq":"A Friend"},{"id":"ficsmas_holiday_event:giant_ficsmas_tree_upgrade_2","tree":"FICSMAS Holiday Event","name":"Giant FICSMAS Tree: Upgrade 2","cost":"1 × FICSMAS Data Cartridge (Day 8)、200 × Red FICSMAS Ornament、200 × Blue FICSMAS Ornament、100 × FICSMAS Gift","unlocks":"Giant Tree装飾：FICSMAS Gifts、Red／Blue Ornaments／レシピ：Copper FICSMAS Ornament／Iron FICSMAS Ornament","prereq":"FICSMAS Gift Tree"},{"id":"ficsmas_holiday_event:ficsmas_lights","tree":"FICSMAS Holiday Event","name":"FICSMAS Lights","cost":"100 × Red FICSMAS Ornament、100 × Blue FICSMAS Ornament、50 × Copper FICSMAS Ornament、50 × Iron FICSMAS Ornament","unlocks":"建物：FICSMAS Power Light／レシピ：FICSMAS Ornament Bundle","prereq":"Giant FICSMAS Tree: Upgrade 2"},{"id":"ficsmas_holiday_event:it_s_snowing","tree":"FICSMAS Holiday Event","name":"It's Snowing!","cost":"100 × Actual Snow、200 × Copper FICSMAS Ornament、200 × Iron FICSMAS Ornament、200 × Candy Cane","unlocks":"建物：FICSMAS Snow Dispenser／FICSMAS Snow Cannon","prereq":"FICSMAS Lights"},{"id":"ficsmas_holiday_event:giant_ficsmas_tree_upgrade_3","tree":"FICSMAS Holiday Event","name":"Giant FICSMAS Tree: Upgrade 3","cost":"1 × FICSMAS Data Cartridge (Day 14)、200 × FICSMAS Tree Branch、400 × FICSMAS Ornament Bundle","unlocks":"Giant Tree装飾：Copper／Iron Ornaments、Power Lights／レシピ：FICSMAS Wreath","prereq":"It's Snowing!"},{"id":"ficsmas_holiday_event:ficsmas_wreath","tree":"FICSMAS Holiday Event","name":"FICSMAS Decoration","cost":"100 × FICSMAS Wreath、200 × FICSMAS Ornament Bundle、500 × FICSMAS Bow","unlocks":"建物：FICSMAS Decoration／レシピ：FICSMAS Wonder Star","prereq":"Giant FICSMAS Tree: Upgrade 3"},{"id":"ficsmas_holiday_event:snowfight","tree":"FICSMAS Holiday Event","name":"Snowfight!","cost":"500 × Actual Snow、500 × Candy Cane、500 × FICSMAS Bow","unlocks":"レシピ：Snowball","prereq":"FICSMAS Decoration"},{"id":"ficsmas_holiday_event:giant_ficsmas_tree_upgrade_4","tree":"FICSMAS Holiday Event","name":"Giant FICSMAS Tree: Upgrade 4","cost":"500 × FICSMAS Wonder Star","unlocks":"Giant Tree装飾：星のツリートッパー","prereq":"Snowfight!"}];
       var MAM_BY_NAME = {};
       var MAM_IDS = {};
       MAM_NODES.forEach(function (n) { MAM_IDS[n.id] = true; if (!MAM_BY_NAME[n.name]) MAM_BY_NAME[n.name] = n; });
       /* Japanese display names for the MAM trees, nodes and the
-         items named in their cost / unlocks text (confirmed
-         list). Internal keys, prerequisite checks and saved
+         items named in their cost / unlocks text, aligned to
+         the game file (CommunityResources/Docs/ja.json)
+         mDisplayName values; tree names and a few category
+         words have no ja.json entry and keep the previous
+         wording. Internal keys, prerequisite checks and saved
          state stay on the English names; only what is shown
          goes through these lookups. */
       var MAM_JP_TREES = {"Alien Megafauna":"異星の巨型動物","Alien Technology":"異星のテクノロジー","Caterium":"カテリウム","Mycelia":"菌糸","Nutrients":"栄養素","Power Slugs":"パワー・スラッグ","Quartz":"石英","Sulfur":"硫黄","FICSMAS Holiday Event":"FICSMASホリデーイベント"};
-      var MAM_JP_NODES = {"Hog Research":"ホッグ研究","Hatcher Research":"ハッチャー研究","Stinger Research":"スティンガー研究","Spitter Research":"スピッター研究","Bio-Organic Properties":"バイオ・オーガニック特性","Protein Inhaler":"タンパク質吸入器","Structural Analysis":"構造分析","The Rebar Gun":"鉄筋ガン","Inflated Pocket Dimension":"ポケット次元の拡大","Expanded Toolbelt":"ツールベルトの拡張","Hostile Organism Detection":"敵性生命体検知","SAM Analysis":"SAMの分析","SAM Reanimation":"SAMの活性化","SAM Fluctuator":"SAM変動機","Mercer Sphere Analysis":"マーサー・スフィアの分析","Somersloop Analysis":"サマースループの分析","Dimensional Depot":"次元デポ","Alien Energy Harvesting":"異星エネルギーの活用","Depot Expansion (200%)":"デポ拡張（200％）","Upload Upgrade: 30/min":"アップロードのアップグレード: 30/分","Power Augmenter":"パワー増幅装置","Production Amplifier":"生産増幅装置","Manual Depot Uploader":"手動デポ・アップローダー","Depot Expansion (300%)":"デポ拡張（300％）","Upload Upgrade: 60/min":"アップロードのアップグレード: 60/分","Alien Power Matrix":"異星のパワーマトリックス","Depot Expansion (400%)":"デポ拡張（400％）","Upload Upgrade: 120/min":"アップロードのアップグレード: 120/分","Depot Expansion (500%)":"デポ拡張（500％）","Upload Upgrade: 240/min":"アップロードのアップグレード: 240/分","Caterium":"カテリウム","Caterium Ingots":"カテリウムのインゴット","Quickwire":"クイックワイヤー","Zipline":"ジップライン","Caterium Electronics":"カテリウム機器","Stun Rebar":"スタン鉄筋","AI Limiter":"AIリミッター","Power Poles Mk.2":"電柱MK.2","High-Speed Connector":"高速コネクター","Power Poles Mk.3":"電柱MK.3","Smart Splitter":"スマート分岐機","Power Switch":"電源スイッチ","Priority Power Switch":"優先電源スイッチ","Bullet Guidance System":"弾丸誘導システム","Programmable Splitter":"プログラム式分岐機","Geothermal Generator":"地熱発電機","Mycelia":"菌糸","Fabric":"布地","Toxic Cellular Modification":"毒性細胞改変","Medical Properties":"薬効成分","Parachute":"パラシュート","Synthetic Polyester Fabric":"合成ポリエステル生地","Gas Mask":"ガスマスク","Vitamin Inhaler":"ビタミン吸入器","Therapeutic Inhaler":"治療用吸入器","Beryl Nut":"ベリル・ナッツ","Paleberry":"パレベリー","Bacon Agaric":"ベーコンタケ","Nutritional Processor":"フードプロセッサー","Nutritional Inhaler":"栄養吸入器","Blue Power Slugs":"青いパワー・スラッグ","Slug Scanning":"スラッグのスキャン","Yellow Power Shards":"黄のパワー・シャード","Overclock Production":"生産のオーバークロック","Purple Power Shards":"紫のパワー・シャード","Synthetic Power Shards":"合成パワー・シャード","Quartz":"石英","Quartz Crystals":"石英結晶","Silica":"シリカ","Shatter Rebar":"破砕鉄筋","Crystal Oscillator":"水晶発振器","Blade Runners":"ブレード・ランナーズ","Explosive Resonance Application":"爆発的な共振の応用","The Explorer":"エクスプローラー","Radio Signal Scanning":"無線信号スキャン","Radar Technology":"レーダー技術","Sulfur":"硫黄","Black Powder":"黒色火薬","Experimental Power Generation":"実験的発電","Compacted Coal":"圧縮石炭","Turbofuel":"ターボ燃料","The Nobelisk Detonator":"ノーベリスク起爆装置","Smokeless Powder":"無煙火薬","Rocket Fuel":"ロケット燃料","Ionized Fuel":"イオン燃料","Cluster Nobelisk":"クラスター・ノーベリスク","Explosive Rebar":"爆砕鉄筋","The Rifle":"ライフル","Nuclear Deterrent Development":"核抑止力の開発","Turbo Rifle Ammo":"ターボライフル弾","FICSMAS Tree Base":"FICSMASツリー基礎","Candy Cane Basher":"キャンディケイン・バッシャー","Candy Cane Decor":"キャンディケインの装飾","Giant FICSMAS Tree: Upgrade 1":"巨大なFICSMASツリー：アップグレード1","A Friend":"友人","FICSMAS Gift Tree":"FICSMASギフトツリー","Giant FICSMAS Tree: Upgrade 2":"巨大なFICSMASツリー：アップグレード2","FICSMAS Lights":"FICSMASライト","It's Snowing!":"雪が降る！","Giant FICSMAS Tree: Upgrade 3":"巨大なFICSMASツリー：アップグレード3","FICSMAS Wreath":"FICSMASリース","Snowfight!":"雪合戦！","Giant FICSMAS Tree: Upgrade 4":"巨大なFICSMASツリー：アップグレード4"};
-      var MAM_JP_ITEMS = {"Hog Remains":"ホッグの遺骸","Hatcher Remains":"ハッチャーの遺骸","Stinger Remains":"スティンガーの遺骸","Plasma Spitter Remains":"プラズマ・スピッターの遺骸","Alien Protein":"エイリアンのタンパク質","Alien DNA Capsule":"エイリアンのDNAカプセル","Medicinal Inhaler":"薬用吸入器","Rebar Gun":"鉄筋ガン","Iron Rebar":"鉄筋","Object Scanner":"オブジェクト・スキャナー","Mercer Sphere":"マーサー・スフィア","Somersloop":"サマースループ","Dimensional Depot Uploader":"次元デポ・アップローダー","Alien Power Augmenter":"異星の増幅装置","Depot":"次元デポ","AWESOME Shop":"AWESOMEショップ","Lights":"照明","Power Pole Mk.2":"電柱Mk.2","Power Pole Mk.3":"電柱Mk.3","Homing Rifle Ammo":"ホーミングライフル弾","Rifle Ammo":"ライフル弾","Geyser":"間欠泉","Nobelisk":"ノーベリスク","Gas Nobelisk":"ガス・ノーベリスク","Gas Filter":"ガスフィルター","Blue Power Slug":"青いパワー・スラッグ","Yellow Power Slug":"黄のパワー・スラッグ","Purple Power Slug":"紫のパワー・スラッグ","Signs":"看板","Windows & Glass Roofs":"窓・ガラス屋根","Pulse Nobelisk":"パルス・ノーベリスク","Explorer":"エクスプローラー","Crash Sites":"ハードドライブ","Radar Tower":"レーダー・タワー","Hard Drive":"ハードドライブ","Packaged Fuel":"包装済み燃料","Packaged Ionized Fuel":"包装済みイオン燃料","Nobelisk Detonator":"ノーベリスク起爆装置","Rifle":"ライフル","Nuke Nobelisk":"ニューク・ノーベリスク","FICSMAS Data Cartridge":"FICSMASデータカートリッジ","FICSMAS Tree Branch":"FICSMAS枝木","Candy Cane":"キャンディケイン","FICSMAS Bow":"FICSMASリボン","Red FICSMAS Ornament":"赤いFICSMASオーナメント","Blue FICSMAS Ornament":"青いFICSMASオーナメント","Copper FICSMAS Ornament":"銅のFICSMASオーナメント","Iron FICSMAS Ornament":"鉄のFICSMASオーナメント","FICSMAS Ornament Bundle":"FICSMASオーナメント一式","FICSMAS Decoration":"FICSMAS装飾品","FICSMAS Wonder Star":"FICSMASワンダースター","Actual Snow":"本物の雪","Snowball":"雪玉","Snowman":"雪だるま","Giant FICSMAS Tree":"巨大なFICSMASツリー","FICSMAS Power Light":"FICSMAS電飾","FICSMAS Snow Dispenser":"FICSMASスノーディスペンサー","Giant Tree":"巨大なツリー","Candy Canes":"キャンディケイン","FICSMAS Light":"FICSMAS電飾","Red／Blue／Copper Ornaments":"赤・青・銅のオーナメント","Iron Ornaments":"鉄のオーナメント","Colored Gifts":"色とりどりのギフト"};
+      var MAM_JP_NODES = {"Hog Research":"ホッグ研究","Hatcher Research":"ハッチャー研究","Stinger Research":"スティンガー研究","Spitter Research":"スピッター研究","Bio-Organic Properties":"バイオ・オーガニック特性","Protein Inhaler":"タンパク質吸入器","Structural Analysis":"構造分析","The Rebar Gun":"鉄筋ガン","Inflated Pocket Dimension":"ポケット次元の拡大","Expanded Toolbelt":"ツールベルトの拡張","Hostile Organism Detection":"敵性生命体検知","SAM Analysis":"SAMの分析","SAM Reanimation":"SAMの活性化","SAM Fluctuator":"SAM 変動機","Mercer Sphere Analysis":"マーサー・スフィアの分析","Somersloop Analysis":"サマースループの分析","Dimensional Depot":"次元デポ","Alien Energy Harvesting":"異星エネルギーの活用","Depot Expansion (200%)":"デポ拡張（200%）","Upload Upgrade: 30/min":"アップロードのアップグレード: 30/分","Power Augmenter":"パワー増幅装置","Production Amplifier":"生産増幅装置","Manual Depot Uploader":"手動デポ・アップローダー","Depot Expansion (300%)":"デポ拡張（300%）","Upload Upgrade: 60/min":"アップロードのアップグレード: 60/分","Alien Power Matrix":"異星のパワーマトリックス","Depot Expansion (400%)":"デポ拡張（400%）","Upload Upgrade: 120/min":"アップロードのアップグレード: 120/分","Depot Expansion (500%)":"デポ拡張（500%）","Upload Upgrade: 240/min":"アップロードのアップグレード: 240/分","Caterium":"カテリウム","Caterium Ingots":"カテリウムのインゴット","Quickwire":"クイックワイヤー","Zipline":"ジップライン","Caterium Electronics":"カテリウム機器","Stun Rebar":"スタン鉄筋","AI Limiter":"AIリミッター","Power Poles Mk.2":"電柱 Mk.2","High-Speed Connector":"高速コネクター","Power Poles Mk.3":"電柱 Mk.3","Smart Splitter":"スマート分岐機","Power Switch":"電源スイッチ","Priority Power Switch":"優先電源スイッチ","Bullet Guidance System":"弾丸誘導システム","Programmable Splitter":"プログラム式分岐機","Geothermal Generator":"地熱発電機","Mycelia":"菌糸","Fabric":"布地","Toxic Cellular Modification":"毒性細胞改変","Medical Properties":"薬効成分","Parachute":"パラシュート","Synthetic Polyester Fabric":"合成ポリエステル生地","Gas Mask":"ガスマスク","Vitamin Inhaler":"ビタミン吸入器","Therapeutic Inhaler":"治療用吸入器","Beryl Nut":"ベリル・ナッツ","Paleberry":"パレベリー","Bacon Agaric":"ベーコンタケ","Nutritional Processor":"フードプロセッサー","Nutritional Inhaler":"栄養吸入器","Blue Power Slugs":"青のパワー・スラッグ","Slug Scanning":"スラッグのスキャン","Yellow Power Shards":"黄のパワー・スラッグ","Overclock Production":"生産のオーバークロック","Purple Power Shards":"紫のパワー・スラッグ","Synthetic Power Shards":"合成パワー・シャード","Quartz":"石英","Quartz Crystals":"石英結晶","Silica":"シリカ","Shatter Rebar":"破砕鉄筋","Crystal Oscillator":"水晶発振器","Blade Runners":"ブレード・ランナーズ","Explosive Resonance Application":"爆発的な共振の応用","The Explorer":"エクスプローラー","Radio Signal Scanning":"無線信号スキャン","Radar Technology":"レーダー技術","Sulfur":"硫黄","Black Powder":"黒色火薬","Experimental Power Generation":"実験的発電","Compacted Coal":"圧縮石炭","Turbofuel":"ターボ燃料","The Nobelisk Detonator":"ノーベリスク起爆装置","Smokeless Powder":"無煙火薬","Rocket Fuel":"ロケット燃料","Ionized Fuel":"イオン燃料","Cluster Nobelisk":"クラスター・ノーベリスク","Explosive Rebar":"爆砕鉄筋","The Rifle":"ライフル","Nuclear Deterrent Development":"核抑止力の開発","Turbo Rifle Ammo":"ターボライフル弾","FICSMAS Tree Base":"FICSMAS ツリー基礎","Candy Cane Basher":"キャンディケイン・バッシャー","Candy Cane Decor":"キャンディケインの装飾","Giant FICSMAS Tree: Upgrade 1":"巨大なFICSMASツリー: アップグレード1","A Friend":"友人","FICSMAS Gift Tree":"FICSMAS ギフトツリー","Giant FICSMAS Tree: Upgrade 2":"巨大なFICSMASツリー: アップグレード2","FICSMAS Lights":"FICSMAS ライト","It's Snowing!":"雪が降る！","Giant FICSMAS Tree: Upgrade 3":"巨大なFICSMASツリー: アップグレード3","Material Resonance Screening":"素材共振スクリーニング","SPWN":"SPWN","Upgraded Power Connectors":"アップグレード済み電力コネクタ","FICSMAS Decoration":"FICSMAS 装飾品","Snowfight!":"雪合戦！","Giant FICSMAS Tree: Upgrade 4":"巨大なFICSMASツリー: アップグレード4"};
+      var MAM_JP_ITEMS = {"Hog Remains":"ホッグの遺骸","Hatcher Remains":"ハッチャーの遺骸","Stinger Remains":"スティンガーの遺骸","Plasma Spitter Remains":"スピッターの遺骸","Alien Protein":"エイリアンのタンパク質","Alien DNA Capsule":"エイリアンのDNAカプセル","Medicinal Inhaler":"薬用吸入器","Rebar Gun":"鉄筋ガン","Iron Rebar":"鉄筋","Object Scanner":"オブジェクト・スキャナー","Mercer Sphere":"マーサー・スフィア","Somersloop":"サマースループ","Dimensional Depot Uploader":"次元デポ・アップローダー","Alien Power Augmenter":"異星の増幅装置","Depot":"次元デポ","AWESOME Shop":"AWESOMEショップ","Lights":"照明","Power Pole Mk.2":"電柱 Mk.2","Power Pole Mk.3":"電柱 Mk.3","Homing Rifle Ammo":"ホーミングライフル弾","Rifle Ammo":"ライフル弾","Geyser":"間欠泉","Nobelisk":"ノーベリスク","Gas Nobelisk":"ガス・ノーベリスク","Gas Filter":"ガスフィルター","Blue Power Slug":"青のパワー・スラッグ","Yellow Power Slug":"黄のパワー・スラッグ","Purple Power Slug":"紫のパワー・スラッグ","Signs":"看板","Windows & Glass Roofs":"窓・ガラス屋根","Pulse Nobelisk":"パルス・ノーベリスク","Explorer":"エクスプ ローラー","Crash Sites":"ハードドライブ","Radar Tower":"レーダー・タワー","Hard Drive":"ハードドライブ","Packaged Fuel":"包装済み燃料","Packaged Ionized Fuel":"包装済みイオン燃料","Nobelisk Detonator":"ノーベリスク起爆装置","Rifle":"ライフル","Nuke Nobelisk":"ニューク・ノーベリスク","FICSMAS Data Cartridge":"FICSMASデータカートリッジ","FICSMAS Tree Branch":"FICSMAS 枝木","Candy Cane":"キャンディケイン","FICSMAS Bow":"FICSMAS リボン","Red FICSMAS Ornament":"赤い FICSMAS オーナメント","Blue FICSMAS Ornament":"青いFICSMASオーナメント","Copper FICSMAS Ornament":"銅の FICSMAS オーナメント","Iron FICSMAS Ornament":"鉄の FICSMAS オーナメント","FICSMAS Ornament Bundle":"FICSMAS オーナメント一式","FICSMAS Decoration":"FICSMAS 装飾品","FICSMAS Wonder Star":"FICSMAS ワンダースター","Actual Snow":"FICSMAS 本物の雪","Snowball":"雪玉","Snowman":"FICSMAS 雪だるま","Giant FICSMAS Tree":"巨大な FICSMAS ツリー","FICSMAS Power Light":"FICSMAS電飾","FICSMAS Snow Dispenser":"FICSMAS 降雪機","Giant Tree":"巨大な FICSMAS ツリー","Candy Canes":"FICSMAS キャンディケイン","FICSMAS Light":"FICSMAS電飾","Red／Blue／Copper Ornaments":"赤い FICSMAS オーナメント／青いFICSMASオーナメント／銅の FICSMAS オーナメント","Iron Ornaments":"鉄の FICSMAS オーナメント","Colored Gifts":"色とりどりのギフト","Priority Merger":"優先合流機","FICSMAS Snow Cannon":"FICSMAS 大砲降雪機","FICSMAS Gifts":"FICSMAS ギフト","Power Lights":"FICSMAS電飾","Packaged Rocket Fuel":"包装済みロケット燃料","Encased Uranium Cell":"被覆型ウラン・セル","FICSMAS Gift":"FICSMAS ギフト","FICSMAS Wreath":"FICSMAS リース","Red／Blue Ornaments":"赤い FICSMAS オーナメント／青いFICSMASオーナメント","Copper／Iron Ornaments":"銅の FICSMAS オーナメント／鉄の FICSMAS オーナメント","FICSMAS Data Cartridge (Day 1)":"FICSMAS データカートリッジ 第1日","FICSMAS Data Cartridge (Day 4)":"FICSMAS データカートリッジ 第 4 日","FICSMAS Data Cartridge (Day 8)":"FICSMAS データカートリッジ 第 8 日","FICSMAS Data Cartridge (Day 14)":"FICSMAS データカートリッジ 第 14 日"};
       function mamTreeJa(tree) { return MAM_JP_TREES[tree] || tree; }
       function mamNodeJa(name) { return MAM_JP_NODES[name] || name; }
       /* replace the English names inside a display string (a
@@ -2620,17 +2629,18 @@
       var ALT_BY_OUT = {};
       ALT_RECIPES.forEach(function (r) { (ALT_BY_OUT[r.out] = ALT_BY_OUT[r.out] || []).push(r); });
 
-      /* picker groups: game tiers (recipe unlock order, per the official wiki's Milestones page).
+      /* picker groups: game tiers (recipe unlock order; the labels are the
+         milestone names from the game file, Tier 0 / MAM are app groupings).
          Caterium / quartz chains unlock via MAM research instead of a tier. */
       var TIERS = [
         { badge: "Tier 0", label: "オンボーディング", items: ["iron_ingot", "iron_plate", "iron_rod", "copper_ingot", "wire", "cable", "concrete", "screw", "reinforced_iron_plate"] },
         { badge: "Tier 2", label: "部品組立", items: ["copper_sheet", "rotor", "modular_frame", "smart_plating"] },
-        { badge: "Tier 3", label: "基礎鋼材生産", items: ["steel_ingot", "steel_beam", "steel_pipe", "versatile_framework"] },
-        { badge: "Tier 4", label: "高度鋼材生産", items: ["encased_industrial_beam", "stator", "motor", "automated_wiring"] },
-        { badge: "Tier 5", label: "石油処理", items: ["plastic", "rubber", "heavy_oil_residue", "petroleum_coke", "circuit_board"] },
-        { badge: "Tier 6", label: "工業製造", items: ["computer", "heavy_modular_frame", "modular_engine", "adaptive_control_unit"] },
+        { badge: "Tier 3", label: "基本的な鋼鉄生産", items: ["steel_ingot", "steel_beam", "steel_pipe", "versatile_framework"] },
+        { badge: "Tier 4", label: "先進的な鋼鉄生産", items: ["encased_industrial_beam", "stator", "motor", "automated_wiring"] },
+        { badge: "Tier 5", label: "石油の精製", items: ["plastic", "rubber", "heavy_oil_residue", "petroleum_coke", "circuit_board"] },
+        { badge: "Tier 6", label: "産業用製造工程", items: ["computer", "heavy_modular_frame", "modular_engine", "adaptive_control_unit"] },
         { badge: "Tier 7", label: "ボーキサイト精製", items: ["alumina_solution", "aluminum_scrap", "aluminum_ingot", "alclad_aluminum_sheet", "aluminum_casing", "supercomputer", "radio_control_unit", "battery"] },
-        { badge: "Tier 8", label: "先端アルミ生産", items: ["heat_sink", "cooling_system", "turbo_motor"] },
+        { badge: "Tier 8", label: "先進的なアルミニウム生産", items: ["heat_sink", "cooling_system", "turbo_motor"] },
         { badge: "MAM", label: "MAM研究（カテリウム・石英）", items: ["caterium_ingot", "quickwire", "ai_limiter", "high_speed_connector", "silica", "quartz_crystal", "crystal_oscillator"] }
       ];
       /* only picker items are valid production targets: fuel items
@@ -2745,16 +2755,20 @@
       /* ================= clock / overclock =================
          A step's installed count is the smallest that covers its
          produced rate within the clock cap the user allows
-         (100% / 150% / 200% / 250% = 0..3 power shards). The cap
-         is the step's base clock: all but one machine run at it
-         untouched, and the single last machine takes the
-         remainder clock that makes the count produce exactly the
-         demand (4.9 machine-units at a 100% cap = 100% x4 + 90%
-         x1), so at most one machine per step ever needs its
-         clock changed. Power follows the game's clock curve
+         (100% / 150% / 200% / 250% = 0..3 power shards), and the
+         demand is then split evenly over that count: every
+         machine runs at the same clock, so the count produces
+         exactly the demand with no machine idling or backing up
+         (2.4 machine-units at a 100% cap = 80% x3, not
+         100% x2 + 40% x1). Power follows the game's clock curve
          (base MW x clock^1.321928 per machine) at each machine's
-         actual clock, so underclocking saves more than linearly
-         and overclocking costs more. Overclocking itself is a MAM unlock
+         actual clock; the exponent above 1 makes the curve
+         convex, so for a fixed count and total output the even
+         split is also the least-power split (80% x3 draws about
+         2.8% less than 100% x2 + 40% x1). Shards are counted at
+         the even clock, so an overclocked step can need a shard
+         in every machine where a remainder split needed fewer.
+         Overclocking itself is a MAM unlock
          (Overclock Production, after Blue Power Slugs): while that
          research is unfinished and 「未研究のレシピを含める」 is
          off, the effective cap stays at 100% whatever stage is
@@ -2773,44 +2787,52 @@
           ? Math.min(3, Math.ceil((clock - 1) / 0.5 - 1e-9)) : 0;
       }
       /* the clock split for one step (or one dedicated-line
-         group): count-1 machines at the base clock (the cap),
-         one remainder machine at rem, in (0, cap]. clock stays
-         the step's highest clock, which is all the overclock
-         prerequisite check reads */
+         group): the smallest count that covers the demand
+         within the cap, every machine at the same clock
+         (each, in (0, cap]), so count x each x outRate is the
+         demand exactly. clock is that shared clock, which is
+         all the overclock prerequisite check reads */
       function clockPlan(rate, outRate) {
         var cap = effectiveOcCap();
         var count = Math.max(1, Math.ceil(rate / (outRate * cap) - 1e-9));
-        var full = count - 1;
-        var rem = rate / outRate - full * cap;
-        if (rem > cap - 1e-9) rem = cap;
-        if (rem < 0) rem = 0;
-        return { count: count, base: cap, full: full, rem: rem,
-          clock: full > 0 ? cap : rem,
-          shards: full * shardsFor(cap) + shardsFor(rem) };
+        var each = rate / outRate / count;
+        return { count: count, each: each, clock: each,
+          shards: count * shardsFor(each) };
       }
       function clockMw(mwEach, cp) {
-        return mwEach * (cp.full * Math.pow(cp.base, 1.321928)
-          + Math.pow(cp.rem, 1.321928));
+        return mwEach * cp.count * Math.pow(cp.each, 1.321928);
       }
-      /* a repeating clock % is not cut at the second decimal:
+      /* a repeating clock % is not cut at the second decimal.
+         The "..." form is only honest when the last two digits
+         shown are exactly the repeating pair, so it is used
+         only when the decimal expansion's period is 1 or 2:
          it shows at least four decimal digits, and at least two
          digits into the repeating part, then "..." — 85.333…%
-         reads "85.3333...%", 12.056999…% reads "12.05699...%".
-         Integers and terminating decimals keep the plain fmt()
-         form. The value arrives as a float, so the repeating
-         test first reconstructs the rational it came from
-         (continued fractions, denominator up to 10000, within
-         1e-10 — far above float noise, far below the 1e-9 gap
-         of a written-out 12.056999999): a denominator with a
-         prime factor other than 2 or 5 repeats, and its digits
-         come from exact long division. A value no such rational
-         matches but whose expansion runs one digit five or more
-         times (the 9s of 12.056999999) reads the same way, off
-         its own digits. Eight decimals cap the text so the
-         machine tile's clock badge always fits its tile. Every
-         clock display — tile badge, plate heading, step lists —
-         goes through clockPct, so the notation never differs
-         between places */
+         reads "85.3333...%", 12.056999…% reads "12.05699...%",
+         and in both the final two digits are the part that
+         repeats. A longer period cannot be written that way
+         without lying about which digits repeat (100/7 % is
+         14.285714285714…%, not 14.2857...%), so those clocks —
+         under- and overclock alike — read as an exact integer
+         fraction, "100/7%". Integers and terminating decimals
+         keep the plain fmt() form. The value arrives as a
+         float, so the test first reconstructs the rational it
+         came from (continued fractions, denominator up to
+         10000, within 1e-10 — far above float noise, far below
+         the 1e-9 gap of a written-out 12.056999999): a
+         denominator with a prime factor other than 2 or 5
+         repeats, its period is the multiplicative order of 10
+         modulo that factor, and its digits come from exact
+         long division. A value no such rational matches but
+         whose expansion runs one digit five or more times (the
+         9s of 12.056999999) reads the same way, off its own
+         digits, when the run reaches the last two digits shown.
+         Eight decimals cap the "..." text so the machine tile's
+         clock badge always fits its tile; a repeating value
+         whose pair would start past that cap falls back to the
+         fraction form. Every clock display — tile badge, plate
+         heading, step lists — goes through clockPct, so the
+         notation never differs between places */
       function repeatingClockText(x) {
         if (!(x > 0) || !isFinite(x)) return null;
         var num1 = 1, num2 = 0, den1 = 0, den2 = 1, b = x, i, ai, num, den;
@@ -2830,7 +2852,11 @@
           while (d % 5 === 0) { d /= 5; fives++; }
           if (d === 1) return null; /* terminating: plain form */
           var pre = Math.max(twos, fives);
-          var digits = Math.min(8, Math.max(4, pre + 2));
+          /* period of the repeating part */
+          var period = 1, pow10 = 10 % d;
+          while (pow10 !== 1 && period <= d) { pow10 = (pow10 * 10) % d; period++; }
+          var digits = Math.max(4, pre + 2);
+          if (period > 2 || digits > 8) return num1 + "/" + den1;
           var whole = Math.floor(num1 / den1), rem = num1 - whole * den1;
           var frac = "";
           for (i = 0; i < digits; i++) {
@@ -2848,7 +2874,8 @@
           var j = i;
           while (j < fracDigits.length && fracDigits[j] === fracDigits[i]) j++;
           if (j - i >= 5) {
-            var keep = Math.min(8, Math.max(4, i + 2));
+            var keep = Math.max(4, i + 2);
+            if (keep > 8) return null; /* run starts too late to show honestly */
             return s.slice(0, dot) + "." + fracDigits.slice(0, keep) + "...";
           }
           i = j - 1;
@@ -2859,20 +2886,14 @@
         var x = clock * 100;
         return (repeatingClockText(x) || fmt(x)) + "%";
       }
-      /* the breakdown as displayed next to the machine count,
-         e.g. "100%×4＋90.33%×1"; null when every machine runs
-         at 100% and there is nothing to adjust */
+      /* the breakdown as displayed next to the machine count:
+         the shared clock, with the count when there is more
+         than one machine, e.g. "80%×3"; null when every
+         machine runs at 100% and there is nothing to adjust */
       function clockBreakdown(cp) {
-        if (!cp) return null;
-        if (cp.full === 0) {
-          return Math.abs(cp.rem - 1) > 1e-9 ? clockPct(cp.rem) : null;
-        }
-        if (Math.abs(cp.rem - cp.base) <= 1e-9) {
-          return Math.abs(cp.base - 1) > 1e-9
-            ? clockPct(cp.base) + "×" + cp.count : null;
-        }
-        return clockPct(cp.base) + "×" + cp.full
-          + "＋" + clockPct(cp.rem) + "×1";
+        if (!cp || Math.abs(cp.each - 1) <= 1e-9) return null;
+        return clockPct(cp.each)
+          + (cp.count > 1 ? "×" + cp.count : "");
       }
 
       /* ================= solver =================
@@ -3027,20 +3048,23 @@
         var n = MAM_BY_NAME[name];
         return !!(n && researchDone[n.id]);
       }
-      /* an alternate's research gate: no routes means no prerequisite;
-         otherwise any one route suffices — a research route when that
-         node is complete, a milestone route when its tier is at or
-         below the current cap */
+      /* an alternate's prerequisite gate: ALT_ROUTES lists every
+         dependency the game file puts on the alternate's schematic
+         (mRequireAllSchematicsToBePurchased), so all of them must
+         hold — a research entry when that node is complete, a
+         milestone entry when its tier is at or below the current
+         cap. No entries means no prerequisite. (The tier gate in
+         altUsable already covers the milestone entries; the
+         research entries are what this adds.) */
       function altResearchOk(id) {
         var routes = ALT_ROUTES[id] || [];
-        if (!routes.length) return true;
         var cap = tierCap();
         for (var i = 0; i < routes.length; i++) {
           var r = routes[i];
-          if (r.t != null) { if (r.t <= cap) return true; }
-          else if (r.r && researchNameDone(r.r)) return true;
+          if (r.t != null) { if (r.t > cap) return false; }
+          else if (r.r && !researchNameDone(r.r)) return false;
         }
-        return false;
+        return true;
       }
       function altUsable(id) {
         var t = ALT_TIER[id];
@@ -3163,7 +3187,7 @@
          rubber together) or when it would leave an item that has no
          recipe of its own as a "raw" input (polymer resin without its
          alternate, for instance). */
-      function altAsOvr(a) { return { m: a.m, in: a.in, out: a.outRate, by: a.by || null, altId: a.id }; }
+      function altAsOvr(a) { return { m: a.m, mw: a.mw, in: a.in, out: a.outRate, by: a.by || null, altId: a.id }; }
       /* the proven seed maps for a target, each projected through the
          current gates: an entry survives only while its alternate is
          usable and really produces the item it is keyed under. The
@@ -4984,10 +5008,10 @@
         html += '</div><div class="v num">' + fmt(r.rate) + ' <span class="u">' + unit(r.id) + "</span></div>";
         var rates = nodeRates(r.id, cond);
         var meta;
-        if (kind === "miner") meta = "採掘機 Mk." + minerFor(cond).mk + " ・ 高純度" + rates.pure + "／中純度" + rates.normal + "／低純度" + rates.impure + " 個/分";
-        else if (kind === "oil") meta = "石油抽出機 ・ 高純度" + rates.pure + "／中純度" + rates.normal + "／低純度" + rates.impure + " m³/分";
-        else if (kind === "water") meta = "抽水機 " + rates.count + " m³/分/台";
-        else meta = "資源井戸抽出機 ・ 高純度サテライト " + rates.count + " m³/分/基";
+        if (kind === "miner") meta = "採鉱機 Mk." + minerFor(cond).mk + " ・ 高純度" + rates.pure + "／中純度" + rates.normal + "／低純度" + rates.impure + " 個/分";
+        else if (kind === "oil") meta = "原油抽出機 ・ 高純度" + rates.pure + "／中純度" + rates.normal + "／低純度" + rates.impure + " m³/分";
+        else if (kind === "water") meta = "揚水ポンプ " + rates.count + " m³/分/台";
+        else meta = "地下資源抽出機 ・ 高純度サブノード " + rates.count + " m³/分/基";
         html += '<div class="node-meta">' + esc(meta) + "</div>";
         var spec = effectiveNodeSpec(r.id, r.rate, cond);
         var supply = nodeSupply(r.id, spec, cond);
@@ -5003,10 +5027,10 @@
               + '<button class="ns-btn" type="button" data-node-step="' + r.id + ":" + p.key + ':1" aria-label="' + esc(it.ja) + "の" + p.ja + 'ノードを増やす">＋</button></span></div>';
           }).join("") + "</div>";
         } else if (kind === "water") {
-          html += '<div class="node-steps"><div class="node-step"><span class="ns-lab">抽水機</span>'
-            + '<span class="ns-box"><button class="ns-btn" type="button" data-node-step="' + r.id + ':count:-1" aria-label="抽水機を減らす"' + (spec.count <= 0 ? " disabled" : "") + ">−</button>"
+          html += '<div class="node-steps"><div class="node-step"><span class="ns-lab">揚水ポンプ</span>'
+            + '<span class="ns-box"><button class="ns-btn" type="button" data-node-step="' + r.id + ':count:-1" aria-label="揚水ポンプを減らす"' + (spec.count <= 0 ? " disabled" : "") + ">−</button>"
             + '<span class="ns-val num">' + spec.count + "</span>"
-            + '<button class="ns-btn" type="button" data-node-step="' + r.id + ':count:1" aria-label="抽水機を増やす">＋</button></span></div></div>';
+            + '<button class="ns-btn" type="button" data-node-step="' + r.id + ':count:1" aria-label="揚水ポンプを増やす">＋</button></span></div></div>';
         }
         return html + "</div>";
       }
@@ -5653,10 +5677,10 @@
         var kind = nodeKind(rawId);
         if (!kind) return "外部から供給";
         var head;
-        if (kind === "miner") head = "採掘機 Mk." + minerFor(cond).mk + " ・ " + nodeCountText(rawId, spec);
-        else if (kind === "oil") head = "石油抽出機 ・ " + nodeCountText(rawId, spec);
-        else if (kind === "water") head = "抽水機 " + nodeCountText(rawId, spec);
-        else head = "資源井戸抽出機 " + nodeCountText(rawId, spec) + "（高純度サテライト）";
+        if (kind === "miner") head = "採鉱機 Mk." + minerFor(cond).mk + " ・ " + nodeCountText(rawId, spec);
+        else if (kind === "oil") head = "原油抽出機 ・ " + nodeCountText(rawId, spec);
+        else if (kind === "water") head = "揚水ポンプ " + nodeCountText(rawId, spec);
+        else head = "地下資源抽出機 " + nodeCountText(rawId, spec) + "（高純度サブノード）";
         var supply = nodeSupply(rawId, spec, cond);
         var short = need - supply;
         return esc(head) + "（供給 " + fmt(supply) + " ／ 必要 " + fmt(need) + " " + unit(rawId) + "）"
@@ -5839,11 +5863,10 @@
          pipe Mk.2 = 600 m3/min; at tier 2 the belt cap is Mk.2's
          120/min): merging never speeds a belt up in game, so a stage
          whose flow exceeds the cap is split into independent lines,
-         each with its own manifolds. Returns how many full-clock
-         machines one line can hold so that every input run and the
-         output run of that line stay within the cap; the line
-         holding the lighter remainder machine may hold one more
-         (see stageLineCounts). */
+         each with its own manifolds. Returns how many machines
+         (all at the step's shared clock) one line can hold so
+         that every input run and the output run of that line
+         stay within the cap (see stageLineCounts). */
       function topCap(fluid) { var t = transportTable(fluid); return t[t.length - 1].cap; }
       function machinesPerLine(inputs, perOut, fluidOut, bys) {
         var limit = Infinity;
@@ -6536,8 +6559,7 @@
         var lcInfo = stageLineCounts(row);
         var n = lcInfo.n, perOut = lcInfo.perOut, inputs = lcInfo.inputs;
         /* one machine's actual output at its clock: every tile
-           but the last runs at the base clock, the last takes
-           the remainder */
+           runs at the step's shared even-split clock */
         function tileRate(idx) {
           return lcInfo.outRates[idx] != null ? lcInfo.outRates[idx] : perOut;
         }
@@ -6546,7 +6568,7 @@
            (blue under, red over, top edge to match); at 100%
            there is no badge and the edge stays orange */
         function tileClock(idx) {
-          return row.cp ? (idx < row.cp.full ? row.cp.base : row.cp.rem)
+          return row.cp ? row.cp.each
             : (n > 0 ? row.machines / n : 1);
         }
         function tileClockClass(idx) {
@@ -7403,22 +7425,22 @@
       var busModel = null;
       /* one stage's line split, shared by the plate drawing and the
          bus model so both agree on lines, per-line rates and counts.
-         Per-machine rates follow the clock split: every machine but
-         the last runs at the base clock, the last at the remainder,
-         so rates[] holds each machine's actual in/out and per /
-         perOut the full-clock machine's rate (what a drop must be
-         sized for). A line is sized by the actual sum of its
-         machines, so the line holding the remainder machine
-         carries less — and can hold one machine more than a line
-         of full-clock machines when that sum still fits the cap
-         (two screw constructors at 40 + 20/min ride one 60/min
-         belt, exactly like two iron-plate constructors) */
+         Per-machine rates follow the even clock split: every
+         machine runs at the same clock, so rates[] holds each
+         machine's actual in/out (all equal, summing to the
+         step's total exactly) and per / perOut that shared
+         per-machine rate (what a drop must be sized for). A
+         line holds at most machinesPerLine machines and the
+         count spreads over the fewest lines as evenly as
+         possible (two screw constructors at 30 + 30/min ride
+         one 60/min belt, exactly like two iron-plate
+         constructors) */
       function stageLineCounts(row) {
         var iid = row.itemId || row.id;
         var n = row.count || Math.max(1, Math.ceil(row.machines - 1e-9));
         var cp = row.cp, factors = [], sumF = 0, i;
         for (i = 0; i < n; i++) {
-          var f = cp ? (i < cp.full ? cp.base : cp.rem) : row.machines / n;
+          var f = cp ? cp.each : row.machines / n;
           factors.push(f); sumF += f;
         }
         function ratesFor(total) {
@@ -7450,39 +7472,7 @@
         var maxPerLine = machinesPerLine(inputs, perOut, !!ITEMS[iid].fluid, bys);
         var numLines = Math.ceil(n / maxPerLine);
         var lineCounts = [], lc;
-        /* the remainder machine is lighter than a full-clock one,
-           so when the count is one past a whole number of full
-           lines (n = (numLines - 1) * maxPerLine + 1) the last
-           line may take maxPerLine + 1 machines — the full ones
-           plus the remainder — and one line fewer suffices, if
-           every flow of that last line still fits its cap. Any
-           other count cannot shed a line: the remaining lines
-           hold at most maxPerLine full-clock machines each, and
-           only the last line holds the remainder. The check is
-           on actual rates, so it also refuses on its own when a
-           single full-clock machine already exceeds the cap
-           (maxPerLine clamped to 1): that machine plus anything
-           is over the cap too */
-        var lastFits = false;
-        if (numLines > 1 && n === (numLines - 1) * maxPerLine + 1) {
-          var lastFrom = n - maxPerLine - 1;
-          lastFits = sumRates(outRates, lastFrom, n)
-              <= topCap(!!ITEMS[iid].fluid) + 1e-9
-            && inputs.every(function (inp) {
-              return sumRates(inp.rates, lastFrom, n)
-                <= topCap(inp.fluid) + 1e-9;
-            })
-            && bys.every(function (b) {
-              return sumRates(b.rates, lastFrom, n)
-                <= topCap(b.fluid) + 1e-9;
-            });
-        }
-        if (lastFits) {
-          for (lc = 0; lc < numLines - 2; lc++) lineCounts.push(maxPerLine);
-          lineCounts.push(maxPerLine + 1);
-        } else {
-          for (lc = 0; lc < numLines; lc++) lineCounts.push(Math.floor(n / numLines) + (lc < n % numLines ? 1 : 0));
-        }
+        for (lc = 0; lc < numLines; lc++) lineCounts.push(Math.floor(n / numLines) + (lc < n % numLines ? 1 : 0));
         inputs.forEach(function (inp) { inp.lineRates = lineSums(inp.rates, lineCounts); });
         bys.forEach(function (b) { b.lineRates = lineSums(b.rates, lineCounts); });
         return { n: n, perOut: perOut, outRates: outRates,
@@ -11599,8 +11589,8 @@
           + '</ul>'
           + '<h4 class="guide-h">採掘・抽出とノード指定</h4>'
           + '<ul>'
-          + '<li>採掘機のMk.はティアで決まります（Mk.2＝ティア4、Mk.3＝ティア8。「未解放ティアを含める」ONではMk.3です）。</li>'
-          + '<li>1ノード（100%）：固体は高120・中60・低30×Mk.倍率（×1／×2／×4）、原油は高240・中120・低60、水は120m³/分（抽水機1台）、窒素は120m³/分（高純度サテライト1基）です。</li>'
+          + '<li>採鉱機のMk.はティアで決まります（Mk.2＝ティア4、Mk.3＝ティア8。「未解放ティアを含める」ONではMk.3です）。</li>'
+          + '<li>1ノード（100%）：固体は高120・中60・低30×Mk.倍率（×1／×2／×4）、原油は高240・中120・低60、水は120m³/分（揚水ポンプ1台）、窒素は120m³/分（高純度サブノード1基）です。</li>'
           + '<li>純度・個数は計算タブの原材料で指定します。初期値は高純度で足りる個数です。</li>'
           + '<li>供給不足は「不足」と表示します。プランはそのまま出ます。</li>'
           + '</ul>';
@@ -11683,16 +11673,13 @@
           var t = ALT_TIER[altId];
           if (t != null && t > state.tier) tierLines.push({ tier: t, text: "代替『" + a.ja + "』：ティア" + t + "で解放" });
           if (!altAcquired[altId]) acqLines.push("ハードドライブで代替『" + a.ja + "』の解放が必要");
-          /* a research line is due when no route is satisfied at
-             all: every research route is unfinished and no milestone
-             route is within the current tier either */
+          /* every dependency on the alternate's schematic must
+             hold (see altResearchOk), so each unfinished research
+             entry is due a line, whatever the tier already covers */
           var routes = ALT_ROUTES[altId] || [];
-          if (routes.length) {
-            var satisfied = routes.some(function (r) {
-              return (r.t != null && r.t <= state.tier) || (r.r && researchNameDone(r.r));
-            });
-            if (!satisfied) routes.forEach(function (r) { if (r.r) needNodes[r.r] = true; });
-          }
+          routes.forEach(function (r) {
+            if (r.r && !researchNameDone(r.r)) needNodes[r.r] = true;
+          });
         });
         Object.keys(BASE_RESEARCH).forEach(function (itemId) {
           if (layoutItemSet[itemId] && !researchNameDone(BASE_RESEARCH[itemId])) needNodes[BASE_RESEARCH[itemId]] = true;
@@ -11727,7 +11714,7 @@
         var miner = minerFor(transportCondFrom(layoutSnapshot));
         var usesMiner = Object.keys(layoutItemSet).some(function (id) { return nodeKind(id) === "miner"; });
         if (usesMiner && miner.tier > genTier) {
-          tierLines.push({ tier: miner.tier, text: "採掘機Mk." + miner.mk + "：ティア" + miner.tier + "で解放" });
+          tierLines.push({ tier: miner.tier, text: "採鉱機 Mk." + miner.mk + "：ティア" + miner.tier + "で解放" });
         }
         /* the list's order: tier unlocks youngest tier first, then
            MAM research shallowest in its tree first (ties broken by
@@ -13679,7 +13666,7 @@
       var POW_COST = {
         1: [["wire", 3], ["iron_rod", 1], ["concrete", 1]],
         2: [["quickwire", 6], ["iron_rod", 2], ["concrete", 2]],
-        3: [["high_speed_connector", 2], ["steel_pipe", 2], ["rubber", 2]]
+        3: [["high_speed_connector", 2], ["steel_pipe", 2], ["rubber", 3]]
       };
       /* grid scale: one cell (100 svg units) is one foundation =
          8 m, and a power line takes one cable per 25 m of length,
