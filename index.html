@@ -517,8 +517,14 @@
       .toc-row img { width: 26px; height: 26px; object-fit: contain; flex: none; }
       .toc-names { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
       .toc-names .ja { font-weight: 700; font-size: 13.5px; line-height: 1.3; overflow-wrap: anywhere; }
+      /* a tag inside the name column wraps within that column
+         instead of running nowrap over the meta column — the
+         clock line's parenthetical fraction narrowed the name
+         column enough on a phone for the dedicated-line tag
+         to overlap it */
+      .toc-names .ja .src-tag, .toc-names .ja .alt-tag { max-width: calc(100% - 7px); box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; }
       .toc-names .en { font-family: "Rajdhani", sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; color: var(--faint); text-transform: uppercase; overflow-wrap: anywhere; }
-      .toc-meta { flex: none; white-space: nowrap; font-size: 12px; color: var(--muted); text-align: right; font-family: "Rajdhani", "Noto Sans JP", sans-serif; line-height: 1.45; }
+      .toc-meta { flex: none; white-space: nowrap; overflow-wrap: anywhere; font-size: 12px; color: var(--muted); text-align: right; font-family: "Rajdhani", "Noto Sans JP", sans-serif; line-height: 1.45; }
       /* the plan head's target line: text beside the item image,
          never stacked under it */
       .layout-target { flex-wrap: nowrap; }
@@ -2808,14 +2814,19 @@
          only when the decimal expansion's period is 1 or 2:
          it shows at least four decimal digits, and at least two
          digits into the repeating part, then "..." — 85.333…%
-         reads "85.3333...%", 12.056999…% reads "12.05699...%",
-         and in both the final two digits are the part that
-         repeats. A longer period cannot be written that way
+         reads "85.3333...%（256/3%）", 12.056999…% reads
+         "12.05699...%（12057/1000%）", and in both
+         the final two digits are the part that repeats. The
+         exact integer fraction rides in parentheses after the
+         "%" so the "..." form never has to be taken on trust.
+         A longer period cannot be written that way
          without lying about which digits repeat (100/7 % is
          14.285714285714…%, not 14.2857...%), so those clocks —
-         under- and overclock alike — read as an exact integer
-         fraction, "100/7%". Integers and terminating decimals
-         keep the plain fmt() form. The value arrives as a
+         under- and overclock alike — read as the exact integer
+         fraction alone, "100/7%", with no second parenthetical
+         copy. Integers and terminating decimals
+         keep the plain fmt() form, likewise with nothing added.
+         The value arrives as a
          float, so the test first reconstructs the rational it
          came from (continued fractions, denominator up to
          10000, within 1e-10 — far above float noise, far below
@@ -2827,13 +2838,26 @@
          whose expansion runs one digit five or more times (the
          9s of 12.056999999) reads the same way, off its own
          digits, when the run reaches the last two digits shown.
-         Eight decimals cap the "..." text so the machine tile's
-         clock badge always fits its tile; a repeating value
+         Eight decimals cap the "..." text; a repeating value
          whose pair would start past that cap falls back to the
          fraction form. Every clock display — tile badge, plate
-         heading, step lists — goes through clockPct, so the
-         notation never differs between places */
-      function repeatingClockText(x) {
+         heading, step lists — goes through clockPct. The one
+         exception is the machine tile's clock badge, which
+         takes the compact form without the parenthetical: the
+         badge is pinned to the tile's top-right corner inside
+         an overflow-hidden tile at most 132px wide (narrower
+         in a multi-machine row), so the full text would run
+         over the machine-number badge or clip at the tile's
+         left edge. Nothing is lost — the plate heading
+         directly above the tiles carries the same clock with
+         its fraction, as do both step lists. */
+      function gcdInt(a, b) { return b ? gcdInt(b, a % b) : a; }
+      /* the full clock-% text for a repeating value, "%" and
+         any parenthetical fraction included; null when the
+         value is an integer or terminating decimal and the
+         plain fmt() form applies. compact drops the
+         parenthetical (the tile badge, above) */
+      function repeatingClockText(x, compact) {
         if (!(x > 0) || !isFinite(x)) return null;
         var num1 = 1, num2 = 0, den1 = 0, den2 = 1, b = x, i, ai, num, den;
         for (i = 0; i < 64; i++) {
@@ -2856,7 +2880,7 @@
           var period = 1, pow10 = 10 % d;
           while (pow10 !== 1 && period <= d) { pow10 = (pow10 * 10) % d; period++; }
           var digits = Math.max(4, pre + 2);
-          if (period > 2 || digits > 8) return num1 + "/" + den1;
+          if (period > 2 || digits > 8) return num1 + "/" + den1 + "%";
           var whole = Math.floor(num1 / den1), rem = num1 - whole * den1;
           var frac = "";
           for (i = 0; i < digits; i++) {
@@ -2865,7 +2889,8 @@
             frac += dig;
             rem -= dig * den1;
           }
-          return whole + "." + frac + "...";
+          return whole + "." + frac + "...%"
+            + (compact ? "" : "（" + num1 + "/" + den1 + "%）");
         }
         var s = x.toFixed(12), dot = s.indexOf(".");
         var fracDigits = s.slice(dot + 1);
@@ -2876,15 +2901,25 @@
           if (j - i >= 5) {
             var keep = Math.max(4, i + 2);
             if (keep > 8) return null; /* run starts too late to show honestly */
-            return s.slice(0, dot) + "." + fracDigits.slice(0, keep) + "...";
+            /* the fraction of the value the run stands for:
+               the digits before the run, then that digit
+               repeating — 12.056999… is (9×12056+9)/(9×10³),
+               which reduces to 12057/1000 */
+            var head = parseInt(s.slice(0, dot) + fracDigits.slice(0, i), 10);
+            var fNum = 9 * head + Number(fracDigits[i]);
+            var fDen = 9 * Math.pow(10, i);
+            var g = gcdInt(fNum, fDen);
+            return s.slice(0, dot) + "." + fracDigits.slice(0, keep) + "...%"
+              + (compact ? ""
+                : "（" + (fNum / g) + "/" + (fDen / g) + "%）");
           }
           i = j - 1;
         }
         return null;
       }
-      function clockPct(clock) {
+      function clockPct(clock, compact) {
         var x = clock * 100;
-        return (repeatingClockText(x) || fmt(x)) + "%";
+        return repeatingClockText(x, compact) || fmt(x) + "%";
       }
       /* the breakdown as displayed next to the machine count:
          the shared clock, with the count when there is more
@@ -6566,7 +6601,11 @@
         /* one machine's clock, and its tile mark: off 100% the
            tile carries a clock-% badge in its top-right corner
            (blue under, red over, top edge to match); at 100%
-           there is no badge and the edge stays orange */
+           there is no badge and the edge stays orange. The
+           badge is the compact form — no parenthetical
+           fraction, which the plate heading above carries —
+           because the full text would not fit the tile (see
+           repeatingClockText) */
         function tileClock(idx) {
           return row.cp ? row.cp.each
             : (n > 0 ? row.machines / n : 1);
@@ -6578,7 +6617,7 @@
         function tileClockBadge(idx) {
           var cls = tileClockClass(idx);
           return cls ? '<span class="mclock' + cls + ' num">'
-            + clockPct(tileClock(idx)) + '</span>' : "";
+            + clockPct(tileClock(idx), true) + '</span>' : "";
         }
         var lineCounts = lcInfo.lineCounts, numLines = lineCounts.length;
         if (numLines > 1) totals.splitLines++;
