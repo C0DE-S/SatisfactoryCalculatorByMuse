@@ -1034,6 +1034,31 @@
       }
       #layout-save .gen-btn { margin-top: 0; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
       body.save-bar-on #tab-layout { padding-bottom: 117px; }
+      /* ---------- column swap button (layout tab, wide only) ----------
+         The two-column layout tab can swap its side column and
+         diagram (see the wide-screen block); the button that does
+         it sits at the left end of the tab bar, mirroring the save
+         button at the right end. Below 1024px there is one column
+         and nothing to swap, so the button is not rendered at all.
+         The button itself takes the tab buttons' treatment (same
+         ground, border and radius), with the selected tab's
+         pressed treatment while the columns are swapped */
+      #layout-swap { display: none; }
+      .swap-btn {
+        appearance: none; cursor: pointer; flex: none;
+        width: 56px; min-width: 0; max-width: 100%; padding: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--panel-2); color: var(--orange);
+        border: 1px solid var(--line); border-radius: 4px;
+        font-family: inherit;
+      }
+      .swap-btn svg { width: 30px; height: 30px; display: block; flex: none; }
+      .swap-btn:hover { border-color: #4a505a; }
+      .swap-btn[aria-pressed="true"] {
+        background: linear-gradient(180deg, #2b2119, #241a10);
+        border-color: var(--orange-deep); box-shadow: inset 0 0 0 1px rgba(250,149,73,.35);
+      }
+      .swap-btn:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
       /* ---------- wide screens (tablet landscape and up) ----------
          Below 1024px the one phone column is untouched, so an
          iPad in portrait (768-834px) reads like a phone. From
@@ -1045,42 +1070,59 @@
          across a desktop monitor. The tab bar's background runs
          the full window width with the tab buttons centred on
          the screen (their 1180px measure where the window allows
-         it) and the save button in the space at the right. The layout tab
+         it), the column-swap button in the space at the left and
+         the save button in the space at the right. The layout tab
          itself splits into two columns — the plan panel (step
-         index, stats, legend), the required-actions panel and
-         the surplus / guide notes stack in the side column, and
-         the diagram card takes the remaining width, where its
-         viewport fits the whole plan at that wider size and the
-         placement spreads into more plate columns to use it
-         (see layoutPlan). The side column is clamped so a
-         desktop caps the column instead of letting it grow with
-         the window. The last grid row takes the slack (1fr) so
-         a tall diagram never stretches gaps between the side
-         blocks. Before a tree exists there is no diagram, so
-         the plan panel spans the centred 1180px measure like
-         the other tabs. */
+         index, stats, legend) and the required-actions panel
+         stack in the side column, and the diagram card takes the
+         remaining width, where its viewport fits the whole plan
+         at that wider size and the placement spreads into more
+         plate columns to use it (see layoutPlan). The side
+         column is clamped so a desktop caps the column instead
+         of letting it grow with the window. The side column and
+         the diagram card stand the same height, whichever of
+         them is taller: the plan row takes the slack (1fr) and
+         both cards stretch to their area, so a tall diagram
+         stretches the plan panel and a tall side column (a long
+         step index, the legend open) stretches the diagram card
+         around its fitted viewport, which itself keeps its
+         fitted height and its pan / zoom. Below them the
+         surplus / guide notes take the whole width, the guide
+         set in balanced text columns so its height is the
+         smallest the width allows. Before a tree exists there
+         is no diagram, so the plan panel spans the centred
+         1180px measure like the other tabs. */
       @media (min-width: 1024px) {
         .wrap { max-width: none; padding-left: 16px; padding-right: 16px; }
         /* the tab bar breaks out of .wrap's side padding so its
            background reaches both window edges, then puts the same
            16px back as its own padding. Centring the tabs on the
-           screen comes first: an empty spacer on the left and the
-           save button's column on the right share one flex rule
-           (same basis, same growth, no shrinking), so the tab grid
-           between them is centred whatever the window width, and
-           the save button sits at the right end of its column, the
-           same height as the tab buttons. The tab grid keeps its
-           1180px measure where the window allows it and is the
-           only part that shrinks when it does not, so the save
-           column always keeps room for a slightly compact button.
-           The tabs stay put whether the save button is showing or
-           not, so switching to the layout tab never shifts them */
+           screen comes first: the column-swap button's column on
+           the left and the save button's column on the right share
+           one flex rule (same basis, same growth, no shrinking),
+           so the tab grid between them is centred whatever the
+           window width, and each button sits at its column's outer
+           end, the same height as the tab buttons. The tab grid
+           keeps its 1180px measure where the window allows it and
+           is the only part that shrinks when it does not, so the
+           save column always keeps room for a slightly compact
+           button. The tabs stay put whether either button is
+           showing or not, so switching to the layout tab never
+           shifts them */
         .tabbar {
           display: flex; align-items: stretch; gap: 14px;
           margin-left: -16px; margin-right: -16px;
           padding-left: 16px; padding-right: 16px;
         }
-        .tabbar::before { content: ""; flex: 1 0 160px; min-width: 0; }
+        /* the swap button belongs to the layout tab alone; hidden
+           keeps its space in the bar (invisible, untappable) so
+           the tab buttons hold one width and stay centred on every
+           tab, the same treatment as the save button below */
+        #layout-swap {
+          flex: 1 0 160px; min-width: 0;
+          display: flex; justify-content: flex-start;
+        }
+        #layout-swap[hidden] { display: flex; visibility: hidden; }
         .tabs { flex: 0 1 1180px; min-width: 0; max-width: 100%; }
         #tab-calc > *, #tab-alt > *, #tab-depot > *, #tab-tools > * {
           max-width: 1180px; margin-left: auto; margin-right: auto;
@@ -1088,20 +1130,65 @@
         #tab-layout {
           display: grid;
           grid-template-columns: clamp(300px, 26%, 360px) minmax(0, 1fr);
-          grid-template-rows: auto auto 1fr;
-          grid-template-areas: "plan diagram" "actions diagram" "notes diagram";
+          grid-template-rows: minmax(0, 1fr) auto auto;
+          grid-template-areas: "plan diagram" "actions diagram" "notes notes";
           column-gap: 14px;
-          align-items: start;
         }
         /* display:grid above would override the hidden attribute's
            display:none, so the hidden tab needs it spelled out */
         #tab-layout[hidden] { display: none; }
-        .layout-plan-panel { grid-area: plan; min-width: 0; max-width: 100%; }
-        #layout-actions { grid-area: actions; min-width: 0; max-width: 100%; }
-        #layout-notes { grid-area: notes; min-width: 0; max-width: 100%; }
-        #layout-stages { grid-area: diagram; min-width: 0; max-width: 100%; }
+        /* swapped (the tab bar's left button): the same two
+           columns mirrored — the diagram takes the left, the side
+           column the right, and the notes stay in the full-width
+           row below either way. Both column widths are unchanged,
+           so the diagram keeps its size and its pan / zoom; only
+           the areas move. The tab bar is outside this grid, so
+           the tabs, the swap button and the save button stay put */
+        #tab-layout.swapped {
+          grid-template-columns: minmax(0, 1fr) clamp(300px, 26%, 360px);
+          grid-template-areas: "diagram plan" "diagram actions" "notes notes";
+        }
+        .layout-plan-panel { grid-area: plan; min-width: 0; max-width: 100%; box-sizing: border-box; }
+        #layout-actions { grid-area: actions; min-width: 0; max-width: 100%; box-sizing: border-box; }
+        #layout-notes { grid-area: notes; min-width: 0; max-width: 100%; box-sizing: border-box; }
+        /* the diagram card fills its area's height (the taller of
+           the side column and the fitted diagram): the container,
+           the card and the plate are one flex column each taking
+           the height their parent gives them, while the viewport
+           inside keeps the fitted height its controller sets, so
+           the slack lands as empty card below the diagram and
+           pan / zoom never see it */
+        #layout-stages {
+          grid-area: diagram; min-width: 0; max-width: 100%; box-sizing: border-box;
+          display: flex; flex-direction: column;
+        }
+        #layout-stages .layout-view-card {
+          flex: 1 1 auto; min-height: 0; min-width: 0; max-width: 100%; box-sizing: border-box;
+          display: flex; flex-direction: column;
+        }
+        #layout-stages .layout-plate {
+          flex: 1 1 auto; min-height: 0; min-width: 0; max-width: 100%; box-sizing: border-box;
+        }
+        /* the guide under the two columns: the title spans the
+           whole width and the headed sections flow down balanced
+           text columns. Which of 3 or 4 columns stands shorter
+           depends on the width and on which conditional sections
+           this plan's guide carries, so fitGuideColumns measures
+           both and keeps the shorter (4 until it runs). A heading
+           never strands at a column's foot, but sections and
+           bullets may break across columns, so the balancer can
+           even the columns out and the block stands as short as
+           the width allows */
+        #layout-notes .guide {
+          min-width: 0; max-width: 100%; box-sizing: border-box;
+          column-count: 4; column-gap: 20px;
+        }
+        #layout-notes .guide-title { column-span: all; }
+        #layout-notes .guide-h { break-after: avoid; }
+        #layout-notes .guide li, #layout-notes .guide p { orphans: 2; widows: 2; }
         #tab-layout:has(> #layout-stages:empty) {
           grid-template-columns: minmax(0, 1180px);
+          grid-template-rows: auto auto auto;
           grid-template-areas: "plan" "actions" "notes";
           justify-content: center;
         }
@@ -1331,9 +1418,17 @@
       <div class="hazard" aria-hidden="true"></div>
 
       <!-- TABS: the bar carries the tab buttons and, on wide
-           screens, the save button at its right end; below 1024px
-           the save button is the fixed bottom bar instead -->
+           screens, the column-swap button at its left end and the
+           save button at its right end; below 1024px the swap
+           button is not rendered and the save button is the fixed
+           bottom bar instead -->
       <div class="tabbar">
+        <!-- the column swap for the wide two-column layout tab:
+             shown only on that tab (see syncSwapBar), its space in
+             the bar kept either way so the tabs stay centred -->
+        <div id="layout-swap" hidden>
+          <button class="swap-btn" id="btn-swap-columns" type="button" aria-pressed="false" aria-label="目次と配置図の左右を入れ替える" title="目次と配置図の左右を入れ替える"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 7.5h13.5M13.5 3.5l4 4-4 4M20 16.5H6.5M10.5 12.5l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
         <div class="tabs" role="tablist" aria-label="画面切り替え">
           <button class="tab-btn" id="tabbtn-calc" type="button" role="tab" aria-selected="true" aria-controls="tab-calc"><span class="ja">計算</span><span class="en">Calc</span></button>
           <button class="tab-btn" id="tabbtn-layout" type="button" role="tab" aria-selected="false" aria-controls="tab-layout"><span class="ja">配置</span><span class="en">Layout</span></button>
@@ -1472,9 +1567,10 @@
            same width as the panels in the other tabs (inside the panel
            body they were inset by its padding on both sides, which made
            this tab's cards read narrower than the calc tab's). The
-           three boxes are also the two-column split at 1024px and up:
-           plan + actions + notes stack in the side column, the
-           diagram takes the wide column (see the wide-screen CSS) -->
+           three boxes are also the split at 1024px and up: plan +
+           actions stack in the side column at the diagram's height,
+           the diagram takes the wide column, and the notes run the
+           whole width below them (see the wide-screen CSS) -->
       <div id="layout-actions"></div>
       <div id="layout-stages"></div>
       <div id="layout-notes"></div>
@@ -4294,6 +4390,12 @@
       }
       var currentTab = "calc";
       var savedTab = "calc";
+      /* the wide layout tab's column order: false is the side
+         column (plan / index / notes) on the left and the diagram
+         on the right, true swaps them. A display preference of
+         this device only, kept in the browser save below like the
+         current tab; it is not part of the synced conditions */
+      var layoutSwapped = false;
       var savedToolsRaw = null; /* the tools tab's saved settings, normalized below once its helpers exist */
       /* saves from before the generator / fuel settings were removed
          carry gen / fuel / fuelRecipe / coalSupply / biomassSrcs /
@@ -4351,6 +4453,7 @@
               altMap: (saved.layout.altMap && typeof saved.layout.altMap === "object") ? saved.layout.altMap : null };
           }
           if (saved.tab === "layout" || saved.tab === "calc" || saved.tab === "alt" || saved.tab === "depot" || saved.tab === "tools") savedTab = saved.tab;
+          if (saved.layoutSwapped === true) layoutSwapped = true;
           if (Array.isArray(saved.alt)) saved.alt.forEach(function (id) { if (ALT_IDS[id]) altAcquired[id] = true; });
           if (saved.tools && typeof saved.tools === "object") savedToolsRaw = saved.tools;
         }
@@ -4364,7 +4467,7 @@
             progressView: progressView,
             nodeSpec: nodeSpec,
             research: Object.keys(researchDone).filter(function (id) { return researchDone[id]; }),
-            layout: layoutSnapshot, tab: currentTab,
+            layout: layoutSnapshot, tab: currentTab, layoutSwapped: layoutSwapped,
             alt: Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }),
             tools: { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powMk: balState.powMk }
           }));
@@ -4972,6 +5075,38 @@
         }
         layoutViewCtrl.init();
       }
+      /* the guide below the plan / diagram row (wide screens
+         only, see the wide-screen CSS): 3 or 4 text columns,
+         whichever stands shorter for this width and this plan's
+         guide — neither count wins everywhere, and the
+         conditional sections change the answer again, so both
+         are measured and the shorter kept (a tie keeps 3, the
+         wider columns). Below 1024px the inline count is
+         cleared so the one phone column reads as it always did.
+         While the tab is hidden the guide has no width to
+         measure, so entry to the tab (switchTab) and width
+         changes re-run this */
+      function fitGuideColumns() {
+        var guide = layoutNotesEl.querySelector(".guide");
+        if (!guide) return;
+        if (!window.matchMedia("(min-width: 1024px)").matches) {
+          guide.style.columnCount = "";
+          return;
+        }
+        if (!guide.clientWidth) return;
+        var best = 3, bestH = Infinity;
+        [3, 4].forEach(function (n) {
+          guide.style.columnCount = n;
+          var h = guide.offsetHeight;
+          if (h < bestH) { bestH = h; best = n; }
+        });
+        guide.style.columnCount = best;
+      }
+      /* a late webfont changes the guide's line breaks, so the
+         choice is re-measured once the fonts land */
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(fitGuideColumns);
+      }
       /* the display width the placement spends: the diagram
          viewport's own width when it has one, otherwise the
          width the page structure gives it at this window width
@@ -5059,6 +5194,9 @@
                 && !relayoutDiagram()) {
               layoutViewCtrl.refit();
             }
+            /* the guide's shorter column count can flip with the
+               width (and crossing below 1024px clears it) */
+            fitGuideColumns();
           }
         }, 150);
       });
@@ -5073,6 +5211,26 @@
         document.body.classList.toggle("save-bar-on", show);
       }
 
+      /* the column-swap button belongs to the layout tab alone
+         (wide screens only, by CSS); the swapped class it drives
+         is applied whatever the tab, so the restored preference
+         is already in place when the layout tab first shows.
+         Swapping keeps both column widths, so the diagram's size,
+         pan and zoom carry over untouched and no refit is needed */
+      function syncSwapBar() {
+        var sw = document.getElementById("layout-swap");
+        if (sw) sw.hidden = currentTab !== "layout";
+        var btn = document.getElementById("btn-swap-columns");
+        if (btn) btn.setAttribute("aria-pressed", layoutSwapped ? "true" : "false");
+        document.getElementById("tab-layout").classList.toggle("swapped", layoutSwapped);
+      }
+      document.getElementById("btn-swap-columns").addEventListener("click", function () {
+        layoutSwapped = !layoutSwapped;
+        saveState();
+        syncSwapBar();
+      });
+      syncSwapBar();
+
       function switchTab(name) {
         currentTab = name;
         saveState();
@@ -5082,6 +5240,7 @@
         document.getElementById("tab-depot").hidden = name !== "depot";
         document.getElementById("tab-tools").hidden = name !== "tools";
         syncSaveBar();
+        syncSwapBar();
         document.getElementById("tabbtn-calc").setAttribute("aria-selected", name === "calc" ? "true" : "false");
         document.getElementById("tabbtn-layout").setAttribute("aria-selected", name === "layout" ? "true" : "false");
         document.getElementById("tabbtn-alt").setAttribute("aria-selected", name === "alt" ? "true" : "false");
@@ -5096,6 +5255,7 @@
           renderLayoutActions();
           relayoutDiagram();
           setupLayoutView();
+          fitGuideColumns();
         }
         /* the depot list is re-rendered on entry; the GitHub side is
            fetched once per session (the refresh button refetches) */
@@ -10601,16 +10761,17 @@
           + '<div class="lg-row"><span class="li"><span class="mclock under num">50%</span><b>アンダークロック</b></span>'
           + '<span class="li"><span class="mclock over num">150%</span><b>オーバークロック</b></span>'
           + '<span class="li">機械タイルのバッジなし＝100%</span></div>'
-          + '<div class="lg-row"><span class="li">縦線＝アイテムごとの<b>幹線</b>（専用ラインは1本ごとに別の縦線、プレート端の縦線はライン間の分配・合流です）。分岐で各STEPへ取り出し、合流で幹線へ戻ります。幹線のタグには合流する流量（/分）を併記します。太い区間は1本の上限を超えて並行ラインで運ぶ束です</span></div>'
+          + '<div class="lg-row"><span class="li">縦線＝アイテムごとの<b>幹線</b>（専用ラインは1本ごとに別の縦線、プレート端の縦線はライン間の分配・合流です）</span></div>'
           + '</div></div>';
 
         /* the diagram card goes to its own container outside the
            panel (see #layout-stages in the markup) and the surplus /
            closing guide to #layout-notes; only the summary head stays
            inside the panel. On a phone the three stack in that order;
-           at 1024px and up the notes join the plan in the side column
-           and the diagram takes the wide column. The diagram itself
-           — extraction and the STEP plates — rides the balancer-style
+           at 1024px and up the plan side and the diagram stand the
+           same height and the notes run the whole width below them.
+           The diagram itself — extraction and the STEP plates —
+           rides the balancer-style
            viewport: fitted whole at first, zoom buttons in the card
            head, drag to pan on both axes like a map. The stats, the
            step index above and the surplus / guide stay in the page's
@@ -10642,51 +10803,54 @@
         var guideHtml = '<div class="guide">'
           + '<h3 class="guide-title"><span class="tick" aria-hidden="true"></span>読み方</h3>'
           + '<h4 class="guide-h">プレートと幹線の並び</h4>'
-          + '<p>各工程のプレートは列に並び、幹線（アイテムごとの縦線）は列と列のすき間に分かれて通ります。画面が広いほど列数が増えて横に広がり、まっすぐなチェーンでは1列になります。プレートはSTEP順に左上から右下へ進むように並べます。幹線は、それを使う工程に近いすき間を通るので、ラインが無駄に戻ることはありません。離れた列とつながるラインは、プレートのすき間を通って幹線へ届きます。</p>'
+          + '<ul>'
+          + '<li>プレートはSTEP順に左上から右下へ、列に並びます。画面が広いほど列が増え、まっすぐなチェーンは1列です。</li>'
+          + '<li>幹線（アイテムごとの縦線）は列のすき間を通ります。使う工程に近いすき間を通るためラインは戻らず、離れた列へはプレートのすき間を通ります。</li>'
+          + '</ul>'
           + '<h4 class="guide-h">幹線の読み方</h4>'
           + '<ul>'
-          + '<li><b>幹線</b>：アイテムごとに1本です。採掘・抽出と生産STEPの出力（副産物も含む）は合流して幹線に入ります</li>'
-          + '<li><b>分岐・合流</b>：幹線の分岐で消費STEPへ取り出し、生産物が合流して幹線へ入ります。流れが分かれる所では分配器、集まる所では合流器を使います（丸＝分岐、三角＝合流。単なる曲がり角には付きません）。左右へ同じ高さで分かれる分岐は、幹線の継続と合わせて分配器1個の3出力に収まるため、1つの分岐にまとめます。プレートの縦位置は、分配器・合流器の個数とベルトの角の数も含めて決めるため、プレート全体を上下に寄せて入力の高さを分岐に揃えられる場合は、そちらを選びます。高さがずれる分岐は、無駄な曲がりを作らず、それぞれまっすぐ取り出します。生産STEPが消費STEPより下にある幹線は上向きに流れ、区間の流量は流れの向きに沿って取り出すたびに減り、合流するたびに増えます</li>'
-          + '<li><b>終端タグ</b>：ラインの終わりには、アイテムのアイコンと流量のタグが付きます。橙色が完成品の出力、緑色が余剰・副産物の出力です。ベルトはタグへ集約して接続します</li>'
-          + '<li><b>束表示</b>：1本の上限を超える区間は、太い束として描き、並行ラインで運びます。流量は区間ごとには書かず、幹線タグに合流分を併記します</li>'
-          + (busModel.reverse ? '<li><b>上向きの区間</b>：下流で生じた副産物が、上流の消費へ戻る流れです</li>' : '')
+          + '<li><b>幹線</b>：アイテムごとに1本です。採掘・抽出と生産（副産物を含みます）が合流します。</li>'
+          + '<li><b>分岐・合流</b>：分岐で消費STEPへ取り出し、生産物は合流して戻ります。丸＝分配器、三角＝合流器です（曲がり角には付きません）。生産が消費より下にある幹線は上向きに流れ、流量は取り出すと減り、合流すると増えます。</li>'
+          + '<li><b>終端タグ</b>：ラインの終わりのアイコンと流量です。橙色は完成品、緑色は余剰・副産物です。</li>'
+          + '<li><b>束表示</b>：上限を超える区間は太い束（並行ライン）です。流量は幹線タグに併記します。</li>'
+          + (busModel.reverse ? '<li><b>上向きの区間</b>：下流の副産物が上流へ戻る流れです。</li>' : '')
           + '</ul>'
           + '<h4 class="guide-h">プレート内の本線</h4>'
           + '<ul>'
-          + '<li><b>入口（上の本線）</b>：幹線から取り出した分を、分配器で1台ずつ下の機械へ分岐します。幹線から離れるほど残量が減ります</li>'
-          + '<li><b>出力（下の本線）</b>：各機械の生産物が合流器で合流し、幹線へ向かうほど流量が増えます。出力はそのまま幹線へ合流します。完成品など行き先がそのプレートで終わる出力は、プレート中央へ集約して下の出力タグへ接続します</li>'
+          + '<li><b>入口（上の本線）</b>：分配器で1台ずつ機械へ分岐します。幹線から離れるほど残量が減ります。</li>'
+          + '<li><b>出力（下の本線）</b>：合流器で集め、幹線へ向かうほど流量が増えます。完成品など終端の出力は中央に集めて下のタグへつなぎます。</li>'
           + '</ul>'
           + '<h4 class="guide-h">' + (BELT_STYLE.enabled ? '数字とバー' : '数字とチップ') + '</h4>'
           + '<ul>'
           + (BELT_STYLE.enabled
-            ? '<li><b>タグの数字</b>：その幹線へ合流する流量（/分）です。専用ラインはそのラインの流量です</li>'
-            : '<li><b>数字</b>：その区間の流量（/分）。幹線タグにも合流分を併記します</li>')
+            ? '<li><b>タグの数字</b>：幹線へ合流する流量（/分）です。専用ラインはその流量です。</li>'
+            : '<li><b>数字</b>：その区間の流量（/分）です。幹線タグにも併記します。</li>')
           + (BELT_STYLE.enabled
-            ? '<li><b>バー</b>：色とバー内の数字が、その区間に必要なベルト／パイプのMk.です（凡例に色見本があります）</li>'
-            : '<li><b>チップ</b>：その区間に必要なベルト／パイプのMk.</li>')
+            ? '<li><b>バー</b>：色と数字は、必要なベルト／パイプのMk.です（凡例を参照してください）。</li>'
+            : '<li><b>チップ</b>：必要なベルト／パイプのMk.です。</li>')
           + '</ul>';
         if (totals.plug > 0) guideHtml += '<h4 class="guide-h">機械が1台のライン</h4>'
-          + '<p>分配・合流本線を引かず、各入力が機械の上辺へまっすぐ差し込み、出力は下辺から直接出ます。入力が複数あるときは、幹線から遠い入力ほど上側のラインを通り、近い入力ほど下側を通るので、ライン同士が交差せず段差で積み重なります。機械が横に並ぶ場合は、同じラインに合流する機械の出力は同じ高さで一直線につながり、遠い機械のラインが近い機械の下を回り込むことはありません。</p>';
+          + '<ul><li>本線は引かず、入力は機械の上辺へ、出力は下辺から直結します。</li><li>複数入力は遠いものほど上を通り、交差しません。横並びの機械の出力は同じ高さでつながります。</li></ul>';
         if (Object.keys(groupsMap).length) guideHtml += '<h4 class="guide-h">専用ライン</h4>'
-          + '<p>幹線の束表示では取り出しが成立しない所（並行ラインの残りを合流させないと消費量を取り出せない所）は、生産機械を消費先プレートごとのグループに分け、グループごとに台数とクロックを決めて、消費先へ専用ラインで直結します。プレート見出しの「専用ライン → STEP○」がそのグループです。</p>'
-          + '<p>専用ラインは1本ごとに別々のレーンを通ります。他のラインと交差する所は切れ目で示します（交差であって合流ではありません）。採掘・抽出と副産物は幹線のままです。</p>';
+          + '<ul><li>束では取り出せない所は、生産機械を消費先ごとのグループに分け、専用ラインで直結します（見出しの「専用ライン → STEP○」です）。</li>'
+          + '<li>1本ごとに別レーンを通り、交差は切れ目で示します（合流ではありません）。採掘・抽出と副産物は幹線のままです。</li></ul>';
         if (totals.splitLines > 0) guideHtml += '<h4 class="guide-h">ライン分割</h4>'
-          + '<p>1本の上限（ベルト最大' + topCap(false) + '個/分・パイプ最大' + topCap(true) + 'm³/分'
+          + '<ul><li>上限（ベルト最大' + topCap(false) + '個/分・パイプ最大' + topCap(true) + 'm³/分'
           + (cond.useTierAlt ? '' : '、生成時のティアで解放されている範囲')
-          + '）を超える工程は、実物どおり機械を各ラインの流量が上限に収まる台数ずつに分けて、ラインごとに独立した分配・合流本線を引きます（複数台のラインは点線枠が1ラインです。1台だけのラインが並ぶ工程は、機械を横に並べて描きます）。</p>'
-          + '<p>幹線とのやり取りはプレート単位にまとめます。消費量が上限以下なら取り出しは1本で、プレート端の縦線が各ラインへ分配します（合流も同じです）。上限を超える分だけ、ラインを上限以下に束ねた単位で分けます。</p>';
+          + '）を超える工程は、流量が上限に収まる台数ずつラインを分けます（点線枠＝1ライン。1台のラインは横並びです）。</li>'
+          + '<li>幹線との出入りはプレート単位にまとめ、上限を超える分だけ分けます。プレート端の縦線が各ラインへ分配・合流します。</li></ul>';
         guideHtml += '<h4 class="guide-h">前提</h4>'
           + '<ul>'
-          + '<li>分岐はマニフォールド方式（幹線に分配器を直列に並べて取り出す方式）です。ステップ間の比率分割はしません</li>'
-          + '<li>台数はクロック上限の中で需要をまかなえる最小の設置台数で、クロックは上限を基準に最後の1台だけ端数分に調整します（専用ラインのグループごとにも同じ決め方です。プレート見出しにクロックの内訳とパワー・シャード数を表示します）</li>'
-          + '<li>土台枚数は機械の設置面積＋前後のライン幅からの概算です（1列8台までで折り返し）</li>'
+          + '<li>分岐はマニフォールド方式です。比率分割はしません。</li>'
+          + '<li>台数・クロックの決め方は計算タブ「補足・出典」のとおりです。見出しに内訳とパワー・シャード数を表示します。</li>'
+          + '<li>土台は設置面積＋前後のライン幅からの概算です（1列8台で折り返します）。</li>'
           + '</ul>'
           + '<h4 class="guide-h">採掘・抽出とノード指定</h4>'
           + '<ul>'
-          + '<li>採掘機のMk.は生成時のティアで決まります（Mk.2はティア4、Mk.3はティア8で解放。「未解放ティアを含める」ONではMk.3）</li>'
-          + '<li>1ノードあたり（クロック100%）：固体は高純度120・中純度60・低純度30にMk.倍率（×1／×2／×4）、原油は高純度240・中純度120・低純度60、水は抽水機1台で120m³/分、窒素ガスは高純度サテライト1基で120m³/分です</li>'
-          + '<li>ノードの純度と個数は計算タブの原材料で指定できます。初期値は高純度ノードで必要量を満たす個数です</li>'
-          + '<li>供給が必要量に足りない資源は「不足」と表示されます。プラン自体はそのまま出ます</li>'
+          + '<li>採掘機のMk.はティアで決まります（Mk.2＝ティア4、Mk.3＝ティア8。「未解放ティアを含める」ONではMk.3です）。</li>'
+          + '<li>1ノード（100%）：固体は高120・中60・低30×Mk.倍率（×1／×2／×4）、原油は高240・中120・低60、水は120m³/分（抽水機1台）、窒素は120m³/分（高純度サテライト1基）です。</li>'
+          + '<li>純度・個数は計算タブの原材料で指定します。初期値は高純度で足りる個数です。</li>'
+          + '<li>供給不足は「不足」と表示します。プランはそのまま出ます。</li>'
           + '</ul>';
         if (totals.junction + layout.coSaved.junction > 0) guideHtml += '<h4 class="guide-h" id="guide-junction-h"'
           + (totals.junction > 0 ? '' : ' hidden') + '>パイプ分岐</h4>'
@@ -10740,6 +10904,7 @@
            it on entry, when it first has a size) */
         layoutViewCtrl = null;
         setupLayoutView();
+        fitGuideColumns();
       }
 
       /* ---------- the layout's required actions ----------
