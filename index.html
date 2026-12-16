@@ -933,21 +933,15 @@
          overrides are scoped to the plan */
       .bus-plan .mani-bar, .bus-plan .mani-drop, .bus-plan .plug-bar,
       .bus-plan .line-sample { border-radius: 0; }
-      /* an exit sample that a connector actually joins sits at the
-         gutter edge of its row, so the connector butts its end
-         exactly and never crosses the row's text to reach it:
-         first in the row on a right-column plate (gutter on the
-         left), last on a left-column plate */
-      .bus-plan .foot-row.side-r .line-sample { order: -1; }
-      .bus-plan .foot-row.side-l .line-sample { order: 2; }
-      /* on a left-column plate the sample is pushed to the
-         gutter (right) edge itself, vertically under the
-         collection bar's end and the connector that leaves
-         there — never floating after the label text, where
-         it reads as a stray belt piece belonging to no line.
-         The terminal-byproduct row is exempt: its sample
-         butts the tag and the pair centres as one unit */
-      .bus-plan .foot-row.side-l:not(.term-by) .line-sample { margin-left: auto; }
+      /* the exit sample sits inside the row's label, between
+         the kind word and its colon — 出力 [sample]：… — the
+         same on every plate, STEP 0 included, whichever side
+         the gutter is on: it names the belt the row's rate
+         rides on, and the connector itself joins the
+         collection bar's end, never this sample. The
+         terminal-byproduct row is the one other form: its
+         sample butts the tag and the pair centres as one
+         unit, the belt running into its destination */
       .bus-plan .plug-label { height: 54px; overflow: hidden; justify-content: flex-end; }
       .bus-plan .plug-name { font-size: 12px; }
       .bus-plan .plug-name img { width: 20px; height: 20px; }
@@ -959,13 +953,16 @@
       .bus-plan .plug-one-label .plug-name { white-space: nowrap; }
       .bus-plan .stage-foot { padding: 8px 12px; display: block; }
       .bus-plan .foot-row { height: 30px; display: flex; align-items: center; gap: 7px; white-space: nowrap; overflow: hidden; }
-      .bus-plan .foot-row .out-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      /* the label is a flex row wherever it stands — stage
+         footer and STEP 0 exit row alike — so the sample
+         between 出力 and ： keeps its 60x8 box (an inline
+         span would collapse it) */
+      .bus-plan .foot-row .out-line { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
       /* an exit label naming several drawn lines (ベルト
          Mk.1（60/分×12ライン）) does not fit beside the total
          and the sample without ellipsising the total, so it
          takes its own 16px sub-row under the row — the sample
-         stays centred in the 30px row above it, where its
-         connector expects it */
+         stays in the 30px row above it, between 出力 and ： */
       .bus-plan .foot-sub { height: 16px; display: flex; align-items: center; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; }
       .bus-plan .foot-row .line-sample { flex: none; }
       /* a terminal tag is the belt's destination, never a label
@@ -8501,8 +8498,8 @@
          direction's tile — a belt never mixes directions. The tile
          phase is anchored to the CANVAS coordinate grid (phaseBase
          is the group's absolute left edge): every horizontal run
-         in the plan — connector, manifold segment, exit sample —
-         shares the one grid, so digit and chevrons keep their
+         in the plan — connector, manifold segment — shares
+         the one grid, so digit and chevrons keep their
          pitch across segment boundaries AND across the butt joint
          where the connector meets this bar, instead of restarting
          or shifting at either. The phase is computed from the
@@ -8629,22 +8626,47 @@
          120/min): merging never speeds a belt up in game, so a stage
          whose flow exceeds the cap is split into independent lines,
          each with its own manifolds. Returns how many machines
-         (all at the step's shared clock) one line can hold so
-         that every input run and the output run of that line
-         stay within the cap (see stageLineCounts). */
+         one line can hold so that every input run and the output
+         run of that line stay within the cap (see
+         stageLineCounts). The per-machine rate judged is the
+         flow's average over the step's machines, not the largest
+         machine's: a clock-grid split puts the hi machines one
+         0.0001% unit over the shared clock, so three foundries
+         making exactly 120/min of steel ingot on a 120/min belt
+         carry 39.99997 + 40.000015 + 40.000015 — judging by the
+         hi machine alone (floor(120 / 40.000015) = 2) split that
+         one serial trunk into lines of 2 + 1 although every
+         segment of the trunk, a partial sum of the line, stays
+         within the cap. The average restores the exact-rate
+         arithmetic; stageLineCounts then checks the actual
+         per-line sums and falls back to the largest-machine
+         judgement (useMax) if any line would break the cap, so
+         the cap itself is never relaxed. A byproduct collects
+         along the line like the main output, so its rate bounds
+         the line too — otherwise the footer could hide an
+         over-cap collection behind one sample */
       function topCap(fluid) { var t = transportTable(fluid); return t[t.length - 1].cap; }
-      function machinesPerLine(inputs, perOut, fluidOut, bys) {
+      function machinesPerLine(inputs, outRates, fluidOut, bys, useMax) {
+        function flowRate(flow) {
+          if (useMax || !flow.rates || !flow.rates.length) return flow.per;
+          return flow.total / flow.rates.length;
+        }
         var limit = Infinity;
         inputs.forEach(function (inp) {
-          if (inp.per > 0) limit = Math.min(limit, Math.floor(topCap(inp.fluid) / inp.per + 1e-9));
+          var r = flowRate(inp);
+          if (r > 0) limit = Math.min(limit, Math.floor(topCap(inp.fluid) / r + 1e-9));
         });
-        if (perOut > 0) limit = Math.min(limit, Math.floor(topCap(fluidOut) / perOut + 1e-9));
-        /* a byproduct collects along the line like the main
-           output, so its per-machine rate bounds the line too —
-           otherwise the footer could hide an over-cap collection
-           behind one sample */
+        var outRate = Array.isArray(outRates)
+          ? (useMax ? Math.max.apply(null, outRates.concat(0))
+             : outRates.length
+               ? outRates.reduce(function (a, b) { return a + b; }, 0)
+                 / outRates.length
+               : 0)
+          : outRates;
+        if (outRate > 0) limit = Math.min(limit, Math.floor(topCap(fluidOut) / outRate + 1e-9));
         (bys || []).forEach(function (b) {
-          if (b.per > 0) limit = Math.min(limit, Math.floor(topCap(b.fluid) / b.per + 1e-9));
+          var r = flowRate(b);
+          if (r > 0) limit = Math.min(limit, Math.floor(topCap(b.fluid) / r + 1e-9));
         });
         return isFinite(limit) && limit >= 1 ? limit : 1;
       }
@@ -9286,9 +9308,11 @@
       }
       /* a horizontal sample of the exit belt, chevrons pointing
          the way the exit actually flows (toward the gutter).
-         absX is the sample's absolute left edge: its tile sits on
-         the same canvas grid as the connector that butts it, so
-         the pattern runs through the joint unshifted */
+         It stands in the footer label between the kind word
+         and ： (出力 [sample]：…), so no connector butts it
+         and its tile anchors to its own left edge (absX 0);
+         only the terminal byproduct's sample, butting its
+         tag, passes an approximate absolute x */
       function exitSampleHtml(rate, fluid, side, absX, flow) {
         var b = beltFor(rate, fluid);
         var phase = "background-position:" + (2 - absX) + "px 50%";
@@ -9319,12 +9343,6 @@
           + ';top:' + (y0 - 1) + 'px;width:' + w + 'px;height:'
           + Math.max(0, y1 - y0) + 'px" aria-hidden="true">'
           + chevHtmlV(b.mk, fluid) + '</span>';
-      }
-      /* an exit sample's absolute left edge in its row: the sample
-         is 60px wide and sits at the gutter edge, 13px inside the
-         plate (1px border + 12px row padding) */
-      function exitSampleX(side, left, width) {
-        return side > 0 ? left + 13 : left + width - 13 - 60;
       }
       /* the terminal tag (see .exit-term): one construction for
          every flow that leaves the plan — a plate footer's pure
@@ -9527,15 +9545,13 @@
                 });
                 html += '<div class="foot-row ext-exit '
                   + (side > 0 ? "side-r" : "side-l") + '">'
-                  + '<span class="out-line">出力：'
-                  + fmt(lineRow.rate) + ' ' + unit(rw.id)
+                  + '<span class="out-line">出力'
+                  + exitSampleHtml(lineRow.rate, fl, side, 0)
+                  + '：' + fmt(lineRow.rate) + ' ' + unit(rw.id)
                   + (grp.lines.length > 1
                       ? '（' + (li + 1) + '/' + grp.lines.length + 'ライン）'
                       : "")
-                  + '</span>'
-                  + exitSampleHtml(lineRow.rate, fl, side,
-                      exitSampleX(side, left, width))
-                  + '</div>';
+                  + '</span></div>';
               });
               html += '</div>';
             });
@@ -10556,9 +10572,10 @@
             if (numLines > 1 && !plugRow) html += '</div>';
             html += '</div>'; /* plate */
             /* the exit as it leaves the plate: the sample is the
-               heaviest output segment's, beside the item name and
-               the total rate — no Mk text (the sample's colour
-               and digit carry it) */
+               heaviest output segment's, inside the label between
+               出力 and ：, before the item name and the total
+               rate — no Mk text (the sample's colour and digit
+               carry it) */
             var outMaxRate = exitSegs
               ? Math.max.apply(null, exitSegs.map(function (sg) { return sg.rate; }))
               : Math.max.apply(null, lcInfo.lineOut.concat(0));
@@ -10675,9 +10692,10 @@
               + '>' + (outTerm
                 ? exitTermHtml(iid, outTerm === "final" ? "出力" : "余剰",
                     it.ja, fmt(row.produced) + ' ' + unit(iid), outTerm)
-                : '<span class="out-line">出力：'
-                  + esc(it.ja) + ' ' + fmt(row.produced) + ' ' + unit(iid) + '</span>'
-                  + exitSampleHtml(outMaxRate, fluidOut, outSide, exitSampleX(outSide, left, width)))
+                : '<span class="out-line">出力'
+                  + exitSampleHtml(outMaxRate, fluidOut, outSide, 0)
+                  + '：' + esc(it.ja) + ' ' + fmt(row.produced) + ' ' + unit(iid)
+                  + '</span>')
               + '</div>'
               + (exitSub ? '<div class="foot-sub"><span class="over-tag">⚠ 上限超過</span></div>' : "");
             byKeys.forEach(function (k) {
@@ -10700,13 +10718,14 @@
                          output */
                       + exitSampleHtml(br, bf, bySide, left + width / 2,
                           bySide > 0 ? "r" : "l")
-                    : '<span class="out-line">副産物：' + esc(ITEMS[k].ja)
+                    : '<span class="out-line">副産物'
+                      + exitSampleHtml(br, bf, bySide, 0)
+                      + '：' + esc(ITEMS[k].ja)
                       + ' ' + fmt(br) + ' ' + unit(k)
                       + (bySegs[k].length > 1
                           ? '（' + (si + 1) + '/' + bySegs[k].length + 'ライン）'
                           : "")
-                      + '</span>'
-                      + exitSampleHtml(br, bf, bySide, exitSampleX(bySide, left, width)))
+                      + '</span>')
                   + '</div>';
               });
             });
@@ -10828,11 +10847,38 @@
           return { id: k, total: total, rates: rates,
             per: Math.max.apply(null, rates.concat(0)), fluid: !!ITEMS[k].fluid };
         });
-        var maxPerLine = machinesPerLine(inputs, perOut, !!ITEMS[iid].fluid, bys);
-        var numLines = Math.ceil(n / maxPerLine);
-        var lineCounts = [], lc;
-        for (lc = 0; lc < numLines; lc++) lineCounts.push(Math.floor(n / numLines) + (lc < n % numLines ? 1 : 0));
         var outCap = topCap(!!ITEMS[iid].fluid);
+        function spreadCounts(perLine) {
+          var lines = Math.ceil(n / perLine), counts = [], ci;
+          for (ci = 0; ci < lines; ci++) {
+            counts.push(Math.floor(n / lines) + (ci < n % lines ? 1 : 0));
+          }
+          return counts;
+        }
+        /* every flow's actual per-line sum within its cap: the
+           hard check behind machinesPerLine's average judgement */
+        function lineSumsFit(counts) {
+          return lineSums(outRates, counts).every(function (v) {
+              return v <= outCap + 1e-9;
+            }) && inputs.every(function (inp) {
+              return lineSums(inp.rates, counts).every(function (v) {
+                return v <= topCap(inp.fluid) + 1e-9;
+              });
+            }) && bys.every(function (b) {
+              return lineSums(b.rates, counts).every(function (v) {
+                return v <= topCap(b.fluid) + 1e-9;
+              });
+            });
+        }
+        var maxPerLine = machinesPerLine(inputs, outRates,
+          !!ITEMS[iid].fluid, bys);
+        var lineCounts = spreadCounts(maxPerLine);
+        if (!lineSumsFit(lineCounts)) {
+          maxPerLine = machinesPerLine(inputs, outRates,
+            !!ITEMS[iid].fluid, bys, true);
+          lineCounts = spreadCounts(maxPerLine);
+        }
+        var numLines = lineCounts.length;
         var pool = false;
         if (n > 1 && n <= 6 && numLines > 1
             && perOut <= outCap + 1e-9 && row.produced > outCap + 1e-9) {
