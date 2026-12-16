@@ -940,6 +940,14 @@
          left), last on a left-column plate */
       .bus-plan .foot-row.side-r .line-sample { order: -1; }
       .bus-plan .foot-row.side-l .line-sample { order: 2; }
+      /* on a left-column plate the sample is pushed to the
+         gutter (right) edge itself, vertically under the
+         collection bar's end and the connector that leaves
+         there — never floating after the label text, where
+         it reads as a stray belt piece belonging to no line.
+         The terminal-byproduct row is exempt: its sample
+         butts the tag and the pair centres as one unit */
+      .bus-plan .foot-row.side-l:not(.term-by) .line-sample { margin-left: auto; }
       .bus-plan .plug-label { height: 54px; overflow: hidden; justify-content: flex-end; }
       .bus-plan .plug-name { font-size: 12px; }
       .bus-plan .plug-name img { width: 20px; height: 20px; }
@@ -9104,12 +9112,14 @@
             }
           } else {
             /* every drop merges into the trunk except its
-               very first collection, a plain bend */
+               very first collection, a plain bend; the marker
+               stands on the drop's own column, the same
+               coordinate the drop itself is drawn at */
             var firstInFlow = dir > 0 ? j <= 0 : j >= grp.g - 1;
             var firstOverall = firstInFlow && trunk.groupIdx === 0;
             if (!firstOverall) {
               drops += '<span class="nd merge' + (dir < 0 ? " merge-l" : "") + (fluidOut ? " pipe" : "")
-                + '" style="left:' + centerPct(dropOff + j, dropCols) + '%" aria-hidden="true"></span>';
+                + '" style="left:' + centerPct(dropCol, dropCols) + '%" aria-hidden="true"></span>';
             }
           }
         }
@@ -9358,7 +9368,16 @@
            card carried.
            Tile rows hold at most six units, further rows
            collecting along one serial trunk that turns at the
-           row end, the production trunk's own form */
+           row end, the production trunk's own form. Columns
+           are counted within each line, never across lines:
+           every line's units start in the first column, so
+           parallel lines stack straight down the plate —
+           tiles, drops and collection bars vertically
+           aligned line under line, the production plate's
+           own line construction — instead of staircasing
+           right as the unit index grows. The plate is as
+           wide as the fullest line row, not as the unit
+           count */
         var groups = [], ports = [], overCount = 0, maxCols = 1;
         raws.forEach(function (rw) {
           var fl = !!ITEMS[rw.id].fluid;
@@ -9392,7 +9411,9 @@
                 unitIdx: ui, amount: remain, tile: first });
             }
           });
-          maxCols = Math.max(maxCols, Math.min(6, ext.units.length));
+          lineUnits.forEach(function (us) {
+            maxCols = Math.max(maxCols, Math.min(6, us.length));
+          });
           groups.push({ rw: rw, fl: fl, lines: lines, ext: ext,
             lineUnits: lineUnits, warn: warn });
         });
@@ -9404,14 +9425,11 @@
           grp.top = y;
           y += LAY.extPadY + LAY.extHead + (grp.warn ? 18 : 0);
           grp.lineRows = grp.lineUnits.map(function (us, li) {
-            var chunkMap = {};
-            us.forEach(function (e) {
-              var row = Math.floor(e.unitIdx / 6);
-              (chunkMap[row] = chunkMap[row] || []).push(e);
+            var chunks = [];
+            us.forEach(function (e, ei) {
+              var row = Math.floor(ei / 6);
+              (chunks[row] = chunks[row] || []).push(e);
             });
-            var chunks = Object.keys(chunkMap).sort(function (a, b) {
-              return a - b;
-            }).map(function (row) { return chunkMap[row]; });
             var before = 0;
             var total = us.reduce(function (a, e) { return a + e.amount; }, 0);
             var chunkRows = chunks.map(function (chunk, gi) {
@@ -9419,7 +9437,7 @@
               var chunkTotal = rates.reduce(function (a, r) { return a + r; }, 0);
               var g = { entries: chunk, rates: rates, g: chunk.length,
                 start: 0, cols: cols,
-                dropCols: chunk.map(function (e) { return e.unitIdx % 6; }),
+                dropCols: chunk.map(function (e, ei) { return ei; }),
                 outTrunk: { before: before, after: total - before - chunkTotal,
                   groupIdx: gi, groups: chunks.length } };
               g.outInfo = segLabelInfo(outputSegs(rates, grp.fl, g, 1,
@@ -9481,10 +9499,10 @@
                     + cols + ',minmax(0,1fr));height:'
                     + (LAY.machine + LAY.track + LAY.labelGap + chunk.outInfo.h)
                     + 'px;margin:0 ' + LAY.padX + 'px">';
-                  chunk.entries.forEach(function (e) {
+                  chunk.entries.forEach(function (e, ei) {
                     if (e.tile) {
                       html += extractorTileHtml(rw.id, e.unit, e.unitIdx,
-                        e.unitIdx % 6 + 1);
+                        ei + 1);
                     }
                   });
                   html += outputManifoldHtml(chunk.rates, chunk.rates, fl,
@@ -12625,7 +12643,13 @@
                 flow: surplusPart, live: true });
             }
             /* trim dead ends: a vertical is drawn only between
-               its first and last live segment */
+               its first and last live segment, and a dead
+               stretch between live ones (the flow left the
+               vertical and a later junction starts it again)
+               is not drawn either — the overlay skips it, so
+               the later junction reads as the plain bend it
+               is, never as a connector butting into or
+               crossing a live vertical */
             var first = -1, last = -1;
             segments.forEach(function (sg, si) {
               if (!sg.live) return;
@@ -12663,17 +12687,16 @@
            drawn geometry: connector crossings over the lane's
            own verticals first (a connector passing a vertical
            it does not exchange with, anywhere along that
-           vertical's drawn span, endpoints included), then
-           junction devices, then the nested order and how
-           evenly the lines share the flow, then connector
+           vertical's drawn segments, endpoints included —
+           a stretch carrying no flow is not drawn at all, so
+           passing where it would have stood crosses nothing),
+           then junction devices, then the nested order and
+           how evenly the lines share the flow, then connector
            length inside the lane. Corner count and length
            never outrank a crossing */
         function evaluate(res) {
           var spans = res.verticals.map(function (vt) {
-            return vt.segments.length
-              ? { y0: vt.segments[0].y0,
-                  y1: vt.segments[vt.segments.length - 1].y1 }
-              : null;
+            return vt.segments.filter(function (sg) { return sg.live; });
           });
           var cross = 0, pref = 0, length = 0, balance = 0;
           res.groups.forEach(function (g) {
@@ -12702,9 +12725,10 @@
               });
               for (var u = 0; u < n; u++) {
                 var between = it.pt.side > 0 ? u > far : u < far;
-                if (between && vs.indexOf(u) < 0 && spans[u]
-                    && g.y >= spans[u].y0 - 0.5
-                    && g.y <= spans[u].y1 + 0.5) cross++;
+                if (between && vs.indexOf(u) < 0 && spans[u].some(
+                    function (sg) {
+                      return g.y >= sg.y0 - 0.5 && g.y <= sg.y1 + 0.5;
+                    })) cross++;
               }
             });
           });
@@ -15106,6 +15130,11 @@
           var segs = [];
           laneGeo[li].verticals.forEach(function (vt) {
             vt.segments.forEach(function (sg) {
+              /* a stretch carrying no flow is not drawn (see
+                 finishDeal), so it neither masks a connector
+                 as a crossing nor charges a label for
+                 covering it */
+              if (!sg.live) return;
               segs.push({ x: laneVerticalX(cx, L, vt.v),
                 y0: sg.y0, y1: sg.y1, flow: sg.flow, v: vt.v });
             });
@@ -15795,7 +15824,15 @@
               return;
             }
             var top = segs[0].y0, bot = segs[segs.length - 1].y1;
-            var parts = segs.map(function (sg) {
+            /* dead stretches (no flow between two junctions)
+               are left as a gap in the run: the vertical
+               visibly ends where its flow left it and starts
+               again at the junction that feeds it next, so
+               that junction is a plain bend and the parallel
+               verticals beside it stay straight and readable */
+            var parts = segs.filter(function (sg) {
+              return sg.live;
+            }).map(function (sg) {
               var b = beltFor(Math.abs(sg.flow), L.fluid);
               var up = sg.flow < -1e-9;
               var phase = "background-position:50% " + (2 - (sg.y0 - top)) + "px";
@@ -16275,7 +16312,7 @@
           + '<li><b>幹線</b>：アイテムごとに1本です。採掘・抽出と生産（副産物を含みます）が、上限に収まるラインごとに合流します。</li>'
           + '<li><b>分岐・合流</b>：分岐で消費STEPへ取り出し、生産物は合流して戻ります。丸＝分配器、三角＝合流器です（曲がり角には付きません）。生産が消費より下にある幹線は上向きに流れ、流量は取り出すと減り、合流すると増えます。</li>'
           + '<li><b>終端タグ</b>：ラインの終わりのアイコンと流量です。橙色は完成品、緑色は余剰・副産物です。</li>'
-          + '<li><b>並行ライン</b>：流量が1本の上限を超える幹線は、複数本の縦線として並びます。各ラインの流量は幹線タグの下の小タグ、終端タグもラインごとです。合流・分岐は分配器・合流器の印の所でラインへ分かれて入ります。合計流量を1本で運ぶ区間はありません。</li>'
+          + '<li><b>並行ライン</b>：流量が1本の上限を超える幹線は、複数本の縦線として並びます。各ラインの流量は幹線タグの下の小タグ、終端タグもラインごとです。合流・分岐は分配器・合流器の印の所でラインへ分かれて入ります。合計流量を1本で運ぶ区間はありません。流量のない区間は描かれないため、縦線が途中で終わって次の合流・分岐から始まることがあります。</li>'
           + (busModel.reverse ? '<li><b>上向きの区間</b>：下流の副産物が上流へ戻る流れです。</li>' : '')
           + '</ul>'
           + '<h4 class="guide-h">プレート内の本線</h4>'
