@@ -938,7 +938,6 @@
          exactly and never crosses the row's text to reach it:
          first in the row on a right-column plate (gutter on the
          left), last on a left-column plate */
-      .bus-plan .ext-row.side-l .flow .line-sample { order: 2; }
       .bus-plan .foot-row.side-r .line-sample { order: -1; }
       .bus-plan .foot-row.side-l .line-sample { order: 2; }
       .bus-plan .plug-label { height: 54px; overflow: hidden; justify-content: flex-end; }
@@ -980,25 +979,20 @@
       .bus-plan .term-bar { height: 8px; }
       .bus-plan .term-drop.pipe, .bus-plan .term-bar.pipe { background: var(--fluid); }
       .bus-plan .term-nd { position: absolute; z-index: 6; transform: translate(-50%, -50%); }
-      .bus-plan .ext-row { height: 96px; padding: 6px 12px; display: block; overflow: hidden; }
-      /* a raw split over parallel lines: the first row carries
-         the extractor card at the full height, each further
-         line is a compact row of its own sample and rate */
-      .bus-plan .ext-row.sub { height: 34px; }
-      /* the parallel-line warning takes a line of its own above
-         the card, so the card keeps its full height */
-      .bus-plan .ext-row.warn { height: 114px; }
-      .bus-plan .ext-main { height: 26px; display: flex; align-items: center; gap: 9px; white-space: nowrap; overflow: hidden; }
-      .bus-plan .ext-main .flow { margin-left: auto; flex-wrap: nowrap; }
-      .bus-plan .ext-row.side-r .ext-main .flow { margin-left: 0; order: -1; }
-      .bus-plan .ext-row .ext-line { display: block; height: 18px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      /* one aggregated machine card per resource, the production
-         tile's own construction (.mbox): icon, extractor name
-         with purity counts, actual supply against capacity, and
-         the clock badge (100% included) — wider than a tile
-         because it aggregates every unit of the resource */
-      .bus-plan .ext-card { height: 54px; width: max-content; max-width: calc(100% - 8px); min-width: 176px; margin: 4px 4px 0; justify-self: start; justify-content: start; }
-      .bus-plan .ext-row.side-r .ext-card { margin-left: auto; }
+      /* STEP 0: one group per raw resource in the production
+         plate's construction — head line, extractor tiles (one
+         per node in use) over their output manifold bar, and an
+         exit row under each line's bar. Heights are the model
+         bands extractionModel computes: 6px padding, 26px head,
+         tile + manifold bands, 30px exit row */
+      .bus-plan .ext-group { padding: 6px 0; border-bottom: 1px solid var(--line-soft); background: var(--panel); overflow: hidden; }
+      .bus-plan .ext-group:last-child { border-bottom: 0; }
+      .bus-plan .ext-main { height: 26px; padding: 0 12px; display: flex; align-items: center; gap: 9px; white-space: nowrap; overflow: hidden; }
+      .bus-plan .ext-main img { width: 24px; height: 24px; object-fit: contain; flex: none; }
+      .bus-plan .ext-main .em { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      .bus-plan .ext-group .ext-line { display: block; height: 18px; line-height: 18px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .bus-plan .ext-exit { padding: 0 12px; }
+      .bus-plan .ext-main .em2 { color: var(--muted); font-size: 11.5px; margin-left: auto; flex: none; }
       /* bus overlay layers: connectors under the spines (a crossing
          connector is masked with a bridge gap at the lane it
          crosses, computed from the lane coordinates), spines over
@@ -1581,7 +1575,7 @@
               <li>構成は、マニホールドを基本とし、並行ラインの残量へタップを割り当てられない所だけ専用ライン（消費先プレートごとのグループ）にします。その上で、選んだクロック上限以下の各上限で組む構成（上限より低いクロックで台数を増やす組み方）と、グループ分けが変わる開始レートを探索し、見つかった中で一番高い実レートを選びます。クロック上限を上げても実レートが下がることはありません（低い上限の構成も候補に入ります）。ただし、台数をさらに増やす組み方、並行ラインを上限本数より増やす組み方、消費先を専用ラインと幹線で分け合う組み方までは探索していないため、全体の最大である保証はありません。低下率が大きい場合は計算結果にもその旨を表示します。</li>
               <li>合計クロックが0.0001%刻みに乗っていれば、同一工程・同一グループ内では最大0.0001%差の配分を許します（例：合計114.8849%を2台で57.4424%＋57.4425%）。均等に割れる場合は均等にします。</li>
               <li>オーバークロックはMAM研究「生産のオーバークロック」で解放されます。未完了の間は、「未研究のレシピを含める」がOFFなら上限100%で計算し、ONなら上限を使った上で配置の前提条件に研究が表示されます。</li>
-              <li>計算モードは2つあります。「目標生産数」は指定した流量を上限に計算します。未指定の資源は自動でまかないます。</li>
+              <li>計算モードは2つあります。「目標生産数」は指定した流量を上限に計算します。ノードを指定した資源はその供給量の合計も上限になり、目標を達成できるかどうかを計算結果に表示します。達成できない場合は、不足する資源と到達できる上限を表示し、生産ツリーは到達上限の範囲で生成します。未指定の資源は自動でまかないます。指定したノードは全部使うのではなく、必要量を満たせる一番少ない個数だけを使います（同じ個数なら高純度を優先します）。</li>
               <li>「ノード限界」は、指定した資源だけで作るモードです。原材料でノード個数を指定した資源だけが使え、その供給量が上限になります。限界の生産率と、ボトルネックの資源を表示します。</li>
               <li>採鉱機・抽出機は、自動指定でも指定したノードでも、クロックを0.0001%刻みにそろえるために容量未満へアンダークロックしてよいものとして計算します。そのため実レート・限界率は、指定レートや供給量から求まる純粋な限界より少し下がることがあります。何％低いかを表示します。自動指定は通常、高純度で足りる個数のまま変えません。その構成ではクロックが格子に乗らない場合や低下が大きい場合だけ、容量の小さい純度構成を選ぶことがあり、その構成は原材料とSTEP 0に表示します（実ノードの純度に合わせたい場合はノードを指定してください）。</li>
               <li>資源が1つも指定されていない場合は生産不可として、「使う資源を指定してください」と表示します。指定した資源だけでは作れない場合も、必要な資源を表示します。窒素ガスと手動供給の素材は指定できないため、ノード限界モードでは使えません。</li>
@@ -1590,7 +1584,7 @@
             <h4 class="guide-h">代替レシピの探索</h4>
             <ul>
               <li>代替レシピは「進捗」タブで登録します。対象は、現在のティア以下で獲得済み、かつ前提のMAM研究が完了しているものです。探索の深度の下にある「未解放ティアを含める」「未獲得の代替レシピを含める」「未研究のレシピを含める」をONにすると、それぞれの条件を外して対象にできます。ティアは同じ場所の「現在のティア」の −／＋ で選びます。</li>
-              <li>探索では、どちらのモードでも、クロックを0.0001%刻みにそろえた後の実レートが最も高くなる組み合わせを先に選び、その次に工程数・機械台数・土台枚数が少ない方を選びます。ノード限界モードでは、指定した資源だけで作れる組み合わせの中から選びます。使った代替は、工程ごとにレシピ名のタグで表示します。</li>
+              <li>探索では、どちらのモードでも、クロックを0.0001%刻みにそろえた後の実レートが最も高くなる組み合わせを先に選び、その次に工程数・機械台数・土台枚数が少ない方を選びます。目標生産数モードでノードを指定した場合は、指定した供給で目標を達成できる組み合わせを、達成できない組み合わせより優先します（達成できない組み合わせ同士では、到達できる実レートが高い方を優先します）。ノード限界モードでは、指定した資源だけで作れる組み合わせの中から選びます。使った代替は、工程ごとにレシピ名のタグで表示します。</li>
               <li>候補は、現在のチェーンに出る品目だけでなく、代替レシピの入力品目まで広げます。広げる範囲は、通常は獲得済みの代替レシピだけです。「未獲得の代替レシピを含める」がONの間は、未獲得を含む全範囲へ広げます。ティアとMAM研究の条件は、別に効きます。</li>
               <li>深度は「生産ツリーを生成」ボタンの近くで選べます。設定は保存されず、開くたびに「オフ」に戻ります。</li>
               <li><b>オフ</b>：代替レシピを使わず、標準レシピで計算します。</li>
@@ -2180,6 +2174,13 @@
          counts pins an empty map, i.e. automatic) */
       var nodeSpec = {};
       var layoutNodePin = null;
+      /* while a layout snapshot generated before the target rate
+         became a hard cap (no targetCap marker) regenerates, this
+         pin keeps the old rule for that regeneration only: in
+         target mode with specified nodes the plan ran at the
+         nodes' limit rate, even above the typed target. Fresh
+         plans never set it, so the typed target always caps them */
+      var layoutLegacyTargetPin = false;
       /* a rescue automatic composition chosen by applyCleanFlows
          when the pure-node automatic specification cannot put
          every extractor clock on the 0.0001% grid (or only at a
@@ -2192,12 +2193,108 @@
          clears it, so the alternate search always scores the
          plain automatic specification */
       var autoSpecOverride = null;
+      /* the same idea for specified nodes: when the fewest-nodes
+         subset (usedNodeSpec) cannot put the extractor clocks on
+         the 0.0001% grid without a deep rate cut, applyCleanFlows
+         may keep another subset of the specified nodes instead —
+         the next combinations in the same order — and this map
+         (resource id -> counts) carries that choice to the raw
+         cells, STEP 0 and the recorded snapshot, exactly like
+         autoSpecOverride does for automatic compositions */
+      var usedSpecOverride = null;
+      /* the nodes of a specification that actually run for a
+         need: the fewest nodes whose supply covers it, taking
+         the highest purities first — greedy by purity is the
+         minimum count (any k nodes supply at most what the k
+         highest-purity ones do) and, among minimum-count
+         subsets, the one with the most pure nodes, then the
+         most normal ones, so the choice is deterministic. When
+         even the whole specification falls short, every
+         specified node runs. Water units are identical, so the
+         count is simply the fewest that cover the need. The
+         specification itself is never rewritten — this only
+         decides which of its nodes are in use */
+      function usedNodeSpec(id, need, cond, spec) {
+        var kind = nodeKind(id), rates = nodeRates(id, cond), out = {};
+        if (kind === "water" || kind === "nitrogen") {
+          out.count = need > 0
+            ? Math.min(spec.count || 0,
+                Math.ceil(need / rates.count - 1e-9))
+            : 0;
+          return out;
+        }
+        out = { pure: 0, normal: 0, impure: 0 };
+        if (!(need > 0)) return out;
+        var supply = 0;
+        ["pure", "normal", "impure"].forEach(function (k) {
+          if (supply >= need - 1e-9 * Math.max(1, need)) return;
+          var take = Math.min(spec[k] || 0,
+            Math.ceil((need - supply) / rates[k] - 1e-9));
+          out[k] = take;
+          supply += take * rates[k];
+        });
+        return out;
+      }
+      /* the other subsets of a specification that cover a need,
+         in the order they may replace the fewest-nodes subset
+         when that one cannot stand on the clock grid: fewest
+         nodes first, then most pure, then most normal. Bounded
+         enumeration — a specification with huge counts keeps
+         the fewest-nodes subset, whose clock the grid scale
+         still settles */
+      function usedSpecAlternatives(id, need, cond, spec) {
+        var kind = nodeKind(id), rates = nodeRates(id, cond), out = [];
+        if (!(need > 0)) return out;
+        var base = usedNodeSpec(id, need, cond, spec);
+        function sameSpec(a, b) {
+          return Object.keys(a).every(function (k) { return a[k] === (b[k] || 0); });
+        }
+        if (kind === "water" || kind === "nitrogen") {
+          for (var c = base.count + 1; c <= (spec.count || 0) && out.length < 8; c++) {
+            out.push({ count: c });
+          }
+          return out;
+        }
+        if ((spec.pure + 1) * (spec.normal + 1) * (spec.impure + 1) > 512) return out;
+        for (var p = 0; p <= spec.pure; p++) {
+          for (var n = 0; n <= spec.normal; n++) {
+            for (var i = 0; i <= spec.impure; i++) {
+              if (p + n + i === 0) continue;
+              var cand = { pure: p, normal: n, impure: i };
+              if (sameSpec(cand, base)) continue;
+              if (nodeSupply(id, cand, cond) < need - 1e-9 * Math.max(1, need)) continue;
+              out.push(cand);
+            }
+          }
+        }
+        out.sort(function (a, b) {
+          var ca = a.pure + a.normal + a.impure;
+          var cb = b.pure + b.normal + b.impure;
+          return ca - cb || b.pure - a.pure || b.normal - a.normal;
+        });
+        return out.slice(0, 8);
+      }
       function effectiveNodeSpec(id, need, cond, srcMap) {
         var edited = (srcMap || nodeSpec)[id];
         if (edited) {
-          var copy = {};
-          Object.keys(edited).forEach(function (k) { copy[k] = edited[k]; });
-          return copy;
+          /* a recorded effective specification (a restored
+             layout's used counts) and a legacy snapshot's
+             specification stand exactly as recorded; a fresh
+             specification runs only its fewest covering nodes,
+             or the subset applyCleanFlows kept for the grid */
+          if ((srcMap && srcMap !== nodeSpec) || layoutLegacyTargetPin) {
+            var copy = {};
+            Object.keys(edited).forEach(function (k) { copy[k] = edited[k]; });
+            return copy;
+          }
+          if (usedSpecOverride && usedSpecOverride[id]) {
+            var oc2 = {};
+            Object.keys(usedSpecOverride[id]).forEach(function (k) {
+              oc2[k] = usedSpecOverride[id][k];
+            });
+            return oc2;
+          }
+          return usedNodeSpec(id, need, cond, edited);
         }
         if (autoSpecOverride && autoSpecOverride[id]
             && (!srcMap || srcMap === nodeSpec)) {
@@ -3699,9 +3796,15 @@
          effective node counts are the usable resources (the
          supplies that had no specification when it was generated
          stay as they were), the limit still reads only the edited
-         counts, and the layout comes back as generated. Target
-         mode is untouched: unspecified resources are covered
-         automatically there. The limit rate for one assignment is
+         counts, and the layout comes back as generated. In target
+         mode the typed rate is a hard cap and unspecified
+         resources are covered automatically, but a specified
+         resource still caps the plan at its supply: the plan runs
+         at the smaller of the target and the specified supply's
+         limit rate, and whether the target is reachable from the
+         specified nodes (and what falls short when it is not)
+         rides on the plan as targetCheck. The limit rate for one
+         assignment is
          the smallest supply / unit-demand over the specified
          resources the chain really consumes; the resource that
          binds is the bottleneck. A feasible chain that consumes
@@ -3734,6 +3837,34 @@
           if (!best || rate < best.rate) best = { rate: rate, bottleneck: r.id, supply: supply[r.id] };
         });
         return best;
+      }
+      /* target mode's reachability check for one solved chain at
+         scaleRate: null when nothing is specified; otherwise
+         whether the specified supplies cover the chain's needs at
+         the typed target, the supply-limited rate and its
+         bottleneck, and each specified resource that falls short
+         at the target (need / supply / shortfall). A chain that
+         consumes no specified resource is reachable with
+         consumed false — the specification simply does not bind */
+      function targetCheckFor(res, scaleRate) {
+        var supply = specifiedNodeSupply();
+        if (!supply || !(scaleRate > 0) || !(state.rate > 0)) return null;
+        var lr = limitRateFor(res, scaleRate);
+        var shortages = [];
+        res.raws.forEach(function (r) {
+          if (!(r.id in supply) || !(r.rate > 0)) return;
+          var need = r.rate / scaleRate * state.rate;
+          if (need > supply[r.id] + 1e-9 * Math.max(1, supply[r.id])) {
+            shortages.push({ id: r.id, need: need, supply: supply[r.id],
+              short: need - supply[r.id] });
+          }
+        });
+        return { reachable: shortages.length === 0,
+          consumed: !!lr,
+          limitRate: lr ? lr.rate : null,
+          bottleneck: lr ? lr.bottleneck : null,
+          supply: lr ? lr.supply : null,
+          shortages: shortages };
       }
       /* may this raw input be used at all under the current mode?
          Fresh node-limit: only an edited node specification makes
@@ -3889,6 +4020,7 @@
           next.modeEff = plan.modeEff;
           next.limit = plan.limit;
           next.limitFallback = plan.limitFallback;
+          next.targetCheck = plan.targetCheck;
           next.groupMode = mode;
           next.clockCap = capVariant;
           return { ok: true, total: total, plan: next, totalsCount: totalsCount, mode: mode, capVariant: capVariant };
@@ -3936,6 +4068,24 @@
             plan.res.raws.forEach(function (r) {
               var kind = nodeKind(r.id);
               if (!kind || !(r.rate > 0)) return;
+              if (editedSrc[r.id] && !layoutLegacyTargetPin) {
+                /* a specified resource runs its fewest covering
+                   nodes, so the used subset — and with it the
+                   extractor clock — changes where the scaled
+                   need crosses a purity-ordered prefix supply of
+                   the specification; those rates are grouping
+                   boundaries like an automatic count change */
+                var specB = editedSrc[r.id], ratesB = nodeRates(r.id, cond);
+                var prefix = 0;
+                ["pure", "normal", "impure", "count"].forEach(function (k) {
+                  var cntB = specB[k] || 0;
+                  for (var bi2 = 0; bi2 < cntB; bi2++) {
+                    prefix += ratesB[k] || 0;
+                    if (prefix > 0 && prefix < r.rate) add(prefix / r.rate);
+                  }
+                });
+                return;
+              }
               if (editedSrc[r.id]) return;
               if (layoutNodePin && layoutNodePin[r.id]) return;
               var rates = nodeRates(r.id, cond);
@@ -3958,6 +4108,7 @@
         /* a previous plan's rescue composition never leaks into
            this plan's trials; the rescue below sets its own */
         autoSpecOverride = null;
+        usedSpecOverride = null;
         if (!(plan.rate > 0)) return plan;
         if (layoutClockPin === "legacy") {
           var ltotal = 1, clockBase = null, finalFlows = null, i, q, next, fc;
@@ -3976,6 +4127,7 @@
             next.modeEff = plan.modeEff;
             next.limit = plan.limit;
             next.limitFallback = plan.limitFallback;
+            next.targetCheck = plan.targetCheck;
             plan = next;
           }
           plan.cleanScale = ltotal;
@@ -4115,6 +4267,52 @@
             if (best.ok && best.total >= 0.99) break;
           }
         }
+        /* the specified nodes' subset, the same rescue in the
+           other direction: the fewest covering nodes run by
+           default, but when that subset cannot stand on the
+           clock grid without cutting over 1% (or at all), the
+           next subsets of the specified nodes — same count in
+           purity order first, then one node more — are tried
+           light, one resource at a time, and kept only at a
+           strictly higher real rate. Every candidate covers
+           the pure need, so the target cap / limit rate the
+           plan was built at never moves; only which specified
+           nodes run does */
+        var chosenUsedSpecs = null;
+        if (!layoutClockPin && (!best.ok || best.total < 0.99)) {
+          var condU = { tier: state.tier, useTierAlt: state.useTierAlt };
+          var rescueCapsU = best.ok ? [best.capVariant]
+            : capVariants().slice().reverse();
+          plan.res.raws.forEach(function (r) {
+            if (!nodeSpec[r.id] || !(r.rate > 0)) return;
+            if (best.ok && best.total >= 0.99) return;
+            usedSpecAlternatives(r.id, r.rate, condU, nodeSpec[r.id])
+              .forEach(function (alt) {
+                if (best.ok && best.total >= 0.99) return;
+                var overrideU = {};
+                if (chosenUsedSpecs) {
+                  Object.keys(chosenUsedSpecs).forEach(function (k) {
+                    overrideU[k] = chosenUsedSpecs[k];
+                  });
+                }
+                overrideU[r.id] = alt;
+                usedSpecOverride = overrideU;
+                try {
+                  for (var ci3 = 0; ci3 < rescueCapsU.length; ci3++) {
+                    var cand3 = searchMode("plate7", rescueCapsU[ci3], true);
+                    if (cand3.ok && (!best.ok
+                        || cand3.total > best.total + 1e-12)) {
+                      best = cand3;
+                      chosenUsedSpecs = overrideU;
+                    }
+                    if (best.ok && best.total >= 0.99) break;
+                  }
+                } finally {
+                  usedSpecOverride = chosenUsedSpecs;
+                }
+              });
+          });
+        }
         if (!best.ok) {
           /* no feasible grid rate found in any explored
              configuration even at 1% of the pure rate: keep
@@ -4133,6 +4331,8 @@
         plan.flowUnitUsed = null;
         if (chosenAutoSpecs) plan.autoSpecs = chosenAutoSpecs;
         autoSpecOverride = chosenAutoSpecs;
+        if (chosenUsedSpecs) plan.usedSpecs = chosenUsedSpecs;
+        usedSpecOverride = chosenUsedSpecs;
         /* power under the grouping actually chosen (runPlanAt
            counted it under the default grouping) */
         var cond2 = layoutTransportPin || { tier: state.tier, useTierAlt: state.useTierAlt };
@@ -4140,11 +4340,44 @@
         return plan;
       }
       function runPlan(ovr) {
-        if (state.mode !== "limit" && !specifiedNodeSupply()) {
+        if (state.mode !== "limit" && !layoutLegacyTargetPin) {
+          /* target mode: the typed rate caps the plan whether or
+             not nodes are specified. Specified supplies cap it
+             further at their limit rate, so an unreachable target
+             still yields the reachable plan (never above the
+             target) with the shortfall named in targetCheck; a
+             reachable one runs at the target, the clock grid
+             aside. A zero reachable rate keeps the chain's
+             composition at the target apart in compositionRes, so
+             the search estimate and the steppers still see the
+             chain while the plan itself honestly runs at 0 */
           var tp = runPlanAt(ovr, state.rate);
+          var check = targetCheckFor(tp.res, state.rate);
+          var pure = check && check.limitRate != null
+            ? Math.min(state.rate, check.limitRate) : state.rate;
+          if (pure < state.rate - 1e-12) {
+            var rp = runPlanAt(ovr, pure > 0 ? pure : 0);
+            if (!(pure > 0)) rp.compositionRes = tp.res;
+            tp = rp;
+          }
           tp.modeEff = "target";
           tp.limitFallback = false;
+          tp.targetCheck = check;
+          if (!(tp.rate > 0)) {
+            tp.cleanScale = 1;
+            tp.pureRate = pure;
+            tp.clockGridOk = true;
+            tp.flowUnitUsed = null;
+            tp.clockCap = layoutCapPin != null ? layoutCapPin : effectiveOcCap();
+            return tp;
+          }
           return applyCleanFlows(tp, ovr);
+        }
+        if (state.mode !== "limit" && !specifiedNodeSupply()) {
+          var tp2 = runPlanAt(ovr, state.rate);
+          tp2.modeEff = "target";
+          tp2.limitFallback = false;
+          return applyCleanFlows(tp2, ovr);
         }
         /* a fresh node-limit plan first has to be feasible: with
            no resource specified, or with a raw input outside the
@@ -4300,8 +4533,15 @@
         return false;
       }
       /* one assignment's objective, or null when the assignment is
-         not a buildable plan under the current mode. The order is
-         the same in both modes: the highest real rate first
+         not a buildable plan under the current mode. The vector
+         leads with the reachability tier — in target mode with
+         specified nodes, an assignment whose specified supplies
+         cover the typed target (tier 0) always beats one they
+         cannot cover (tier 1), whatever the clock grid does to
+         either real rate; every other mode is tier 0 throughout —
+         then the highest real rate first (among tier-1
+         assignments that is the highest rate the specified
+         supplies can reach, capped at the target)
          (negated, so smaller still wins) — the rate after the
          clock-grid scale the plan will actually run at, grouping
          totals included, evaluated with the same configuration
@@ -4326,11 +4566,13 @@
          the objective reads is the grouping at the real rate */
       function objectiveOf(res, scaleRate) {
         /* the alternate search scores the plain automatic
-           specification; a rescue composition is the final
-           plan's own choice, never a trial's */
+           specification and the fewest-nodes specified subset;
+           a rescue composition is the final plan's own choice,
+           never a trial's */
         autoSpecOverride = null;
+        usedSpecOverride = null;
         var cond = layoutTransportPin || { tier: state.tier, useTierAlt: state.useTierAlt };
-        var pureRate;
+        var pureRate, tier = 0;
         if (state.mode === "limit" && (specifiedNodeSupply() || !layoutNodePin)) {
           if (!layoutNodePin) {
             if (!specifiedNodeSupply()) return null;
@@ -4342,10 +4584,32 @@
           pureRate = scaleRate;
           if (specifiedNodeSupply()) {
             var lr2 = limitRateFor(res, scaleRate);
-            if (lr2 && lr2.rate < pureRate) pureRate = lr2.rate;
+            if (lr2) {
+              if (!layoutLegacyTargetPin
+                  && lr2.rate < state.rate - 1e-9 * Math.max(1, state.rate)) tier = 1;
+              if (lr2.rate < pureRate) pureRate = lr2.rate;
+            }
           }
+          /* the typed target caps the scored rate too, so no
+             assignment is ever rewarded for producing past it
+             (a legacy snapshot restore scores as it generated) */
+          if (!layoutLegacyTargetPin && state.mode !== "limit"
+              && pureRate > state.rate) pureRate = state.rate;
         }
         if (!(pureRate > 0) || !(scaleRate > 0)) return null;
+        /* the last tiebreak: how many of the specified nodes
+           this assignment actually runs at its pure rate, so a
+           combination that reaches the same rate with fewer of
+           the specified nodes wins only after reachability,
+           real rate, steps, machines and foundations all tie */
+        var usedNodes = 0;
+        var specSrc = layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec);
+        res.raws.forEach(function (r) {
+          if (!specSrc[r.id] || !(r.rate > 0)) return;
+          var used = layoutLegacyTargetPin ? specSrc[r.id]
+            : usedNodeSpec(r.id, r.rate / scaleRate * pureRate, cond, specSrc[r.id]);
+          Object.keys(used).forEach(function (k) { usedNodes += used[k] || 0; });
+        });
         var pureFactor = pureRate / scaleRate;
         function scaledRes(f, capVariant) {
           var prevClockCap = clockCapPin;
@@ -4411,7 +4675,7 @@
           var lcap = layoutCapPin != null ? layoutCapPin : effectiveOcCap();
           var lsr = scaledRes(lf, lcap);
           var lc = countsFor(lsr, "bundle", lcap);
-          return [-scaleRate * lf, res.rows.length, lc.cnt, lc.found];
+          return [tier, -scaleRate * lf, res.rows.length, lc.cnt, lc.found, usedNodes];
         }
         /* the grid factor one configuration settles at from a
            starting factor, iterating while the grouping moves,
@@ -4477,7 +4741,7 @@
         }
         if (!best) return null;
         var counts = countsFor(best.res, best.mode, best.capVariant, best.groups);
-        return [-scaleRate * best.factor, res.rows.length, counts.cnt, counts.found];
+        return [tier, -scaleRate * best.factor, res.rows.length, counts.cnt, counts.found, usedNodes];
       }
       function evalAssignment(ovr, demands) {
         var ev = evalAssignmentSoft(ovr, demands);
@@ -4571,7 +4835,10 @@
            against; an infeasible standard plan still fixes it at
            the search scale, and the descent repairs from there */
         var base = runPlan({});
-        var demands = {}; demands[state.target] = base.rate > 0 ? base.rate : searchScaleRate();
+        var demands = {};
+        demands[state.target] = state.mode !== "limit" && !layoutLegacyTargetPin
+          ? state.rate
+          : (base.rate > 0 ? base.rate : searchScaleRate());
         var candIds = altClosureCandidates();
         var candSet = {};
         candIds.forEach(function (id) { candSet[id] = true; });
@@ -4803,7 +5070,10 @@
           Object.keys(prepared.demands || {}).forEach(function (id) { demands[id] = prepared.demands[id]; });
         } else {
           var base = runPlan({});
-          demands = {}; demands[state.target] = base.rate > 0 ? base.rate : searchScaleRate();
+          demands = {};
+          demands[state.target] = state.mode !== "limit" && !layoutLegacyTargetPin
+            ? state.rate
+            : (base.rate > 0 ? base.rate : searchScaleRate());
         }
         var locked = { coal: true, biomass: true };
 
@@ -5008,16 +5278,20 @@
           return region;
         }
         function boundPrunes(P, region, limit) {
-          /* the objective leads with the real rate, so a step
-             bound can only prune once the incumbent already runs
+          /* the objective leads with the reachability tier and
+             the real rate, so a step bound can only prune once
+             the incumbent is reachable (tier 0) and already runs
              at the full pure rate (target mode: the demanded
              rate, which no completion can exceed) and only the
-             step / machine / foundation tie-breaks remain. In
+             step / machine / foundation tie-breaks remain. An
+             unreachable incumbent can always be beaten by a
+             reachable completion, whatever its step count. In
              node-limit mode the pure rate is not bounded by the
              demand, so the walk enumerates with only the
              validity prunes and the depth budget */
           if (state.mode === "limit" && (specifiedNodeSupply() || !layoutNodePin)) return false;
-          if (-limit[0] < demands[state.target] - 1e-9) return false;
+          if (limit[0] > 0) return false;
+          if (-limit[1] < demands[state.target] - 1e-9) return false;
           var outR = 0, outC = 0, outF = 0;
           P.res.rows.forEach(function (r) {
             var iid = r.itemId || r.id;
@@ -5025,9 +5299,9 @@
             var c = r.count;
             outR++; outC += c; outF += stageFoundations(r.machine, c).count;
           });
-          if (outR > limit[1]) return true;
-          if (outR === limit[1] && outC > limit[2]) return true;
-          if (outR === limit[1] && outC === limit[2] && outF >= limit[3]) return true;
+          if (outR > limit[2]) return true;
+          if (outR === limit[2] && outC > limit[3]) return true;
+          if (outR === limit[2] && outC === limit[3] && outF >= limit[4]) return true;
           var entry = {};
           Object.keys(demands).forEach(function (id) { if (region[id]) entry[id] = demands[id]; });
           P.res.rows.forEach(function (r) {
@@ -5083,16 +5357,16 @@
           });
           if (floorRows !== null) regionRows = Math.max(regionRows, floorRows - outR);
           var lbR = outR + regionRows;
-          if (lbR > limit[1]) return true;
-          if (lbR < limit[1]) return false;
+          if (lbR > limit[2]) return true;
+          if (lbR < limit[2]) return false;
           var lbC = outC;
           rids.forEach(function (id) {
             var g = needOf[id];
             if (g === undefined) return;
             if (maxOut[id] > 0) lbC += Math.ceil(g / (maxOut[id] * effectiveOcCap()) - 1e-9);
           });
-          if (lbC > limit[2]) return true;
-          if (lbC < limit[2]) return false;
+          if (lbC > limit[3]) return true;
+          if (lbC < limit[3]) return false;
           var lbF = outF;
           rids.forEach(function (id) {
             var g = needOf[id];
@@ -5104,7 +5378,7 @@
             });
             if (bf < Infinity) lbF += bf;
           });
-          return lbF >= limit[3];
+          return lbF >= limit[4];
         }
 
         /* sound whole-subtree validity prunes, checked before any
@@ -5488,6 +5762,7 @@
               });
               state = m.state; altAcquired = m.altAcquired; researchDone = m.researchDone;
               nodeSpec = m.nodeSpec; layoutNodePin = m.layoutNodePin;
+              layoutLegacyTargetPin = !!m.layoutLegacyTargetPin;
               layoutNodeEditedPin = m.layoutNodeEditedPin; layoutTransportPin = m.layoutTransportPin;
               layoutClockPin = m.layoutClockPin; layoutCapPin = m.layoutCapPin;
               ctx = m; sharedBest = m.best;
@@ -5521,7 +5796,7 @@
         send({ type: "ready" });
       }
       function exactWorkerSource() {
-        var fns = [minerFor, nodeKind, nodeRates, autoNodeSpec, effectiveNodeSpec,
+        var fns = [minerFor, nodeKind, nodeRates, autoNodeSpec, usedNodeSpec, effectiveNodeSpec,
           autoSpecStrategy,
           nodeSupply, specifiedNodeSupply, limitRateFor, limitAllowedRaw, limitForbiddenRaws,
           ocResearchDone, effectiveOcCap, groupModeForPlan, capVariants, shardsFor, clockPlan, clockMw,
@@ -5538,9 +5813,9 @@
           + "var MACHINES=null,FOOTPRINTS=null,ITEMS=null,ALT_RECIPES=[],ALT_TIER={},ALT_ROUTES={},"
           + "BASE_RESEARCH={},SEED_MAPS={},MINERS=[],PURITIES=[],OC_RESEARCH=\"\",MAM_BY_NAME={},"
           + "ALT_BY_ID={},ALT_BY_OUT={};\n"
-          + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,"
+          + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,layoutLegacyTargetPin=false,"
           + "layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
-          + "var clockCapPin=null,transportCapTier=9,tapsFitCache={},autoSpecOverride=null;\n"
+          + "var clockCapPin=null,transportCapTier=9,tapsFitCache={},autoSpecOverride=null,usedSpecOverride=null;\n"
           + "var BELTS=" + JSON.stringify(BELTS) + ",PIPES=" + JSON.stringify(PIPES) + ";\n"
           + "var CLOCK_UNIT=" + CLOCK_UNIT + ";\n"
           + "var SEARCH_NODE_BUDGET=800000;\n"
@@ -5764,6 +6039,7 @@
             state: cloneForWorker(state), altAcquired: cloneForWorker(altAcquired),
             researchDone: cloneForWorker(researchDone), nodeSpec: cloneForWorker(nodeSpec),
             layoutNodePin: cloneForWorker(layoutNodePin),
+            layoutLegacyTargetPin: layoutLegacyTargetPin,
             layoutNodeEditedPin: cloneForWorker(layoutNodeEditedPin),
             layoutTransportPin: cloneForWorker(layoutTransportPin),
             layoutClockPin: layoutClockPin, layoutCapPin: layoutCapPin,
@@ -5851,7 +6127,7 @@
       }
       function optimizedOverrides() {
         if (layoutOvrPin) return layoutOvrPin;
-        var key = [state.target, state.rate, state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", JSON.stringify(nodeSpec),
+        var key = [state.target, state.rate, state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", layoutLegacyTargetPin ? "legacyTarget" : "", JSON.stringify(nodeSpec),
           state.useUnacquiredAlt ? "1" : "0", searchDepth === "off" ? "off" : "small",
           state.tier, state.useTierAlt ? "1" : "0", state.useUnresearchedAlt ? "1" : "0",
           Object.keys(researchDone).filter(function (id) { return researchDone[id]; }).sort().join("+"),
@@ -5881,7 +6157,7 @@
         var base = runPlan({});
         var locked = { coal: true, biomass: true };
         var seen = {}, cands = 0, logCombos = 0;
-        base.res.rows.forEach(function (r) {
+        (base.compositionRes || base.res).rows.forEach(function (r) {
           var id = r.itemId || r.id;
           if (seen[id]) return;
           seen[id] = true;
@@ -5900,12 +6176,14 @@
       var planCache = { key: "", plan: null };
       function computePlan() {
         autoSpecOverride = null;
+        usedSpecOverride = null;
         var ovr = optimizedOverrides();
         var key = [state.target, state.rate, state.mode, state.ocCap,
           state.tier, state.useTierAlt ? "1" : "0",
           state.useUnacquiredAlt ? "1" : "0",
           state.useUnresearchedAlt ? "1" : "0",
           layoutClockPin || "", layoutCapPin || "",
+          layoutLegacyTargetPin ? "legacyTarget" : "",
           JSON.stringify(nodeSpec),
           JSON.stringify(layoutNodePin), JSON.stringify(layoutNodeEditedPin),
           JSON.stringify(layoutTransportPin),
@@ -5916,10 +6194,12 @@
         ].join("|");
         if (planCache.key === key && planCache.plan) {
           autoSpecOverride = planCache.plan.autoSpecs || null;
+          usedSpecOverride = planCache.plan.usedSpecs || null;
           return planCache.plan;
         }
         var plan = runPlan(ovr);
         autoSpecOverride = plan.autoSpecs || null;
+        usedSpecOverride = plan.usedSpecs || null;
         planCache = { key: key, plan: plan };
         return plan;
       }
@@ -6097,6 +6377,10 @@
               /* snapshots from before the mode / clock cap were
                  recorded read as target mode at 100% */
               mode: saved.layout.mode === "limit" ? "limit" : "target",
+              /* generated under the target-rate cap; absent in
+                 older snapshots, which restore at the rate they
+                 were generated at (layoutLegacyTargetPin) */
+              targetCap: saved.layout.targetCap === true ? true : undefined,
               ocCap: [1, 1.5, 2, 2.5].indexOf(saved.layout.ocCap) !== -1 ? saved.layout.ocCap : 1,
               flowUnit: FLOW_UNIT,
               useUnresearchedAlt: saved.layout.useUnresearchedAlt === true,
@@ -6538,7 +6822,13 @@
         else if (kind === "water") meta = "揚水ポンプ " + rates.count + " m³/分/台";
         else meta = "地下資源抽出機 ・ 高純度サブノード " + rates.count + " m³/分/基";
         html += '<div class="node-meta">' + esc(meta) + "</div>";
+        /* the supply and clock read the nodes actually in use
+           (the fewest of the specification that cover the
+           need); the steppers below keep the specification
+           itself, so an unused specified node stays specified
+           without reading as in use */
         var spec = effectiveNodeSpec(r.id, r.rate, cond);
+        var editSpec = edited ? nodeSpec[r.id] : spec;
         var info = extractorInfo(r.id, r.rate, cond, spec);
         /* the extractor clock that produces exactly the need
            from these nodes, in the extraction step's wording
@@ -6549,22 +6839,31 @@
            supply, capacity when it differs, the need — the
            cell's main value — repeated only under a shortfall */
         var clockLabel = extractorClockLabel(info);
+        var usedDiffers = edited && Object.keys(editSpec).some(function (k) {
+          return (spec[k] || 0) !== (editSpec[k] || 0);
+        });
         html += '<div class="node-supply">'
           + extractorSupplyHtml(info, r.rate, r.id)
           + (clockLabel
               ? ' ・ <b class="num">' + esc(clockLabel) + "</b>" : "")
+          + (usedDiffers
+              ? ' ・ 使用中 ' + esc(kind === "water"
+                  ? "×" + (spec.count || 0) + "台"
+                  : nodeCountText(r.id, spec) === "ノード未指定"
+                    ? "なし" : nodeCountText(r.id, spec) + "台")
+              : "")
           + "</div>";
         if (kind === "miner" || kind === "oil") {
           html += '<div class="node-steps">' + PURITIES.map(function (p) {
             return '<div class="node-step"><span class="ns-lab">' + p.ja + "</span>"
-              + '<span class="ns-box"><button class="ns-btn" type="button" data-node-step="' + r.id + ":" + p.key + ':-1" aria-label="' + esc(it.ja) + "の" + p.ja + 'ノードを減らす"' + (spec[p.key] <= 0 ? " disabled" : "") + ">−</button>"
-              + '<span class="ns-val num">' + spec[p.key] + "</span>"
+              + '<span class="ns-box"><button class="ns-btn" type="button" data-node-step="' + r.id + ":" + p.key + ':-1" aria-label="' + esc(it.ja) + "の" + p.ja + 'ノードを減らす"' + (editSpec[p.key] <= 0 ? " disabled" : "") + ">−</button>"
+              + '<span class="ns-val num">' + editSpec[p.key] + "</span>"
               + '<button class="ns-btn" type="button" data-node-step="' + r.id + ":" + p.key + ':1" aria-label="' + esc(it.ja) + "の" + p.ja + 'ノードを増やす">＋</button></span></div>';
           }).join("") + "</div>";
         } else if (kind === "water") {
           html += '<div class="node-steps"><div class="node-step"><span class="ns-lab">揚水ポンプ</span>'
-            + '<span class="ns-box"><button class="ns-btn" type="button" data-node-step="' + r.id + ':count:-1" aria-label="揚水ポンプを減らす"' + (spec.count <= 0 ? " disabled" : "") + ">−</button>"
-            + '<span class="ns-val num">' + spec.count + "</span>"
+            + '<span class="ns-box"><button class="ns-btn" type="button" data-node-step="' + r.id + ':count:-1" aria-label="揚水ポンプを減らす"' + (editSpec.count <= 0 ? " disabled" : "") + ">−</button>"
+            + '<span class="ns-val num">' + editSpec.count + "</span>"
             + '<button class="ns-btn" type="button" data-node-step="' + r.id + ':count:1" aria-label="揚水ポンプを増やす">＋</button></span></div></div>';
         }
         return html + "</div>";
@@ -6601,10 +6900,11 @@
       }
       /* node steppers and the unused-resources fold, bound fresh
          with each render like the depth box: a tap edits that
-         resource's counts from their current effective values
-         (automatic included; an unused resource starts from zero)
+         resource's specified counts (from the automatic values
+         while unedited; an unused resource starts from zero)
          and re-renders, like the tier stepper; the reset drops
-         the edit */
+         the edit. Editing never starts from the used subset, so
+         specified nodes not currently in use survive a tap */
       function bindResourceCells(displayRaws, cond) {
         var rateById = {};
         RESOURCE_IDS.forEach(function (id) { rateById[id] = 0; });
@@ -6614,7 +6914,9 @@
             var parts = b.getAttribute("data-node-step").split(":");
             var id = parts[0], field = parts[1], delta = parseInt(parts[2], 10) || 0;
             if (!(id in rateById)) return;
-            var spec = effectiveNodeSpec(id, rateById[id], cond);
+            var spec = nodeSpec[id]
+              ? JSON.parse(JSON.stringify(nodeSpec[id]))
+              : effectiveNodeSpec(id, rateById[id], cond);
             spec[field] = Math.min(999, Math.max(0, (spec[field] || 0) + delta));
             nodeSpec[id] = spec;
             saveState();
@@ -6659,6 +6961,40 @@
         }
         body += "使う資源を指定するか、代替レシピの条件を変えてください。";
         return { echo: "指定した資源だけでは作れません", body: body };
+      }
+      /* target mode's reachability in the echo line's short form:
+         reachable from the specified nodes, not using them, or
+         unreachable with the reachable ceiling — the shortfall
+         panel below the echo carries the per-resource figures */
+      function targetCheckEcho(plan) {
+        var check = plan.targetCheck;
+        if (!check) return "";
+        if (!check.consumed) return "指定した資源は未使用";
+        if (check.reachable) return "指定ノードで達成可能";
+        return "指定ノードでは達成不可・到達上限 "
+          + fmtFine(check.limitRate) + " " + unit(state.target);
+      }
+      /* the unreachable panel: the ceiling, its bottleneck and
+         every specified resource that falls short at the target,
+         in the node-limit diagnosis panel's construction. The
+         tree still generates, at the reachable rate */
+      function targetShortHtml(plan) {
+        var check = plan.targetCheck;
+        if (!check || check.reachable) return "";
+        var parts = check.shortages.map(function (sh) {
+          return esc(ITEMS[sh.id].ja) + "が" + fmt(sh.short) + " " + unit(sh.id)
+            + "不足（必要 " + fmt(sh.need) + "／容量 " + fmt(sh.supply)
+            + " " + unit(sh.id) + "）";
+        });
+        return '<div class="limit-diag"><strong>指定したノードでは目標 '
+          + fmtFine(state.rate) + " " + unit(state.target)
+          + " を達成できません。</strong>"
+          + "到達できる上限は " + fmtFine(check.limitRate) + " "
+          + unit(state.target) + "（ボトルネック："
+          + esc(ITEMS[check.bottleneck].ja) + " 容量 " + fmt(check.supply)
+          + " " + unit(check.bottleneck) + "）です。"
+          + parts.join("。") + "。"
+          + "生産ツリーは到達上限の範囲で生成します。</div>";
       }
       /* the generate button, disabled while there is nothing to
          generate: a diagnosis with nothing specified, or a rate
@@ -6718,12 +7054,19 @@
           /* the plan rate, not the typed target: the clock-grid
              scale can put the actual production below the target
              cap, and the echo must name what will really run and
-             how far below the typed rate it sits */
+             how far below the typed rate it sits. With nodes
+             specified it also names the reachability verdict */
+          var checkEcho = targetCheckEcho(plan);
+          var echoParts = [];
+          if (checkEcho) echoParts.push(checkEcho);
+          if (planScaled(plan)) {
+            echoParts.push((plan.targetCheck && !plan.targetCheck.reachable
+                ? "到達上限 " : "指定 ")
+              + fmtFine(plan.pureRate != null ? plan.pureRate : state.rate)
+              + " " + unit(state.target) + " から -" + fmtLossPct(plan) + "%");
+          }
           echoEl.innerHTML = iconImg(state.target, t.ja) + "<span>目標： <strong>" + esc(t.ja) + "</strong> を <strong class=\"num\">" + fmtFine(plan.rate) + " " + unit(state.target) + "</strong> で生産"
-            + (planScaled(plan)
-              ? "（指定 " + fmtFine(plan.pureRate != null ? plan.pureRate : state.rate) + " " + unit(state.target)
-                + " から -" + fmtLossPct(plan) + "%）"
-              : "")
+            + (echoParts.length ? "（" + esc(echoParts.join("・")) + "）" : "")
             + "</span>";
         }
         var totals = planTotals(plan, { tier: state.tier, useTierAlt: state.useTierAlt });
@@ -6735,13 +7078,13 @@
            composition at the search scale, shown at zero need,
            and the steppers raise the counts from there */
         var displayRaws = res.raws;
-        if (plan.modeEff === "limit" && !(plan.rate > 0)) {
+        if ((plan.modeEff === "limit" || plan.targetCheck) && !(plan.rate > 0)) {
           var refPlan = runPlanAt(optimizedOverrides(), searchScaleRate());
           displayRaws = refPlan.res.raws.map(function (r) {
             return { id: r.id, rate: 0 };
           });
         }
-        var html = "";
+        var html = targetShortHtml(plan);
         html += '<div class="stats">'
           + '<div class="stat hero"><div class="k">合計電力</div><div class="v num">' + fmtMw(totals.mw) + '<span class="u">MW</span></div></div>'
           + '<div class="stat"><div class="k">設置台数</div><div class="v num">' + totals.machines + '<span class="u">台</span></div>'
@@ -6810,7 +7153,9 @@
             notes.push("全機械のクロックを0.0001%刻みにそろえられる生産率が見つかりませんでした。表示のクロックは0.0001%刻みに丸めています。レートを下げるか、ティアを上げてベルト／パイプ上限を広げてください。");
           } else if (planScaled(plan)) {
             notes.push("全機械のクロックを0.0001%刻みで入力できるよう、ライン全体を" + clockPct(plan.cleanScale) + "に切り下げています（"
-              + (plan.modeEff === "limit" ? "純粋な限界" : "指定レート") + "から -" + fmtLossPct(plan) + "%）。"
+              + (plan.modeEff === "limit" ? "純粋な限界"
+                  : (plan.targetCheck && !plan.targetCheck.reachable ? "到達上限" : "指定レート"))
+              + "から -" + fmtLossPct(plan) + "%）。"
               + (specifiedNodeSupply() ? "指定した鉱脈の採掘・抽出も同じ比率でアンダークロックし、" : "")
               + "余剰は出ません。");
           }
@@ -7406,48 +7751,85 @@
         if (info.kind === "water") return "揚水ポンプ×" + info.total + "台";
         return "地下資源抽出機・高純度サブノード×" + info.total + "基";
       }
-      /* one raw resource's aggregated extractor card for STEP 0,
-         in the production machine tile's construction (.mbox):
-         the resource icon, the extractor name with its purity
-         groups and counts on the first line, the actual supply
-         against the 100% capacity on the second, and the clock
-         every unit is set to as the corner badge — 100%
-         included, unlike a production tile, because here the
-         badge is the only place the setting stands. Mixed
-         purities aggregate into the one card: the counts per
-         purity stay in the name line and the one badge is the
-         uniform clock all units share. Hand-gathered and
-         external supplies get the same card without a badge; a
-         resource with no node family (e.g. polymer resin left
-         as a raw input) is simply supplied from outside */
-      function extractorCardHtml(rawId, need, cond, spec) {
-        var name, supplyHtml, info = null;
-        if (ITEMS[rawId].manual) {
-          name = "手動供給（ノード上限なし）";
-          supplyHtml = esc("供給 " + fmt(need) + " " + unit(rawId));
-        } else if (ITEMS[rawId].external) {
-          name = "外部供給（原子力発電）";
-          supplyHtml = esc("供給 " + fmt(need) + " " + unit(rawId));
+      /* the extractor units one raw resource actually runs, one
+         entry per node / pump / sub-node in use, in purity
+         order: each unit's label, its own output rate at the
+         shared clock, and that clock (100% included — on STEP 0
+         the badge is a setting to dial in, unlike a production
+         tile). The head text and supply figures are the
+         aggregated wording the raw cell also uses. Hand-gathered
+         and external supplies stand as one unit with no clock;
+         a resource with no node family is supplied from outside
+         the same way */
+      function extractorUnits(rawId, need, cond, spec) {
+        if (ITEMS[rawId].manual || ITEMS[rawId].external) {
+          var name = ITEMS[rawId].manual
+            ? "手動供給（ノード上限なし）" : "外部供給（原子力発電）";
+          return { info: null, head: name,
+            supplyHtml: esc("供給 " + fmt(need) + " " + unit(rawId)),
+            units: [{ label: ITEMS[rawId].manual ? "手動供給" : "外部供給",
+              rate: need, clock: null }] };
+        }
+        var info = extractorInfo(rawId, need, cond, spec);
+        if (!info) {
+          return { info: null, head: "外部から供給",
+            supplyHtml: esc("供給 " + fmt(need) + " " + unit(rawId)),
+            units: [{ label: "外部から供給", rate: need, clock: null }] };
+        }
+        var rates = nodeRates(rawId, cond);
+        var clock = info.clock == null ? 1 : info.clock;
+        var units = [];
+        if (info.kind === "miner" || info.kind === "oil") {
+          PURITIES.forEach(function (p) {
+            for (var i = 0; i < (spec[p.key] || 0); i++) {
+              units.push({ label: p.ja, rate: rates[p.key] * clock,
+                clock: info.clock });
+            }
+          });
         } else {
-          info = extractorInfo(rawId, need, cond, spec);
-          if (!info) {
-            name = "外部から供給";
-            supplyHtml = esc("供給 " + fmt(need) + " " + unit(rawId));
-          } else {
-            name = extractorHeadText(rawId, cond, spec, info);
-            supplyHtml = extractorSupplyHtml(info, need, rawId);
+          var label = info.kind === "water" ? "揚水ポンプ" : "高純度サブノード";
+          for (var j = 0; j < (spec.count || 0); j++) {
+            units.push({ label: label, rate: rates.count * clock,
+              clock: info.clock });
           }
         }
-        var clock = info ? info.clock : null;
+        return { info: info,
+          /* the tiles carry the counts and purities; the head
+             names only the extractor, so it never truncates */
+          head: info.kind === "miner"
+              ? "採鉱機 Mk." + minerFor(cond).mk
+              : info.kind === "oil" ? "原油抽出機"
+              : info.kind === "water" ? "揚水ポンプ" : "地下資源抽出機",
+          /* the exit row already states the supply as its rate;
+             only the capacity the used nodes could reach at
+             100% adds anything, and a shortfall keeps the full
+             supply / need / shortfall wording */
+          supplyHtml: info.short > 1e-9
+            ? extractorSupplyHtml(info, need, rawId)
+            : info.supply > info.actual + 1e-9
+              ? esc("容量 " + fmt(info.supply) + " " + unit(rawId)) : "",
+          units: units };
+      }
+      /* one extractor unit's tile, the production machine tile's
+         construction (.mbox): its number, the clock badge in
+         the corner (100% stated too), the resource icon, the
+         purity / unit label and the unit's own output rate, so
+         the units in use can be counted off the plate and their
+         rates sum to the line's exit rate */
+      function extractorTileHtml(rawId, unitInfo, idx, col) {
+        var clock = unitInfo.clock;
         var badge = clock == null ? ""
           : '<span class="mclock '
             + (clock < 1 - 1e-9 ? "under" : "exact")
             + ' num">' + esc(clockPct(clock, true)) + "</span>";
-        return '<div class="mbox ext-card'
-          + (clock != null && clock < 1 - 1e-9 ? " under" : "") + '">'
+        return '<div class="mbox'
+          + (clock != null && clock < 1 - 1e-9 ? " under" : "")
+          + '" style="grid-column:' + col + '">'
+          + '<span class="mnum num">' + (idx + 1) + "</span>"
           + badge + iconImg(rawId, ITEMS[rawId].ja)
-          + '<span class="mn">' + esc(name) + "</span>"
-          + '<span class="mi num">' + supplyHtml + "</span></div>";
+          + '<span class="mn">' + esc(unitInfo.label) + "</span>"
+          + '<span class="mi num">' + fmt(unitInfo.rate) + " "
+          + unit(rawId) + "</span></div>";
       }
 
       /* foundations estimate: machine footprint + 2m side gap, +10m depth for
@@ -7848,14 +8230,16 @@
       var LAY = { header: 49, /* 48px head + stage border */ padX: 8, padY: 10, inLabel: 26, track: 20,
         labelGap: 6, machine: 54, plugOut: 26, /* output bar only: no output heading */
         footPad: 16, footRow: 30,
-        /* an extraction row: 96px tall — 6px top padding, the
-           26px main line the exit sample centres in, a 4px gap,
-           the 54px extractor card and 6px under it. The port's
-           dy is the sample's centre, derived from extPadY and
-           extMain, never the row's own centre (the sample sits
-           above it). A warned row adds one 18px line for the
-           warning (see extractionModel) */
-        extRow: 96, extSubRow: 34, extPadY: 6, extMain: 26,
+        /* an extraction group: 6px top padding, the 26px head
+           line, then per external line the extractor tiles and
+           their output manifold in the production plate's own
+           bands (machine 54 + track 20 + label gap 6 + labels),
+           and a 30px exit row under each line's bar. The port's
+           dy is the last tile row's collection-bar centre, the
+           production output port's own coordinate, so the
+           connector joins the bar's end exactly as it does on
+           every other plate (see extractionModel) */
+        extPadY: 6, extHead: 26, extExit: 30,
         gap: 14, eventSep: 24,
         /* every plate — extraction, production, generator — shares
            this standard width and only grows past it when its
@@ -7972,7 +8356,9 @@
       function outputSegs(outRates, fluidOut, grp, dir, groupW, colOffset, startOff, endOff) {
         var g = grp.g, start = grp.start, trunk = grp.outTrunk;
         var cols = grp.cols || g, off = colOffset || 0;
-        function dropPct(j) { return centerPct(off + j, cols); }
+        function dropPct(j) {
+          return centerPct(grp.dropCols ? grp.dropCols[j] : off + j, cols);
+        }
         var order = [], j;
         for (j = 0; j < g; j++) order.push(dir > 0 ? j : g - 1 - j);
         var bounds = [];
@@ -8076,14 +8462,19 @@
           : outputSegs(outRates, fluidOut, grp, dir, groupW, colOffset,
               trunk.startConn ? 14 * trunk.startConn.channel : 0,
               trunk.endConn ? 14 * trunk.endConn.channel : 0);
-        var dropMk = beltFor(perOut, fluidOut).mk;
         var drops = "", j, idx;
         var dropCols = terminal ? grp.g : (grp.cols || grp.g);
         var dropOff = terminal ? 0 : (colOffset || 0);
         for (j = 0; j < grp.g; j++) {
           idx = grp.start + j;
-          drops += '<span class="mani-drop' + overClass(perOut, fluidOut) + beltBgClass(dropMk, fluidOut) + '" data-flow="d" style="left:'
-            + centerPct(dropOff + j, dropCols) + '%">' + chevHtmlV(dropMk, fluidOut) + '</span>';
+          /* perOut is one rate for a production step; an
+             extraction row passes each unit's own rate, since
+             purities differ by up to fourfold on one bar */
+          var dropRate = Array.isArray(perOut) ? perOut[idx] : perOut;
+          var dropCol = grp.dropCols ? grp.dropCols[j] : dropOff + j;
+          var dropMk = beltFor(dropRate, fluidOut).mk;
+          drops += '<span class="mani-drop' + overClass(dropRate, fluidOut) + beltBgClass(dropMk, fluidOut) + '" data-flow="d" style="left:'
+            + centerPct(dropCol, dropCols) + '%">' + chevHtmlV(dropMk, fluidOut) + '</span>';
           if (terminal) {
             /* the outermost drops are plain bends (their flow
                starts toward the centre); every inner drop merges
@@ -8334,57 +8725,117 @@
 
       /* ---- plate models ---- */
       function extractionModel(raws, cond, specMap, ratesMap) {
-        var width = LAY.plateW;
-        /* each raw's parallel lines (see extractionLineRates):
-           one compact row per line under the raw's first row,
-           which carries the resource's aggregated extractor
-           card. Every line is its own port and its own spine
-           merge, so no connector ever carries the raw's total */
-        var rows = [], ports = [], y = LAY.header, overCount = 0;
+        /* one group per raw resource, in the production plate's
+           own construction: a head line naming the resource and
+           the extractor summary, then per external line the
+           extractor units in use as machine tiles (one tile per
+           node, purity and clock on the tile) over an output
+           manifold bar that collects them exactly as a
+           production step's bar collects its machines — same
+           belt / pipe colour and flow marks, same merge markers
+           — and an exit row under the bar with the line's
+           sample and rate. The line's port stands at the
+           collection bar's end, so the connector to the spine
+           joins the bar itself, never a sample stub. A unit's
+           output fills the external lines in order, splitting
+           across lines where a line's rate cuts through it (a
+           splitter's work in game): the tile stands on the
+           first line it feeds at its full rate, and every line's
+           bar segments sum to that line's exit rate. A line with
+           no unit to feed it keeps the warning the aggregated
+           card carried.
+           Tile rows hold at most six units, further rows
+           collecting along one serial trunk that turns at the
+           row end, the production trunk's own form */
+        var groups = [], ports = [], overCount = 0, maxCols = 1;
         raws.forEach(function (rw) {
           var fl = !!ITEMS[rw.id].fluid;
-          /* the bus model's tap-sized lines where it sized
-             them (see buildBusModel), the equal split else:
-             the rows and the spine merges are one split */
           var lines = (ratesMap && ratesMap[rw.id])
             || extractionLineRates(rw.rate, fl);
           var spec = (specMap && specMap[rw.id])
-            || autoNodeSpec(rw.id, rw.rate, cond);
-          /* the lines each need an extractor output of their
-             own at most the cap: when the specified nodes are
-             fewer than the lines, one node's output would have
-             to split past the cap before any splitter, so the
-             row warns instead of letting the split look free */
-          var nodeTotal = 0;
-          Object.keys(spec).forEach(function (k) {
-            nodeTotal += spec[k] || 0;
-          });
+            || effectiveNodeSpec(rw.id, rw.rate, cond);
+          var ext = extractorUnits(rw.id, rw.rate, cond, spec);
           var warn = nodeKind(rw.id) && lines.length > 1
-            && nodeTotal < lines.length;
+            && ext.units.length < lines.length;
           if (warn) overCount++;
-          lines.forEach(function (rate, li) {
-            /* the warned first row is one line taller: the
-               warning stands above the card instead of
-               crowding it */
-            var h = li === 0 ? LAY.extRow + (warn ? 18 : 0)
-              : LAY.extSubRow;
-            rows.push({ rw: rw, rate: rate, li: li,
-              lines: lines.length, top: y, h: h, warn: warn });
-            ports.push({ anchor: "ext:" + rw.id + "#" + li,
-              item: rw.id, kind: "merge",
-              /* the exit sample's centre in its row (top
-                 padding + half the main line), so the connector
-                 outside the plate is the sample's own height
-                 continued, flush into the spine's corner */
-              dy: y + LAY.extPadY + LAY.extMain / 2,
-              dxR: 13, dxL: width - 13 });
-            y += h;
+          var lineUnits = lines.map(function () { return []; });
+          var fillLi = 0, fillRoom = lines[0] || 0;
+          ext.units.forEach(function (u, ui) {
+            var remain = u.rate, first = true;
+            while (remain > 1e-9 && fillLi < lines.length) {
+              if (fillRoom <= 1e-9) {
+                fillLi++;
+                fillRoom = lines[fillLi] || 0;
+                continue;
+              }
+              var amt = Math.min(remain, fillRoom);
+              lineUnits[fillLi].push({ unit: u, unitIdx: ui,
+                amount: amt, tile: first });
+              first = false;
+              remain -= amt;
+              fillRoom -= amt;
+            }
+            if (remain > 1e-9 && lineUnits.length) {
+              lineUnits[lineUnits.length - 1].push({ unit: u,
+                unitIdx: ui, amount: remain, tile: first });
+            }
           });
+          maxCols = Math.max(maxCols, Math.min(6, ext.units.length));
+          groups.push({ rw: rw, fl: fl, lines: lines, ext: ext,
+            lineUnits: lineUnits, warn: warn });
+        });
+        var cols = Math.max(1, maxCols);
+        var width = Math.max(LAY.plateW, cols * 116 + 16);
+        var groupX = 1 + LAY.padX, groupW = width - 2 - LAY.padX * 2;
+        var y = LAY.header;
+        groups.forEach(function (grp) {
+          grp.top = y;
+          y += LAY.extPadY + LAY.extHead + (grp.warn ? 18 : 0);
+          grp.lineRows = grp.lineUnits.map(function (us, li) {
+            var chunkMap = {};
+            us.forEach(function (e) {
+              var row = Math.floor(e.unitIdx / 6);
+              (chunkMap[row] = chunkMap[row] || []).push(e);
+            });
+            var chunks = Object.keys(chunkMap).sort(function (a, b) {
+              return a - b;
+            }).map(function (row) { return chunkMap[row]; });
+            var before = 0;
+            var total = us.reduce(function (a, e) { return a + e.amount; }, 0);
+            var chunkRows = chunks.map(function (chunk, gi) {
+              var rates = chunk.map(function (e) { return e.amount; });
+              var chunkTotal = rates.reduce(function (a, r) { return a + r; }, 0);
+              var g = { entries: chunk, rates: rates, g: chunk.length,
+                start: 0, cols: cols,
+                dropCols: chunk.map(function (e) { return e.unitIdx % 6; }),
+                outTrunk: { before: before, after: total - before - chunkTotal,
+                  groupIdx: gi, groups: chunks.length } };
+              g.outInfo = segLabelInfo(outputSegs(rates, grp.fl, g, 1,
+                groupW, 0, 0, 0), groupW);
+              g.top = y;
+              g.barDy = y + LAY.machine + 16;
+              y += LAY.machine + LAY.track + LAY.labelGap + g.outInfo.h;
+              before += chunkTotal;
+              return g;
+            });
+            var portDy;
+            if (chunkRows.length) {
+              portDy = chunkRows[chunkRows.length - 1].barDy;
+            } else {
+              portDy = y + LAY.extExit / 2;
+            }
+            ports.push({ anchor: "ext:" + grp.rw.id + "#" + li,
+              item: grp.rw.id, kind: "merge", dy: portDy,
+              dxR: chunkRows.length ? groupX : 13,
+              dxL: chunkRows.length ? groupX + groupW : width - 13 });
+            y += LAY.extExit;
+            return { chunks: chunkRows, rate: grp.lines[li] };
+          });
+          y += LAY.extPadY;
+          grp.height = y - grp.top;
         });
         return {
           kind: "extraction", step: 0, depth: -1, width: width,
-          /* header band (border + head) + rows + the bottom
-             border the header band does not carry */
           height: y + 1,
           ports: ports, plugBars: [], overCount: overCount,
           render: function (orient, left, top) {
@@ -8392,30 +8843,71 @@
               + 'px;width:' + width + 'px;height:' + this.height + 'px">'
               + '<div class="stage-head"><span class="step">STEP 0</span>'
               + '<span class="st-name">採掘・抽出</span></div><div>';
-            rows.forEach(function (row) {
-              var rw = row.rw, fl = !!ITEMS[rw.id].fluid;
-              /* each raw leaves toward its own lane's gap, which
-                 in a wide layout may sit on either side */
+            groups.forEach(function (grp) {
+              var rw = grp.rw, fl = grp.fl;
               var side = (orient.itemSide && orient.itemSide[rw.id])
                 || orient.outSide;
-              html += '<div class="ext-row' + (row.li > 0 ? " sub" : "")
-                + (row.li === 0 && row.warn ? " warn" : "")
-                + ' ' + (side > 0 ? "side-r" : "side-l") + '"><div class="ext-main">'
+              var exitDir = side > 0 ? -1 : 1;
+              html += '<div class="ext-group '
+                + (side > 0 ? "side-r" : "side-l") + '">'
+                + '<div class="ext-main">'
                 + iconImg(rw.id, ITEMS[rw.id].ja)
                 + '<span class="en2">' + esc(ITEMS[rw.id].ja) + '</span>'
-                + (row.lines > 1
-                    ? '<span class="num" style="color:var(--muted)">'
-                      + (row.li + 1) + '/' + row.lines + 'ライン</span>'
-                    : "")
-                + '<span class="flow">' + exitSampleHtml(row.rate, fl, side, exitSampleX(side, left, width))
-                + '<span class="num" style="font-weight:700">' + fmt(row.rate) + ' ' + unit(rw.id) + '</span></span></div>'
-                + (row.li === 0
-                    ? (row.warn
-                        ? '<span class="ext-line short">⚠ ライン数分のノードが必要</span>'
-                        : "")
-                      + extractorCardHtml(rw.id, rw.rate, cond, (specMap && specMap[rw.id]) || autoNodeSpec(rw.id, rw.rate, cond))
-                    : "")
-                + '</div>';
+                + '<span class="em">' + esc(grp.ext.head) + '</span>'
+                + '<span class="em2 num">' + grp.ext.supplyHtml + '</span></div>'
+                + (grp.warn
+                    ? '<span class="ext-line short">⚠ ライン数分のノードが必要</span>'
+                    : "");
+              grp.lineRows.forEach(function (lineRow, li) {
+                lineRow.chunks.forEach(function (chunk, gi) {
+                  /* the trunk turns at each row end: the last
+                     row collects toward the exit edge, the row
+                     above it the other way, and so on */
+                  var dir = exitDir
+                    * ((lineRow.chunks.length - 1 - gi) % 2 ? -1 : 1);
+                  html += '<div class="dgroup ext-units" style="grid-template-columns:repeat('
+                    + cols + ',minmax(0,1fr));height:'
+                    + (LAY.machine + LAY.track + LAY.labelGap + chunk.outInfo.h)
+                    + 'px;margin:0 ' + LAY.padX + 'px">';
+                  chunk.entries.forEach(function (e) {
+                    if (e.tile) {
+                      html += extractorTileHtml(rw.id, e.unit, e.unitIdx,
+                        e.unitIdx % 6 + 1);
+                    }
+                  });
+                  html += outputManifoldHtml(chunk.rates, chunk.rates, fl,
+                    chunk, dir, groupW, left + groupX, false, 0);
+                  html += '</div>';
+                  if (gi + 1 < lineRow.chunks.length) {
+                    /* the trunk's turn down to the next row, at
+                       the edge this row collects toward */
+                    var next = lineRow.chunks[gi + 1];
+                    var turnX = dir > 0 ? groupX + groupW : groupX;
+                    var turnRate = chunk.outTrunk.before
+                      + chunk.rates.reduce(function (a, r) { return a + r; }, 0);
+                    var tb = beltFor(turnRate, fl);
+                    html += '<span class="snake-run' + (fl ? " pipe" : "")
+                      + overClass(turnRate, fl) + beltBgClass(tb.mk, fl)
+                      + '" data-flow="d" style="left:' + (turnX - 1)
+                      + 'px;top:' + (chunk.barDy - 5) + 'px;height:'
+                      + (next.barDy - chunk.barDy + 8)
+                      + 'px" aria-hidden="true">'
+                      + chevHtmlV(tb.mk, fl) + '</span>';
+                  }
+                });
+                html += '<div class="foot-row ext-exit '
+                  + (side > 0 ? "side-r" : "side-l") + '">'
+                  + '<span class="out-line">出力：'
+                  + fmt(lineRow.rate) + ' ' + unit(rw.id)
+                  + (grp.lines.length > 1
+                      ? '（' + (li + 1) + '/' + grp.lines.length + 'ライン）'
+                      : "")
+                  + '</span>'
+                  + exitSampleHtml(lineRow.rate, fl, side,
+                      exitSampleX(side, left, width))
+                  + '</div>';
+              });
+              html += '</div>';
             });
             return html + '</div></div>';
           }
@@ -15041,10 +15533,18 @@
                 : '')
               + 'ボトルネック：' + esc(ITEMS[plan.limit.bottleneck].ja) + ' 容量 ' + fmt(plan.limit.supply) + ' ' + unit(plan.limit.bottleneck) + '）</span></p>'
             : '<span>目標： <strong>' + esc(t.ja) + '</strong> を <strong class="num">' + fmtFine(plan.rate) + ' ' + unit(state.target) + '</strong> で生産する工場ライン'
-              + (planScaled(plan)
-                ? '（指定 ' + fmtFine(plan.pureRate != null ? plan.pureRate : state.rate) + ' ' + unit(state.target)
-                  + ' から -' + fmtLossPct(plan) + '%）'
-                : '')
+              + (function () {
+                  var parts = [];
+                  var ce = targetCheckEcho(plan);
+                  if (ce) parts.push(ce);
+                  if (planScaled(plan)) {
+                    parts.push((plan.targetCheck && !plan.targetCheck.reachable
+                        ? '到達上限 ' : '指定 ')
+                      + fmtFine(plan.pureRate != null ? plan.pureRate : state.rate)
+                      + ' ' + unit(state.target) + ' から -' + fmtLossPct(plan) + '%');
+                  }
+                  return parts.length ? '（' + esc(parts.join('・')) + '）' : '';
+                })()
               + '</span></p>');
 
         /* the step index: one row per STEP, just enough to find
@@ -15094,7 +15594,7 @@
           + '</div>'
           + '<div class="lg-row"><span class="li"><span class="mclock under num">50%</span><b>アンダークロック</b></span>'
           + '<span class="li"><span class="mclock over num">150%</span><b>オーバークロック</b></span>'
-          + '<span class="li">生産機械タイルのバッジなし＝100%（STEP 0のカードは100%も表示）</span></div>'
+          + '<span class="li">生産機械タイルのバッジなし＝100%（STEP 0の抽出タイルは100%も表示）</span></div>'
           + '<div class="lg-row"><span class="li">縦線＝アイテムごとの<b>幹線</b>（上限を超える幹線は並行ラインとして複数本並び、各ラインの流量は幹線タグの下の小タグです。専用ラインは1本ごとに別の縦線、プレート端の縦線はライン間の分配・合流です）</span></div>'
           + '<div class="lg-row"><span class="li"><span class="line-sample over">' + chevHtml() + '</span><span class="over-tag">⚠ 上限超過</span>1台の機械（または1ノード）の流量がベルト／パイプ上限を超え、そのままでは建てられない区間です</span></div>'
           + '</div></div>';
@@ -15207,9 +15707,9 @@
           + '<ul>'
           + '<li>採鉱機のMk.はティアで決まります（Mk.2＝ティア4、Mk.3＝ティア8。「未解放ティアを含める」ONではMk.3です）。</li>'
           + '<li>1ノード（100%）：固体は高120・中60・低30×Mk.倍率（×1／×2／×4）、原油は高240・中120・低60、水は120m³/分（揚水ポンプ1台）、窒素は120m³/分（高純度サブノード1基）です。</li>'
-          + '<li>純度・個数は計算タブの原材料で指定します。目標生産数モードの初期値は高純度で足りる個数で、クロックを0.0001%刻みにそろえるために通常はこの構成のままライン全体を下げます。その構成で格子に乗らない場合だけ容量の小さい純度構成を選ぶことがあり、STEP 0のカードにその構成を表示します。ノード限界モードでは、指定した資源だけを使います。</li>'
-          + '<li>採掘・抽出は資源ごとに1枚のカードで表示し、クロックはカード右上のバッジです（100%も表示）。純度が混ざる場合も全台同じ設定で、そのノード構成で必要量だけを出す値です。カードの「供給」はクロックを掛けた実際の供給量（通常は行右端の必要量と一致）、「容量」は100%時の供給容量です。不足時は必要量と不足量もカードに表示します。</li>'
-          + '<li>目標生産数モードで供給が足りない場合は「不足」と表示します。プランはそのまま出ます。</li>'
+          + '<li>純度・個数は計算タブの原材料で指定します。指定したノードのうち、必要量を満たせる一番少ない個数だけを使い（同じ個数なら高純度を優先）、使わない指定ノードはSTEP 0に表示しません。目標生産数モードの初期値は高純度で足りる個数で、クロックを0.0001%刻みにそろえるために通常はこの構成のままライン全体を下げます。その構成で格子に乗らない場合だけ容量の小さい純度構成を選ぶことがあり、STEP 0にその構成を表示します。ノード限界モードでは、指定した資源だけを使います。</li>'
+          + '<li>採掘・抽出は、使うノード1台ごとにタイルで表示します。タイルには純度とその台の流量、右上にクロックのバッジ（100%も表示）が出ます。純度が混ざる場合も全台同じクロック設定で、必要量だけを出す値です。各タイルの出力は他の工程と同じ合流バーで集まって幹線へつながります。見出し右の「容量」は使うノードの100%時の供給容量です（供給量そのものは出力行の流量です）。</li>'
+          + '<li>目標生産数モードで指定した供給が足りない場合は、達成できないことと不足量を表示し、プランは到達できる上限の範囲で生成します。</li>'
           + '</ul>';
         if (totals.junction + layout.coSaved.junction > 0) guideHtml += '<h4 class="guide-h" id="guide-junction-h"'
           + (totals.junction > 0 ? '' : ' hidden') + '>パイプ分岐</h4>'
@@ -15253,7 +15753,7 @@
           || Object.keys(groupsMap).some(function (k) {
             return groupsMap[k].groups.some(function (g) { return g.clock > 1 + 1e-9; });
           });
-        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, mode: state.mode, ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()) };
+        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()) };
         saveState();
         syncSaveBar();
         renderLayoutActions();
@@ -15503,8 +16003,9 @@
         var best = ctrl.bestObj();
         var bestTxt = !best ? "現在の最良：―"
           : state.mode === "limit" && specifiedNodeSupply()
-            ? "現在の最良：限界率 " + fmt(-best[0]) + " " + unit(state.target)
-            : "現在の最良：" + best[0] + "工程";
+            ? "現在の最良：限界率 " + fmt(-best[1]) + " " + unit(state.target)
+            : "現在の最良：生産率 " + fmt(-best[1]) + " " + unit(state.target)
+              + (best[0] > 0 ? "（指定ノードでは目標に届きません）" : "");
         var pct, head;
         if (session.depth === "max") {
           /* 最大 has no total to measure against, so the bar follows
@@ -15550,7 +16051,8 @@
           if (dc) dc.focus();
           return;
         }
-        var stdSteps = runPlan({}).res.rows.length;
+        var stdPlan = runPlan({});
+        var stdSteps = (stdPlan.compositionRes || stdPlan.res).rows.length;
         var newSteps = newPlan.res.rows.length;
         layoutOvrPin = ovr;
         generateLayout();
@@ -15559,7 +16061,9 @@
         lines.push("所要時間は約" + fmtElapsed(Date.now() - info.t0) + "でした。");
         if (newSteps < stdSteps) lines.push("工程数は、標準レシピの" + stdSteps + "工程から" + newSteps + "工程へ、" + (stdSteps - newSteps) + "工程減りました。");
         else lines.push("工程数は標準レシピと同じ" + stdSteps + "工程でした。");
-        var optWord = state.mode === "limit" && specifiedNodeSupply() ? "最良（限界率が最も高い）" : "最短";
+        var optWord = state.mode === "limit" && specifiedNodeSupply()
+          ? "最良（限界率が最も高い）"
+          : specifiedNodeSupply() ? "最良（指定ノードで達成できる範囲で実レートが最も高い）" : "最短";
         if (info.note === "done") lines.push("探索が完了し、" + optWord + "の組み合わせであることを確認できました。");
         else if (info.note === "budget") lines.push("探索が上限に達したため、" + optWord + "の保証はありません。その時点で見つかっていた最良の組み合わせを使っています。");
         else if (info.note === "cancel") lines.push("探索を途中で中止したため、" + optWord + "の保証はありません。そこまでの最良の組み合わせを使っています。");
@@ -15598,8 +16102,8 @@
           var body = document.getElementById("cancel-body");
           if (body) body.textContent = best
             ? (state.mode === "limit" && specifiedNodeSupply()
-                ? "ここまでの最良は限界率 " + fmt(-best[0]) + " " + unit(state.target) + "です。探索を中止しますか？"
-                : "ここまでの最良は" + best[0] + "工程です。探索を中止しますか？")
+                ? "ここまでの最良は限界率 " + fmt(-best[1]) + " " + unit(state.target) + "です。探索を中止しますか？"
+                : "ここまでの最良は生産率 " + fmt(-best[1]) + " " + unit(state.target) + "です。探索を中止しますか？")
             : "まだ組み合わせは見つかっていません。探索を中止しますか？";
           showModal("cancel-modal");
           var cb2 = document.getElementById("cancel-best");
@@ -15991,7 +16495,7 @@
       function ghCurrentSnapshot() {
         if (layoutSnapshot) return JSON.parse(JSON.stringify(layoutSnapshot));
         return {
-          target: state.target, rate: state.rate, rateText: state.rateText || undefined, mode: state.mode, ocCap: state.ocCap, flowUnit: state.flowUnit,
+          target: state.target, rate: state.rate, rateText: state.rateText || undefined, mode: state.mode, targetCap: true, ocCap: state.ocCap, flowUnit: state.flowUnit,
           useUnresearchedAlt: state.useUnresearchedAlt,
           nodeSpecEdited: JSON.parse(JSON.stringify(nodeSpec)),
           useUnacquiredAlt: state.useUnacquiredAlt,
@@ -16010,6 +16514,9 @@
           /* mode / clock cap; old snapshots have neither and the
              fields stay out, so old trees read as target / 100% */
           mode: snap.mode === "limit" ? "limit" : undefined,
+          /* absent in trees saved before the target-rate cap;
+             those restore at their generated rate */
+          targetCap: snap.targetCap === true ? true : undefined,
           ocCap: [1.5, 2, 2.5].indexOf(snap.ocCap) !== -1 ? snap.ocCap : undefined,
           flowUnit: snap.flowUnit === FLOW_UNIT ? FLOW_UNIT : undefined,
           useUnresearchedAlt: snap.useUnresearchedAlt === true ? true : undefined,
@@ -16090,7 +16597,9 @@
         layoutCapPin = [1, 1.5, 2, 2.5].indexOf(snap.clockCap) !== -1
           ? snap.clockCap : null;
         render();
+        layoutLegacyTargetPin = snap.targetCap !== true;
         generateLayout();
+        layoutLegacyTargetPin = false;
         layoutOvrPin = null;
         layoutTransportPin = null;
         layoutNodePin = null;
@@ -17600,7 +18109,9 @@
         layoutClockPin = clockPinForMarker(layoutSnapshot.clockGrid);
         layoutCapPin = [1, 1.5, 2, 2.5].indexOf(layoutSnapshot.clockCap) !== -1
           ? layoutSnapshot.clockCap : null;
+        layoutLegacyTargetPin = layoutSnapshot.targetCap !== true;
         generateLayout();
+        layoutLegacyTargetPin = false;
         layoutOvrPin = null;
         layoutTransportPin = null;
         layoutNodePin = null;
