@@ -1571,7 +1571,7 @@
             <ul>
               <li>台数は、採用した構成のクロック上限（選んだ上限100%／150%／200%／250%以下）の中で需要をまかなえる最小の設置台数です。レート・誤差の条件に合う場合は、選んだ上限より低い上限で台数を増やして組む構成を採用することがあります。配置で専用ラインに分けた工程では、消費先グループごとに同じ決め方をします。電力はゲームのクロック曲線（基本電力×クロック^1.321928）を機械ごとの実クロックで合計します。クロック100%超の機械にはパワー・シャードが必要です。</li>
               <li>全ての生産機械、専用ラインのグループ内機械、採鉱機・原油抽出機・揚水ポンプ・地下資源抽出機のクロックは、ノードが自動指定でも指定済みでも、0.0001%刻みで正確に入力できる値だけを使います。循環するクロックや小数第5位以下が必要なクロックは出しません。</li>
-              <li>まず、指定レート（ノード限界モードでは純粋な限界率）のまま、全工程・全グループ・抽出機の合計クロックが同時に0.0001%刻みに乗り、生産と消費がぴったり一致する構成を探します。なければ、工程・グループ・抽出機ごとの合計クロックを0.0001%刻みの最近値に丸め（目標レートや供給量・クロック上限に触れる場合は切り下げ）、全材料の実際の供給量・消費量と最終生産量を再計算します。そのずれが最大で1ppm以下なら、指定レートのまま採用し、レートの横に「最大誤差0.25ppm」のように表示します（1ppm＝100万分の1です。厳密に一致する場合は誤差を表示しません）。ベルト／パイプ上限を超える流量は誤差として扱いません。</li>
+              <li>まず、指定レート（ノード限界モードでは純粋な限界率）のまま、全工程・全グループ・抽出機の合計クロックが同時に0.0001%刻みに乗り、生産と消費がぴったり一致する構成を探します。なければ、工程・グループ・抽出機ごとの合計クロックを0.0001%刻みの最近値に丸め（目標レートや供給量・クロック上限・ベルト／パイプ上限に触れる場合は切り下げ）、全材料の実際の供給量・消費量と最終生産量を再計算します。そのずれが最大で1ppm以下なら、指定レートのまま採用し、レートの横に「最大誤差0.25ppm」のように表示します（1ppm＝100万分の1です。厳密に一致する場合は誤差を表示しません）。ベルト／パイプ上限を超える流量は、誤差として扱わず採用しません。</li>
               <li>誤差が1ppmを超える場合は、台数・グループ分け・代替レシピ・クロック上限より低い構成などを変えて探し、それでも入らなければ、ライン全体の生産率を同じ比率で下げて厳密に釣り合わせます。その分、生産率は理想値より少し下がることがあります。実レートと低下率は計算結果に表示します。</li>
               <li>構成は、マニホールドを基本とし、並行ラインの残量へタップを割り当てられない所だけ専用ライン（消費先プレートごとのグループ）にします。その上で、選んだクロック上限以下の各上限で組む構成（上限より低いクロックで台数を増やす組み方）と、グループ分けが変わる開始レートを探索し、見つかった中で条件に合う一番高いレートを選びます。クロック上限を上げてもレートが下がることはありません（低い上限の構成も候補に入ります）。ただし、台数をさらに増やす組み方、並行ラインを上限本数より増やす組み方、消費先を専用ラインと幹線で分け合う組み方までは探索していないため、全体の最大である保証はありません。低下率が大きい場合は計算結果にもその旨を表示します。</li>
               <li>合計クロックが0.0001%刻みに乗っていれば、同一工程・同一グループ内では最大0.0001%差の配分を許します（例：合計114.8849%を2台で57.4424%＋57.4425%）。均等に割れる場合は均等にします。</li>
@@ -3017,18 +3017,24 @@
          takes its nearest grid value — floored where the
          nearest would pass a hard cap (the typed target for
          the final step; the clock cap and the specified
-         node supply bound the others by construction) — and
-         every material's actual supply and consumption and
-         the final production are recomputed from those
-         clocks (clockErrorFor). The nominal rate stands when
-         the largest relative imbalance is at most 1ppm
-         (CLOCK_ERROR_LIMIT_PPM, 0.0001%), shown beside the
-         rate as 最大誤差0.25ppm and never called exact; a
-         45/min machine at 133.3333% for a nominal 60/min is
-         0.25ppm, one item of drift in about 46 days. Belt /
-         pipe capacity is not part of the tolerance: a
-         rounding that would push a line past its cap
-         rejects the configuration. Only when no explored
+         node supply bound the others by construction; and
+         the belt / pipe capacity of the lines its flows
+         ride, so a flow sitting exactly on a line cap —
+         steel ingot 120/min on a Mk.2 belt at tier 3 —
+         floors to the grid value below instead of rounding
+         past the cap) — and every material's actual supply
+         and consumption and the final production are
+         recomputed from those clocks (clockErrorFor). The
+         nominal rate stands when the largest relative
+         imbalance is at most 1ppm (CLOCK_ERROR_LIMIT_PPM,
+         0.0001%), shown beside the rate as 最大誤差0.25ppm
+         and never called exact; a 45/min machine at
+         133.3333% for a nominal 60/min is 0.25ppm, one item
+         of drift in about 46 days. Belt / pipe capacity is
+         not part of the tolerance: no adopted clock pushes
+         a line past its cap, and a configuration whose
+         combined flows still would is rejected. Only when
+         no explored
          configuration at the nominal rate is exact or within
          1ppm does the plan scale down as a whole — every
          step, group and extractor by the same factor — to
@@ -3151,6 +3157,142 @@
         if (Math.abs(u - r) <= 0.02) return r;
         return floorOnly ? Math.floor(u) : r;
       }
+      /* the grid units one step / dedicated-line group runs
+         at under the tolerance rule: the nearest unit,
+         floored for the final step, and floored likewise
+         when rounding up would push one of its flows — its
+         output, an input, a byproduct — past the belt /
+         pipe capacity of the lines that flow rides (the
+         whole-lines capacity of the flow's total, or one
+         line's own cap in the plate's line split). Belt /
+         pipe capacity is a hard cap like the target rate
+         and the node supply, never part of the 1ppm
+         tolerance: a flow sitting exactly on a line cap
+         (steel ingot 120/min on the tier-3 Mk.2 belt)
+         takes the grid value below, at a slightly larger
+         error, instead of rounding past the cap and
+         rejecting the whole configuration. The display
+         split (clockPlan), the grouping and the error
+         recomputation (clockErrorFor) all read this one
+         decision, so the clocks shown are the clocks the
+         error was computed from. row carries the recipe
+         shape { itemId, machine, inputs, by, outRate };
+         outside the tolerance rule (an older snapshot pin)
+         the plain nearest / floored unit stands, exactly
+         as generated */
+      function clockUnitsFor(row, demand, floorOnly, cap) {
+        var total = demand / row.outRate;
+        var units = roundedClockUnits(total, floorOnly);
+        var count = Math.max(1, Math.ceil(total / cap - 1e-9));
+        var capUnits = count * Math.round(cap / CLOCK_UNIT);
+        if (units > capUnits) units = capUnits;
+        if (!clockToleranceMode() || floorOnly
+            || units - total / CLOCK_UNIT <= 0.02
+            || units - 1 < count) return units;
+        var f = units * CLOCK_UNIT / total;
+        if (!(f > 1)) return units;
+        var cond = layoutTransportPin
+          || { tier: state.tier, useTierAlt: state.useTierAlt };
+        var prevCapTier = transportCapTier;
+        transportCapTier = cond.useTierAlt ? 9 : cond.tier;
+        try {
+          var iid = row.itemId || row.id;
+          var flows = [{ id: iid, ideal: demand }];
+          Object.keys(row.inputs || {}).forEach(function (k) {
+            flows.push({ id: k, ideal: total * row.inputs[k] });
+          });
+          if (row.by) Object.keys(row.by).forEach(function (k) {
+            flows.push({ id: k, ideal: total * row.by[k] });
+          });
+          var maxFlow = 0, minCap = Infinity, cross = false;
+          flows.forEach(function (fl) {
+            var capF = topCap(!!ITEMS[fl.id].fluid);
+            if (fl.ideal > maxFlow) maxFlow = fl.ideal;
+            if (capF < minCap) minCap = capF;
+            if (fl.ideal > 0
+                && fl.ideal * f > Math.max(1,
+                  Math.ceil(fl.ideal / capF - 1e-9)) * capF + 1e-9) {
+              cross = true;
+            }
+          });
+          /* a single line can sit on its cap while the
+             flow's total stays under its whole-lines
+             capacity; only then read the plate's line split,
+             the same gate clockErrorFor's rejection used */
+          if (!cross && maxFlow > minCap * 0.999999) {
+            var loUnits = Math.floor(units / count);
+            var hiCount = units - loUnits * count;
+            var pseudo = { id: row.id, itemId: iid,
+              machine: row.machine, produced: demand,
+              machines: total, count: count,
+              cp: { count: count, units: units, hiCount: hiCount,
+                lo: loUnits * CLOCK_UNIT,
+                hi: (loUnits + (hiCount ? 1 : 0)) * CLOCK_UNIT,
+                each: total / count },
+              inputs: row.inputs, by: row.by || null,
+              outRate: row.outRate };
+            var info = stageLineCounts(pseudo);
+            function lineCross(rates, fluid) {
+              var capF = topCap(fluid);
+              return (rates || []).some(function (r) {
+                return r <= capF + 1e-9 && r * f > capF + 1e-9;
+              });
+            }
+            if (lineCross(info.lineOut, !!ITEMS[iid].fluid)) cross = true;
+            info.inputs.forEach(function (inp) {
+              if (lineCross(inp.lineRates, inp.fluid)) cross = true;
+            });
+            info.bys.forEach(function (by) {
+              if (lineCross(by.lineRates, by.fluid)) cross = true;
+            });
+          }
+          return cross ? units - 1 : units;
+        } finally {
+          transportCapTier = prevCapTier;
+        }
+      }
+      /* the grid units one raw resource's extractors run at
+         under the tolerance rule: the nearest unit of the
+         ideal clock, never past 100%, floored likewise
+         when rounding up would push the extraction past
+         the belt / pipe capacity of its lines (the
+         whole-lines capacity of the need, or one unit's
+         own line cap). The raw cell / STEP 0 display
+         (extractorInfo) and clockErrorFor read this one
+         decision. Null when there is nothing to clock */
+      function extractorClockUnits(rawId, need, supply, spec, cond) {
+        if (!(need > 0) || !(supply > 0)) return null;
+        var idealClock = Math.min(1, need / supply);
+        var units = Math.min(roundedClockUnits(idealClock, false),
+          Math.round(1 / CLOCK_UNIT));
+        if (!clockToleranceMode()
+            || units - idealClock / CLOCK_UNIT <= 0.02
+            || units - 1 < 1) return units;
+        var actual = units * CLOCK_UNIT * supply;
+        if (!(actual > need)) return units;
+        var prevCapTier = transportCapTier;
+        transportCapTier = cond.useTierAlt ? 9 : cond.tier;
+        try {
+          var capF = topCap(!!ITEMS[rawId].fluid);
+          var lines = Math.max(1, Math.ceil(need / capF - 1e-9));
+          var cross = actual > lines * capF + 1e-9;
+          if (!cross) {
+            var rates = nodeRates(rawId, cond), maxUnit = 0;
+            Object.keys(spec || {}).forEach(function (k) {
+              if ((spec[k] || 0) > 0 && rates[k] > maxUnit) {
+                maxUnit = rates[k];
+              }
+            });
+            if (maxUnit * idealClock <= capF + 1e-9
+                && maxUnit * units * CLOCK_UNIT > capF + 1e-9) {
+              cross = true;
+            }
+          }
+          return cross ? units - 1 : units;
+        } finally {
+          transportCapTier = prevCapTier;
+        }
+      }
       /* the grouping a plan runs under: its own groupMode once
          applyCleanFlows has chosen one, else the pinned rule,
          else plate grouping (the fresh default) */
@@ -3214,8 +3356,11 @@
          the total divides by the count. Under the tolerance
          rule the total itself first takes its nearest grid
          value (floored for the final step, floorOnly, so its
-         actual production never passes the nominal rate);
-         under an older pin only a total already on the grid
+         actual production never passes the nominal rate,
+         and floored where rounding up would pass a belt /
+         pipe line cap — clockUnitsFor, read off the recipe
+         shape flowRow when the caller carries one); under
+         an older pin only a total already on the grid
          splits this way, exactly as generated. The rounded
          total can never push a machine past the cap: the
          count covers the ideal total within the cap, the
@@ -3228,7 +3373,7 @@
          (a total under one unit per machine, or a legacy
          restore) the split is the plain even one and units
          stays null */
-      function clockPlan(rate, outRate, floorOnly) {
+      function clockPlan(rate, outRate, floorOnly, flowRow) {
         var cap = clockCapPin != null ? clockCapPin : effectiveOcCap();
         var total = rate / outRate;
         var count = Math.max(1, Math.ceil(total / cap - 1e-9));
@@ -3237,7 +3382,9 @@
           units: null, hiCount: 0, hi: each, lo: each,
           shards: count * shardsFor(each) };
         if (layoutClockPin !== "legacy" && total > 0) {
-          var units = roundedClockUnits(total, floorOnly);
+          var units = flowRow
+            ? clockUnitsFor(flowRow, rate, floorOnly, cap)
+            : roundedClockUnits(total, floorOnly);
           if (units >= count
               && (clockToleranceMode()
                 || Math.abs(total / CLOCK_UNIT - units) <= 0.02)) {
@@ -3761,7 +3908,9 @@
           var itemId = key;
           var r = recipeOf(itemId), mc = MACHINES[r.m];
           var mwEach = (r.mw != null ? r.mw : mc.mw);
-          var cp = clockPlan(rec.produced, r.out, itemId === opts.targetId);
+          var cp = clockPlan(rec.produced, r.out, itemId === opts.targetId,
+            { id: itemId, itemId: itemId, machine: r.m, inputs: r.in,
+              by: r.by || null, outRate: r.out });
           return {
             id: key, itemId: itemId, machines: rec.machines, produced: rec.produced,
             count: cp.count, clock: cp.clock, cp: cp, shards: cp.shards, outRate: r.out,
@@ -4005,9 +4154,12 @@
          the clock section note): each step / dedicated-line
          group total takes its nearest grid value (the final
          step floored, so actual production never passes the
-         nominal rate), each extractor its nearest (never
-         past 100%, so extraction never passes the nodes'
-         supply), and every material's actual supply and
+         nominal rate, and any total floored where rounding
+         up would pass a belt / pipe line cap), each
+         extractor its nearest (never past 100%, so
+         extraction never passes the nodes' supply, floored
+         at a line cap likewise), and every material's
+         actual supply and
          consumption are recomputed from those clocks. The
          error is the largest relative imbalance over the
          materials that are meant to balance — intermediate
@@ -4018,9 +4170,12 @@
          a hand-gathered / external supply, which adjusts to
          whatever is consumed, does not count at all. A
          rounding that would push a belt / pipe line past its
-         cap is not an error the tolerance may absorb: the
-         configuration is rejected (ppm Infinity) and the
-         exact search decides instead. exact says every total
+         cap floors to the grid value below instead
+         (clockUnitsFor / extractorClockUnits), so capacity
+         is never part of the tolerance; a configuration
+         whose combined flows still cross a cap is rejected
+         (ppm Infinity) and the exact search decides
+         instead. exact says every total
          already stood on the grid; exactSteps /
          exactExtractors split that, so applyCleanFlows can
          tell whether a different automatic node composition
@@ -4054,10 +4209,8 @@
             var iid = row.itemId || row.id;
             var total = demand / row.outRate;
             if (!(total > 0)) return;
-            var units = roundedClockUnits(total, floorOnly);
+            var units = clockUnitsFor(row, demand, floorOnly, cap);
             var count = Math.max(1, Math.ceil(total / cap - 1e-9));
-            var capUnits = count * Math.round(cap / CLOCK_UNIT);
-            if (units > capUnits) units = capUnits;
             if (Math.abs(total / CLOCK_UNIT - units) > 0.02) exactSteps = false;
             if (units < count) { rejected = true; return; }
             var f = units * CLOCK_UNIT / total;
@@ -4084,7 +4237,7 @@
             if (f > 1 && maxFlow > minCap * 0.999999) {
               var pseudo = { id: row.id, itemId: iid, machine: row.machine,
                 produced: demand, machines: total, count: count,
-                cp: clockPlan(demand, row.outRate, floorOnly),
+                cp: clockPlan(demand, row.outRate, floorOnly, row),
                 inputs: row.inputs, by: row.by || null, outRate: row.outRate };
               var info = stageLineCounts(pseudo);
               if (lineOverCap(info.lineOut, !!ITEMS[iid].fluid, f)) rejected = true;
@@ -4115,8 +4268,8 @@
               return;
             }
             var idealClock = Math.min(1, r.rate / supply);
-            var units = Math.min(roundedClockUnits(idealClock, false),
-              Math.round(1 / CLOCK_UNIT));
+            var units = extractorClockUnits(r.id, r.rate, supply,
+              spec, cond);
             if (Math.abs(idealClock / CLOCK_UNIT - units) > 0.02) {
               exactExtractors = false;
             }
@@ -4996,7 +5149,7 @@
           clockCapPin = capVariant;
           try {
             var rows = res.rows.map(function (r) {
-              var cp = clockPlan(r.produced * f, r.outRate, r.isTarget);
+              var cp = clockPlan(r.produced * f, r.outRate, r.isTarget, r);
               var copy = {};
               Object.keys(r).forEach(function (k) { copy[k] = r[k]; });
               copy.produced = r.produced * f;
@@ -6218,7 +6371,8 @@
           autoSpecStrategy,
           nodeSupply, specifiedNodeSupply, limitRateFor, limitAllowedRaw, limitForbiddenRaws,
           ocResearchDone, effectiveOcCap, groupModeForPlan, capVariants, shardsFor, clockPlan, clockMw,
-          clockToleranceMode, roundedClockUnits, clockErrorFor,
+          clockToleranceMode, roundedClockUnits, clockUnitsFor,
+          extractorClockUnits, clockErrorFor,
           transportTable, topCap, machinesPerLine, stageLineCounts, feedBins,
           inputLineAmounts, outputLineAmounts, planGroups, planFlowsClocks, boundaryFactors,
           gcdInt, clockUnitRational, scaleUnitFor, bestScaleForUnit, intersectScaleUnits,
@@ -7597,7 +7751,7 @@
           if (plan.clockGridOk === false) {
             notes.push("全機械のクロックを0.0001%刻みにそろえられる生産率が見つかりませんでした。表示のクロックは0.0001%刻みに丸めています。レートを下げるか、ティアを上げてベルト／パイプ上限を広げてください。");
           } else if (planErrorText(plan)) {
-            notes.push("全機械・抽出機のクロックは0.0001%刻みの最近値に丸めています（目標レートや供給量の上限に触れる場合は切り下げ）。名目レートとの流量のずれは" + planErrorText(plan) + "です。");
+            notes.push("全機械・抽出機のクロックは0.0001%刻みの最近値に丸めています（目標レート・供給量・ベルト／パイプ上限に触れる場合は切り下げ）。名目レートとの流量のずれは" + planErrorText(plan) + "です。");
           } else if (planScaled(plan)) {
             notes.push("全機械のクロックを0.0001%刻みで入力できるよう、ライン全体を" + clockPct(plan.cleanScale) + "に切り下げています（"
               + (plan.modeEff === "limit" ? "純粋な限界"
@@ -8138,8 +8292,11 @@
          clock is the nearest grid value and the plan's
          最大誤差 names the drift), and the whole capacity
          under a shortfall. The displayed clock is that
-         nearest grid value, never past 100%; an older pin
-         keeps the clock it was generated with */
+         nearest grid value, never past 100% and floored
+         where rounding up would pass a belt / pipe line
+         cap (extractorClockUnits, the same decision
+         clockErrorFor reads); an older pin keeps the clock
+         it was generated with */
       function extractorInfo(rawId, need, cond, spec) {
         var kind = nodeKind(rawId);
         if (!kind) return null;
@@ -8151,8 +8308,8 @@
         var clock = extractorClock(rawId, need, cond, spec);
         if (clock == null && supply > 0 && need > supply + 1e-9) clock = 1;
         if (clock != null && clockToleranceMode()) {
-          clock = Math.min(roundedClockUnits(clock, false),
-            Math.round(1 / CLOCK_UNIT)) * CLOCK_UNIT;
+          clock = extractorClockUnits(rawId, need, supply, spec, cond)
+            * CLOCK_UNIT;
         }
         return { kind: kind, total: total, supply: supply,
           actual: total > 0 ? Math.min(need, supply) : 0,
@@ -11193,7 +11350,8 @@
                  the cap is never split to hide it: its segment
                  stays over the cap and draws framed in red */
               function makeGroup(c, demand, consumerLines) {
-                var cp = clockPlan(demand, prodPlate.row.outRate);
+                var cp = clockPlan(demand, prodPlate.row.outRate, false,
+                  prodPlate.row);
                 var pseudo = {};
                 Object.keys(prodPlate.row).forEach(function (k) { pseudo[k] = prodPlate.row[k]; });
                 pseudo.produced = demand;
@@ -16082,7 +16240,7 @@
           notesHtml += '<div class="calc-notes"><p>全機械のクロックを0.0001%刻みにそろえられる生産率が見つかりませんでした。表示のクロックは0.0001%刻みに丸めています。レートを下げるか、ティアを上げてベルト／パイプ上限を広げてください。</p></div>';
         }
         if (plan.rate > 0 && planErrorText(plan)) {
-          notesHtml += '<div class="calc-notes"><p>全機械・抽出機のクロックは0.0001%刻みの最近値に丸めています（目標レートや供給量の上限に触れる場合は切り下げ）。名目レートとの流量のずれは' + esc(planErrorText(plan)) + 'です。</p></div>';
+          notesHtml += '<div class="calc-notes"><p>全機械・抽出機のクロックは0.0001%刻みの最近値に丸めています（目標レート・供給量・ベルト／パイプ上限に触れる場合は切り下げ）。名目レートとの流量のずれは' + esc(planErrorText(plan)) + 'です。</p></div>';
         }
         if (plan.rate > 0 && plan.clockGridOk !== false && layoutClockPin !== "legacy"
             && plan.cleanScale < 0.99) {
