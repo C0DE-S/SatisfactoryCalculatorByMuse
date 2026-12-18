@@ -410,6 +410,10 @@
          box's panel construction, one short paragraph */
       .limit-diag { border: 1px solid var(--line); border-radius: 4px; background: #101114; padding: 10px 12px; margin-top: 14px; font-size: 13.5px; line-height: 1.7; color: var(--ink); }
       .limit-diag strong { color: var(--orange); }
+      /* the shortage reasons under the diagnosis heading: the
+         guide's list construction (the layout prerequisites'
+         form), at the panel's own size and ink */
+      .limit-diag .guide { margin-top: 4px; font-size: 13.5px; color: var(--ink); }
 
       /* ---------- search depth slider (with the generate button) ---------- */
       .depth-box { --thumb-d: 28px; border: 1px solid var(--line); border-radius: 4px; background: #101114; padding: 10px 12px 12px; margin-top: 16px; }
@@ -7408,11 +7412,23 @@
       function rawCellHtml(r, cond) {
         var it = ITEMS[r.id], kind = nodeKind(r.id);
         var limitMode = state.mode === "limit";
+        /* the tag names why this cell cannot be specified, not
+           just that it cannot: a research-gated item whose MAM
+           research is unfinished (and not included by the
+           setting) reads as research-missing in either mode,
+           hand-gathered / external supplies as unspecifiable in
+           node-limit mode; the diagnosis panel above the cells
+           carries the full reason per item */
+        var researchMissing = BASE_RESEARCH[r.id]
+          && !researchNameDone(BASE_RESEARCH[r.id])
+          && !state.useUnresearchedAlt;
         var tag = it.manual
-          ? '<span class="mini-tag">' + (limitMode ? "手動供給・使用不可" : "手動供給") + "</span>"
+          ? '<span class="mini-tag">' + (limitMode ? "手動供給・ノード指定不可" : "手動供給") + "</span>"
           : (it.external
-            ? '<span class="mini-tag ext">' + (limitMode ? "外部供給・使用不可" : "外部供給") + "</span>"
-            : (limitMode && !kind ? '<span class="mini-tag">使用不可</span>' : ""));
+            ? '<span class="mini-tag ext">' + (limitMode ? "外部供給・ノード指定不可" : "外部供給") + "</span>"
+            : (researchMissing
+              ? '<span class="mini-tag">MAM研究未完了</span>'
+              : (limitMode && !kind ? '<span class="mini-tag">使用不可</span>' : "")));
         var html = '<div class="raw-cell"><div class="n">' + iconImg(r.id, it.ja) + esc(it.ja);
         if (!kind) {
           return html + tag + '</div><div class="v num">' + fmt(r.rate) + ' <span class="u">' + unit(r.id) + "</span></div></div>";
@@ -7424,7 +7440,7 @@
               + (limitMode ? "未指定に戻す" : "自動に戻す") + "</button>"
             : '<span class="node-auto-tag">' + (limitMode ? "未指定" : "自動") + "</span>";
         } else if (limitMode) {
-          html += '<span class="mini-tag">使用不可</span>';
+          html += '<span class="mini-tag">ノード指定不可</span>';
         }
         html += '</div><div class="v num">' + fmt(r.rate) + ' <span class="u">' + unit(r.id) + "</span></div>";
         var rates = nodeRates(r.id, cond);
@@ -7550,28 +7566,205 @@
           if (body) body.hidden = !unusedResourcesOpen;
         });
       }
+      /* ---------- shortage diagnosis ----------
+         Why the current conditions cannot make the target, or
+         what prerequisite the calculation is short of, classified
+         per item so the panel names the actual reason instead of
+         one lumped "cannot specify": a MAM research not yet done
+         (the research, its tree and its unfinished prerequisites,
+         read from the same progress state the progress tab
+         edits), a node resource left unspecified, a specified
+         supply that falls short (need / capacity / shortfall,
+         from targetCheck), a supply that has no node
+         specification at all (nitrogen, hand-gathered, external),
+         and — for a plan that does compute — the prerequisites
+         it uses beyond the current progress (an unresearched
+         recipe included by the setting, an alternate above the
+         tier / not yet acquired / behind unfinished research, a
+         miner Mk above the tier), in the layout prerequisites'
+         wording so the two panels never disagree. A standard
+         recipe itself is not tier-gated in the calculation, so
+         no tier line is invented for it. */
+      function mamPrereqNames(name) {
+        var node = MAM_BY_NAME[name];
+        if (!node) return [];
+        var pre = String(node.prereq || "");
+        if (pre.indexOf("なし") === 0) return [];
+        var cleaned = pre.replace(/（[^）]*）/g, "");
+        return cleaned.split("／").map(function (s) {
+          s = s.trim();
+          return MAM_BY_NAME[s] ? s
+            : (MAM_BY_NAME[s + " Research"] ? s + " Research" : null);
+        }).filter(Boolean);
+      }
+      /* one research line: the item, the research and its tree,
+         then the unfinished prerequisites — a single chain is
+         walked to its root, alternatives are named as a choice
+         (any one of them) and only while none is done */
+      function researchShortageLine(itemId) {
+        var name = BASE_RESEARCH[itemId];
+        var node = MAM_BY_NAME[name];
+        var line = ITEMS[itemId].ja + "：MAM研究『" + mamNodeJa(name) + "』"
+          + (node ? "（" + mamTreeJa(node.tree) + "）" : "") + "が未完了です";
+        var chain = [], seen = {}, cur = name, alt = null;
+        while (true) {
+          var pres = mamPrereqNames(cur);
+          if (!pres.length) break;
+          if (pres.some(function (p) { return researchNameDone(p); })) break;
+          if (pres.length > 1) { alt = pres; break; }
+          if (seen[pres[0]]) break;
+          seen[pres[0]] = true;
+          chain.push(pres[0]);
+          cur = pres[0];
+        }
+        if (chain.length) {
+          line += "。前提研究"
+            + chain.map(function (p) { return "『" + mamNodeJa(p) + "』"; }).join("")
+            + "も未完了です";
+        }
+        if (alt) {
+          line += "。前提研究は"
+            + alt.map(function (p) { return "『" + mamNodeJa(p) + "』"; }).join("")
+            + "のいずれかが必要です";
+        }
+        return line + "。";
+      }
+      /* why one forbidden raw input cannot be used in node-limit
+         mode, in the order the solver met them */
+      function forbiddenReasonLines(ids) {
+        return (ids || []).map(function (id) {
+          var it = ITEMS[id], kind = nodeKind(id);
+          if (BASE_RESEARCH[id] && !researchNameDone(BASE_RESEARCH[id])
+              && !state.useUnresearchedAlt) {
+            return researchShortageLine(id);
+          }
+          if (kind === "nitrogen") {
+            return it.ja + "：ノード指定ができないため、ノード限界モードでは使えません。";
+          }
+          if (it.manual) {
+            return it.ja + "：手動供給のため、ノード限界モードでは使えません。";
+          }
+          if (it.external) {
+            return it.ja + "：外部供給のため、ノード限界モードでは使えません。";
+          }
+          if (kind && !nodeSpec[id]) {
+            return it.ja + "：ノードが未指定です。原材料で個数を指定してください。";
+          }
+          return it.ja + "：レシピが使えないため、外部供給として扱われます。";
+        });
+      }
+      function shortageListHtml(lines) {
+        if (!lines.length) return "";
+        return '<div class="guide"><ul>'
+          + lines.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("")
+          + "</ul></div>";
+      }
+      /* the prerequisites a computing plan is short of: a
+         research-gated item taken as an external raw input
+         (research unfinished, setting off), one produced under
+         the include-unresearched setting, and the alternates /
+         miner the plan uses beyond the current tier, acquired
+         list and research — the layout prerequisites' lines,
+         collected from what this plan uses. Empty in the normal
+         case, so no panel stands in the way */
+      function planShortageLines(plan) {
+        var lines = [], seenResearch = {};
+        var rawIds = {}, rowIds = {};
+        plan.res.raws.forEach(function (r) { rawIds[r.id] = true; });
+        plan.res.rows.forEach(function (r) { rowIds[r.itemId || r.id] = true; });
+        Object.keys(BASE_RESEARCH).forEach(function (itemId) {
+          var name = BASE_RESEARCH[itemId];
+          if (researchNameDone(name) || seenResearch[name]) return;
+          if ((rawIds[itemId] && !state.useUnresearchedAlt)
+              || (rowIds[itemId] && state.useUnresearchedAlt)) {
+            seenResearch[name] = true;
+            lines.push(researchShortageLine(itemId));
+          }
+        });
+        var usedAlts = {};
+        plan.res.rows.forEach(function (r) { if (r.altId) usedAlts[r.altId] = true; });
+        Object.keys(usedAlts).forEach(function (altId) {
+          var a = ALT_BY_ID[altId];
+          if (!a) return;
+          var t = ALT_TIER[altId];
+          if (t != null && t > state.tier) {
+            lines.push("代替『" + a.ja + "』：ティア" + t + "で解放");
+          }
+          if (!altAcquired[altId]) {
+            lines.push("ハードドライブで代替『" + a.ja + "』の解放が必要です。");
+          }
+          (ALT_ROUTES[altId] || []).forEach(function (r) {
+            if (r.r && !researchNameDone(r.r) && !seenResearch[r.r]) {
+              seenResearch[r.r] = true;
+              var node = MAM_BY_NAME[r.r];
+              lines.push("代替『" + a.ja + "』：MAM研究『" + mamNodeJa(r.r) + "』"
+                + (node ? "（" + mamTreeJa(node.tree) + "）" : "") + "が未完了です。");
+            }
+          });
+        });
+        var miner = minerFor({ tier: state.tier, useTierAlt: state.useTierAlt });
+        var usesMiner = plan.res.raws.some(function (r) {
+          return nodeKind(r.id) === "miner";
+        });
+        if (usesMiner && miner.tier > state.tier) {
+          lines.push("採鉱機 Mk." + miner.mk + "：ティア" + miner.tier + "で解放");
+        }
+        return lines;
+      }
+      function shortagePanelHtml(plan) {
+        var lines = planShortageLines(plan);
+        if (!lines.length) return "";
+        return '<div class="limit-diag"><strong>不足している前提があります。</strong>'
+          + shortageListHtml(lines) + "</div>";
+      }
       /* the node-limit diagnosis: the echo line's short form and
-         the panel that names what is missing */
+         the panel that names what is missing, reason by reason */
       function limitDiagText(plan) {
         if (plan.limitDiag === "no-spec") {
+          /* with nothing specified every resource is unspecified,
+             so only the reasons specifying cannot fix are listed:
+             unfinished research and supplies with no node
+             specification */
+          var hard = (plan.limitForbidden || []).filter(function (id) {
+            var kind = nodeKind(id);
+            return (BASE_RESEARCH[id] && !researchNameDone(BASE_RESEARCH[id])
+                && !state.useUnresearchedAlt)
+              || kind === "nitrogen" || ITEMS[id].manual || ITEMS[id].external;
+          });
           return { echo: "使う資源を指定してください",
             body: "<strong>使う資源を指定してください。</strong>"
               + "ノード限界モードでは、指定した資源だけで作ります。"
-              + "原材料のノード個数を指定すると、その供給が上限になります。" };
+              + "原材料のノード個数を指定すると、その供給が上限になります。"
+              + shortageListHtml(forbiddenReasonLines(hard)
+                  .concat(planShortageLines(plan).filter(function (l) {
+                    return forbiddenReasonLines(hard).indexOf(l) === -1;
+                  }))) };
         }
-        var names = [], unspecifiable = [];
-        (plan.limitForbidden || []).forEach(function (id) {
-          names.push(ITEMS[id].ja);
-          var kind = nodeKind(id);
-          if (!kind || kind === "nitrogen") unspecifiable.push(ITEMS[id].ja);
+        var ids = plan.limitForbidden || [];
+        var hasResearch = ids.some(function (id) {
+          return BASE_RESEARCH[id] && !researchNameDone(BASE_RESEARCH[id])
+            && !state.useUnresearchedAlt;
+        });
+        var hasUnspecifiable = ids.some(function (id) {
+          return nodeKind(id) === "nitrogen" || ITEMS[id].manual
+            || ITEMS[id].external;
+        });
+        var reasonLines = forbiddenReasonLines(ids);
+        /* prerequisites the plan uses beyond the current
+           progress (an unresearched recipe included by the
+           setting, an alternate above the tier) ride along,
+           minus the lines already named as forbidden reasons */
+        planShortageLines(plan).forEach(function (l) {
+          if (reasonLines.indexOf(l) === -1) reasonLines.push(l);
         });
         var body = "<strong>指定した資源だけでは作れません。</strong>"
-          + esc(names.join("・")) + "が必要です。";
-        if (unspecifiable.length) {
-          body += esc(unspecifiable.join("・"))
-            + "はノード指定ができないため、ノード限界モードでは使えません。";
+          + shortageListHtml(reasonLines);
+        if (hasResearch) {
+          body += "進捗タブで研究を完了にするか、「未研究のレシピを含める」をONにすると計算できます。";
         }
-        body += "使う資源を指定するか、代替レシピの条件を変えてください。";
+        if (hasUnspecifiable) {
+          body += "ノード指定ができないものは、目標生産数モードでは自動で賄えます。";
+        }
         return { echo: "指定した資源だけでは作れません", body: body };
       }
       /* target mode's reachability in the echo line's short form:
@@ -7587,17 +7780,19 @@
           + fmtFine(check.limitRate) + " " + unit(state.target);
       }
       /* the unreachable panel: the ceiling, its bottleneck and
-         every specified resource that falls short at the target,
-         in the node-limit diagnosis panel's construction. The
-         tree still generates, at the reachable rate */
+         every specified resource that falls short at the target
+         (need / capacity / shortfall), then any prerequisite
+         the plan is short of, in the node-limit diagnosis
+         panel's construction. The tree still generates, at the
+         reachable rate */
       function targetShortHtml(plan) {
         var check = plan.targetCheck;
         if (!check || check.reachable) return "";
-        var parts = check.shortages.map(function (sh) {
-          return esc(ITEMS[sh.id].ja) + "が" + fmt(sh.short) + " " + unit(sh.id)
+        var lines = check.shortages.map(function (sh) {
+          return ITEMS[sh.id].ja + "：" + fmt(sh.short) + " " + unit(sh.id)
             + "不足（必要 " + fmt(sh.need) + "／容量 " + fmt(sh.supply)
             + " " + unit(sh.id) + "）";
-        });
+        }).concat(planShortageLines(plan));
         return '<div class="limit-diag"><strong>指定したノードでは目標 '
           + fmtFine(state.rate) + " " + unit(state.target)
           + " を達成できません。</strong>"
@@ -7605,7 +7800,7 @@
           + unit(state.target) + "（ボトルネック："
           + esc(ITEMS[check.bottleneck].ja) + " 容量 " + fmt(check.supply)
           + " " + unit(check.bottleneck) + "）です。"
-          + parts.join("。") + "。"
+          + shortageListHtml(lines)
           + "生産ツリーは到達上限の範囲で生成します。</div>";
       }
       /* the generate button, disabled while there is nothing to
@@ -7698,6 +7893,7 @@
           });
         }
         var html = targetShortHtml(plan);
+        if (!html) html = shortagePanelHtml(plan);
         html += '<div class="stats">'
           + '<div class="stat hero"><div class="k">合計電力</div><div class="v num">' + fmtMw(totals.mw) + '<span class="u">MW</span></div></div>'
           + '<div class="stat"><div class="k">設置台数</div><div class="v num">' + totals.machines + '<span class="u">台</span></div>'
