@@ -1144,8 +1144,8 @@
          both cards stretch to their area, so a tall diagram
          stretches the plan panel and a tall side column (a long
          step index, the legend open) stretches the diagram card
-         around its fitted viewport, which itself keeps its
-         fitted height and its pan / zoom. Below them the
+         and its viewport with it, so the extra height is pan /
+         zoom room rather than empty card below the canvas. Below them the
          surplus / guide notes take the whole width, the guide
          set in balanced text columns so its height is the
          smallest the width allows. Before a tree exists there
@@ -1212,11 +1212,10 @@
         #layout-notes { grid-area: notes; min-width: 0; max-width: 100%; box-sizing: border-box; }
         /* the diagram card fills its area's height (the taller of
            the side column and the fitted diagram): the container,
-           the card and the plate are one flex column each taking
-           the height their parent gives them, while the viewport
-           inside keeps the fitted height its controller sets, so
-           the slack lands as empty card below the diagram and
-           pan / zoom never see it */
+           the card, the plate and the viewport are one flex
+           column each taking the height their parent gives them,
+           so slack from a taller side column lands inside the
+           viewport as pan / zoom room */
         #layout-stages {
           grid-area: diagram; min-width: 0; max-width: 100%; box-sizing: border-box;
           display: flex; flex-direction: column;
@@ -1226,6 +1225,17 @@
           display: flex; flex-direction: column;
         }
         #layout-stages .layout-plate {
+          flex: 1 1 auto; min-height: 0; min-width: 0; max-width: 100%; box-sizing: border-box;
+          display: flex; flex-direction: column;
+        }
+        /* the viewport itself takes the plate's whole height:
+           when the side column stands taller than the fitted
+           diagram, the slack is pan / zoom room inside the
+           viewport, not empty card below a clipped canvas.
+           Its fitted height is the floor (setupDiagramView sets
+           it as min-height), so a taller diagram still drives
+           the row height exactly as before */
+        #layout-stages #layout-view {
           flex: 1 1 auto; min-height: 0; min-width: 0; max-width: 100%; box-sizing: border-box;
         }
         /* the guide under the two columns: the title spans the
@@ -18269,9 +18279,10 @@
          events and zooms; the switch to none then applies
          from the next gesture on (a touch-action change never
          retargets a gesture already running).
-         The box height is the canvas height at
-         fit scale, so the whole diagram shows at fit and zooming
-         in opens up pan room on both axes.
+         The box is at least the canvas height at
+         fit scale (its min-height), so the whole diagram shows
+         at fit and zooming in opens up pan room on both axes;
+         a card that stretches the box taller only adds room.
          The returned controller is what the layout tab drives:
          panToCanvasY for the step index, refit on width changes,
          and scale() so measured geometry can be unscaled. */
@@ -18303,7 +18314,12 @@
           natW = canvas.offsetWidth; natH = canvas.offsetHeight;
           fit = view.clientWidth / natW;
           max = Math.max(fit * 3, (opts && opts.minMaxScale) || 0);
-          view.style.height = Math.round(natH * fit) + "px";
+          /* the fitted height is a floor, not the height: a
+             viewport stretched taller by its card (the wide
+             layout tab) keeps that height, and apply() clamps
+             the pan against the real clientHeight either way */
+          view.style.height = "";
+          view.style.minHeight = Math.round(natH * fit) + "px";
         }
         function init() {
           if (ready || !view.clientWidth) return;
