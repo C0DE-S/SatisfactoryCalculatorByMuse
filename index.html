@@ -1588,7 +1588,7 @@
           <div class="guide">
             <h4 class="guide-h">計算の前提</h4>
             <ul>
-              <li>台数は、採用した構成のクロック上限（選んだ上限100%／150%／200%／250%以下）の中で需要をまかなえる最小の設置台数です。レート・誤差の条件に合う場合は、選んだ上限より低い上限で台数を増やして組む構成を採用することがあります。配置で専用ラインに分けた工程では、消費先グループごとに同じ決め方をします。電力はゲームのクロック曲線（基本電力×クロック^1.321928）を機械ごとの実クロックで合計します。クロック100%超の機械にはパワー・シャードが必要です。</li>
+              <li>台数は、採用した構成のクロック上限（選んだ上限100%／150%／200%／250%以下）の中で需要をまかなえる最小の設置台数です。レート・誤差の条件に合う場合は、選んだ上限より低い上限で台数を増やして組む構成を採用することがあります。配置で専用ラインに分けた工程では、消費先グループごとに同じ決め方をします。電力はゲームのクロック曲線（基本電力×クロック^1.321928）を機械ごとの実クロックで合計し、採鉱機・原油抽出機・揚水ポンプ・資源井加圧機の抽出系も含みます。窒素ガスの加圧機は、指定したサブノード全体で1台分として数えます。クロック100%超の機械にはパワー・シャードが必要です。</li>
               <li>全ての生産機械、専用ラインのグループ内機械、採鉱機・原油抽出機・揚水ポンプ・地下資源抽出機のクロックは、ノードが自動指定でも指定済みでも、0.0001%刻みで正確に入力できる値だけを使います。循環するクロックや小数第5位以下が必要なクロックは出しません。</li>
               <li>まず、指定レート（ノード限界モードでは純粋な限界率）のまま、全工程・全グループ・抽出機の合計クロックが同時に0.0001%刻みに乗り、生産と消費がぴったり一致する構成を探します。なければ、工程・グループ・抽出機ごとの合計クロックを0.0001%刻みの最近値に丸め（目標レートや供給量・クロック上限・ベルト／パイプ上限に触れる場合は切り下げ）、全材料の実際の供給量・消費量と最終生産量を再計算します。そのずれが最大で1ppm以下なら、指定レートのまま採用し、レートの横に「最大誤差0.25ppm」のように表示します（1ppm＝100万分の1です。厳密に一致する場合は誤差を表示しません）。ベルト／パイプ上限を超える流量は、誤差として扱わず採用しません。</li>
               <li>誤差が1ppmを超える場合は、台数・グループ分け・代替レシピ・クロック上限より低い構成などを変えて探し、それでも入らなければ、ライン全体の生産率を同じ比率で下げて厳密に釣り合わせます。その分、生産率は理想値より少し下がることがあります。実レートと低下率は計算結果に表示します。</li>
@@ -1598,7 +1598,7 @@
               <li>計算モードは2つあります。「目標生産数」は指定した流量を上限に計算します。ノードを指定した資源はその供給量の合計も上限になり、目標を達成できるかどうかを計算結果に表示します。達成できない場合は、不足する資源と到達できる上限を表示し、生産ツリーは到達上限の範囲で生成します。未指定の資源は自動でまかないます。指定したノードは全部使うのではなく、必要量を満たせる一番少ない個数だけを使います（同じ個数なら高純度を優先します）。</li>
               <li>「ノード限界」は、指定した資源だけで作るモードです。原材料でノード個数を指定した資源だけが使え、その供給量が上限になります。限界の生産率と、ボトルネックの資源を表示します。</li>
               <li>採鉱機・抽出機は、自動指定でも指定したノードでも、クロックを0.0001%刻みにそろえるために容量未満へアンダークロックしてよいものとして計算します。誤差が1ppm以内なら指定レート・限界率のまま採用し、超える場合だけ全体を下げて厳密に釣り合わせるため、実レートが少し下がることがあります。何％低いかを表示します。自動指定は通常、高純度で足りる個数のまま変えません。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ、容量の小さい純度構成を選ぶことがあり、その構成は原材料とSTEP 0に表示します（実ノードの純度に合わせたい場合はノードを指定してください）。</li>
-              <li>資源が1つも指定されていない場合は生産不可として、「使う資源を指定してください」と表示します。指定した資源だけでは作れない場合も、必要な資源を表示します。窒素ガスと手動供給の素材は指定できないため、ノード限界モードでは使えません。</li>
+              <li>資源が1つも指定されていない場合は生産不可として、「使う資源を指定してください」と表示します。指定した資源だけでは作れない場合も、必要な資源を表示します。手動供給の素材は指定できないため、ノード限界モードでは使えません。</li>
               <li>指定したノードの供給が0の資源があると限界率は0になります（その資源がボトルネックです）。原材料は全資源が固定表示され、使っていない資源は折りたたみの中から指定できます。</li>
             </ul>
             <h4 class="guide-h">代替レシピの探索</h4>
@@ -1626,7 +1626,7 @@
               <li>ゲームの数値・対応関係は、ゲーム実ファイル（CommunityResources/Docs/ja.json）と照合しています。</li>
               <li>実ファイルに合わせているもの：標準・代替レシピの機械と入出力流量、機械の消費電力、ベルト／パイプの容量と解放ティア、採掘・抽出の基礎流量、代替レシピの必要ティアと前提、MAM研究のコストと解放内容、電柱の建築コスト、電線ケーブル換算（25mで1個）、名称（アイテム・機械・抽出機・代替レシピ・MAM研究・そのコスト／解放のアイテム名・マイルストーン見出し）。代替レシピ名の「代替:」は、代替『…』と表示するため省略しています。</li>
               <li>実ファイル（Docs/ja.json）に記載がないため従来の値を残しているもの：MAM研究のツリー名・前提関係・ツリー配置、鉱脈ノードの純度倍率と配置、電柱の接続数。ツリー配置は研究ツリーのアセット、純度倍率とノード配置はマップとゲーム本体側の定義で、Docsの書き出し対象外です。</li>
-              <li>判断が分かれるもの：機械寸法（クリアランスとモデル寸法で定義が分かれます）、窒素ガス（地下資源抽出機の基礎流量60m³/分に、高純度サブノード前提で120m³/分としています）、蒸留シリカの解放条件（実ファイルでは前提なしのため、従来のティア7を維持しています）。</li>
+              <li>判断が分かれるもの：機械寸法（クリアランスとモデル寸法で定義が分かれます）、窒素ガス（サブノード純度で高120・中60・低30m³/分。資源井加圧機のクロックは同じ井戸の全サブノード共通のため、指定したサブノードは共通クロックで計算しています）、蒸留シリカの解放条件（実ファイルでは前提なしのため、従来のティア7を維持しています）。</li>
               <li>アイテム画像はゲーム内のアイコンで、<a href="https://satisfactory.wiki.gg/" target="_blank" rel="noopener">公式Wiki（satisfactory.wiki.gg）</a>から取得したものです。名称は実ゲーム（Docs/ja.json）表記に統一しています。</li>
             </ul>
           </div>
@@ -2130,19 +2130,45 @@
          (impure 30 / normal 60 / pure 120) times the miner Mk
          multiplier (x1 / x2 / x4), crude oil is 60 / 120 / 240 by
          purity with no Mk on the extractor, water is a flat 120 per
-         extractor, and nitrogen stays as it was (pure satellite
-         120 per pressurizer, count automatic). The miner Mk follows
+         extractor, and nitrogen is 30 / 60 / 120 by satellite
+         purity with no Mk (the pressurizer's clock is the one
+         clock every satellite of a well shares, so the specified
+         satellites run at the shared extractor clock like every
+         other resource). The miner Mk follows
          the same tier condition as the belts: the highest Mk the
          tier has unlocked, Mk.3 while 「未解放ティアを含める」 is on.
          Node counts are display-only — the solver's raw caps never
          see them — so a shortfall is shown, never enforced. */
       var MINERS = [
-        { mk: 1, tier: 0, mult: 1 }, { mk: 2, tier: 4, mult: 2 }, { mk: 3, tier: 8, mult: 4 }
+        { mk: 1, tier: 0, mult: 1, mw: 5 }, { mk: 2, tier: 4, mult: 2, mw: 15 },
+        { mk: 3, tier: 8, mult: 4, mw: 45 }
+      ];
+      /* extractor power and unlock tier, from the game file
+         (Build_* mPowerConsumption / mPowerConsumptionExponent
+         1.321929 for every extractor, Schematic_* mTechTier):
+         oil extractor 40 MW at tier 5 （石油の精製）, water
+         extractor 20 MW at tier 3 （石炭発電）, and the resource
+         well pressurizer 150 MW at tier 8 （先進的なアルミニウム
+         生産） with the satellite extractors themselves drawing
+         nothing. The pressurizer is one per well and its clock
+         is the one clock every satellite of that well shares;
+         the app does not tell wells apart, so the specified
+         satellites together count as one pressurizer — the
+         fewest a build can run on, stated where the nitrogen
+         cell shows its supply so the figure is not misread as
+         per-satellite. Extractor clocks never pass 100% here
+         (the need caps them), so no extractor ever needs a
+         power shard in this model. */
+      var EXTRACTOR_MW = { oil: 40, water: 20, nitrogen: 150 };
+      var EXTRACTOR_TIER = [
+        { kind: "water", tier: 3, ja: "揚水ポンプ" },
+        { kind: "oil", tier: 5, ja: "原油抽出機" },
+        { kind: "nitrogen", tier: 8, ja: "資源井加圧機・地下資源抽出機" }
       ];
       var PURITIES = [
-        { key: "pure", ja: "高純度", solid: 120, oil: 240 },
-        { key: "normal", ja: "中純度", solid: 60, oil: 120 },
-        { key: "impure", ja: "低純度", solid: 30, oil: 60 }
+        { key: "pure", ja: "高純度", solid: 120, oil: 240, nitrogen: 120 },
+        { key: "normal", ja: "中純度", solid: 60, oil: 120, nitrogen: 60 },
+        { key: "impure", ja: "低純度", solid: 30, oil: 60, nitrogen: 30 }
       ];
       function minerFor(cond) {
         if (cond && cond.useTierAlt) return MINERS[2];
@@ -2163,13 +2189,13 @@
         return "miner";
       }
       /* per-node extraction rates under a tier condition:
-         { pure, normal, impure } for purity resources, { count }
-         for water / nitrogen */
+         { pure, normal, impure } for purity resources (miner,
+         oil, nitrogen), { count } for water */
       function nodeRates(id, cond) {
         var kind = nodeKind(id), out = {};
-        if (kind === "miner" || kind === "oil") {
+        if (kind === "miner" || kind === "oil" || kind === "nitrogen") {
           var mult = kind === "miner" ? minerFor(cond).mult : 1;
-          PURITIES.forEach(function (p) { out[p.key] = (kind === "miner" ? p.solid : p.oil) * mult; });
+          PURITIES.forEach(function (p) { out[p.key] = p[kind === "miner" ? "solid" : kind] * mult; });
         } else if (kind) {
           out.count = 120;
         }
@@ -2179,7 +2205,7 @@
          enough to cover the need, nothing else */
       function autoNodeSpec(id, need, cond) {
         var kind = nodeKind(id), rates = nodeRates(id, cond), spec = {};
-        if (kind === "miner" || kind === "oil") {
+        if (kind === "miner" || kind === "oil" || kind === "nitrogen") {
           spec = { pure: Math.max(need > 0 ? 1 : 0, Math.ceil(need / rates.pure - 1e-9)), normal: 0, impure: 0 };
         } else if (kind) {
           spec = { count: Math.max(need > 0 ? 1 : 0, Math.ceil(need / rates.count - 1e-9)) };
@@ -2236,7 +2262,7 @@
          decides which of its nodes are in use */
       function usedNodeSpec(id, need, cond, spec) {
         var kind = nodeKind(id), rates = nodeRates(id, cond), out = {};
-        if (kind === "water" || kind === "nitrogen") {
+        if (kind === "water") {
           out.count = need > 0
             ? Math.min(spec.count || 0,
                 Math.ceil(need / rates.count - 1e-9))
@@ -2269,7 +2295,7 @@
         function sameSpec(a, b) {
           return Object.keys(a).every(function (k) { return a[k] === (b[k] || 0); });
         }
-        if (kind === "water" || kind === "nitrogen") {
+        if (kind === "water") {
           for (var c = base.count + 1; c <= (spec.count || 0) && out.length < 8; c++) {
             out.push({ count: c });
           }
@@ -2338,7 +2364,7 @@
          smallest capacity that covers the need, "compact1" one
          impure unit more, "normal" the smallest normal-unit
          capacity, "purePlus" one pure node past the automatic
-         count. Water / nitrogen units search the same way by
+         count. Water units search the same way by
          count. Null when the strategy is the plain automatic
          spec */
       function autoSpecStrategy(id, need, cond, strategy) {
@@ -2357,7 +2383,7 @@
           }
           return m0;
         }
-        if (kind === "water" || kind === "nitrogen") {
+        if (kind === "water") {
           var count = Math.ceil(need / rates.count - 1e-9);
           if (strategy === "grid") count = gridUnits(rates.count);
           else if (strategy === "compact1" || strategy === "purePlus") count += 1;
@@ -2391,7 +2417,7 @@
         if (!src || typeof src !== "object") return out;
         Object.keys(src).forEach(function (id) {
           var kind = nodeKind(id), s = src[id];
-          if (!kind || kind === "nitrogen" || !s || typeof s !== "object") return;
+          if (!kind || !s || typeof s !== "object") return;
           var fields = kind === "water" ? ["count"] : ["pure", "normal", "impure"];
           var spec = {};
           fields.forEach(function (f) {
@@ -2406,7 +2432,7 @@
          specification says so instead of going blank */
       function nodeCountText(id, spec) {
         var kind = nodeKind(id), parts = [];
-        if (kind === "miner" || kind === "oil") {
+        if (kind === "miner" || kind === "oil" || kind === "nitrogen") {
           PURITIES.forEach(function (p) { if (spec[p.key] > 0) parts.push(p.ja + "×" + spec[p.key]); });
           return parts.length ? parts.join("・") : "ノード未指定";
         }
@@ -4006,7 +4032,7 @@
       /* node-limit mode makes the target from the specified
          resources only: a resource the user actually edited a node
          count for is usable up to that supply, and every other raw
-         input — an unspecified node resource, nitrogen and the
+         input — an unspecified node resource and the
          hand-gathered materials, which have no specification to
          edit — makes an assignment infeasible. With nothing
          specified at all the plan is a diagnosis ("specify the
@@ -4040,7 +4066,7 @@
         var out = {}, any = false;
         Object.keys(src).forEach(function (id) {
           var kind = nodeKind(id);
-          if (!kind || kind === "nitrogen") return;
+          if (!kind) return;
           out[id] = nodeSupply(id, src[id], cond);
           any = true;
         });
@@ -4089,9 +4115,10 @@
          Fresh node-limit: only an edited node specification makes
          a resource usable. Restoring a layout: the recorded
          effective counts (and the edited counts) are usable, and
-         a supply that never had a specification — nitrogen,
-         hand-gathered, a research-gated intermediate taken as a
-         raw input — stays usable so the generated layout is
+         a supply that never had a specification — hand-gathered,
+         a research-gated intermediate taken as a raw input, and
+         nitrogen in a snapshot recorded before it could be
+         specified — stays usable so the generated layout is
          reproduced. Every other mode: everything is usable. */
       function limitAllowedRaw(id) {
         if (state.mode !== "limit") return true;
@@ -4101,7 +4128,7 @@
           return !kind || kind === "nitrogen";
         }
         var src = layoutNodeEditedPin || nodeSpec;
-        return !!src[id] && !!kind && kind !== "nitrogen";
+        return !!src[id] && !!kind;
       }
       /* the raw inputs of one solved assignment that node-limit
          mode forbids, in the solver's order; empty outside the
@@ -4484,8 +4511,7 @@
               if (editedSrc[r.id]) return;
               if (layoutNodePin && layoutNodePin[r.id]) return;
               var rates = nodeRates(r.id, cond);
-              var unitRate = kind === "miner" || kind === "oil"
-                ? rates.pure : rates.count;
+              var unitRate = kind === "water" ? rates.count : rates.pure;
               if (!(unitRate > 0)) return;
               var count = Math.ceil(r.rate / unitRate - 1e-9);
               for (var k2 = 1; k2 < count; k2++) {
@@ -7404,10 +7430,9 @@
          automatic specification (pure nodes covering the need)
          with a 自動 tag; in node-limit mode unedited means
          unspecified and unusable, and the tag says 未指定. Once
-         edited, the tag becomes the way back. Nitrogen keeps its
-         automatic count with no stepper, and hand-gathered /
+         edited, the tag becomes the way back. Hand-gathered /
          external supplies stay plain cells; in node-limit mode
-         those three carry a 使用不可 tag, as they cannot be
+         they carry a ノード指定不可 tag, as they cannot be
          specified. */
       function rawCellHtml(r, cond) {
         var it = ITEMS[r.id], kind = nodeKind(r.id);
@@ -7434,21 +7459,17 @@
           return html + tag + '</div><div class="v num">' + fmt(r.rate) + ' <span class="u">' + unit(r.id) + "</span></div></div>";
         }
         var edited = !!nodeSpec[r.id];
-        if (kind !== "nitrogen") {
-          html += edited
-            ? '<button class="node-reset" type="button" data-node-reset="' + r.id + '">'
-              + (limitMode ? "未指定に戻す" : "自動に戻す") + "</button>"
-            : '<span class="node-auto-tag">' + (limitMode ? "未指定" : "自動") + "</span>";
-        } else if (limitMode) {
-          html += '<span class="mini-tag">ノード指定不可</span>';
-        }
+        html += edited
+          ? '<button class="node-reset" type="button" data-node-reset="' + r.id + '">'
+            + (limitMode ? "未指定に戻す" : "自動に戻す") + "</button>"
+          : '<span class="node-auto-tag">' + (limitMode ? "未指定" : "自動") + "</span>";
         html += '</div><div class="v num">' + fmt(r.rate) + ' <span class="u">' + unit(r.id) + "</span></div>";
         var rates = nodeRates(r.id, cond);
         var meta;
         if (kind === "miner") meta = "採鉱機 Mk." + minerFor(cond).mk + " ・ 高純度" + rates.pure + "／中純度" + rates.normal + "／低純度" + rates.impure + " 個/分";
         else if (kind === "oil") meta = "原油抽出機 ・ 高純度" + rates.pure + "／中純度" + rates.normal + "／低純度" + rates.impure + " m³/分";
         else if (kind === "water") meta = "揚水ポンプ " + rates.count + " m³/分/台";
-        else meta = "地下資源抽出機 ・ 高純度サブノード " + rates.count + " m³/分/基";
+        else meta = "地下資源抽出機 ・ 高純度" + rates.pure + "／中純度" + rates.normal + "／低純度" + rates.impure + " m³/分 ・ 資源井加圧機×1台分";
         html += '<div class="node-meta">' + esc(meta) + "</div>";
         /* the supply and clock read the nodes actually in use
            (the fewest of the specification that cover the
@@ -7478,10 +7499,11 @@
               ? ' ・ 使用中 ' + esc(kind === "water"
                   ? "×" + (spec.count || 0) + "台"
                   : nodeCountText(r.id, spec) === "ノード未指定"
-                    ? "なし" : nodeCountText(r.id, spec) + "台")
+                    ? "なし" : nodeCountText(r.id, spec)
+                      + (kind === "nitrogen" ? "基" : "台"))
               : "")
           + "</div>";
-        if (kind === "miner" || kind === "oil") {
+        if (kind === "miner" || kind === "oil" || kind === "nitrogen") {
           html += '<div class="node-steps">' + PURITIES.map(function (p) {
             return '<div class="node-step"><span class="ns-lab">' + p.ja + "</span>"
               + '<span class="ns-box"><button class="ns-btn" type="button" data-node-step="' + r.id + ":" + p.key + ':-1" aria-label="' + esc(it.ja) + "の" + p.ja + 'ノードを減らす"' + (editSpec[p.key] <= 0 ? " disabled" : "") + ">−</button>"
@@ -7576,7 +7598,7 @@
          edits), a node resource left unspecified, a specified
          supply that falls short (need / capacity / shortfall,
          from targetCheck), a supply that has no node
-         specification at all (nitrogen, hand-gathered, external),
+         specification at all (hand-gathered, external),
          and — for a plan that does compute — the prerequisites
          it uses beyond the current progress (an unresearched
          recipe included by the setting, an alternate above the
@@ -7637,9 +7659,6 @@
           if (BASE_RESEARCH[id] && !researchNameDone(BASE_RESEARCH[id])
               && !state.useUnresearchedAlt) {
             return researchShortageLine(id);
-          }
-          if (kind === "nitrogen") {
-            return it.ja + "：ノード指定ができないため、ノード限界モードでは使えません。";
           }
           if (it.manual) {
             return it.ja + "：手動供給のため、ノード限界モードでは使えません。";
@@ -7709,6 +7728,19 @@
         if (usesMiner && miner.tier > state.tier) {
           lines.push("採鉱機 Mk." + miner.mk + "：ティア" + miner.tier + "で解放");
         }
+        /* the other extractors the plan rides on, judged like
+           the alternates above: used, and unlocking above the
+           current tier setting, whatever the include toggle
+           says (the toggle only moves the miner Mk and the
+           transport caps, never these buildings) */
+        EXTRACTOR_TIER.forEach(function (e) {
+          var used = plan.res.raws.some(function (r) {
+            return nodeKind(r.id) === e.kind;
+          });
+          if (used && e.tier > state.tier) {
+            lines.push(e.ja + "：ティア" + e.tier + "で解放");
+          }
+        });
         return lines;
       }
       function shortagePanelHtml(plan) {
@@ -7729,7 +7761,7 @@
             var kind = nodeKind(id);
             return (BASE_RESEARCH[id] && !researchNameDone(BASE_RESEARCH[id])
                 && !state.useUnresearchedAlt)
-              || kind === "nitrogen" || ITEMS[id].manual || ITEMS[id].external;
+              || ITEMS[id].manual || ITEMS[id].external;
           });
           return { echo: "使う資源を指定してください",
             body: "<strong>使う資源を指定してください。</strong>"
@@ -7746,8 +7778,7 @@
             && !state.useUnresearchedAlt;
         });
         var hasUnspecifiable = ids.some(function (id) {
-          return nodeKind(id) === "nitrogen" || ITEMS[id].manual
-            || ITEMS[id].external;
+          return ITEMS[id].manual || ITEMS[id].external;
         });
         var reasonLines = forbiddenReasonLines(ids);
         /* prerequisites the plan uses beyond the current
@@ -7895,7 +7926,8 @@
         var html = targetShortHtml(plan);
         if (!html) html = shortagePanelHtml(plan);
         html += '<div class="stats">'
-          + '<div class="stat hero"><div class="k">合計電力</div><div class="v num">' + fmtMw(totals.mw) + '<span class="u">MW</span></div></div>'
+          + '<div class="stat hero"><div class="k">合計電力</div><div class="v num">' + fmtMw(totals.mw) + '<span class="u">MW</span></div>'
+          + '<div class="note">生産 ' + fmtMw(totals.productionMw) + '／抽出 ' + fmtMw(totals.extractorMw) + ' MW</div></div>'
           + '<div class="stat"><div class="k">設置台数</div><div class="v num">' + totals.machines + '<span class="u">台</span></div>'
           + '<div class="note">パワー・シャード ×' + totals.shards + '個</div></div>'
           + '<div class="stat"><div class="k">原材料</div><div class="v num">' + displayRaws.length + '<span class="u">種</span></div></div>'
@@ -8572,7 +8604,8 @@
             ? nodeCountText(rawId, spec) + "台" : "ノード未指定");
         }
         if (info.kind === "water") return "揚水ポンプ×" + info.total + "台";
-        return "地下資源抽出機・高純度サブノード×" + info.total + "基";
+        return "地下資源抽出機・" + (info.total > 0
+          ? nodeCountText(rawId, spec) + "基" : "ノード未指定");
       }
       /* the extractor units one raw resource actually runs, one
          entry per node / pump / sub-node in use, in purity
@@ -8602,7 +8635,8 @@
         var rates = nodeRates(rawId, cond);
         var clock = info.clock == null ? 1 : info.clock;
         var units = [];
-        if (info.kind === "miner" || info.kind === "oil") {
+        if (info.kind === "miner" || info.kind === "oil"
+            || info.kind === "nitrogen") {
           PURITIES.forEach(function (p) {
             for (var i = 0; i < (spec[p.key] || 0); i++) {
               units.push({ label: p.ja, rate: rates[p.key] * clock,
@@ -8610,7 +8644,7 @@
             }
           });
         } else {
-          var label = info.kind === "water" ? "揚水ポンプ" : "高純度サブノード";
+          var label = "揚水ポンプ";
           for (var j = 0; j < (spec.count || 0); j++) {
             units.push({ label: label, rate: rates.count * clock,
               clock: info.clock });
@@ -11760,10 +11794,37 @@
           clockCapPin = prevClockCap;
         }
       }
+      /* the extractors' power for one plan: every raw input's
+         units in use at their shared clock on the same
+         base x clock^1.321928 curve as the production machines.
+         Nitrogen's satellites draw through one pressurizer
+         (EXTRACTOR_MW), not per satellite. A shortfall runs
+         flat out at 100%, as its display says; no units or no
+         need draws nothing. The specification read is the one
+         the raw cells and STEP 0 draw (effectiveNodeSpec under
+         the same pin), so the total cannot disagree with them */
+      function extractorPowerMw(plan, cond) {
+        var mw = 0;
+        (plan.res.raws || []).forEach(function (r) {
+          var kind = nodeKind(r.id);
+          if (!kind || !(r.rate > 0)) return;
+          var spec = effectiveNodeSpec(r.id, r.rate, cond,
+            layoutNodePin || nodeSpec);
+          var info = extractorInfo(r.id, r.rate, cond, spec);
+          if (!info || !(info.total > 0)) return;
+          var clock = info.clock == null ? 1 : info.clock;
+          var base = kind === "miner" ? minerFor(cond).mw
+            : EXTRACTOR_MW[kind];
+          var units = kind === "nitrogen" ? 1 : info.total;
+          mw += base * units * Math.pow(clock, 1.321928);
+        });
+        return mw;
+      }
       /* installed machines / shards / consumed power for the calc
          summary, with grouped producers counted as their groups at
          the groups' own clocks (the layout plates show the same
-         numbers) */
+         numbers). The power total is production plus extraction;
+         both parts ride along for the summary's breakdown */
       function planTotals(plan, cond) {
         var units = plan.res.rows.slice();
         var groups = planGroups(plan, units, cond).map;
@@ -11778,7 +11839,10 @@
             mw += clockMw(g.producer.mwEach, gr.cp);
           });
         });
-        return { machines: machines, shards: shards, mw: mw, groups: groups };
+        var extractorMw = extractorPowerMw(plan, cond);
+        return { machines: machines, shards: shards,
+          mw: mw + extractorMw, productionMw: mw,
+          extractorMw: extractorMw, groups: groups };
       }
       /* the plan's STEP order: production rows in display order
          (upstream first, target last, as the solver sorts them).
@@ -16346,8 +16410,7 @@
         /* the node counts this plan is drawn with: the restored
            snapshot's recorded counts while restoring, the current
            edited / automatic counts otherwise. The effective counts
-           are recorded into the snapshot below (nitrogen's automatic
-           count is not recorded — it is always automatic), so the
+           are recorded into the snapshot below, so the
            extraction step reproduces exactly on restore */
         var specSource = layoutNodePin || nodeSpec;
         var effSpecs = {}, recordedSpecs = {};
@@ -16355,7 +16418,7 @@
           var kind = nodeKind(rw.id);
           if (!kind) return;
           effSpecs[rw.id] = effectiveNodeSpec(rw.id, rw.rate, cond, specSource);
-          if (kind !== "nitrogen") recordedSpecs[rw.id] = effSpecs[rw.id];
+          recordedSpecs[rw.id] = effSpecs[rw.id];
         });
         /* dedicated-line grouping (see planGroups): the plates
            it settled on — a grouped producer as one plate per
@@ -16612,7 +16675,7 @@
           + '<h4 class="guide-h">採掘・抽出とノード指定</h4>'
           + '<ul>'
           + '<li>採鉱機のMk.はティアで決まります（Mk.2＝ティア4、Mk.3＝ティア8。「未解放ティアを含める」ONではMk.3です）。</li>'
-          + '<li>1ノード（100%）：固体は高120・中60・低30×Mk.倍率（×1／×2／×4）、原油は高240・中120・低60、水は120m³/分（揚水ポンプ1台）、窒素は120m³/分（高純度サブノード1基）です。</li>'
+          + '<li>1ノード（100%）：固体は高120・中60・低30×Mk.倍率（×1／×2／×4）、原油は高240・中120・低60、水は120m³/分（揚水ポンプ1台）、窒素は高120・中60・低30m³/分（サブノード1基）です。</li>'
           + '<li>純度・個数は計算タブの原材料で指定します。指定したノードのうち、必要量を満たせる一番少ない個数だけを使い（同じ個数なら高純度を優先）、使わない指定ノードはSTEP 0に表示しません。目標生産数モードの初期値は高純度で足りる個数で、通常はこの構成のまま計算します。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ容量の小さい純度構成を選ぶことがあり、STEP 0にその構成を表示します。ノード限界モードでは、指定した資源だけを使います。</li>'
           + '<li>採掘・抽出は、使うノード1台ごとにタイルで表示します。タイルには純度とその台の流量、右上にクロックのバッジ（100%も表示）が出ます。純度が混ざる場合も全台同じクロック設定で、必要量だけを出す値です。各タイルの出力は他の工程と同じ合流バーで集まって幹線へつながります。見出し右の「容量」は使うノードの100%時の供給容量です（供給量そのものは出力行の流量です）。</li>'
           + '<li>目標生産数モードで指定した供給が足りない場合は、達成できないことと不足量を表示し、プランは到達できる上限の範囲で生成します。</li>'
@@ -16739,6 +16802,19 @@
         if (usesMiner && miner.tier > genTier) {
           tierLines.push({ tier: miner.tier, text: "採鉱機 Mk." + miner.mk + "：ティア" + miner.tier + "で解放" });
         }
+        /* the other extractors, judged the same way against the
+           generation tier: only a plan that actually draws that
+           resource, and only while its building unlocks above
+           the tier the layout was generated under */
+        EXTRACTOR_TIER.forEach(function (e) {
+          var used = Object.keys(layoutItemSet).some(function (id) {
+            return nodeKind(id) === e.kind;
+          });
+          if (used && e.tier > genTier) {
+            tierLines.push({ tier: e.tier,
+              text: e.ja + "：ティア" + e.tier + "で解放" });
+          }
+        });
         /* the list's order: tier unlocks youngest tier first, then
            MAM research shallowest in its tree first (ties broken by
            tree order), then the hard-drive (alternate) unlocks. The
