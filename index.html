@@ -295,17 +295,26 @@
          specified nodes' total supply with the plan's need; a
          shortfall is the one thing coloured as a warning */
       .raw-grid.nodes { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); }
-      .node-meta { font-size: 11.5px; color: var(--muted); font-family: "Rajdhani", "Noto Sans JP", sans-serif; line-height: 1.45; margin-top: 2px; }
-      .node-supply { font-size: 12.5px; color: var(--muted); font-family: "Rajdhani", "Noto Sans JP", sans-serif; line-height: 1.5; margin-top: 3px; }
-      .node-supply b { color: var(--ink); font-size: 14px; }
+      /* node cards: value and extractor meta share one row (the
+         meta fills the empty right side of the big-number row),
+         the supply line reserves two lines, and the buttons/input
+         anchor to the bottom, so card height does not change
+         with the amount of text */
+      .raw-grid.nodes .raw-cell { display: flex; flex-direction: column; padding: 7px 10px; }
+      .node-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+      .node-head .v { flex: none; font-size: 20px; }
+      .raw-grid.nodes .n img { width: 22px; height: 22px; }
+      .node-meta { margin-left: auto; text-align: right; min-width: 0; font-size: 11.5px; color: var(--muted); font-family: "Rajdhani", "Noto Sans JP", sans-serif; line-height: 1.45; }
+      .node-supply { font-size: 12.5px; color: var(--muted); font-family: "Rajdhani", "Noto Sans JP", sans-serif; line-height: 1.35; margin-top: 2px; height: calc(12.5px * 1.35 * 2); overflow: hidden; }
+      .node-supply b { color: var(--ink); font-size: 12.5px; }
       .short { color: var(--bad); font-weight: 700; white-space: nowrap; }
       .node-auto-tag { margin-left: auto; flex: none; font-size: 10px; font-weight: 700; color: var(--faint); border: 1px solid var(--line); border-radius: 99px; padding: 0 6px; line-height: 1.8; }
       .node-reset { appearance: none; cursor: pointer; margin-left: auto; flex: none; font-family: inherit; font-size: 10.5px; font-weight: 700; color: var(--orange); background: transparent; border: 1px solid rgba(250,149,73,.5); border-radius: 99px; padding: 1px 8px; line-height: 1.7; }
       .node-reset:active { background: var(--orange); color: var(--orange-ink); }
-      .flow-btns { display: flex; gap: 6px; margin-top: 7px; }
+      .flow-btns { display: flex; gap: 6px; margin-top: auto; padding-top: 6px; }
       .flow-btn { appearance: none; cursor: pointer; flex: 1 1 0; min-width: 0; min-height: 36px; padding: 4px 2px; background: var(--panel-3); color: var(--orange); border: 1px solid var(--line); border-radius: 4px; font-family: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; }
       .flow-btn:active { background: var(--orange-deep); color: var(--orange-ink); }
-      .flow-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+      .flow-row { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
       .flow-in { flex: 1 1 auto; min-width: 0; width: 100%; box-sizing: border-box; min-height: 36px; padding: 4px 8px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 16px; font-weight: 700; outline: none; }
       .flow-in:focus { border-color: var(--orange-deep); }
       .flow-unit { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -7505,14 +7514,15 @@
           ? '<button class="node-reset" type="button" data-node-reset="' + r.id + '">'
             + (limitMode ? "未指定に戻す" : "自動に戻す") + "</button>"
           : '<span class="node-auto-tag">' + (limitMode ? "未指定" : "自動") + "</span>";
-        html += '</div><div class="v num">' + fmt(r.rate) + ' <span class="u">' + unit(r.id) + "</span></div>";
         var rates = nodeRates(r.id, cond);
         var meta;
         if (kind === "miner") meta = "採鉱機 Mk." + minerFor(cond).mk;
         else if (kind === "oil") meta = "原油抽出機";
         else if (kind === "water") meta = "揚水ポンプ";
-        else meta = "地下資源抽出機 ・ 資源井加圧機×1台分";
-        html += '<div class="node-meta">' + esc(meta) + "</div>";
+        else meta = "加圧機×1台分";  // full names in STEP 0 / prerequisites; the cell keeps the pressurizer count note
+        html += '</div><div class="node-head"><div class="v num">' + fmt(r.rate)
+          + ' <span class="u">' + unit(r.id) + '</span></div>'
+          + '<div class="node-meta">' + esc(meta) + "</div></div>";
         /* the supply and clock read the nodes actually in use
            (the fewest of the specification that cover the
            need); the steppers below keep the specification
@@ -7535,10 +7545,11 @@
         });
         html += '<div class="node-supply">'
           + extractorSupplyHtml(info, r.rate, r.id)
+              .split(" " + unit(r.id)).join("")
           + (clockLabel
-              ? ' ・ <b class="num">' + esc(clockLabel) + "</b>" : "")
+              ? '・<b class="num">' + esc(clockLabel) + "</b>" : "")
           + (usedDiffers
-              ? ' ・ 使用中 ' + esc(kind === "water"
+              ? '・使用中 ' + esc(kind === "water"
                   ? "×" + (spec.count || 0) + "台"
                   : nodeCountText(r.id, spec) === "ノード未指定"
                     ? "なし" : nodeCountText(r.id, spec)
