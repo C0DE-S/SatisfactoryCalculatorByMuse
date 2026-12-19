@@ -304,7 +304,7 @@
       .node-reset:active { background: var(--orange); color: var(--orange-ink); }
       .node-steps { display: flex; flex-direction: column; gap: 5px; margin-top: 7px; }
       .node-step { display: flex; align-items: center; gap: 8px; }
-      .node-step .ns-lab { flex: none; width: 44px; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+      .node-step .ns-lab { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
       .ns-box { display: flex; align-items: stretch; flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 4px; background: #101114; overflow: hidden; }
       .ns-btn { appearance: none; cursor: pointer; flex: none; width: 38px; min-height: 32px; background: var(--panel-3); color: var(--orange); border: 0; font-family: "Rajdhani", sans-serif; font-size: 19px; font-weight: 700; line-height: 1; }
       .ns-btn:active { background: var(--orange-deep); color: var(--orange-ink); }
@@ -2003,19 +2003,21 @@
       document.addEventListener("gesturechange", function (e) { e.preventDefault(); }, { passive: false });
       document.addEventListener("touchmove", function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
       document.addEventListener("wheel", function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
-      /* ================= DATA (game v1.x standard recipes, per-minute rates at 100% clock) ================= */
+      /* ================= DATA (game v1.x standard recipes, per-minute rates at 100% clock) =================
+      /* machine tier = the milestone tier unlocking the building
+         (ja.json Schematic_* mTechTier), for prerequisite lines */
       var MACHINES = {
-        smelter:     { ja: "製錬炉",   en: "Smelter",     mw: 4 },
-        constructor: { ja: "製作機",   en: "Constructor", mw: 4 },
-        assembler:   { ja: "組立機",   en: "Assembler",   mw: 15 },
-        manufacturer:{ ja: "製造機",   en: "Manufacturer",mw: 55 },
-        foundry:     { ja: "鋳造炉",   en: "Foundry",     mw: 16 },
-        refinery:    { ja: "精製機",   en: "Refinery",    mw: 30 },
-        blender:     { ja: "混合機", en: "Blender",   mw: 75 },
-        particle_accelerator: { ja: "粒子加速器", en: "Particle Accelerator", mw: 1000 },
-        converter:   { ja: "変換機",   en: "Converter",   mw: 250 },
-        quantum_encoder: { ja: "量子エンコーダー", en: "Quantum Encoder", mw: 1000 },
-        packager:    { ja: "充填機",   en: "Packager",    mw: 10 }
+        smelter:     { ja: "製錬炉",   en: "Smelter",     mw: 4, tier: 0 },
+        constructor: { ja: "製作機",   en: "Constructor", mw: 4, tier: 0 },
+        assembler:   { ja: "組立機",   en: "Assembler",   mw: 15, tier: 2 },
+        manufacturer:{ ja: "製造機",   en: "Manufacturer",mw: 55, tier: 6 },
+        foundry:     { ja: "鋳造炉",   en: "Foundry",     mw: 16, tier: 3 },
+        refinery:    { ja: "精製機",   en: "Refinery",    mw: 30, tier: 5 },
+        blender:     { ja: "混合機", en: "Blender",   mw: 75, tier: 7 },
+        particle_accelerator: { ja: "粒子加速器", en: "Particle Accelerator", mw: 1000, tier: 8 },
+        converter:   { ja: "変換機",   en: "Converter",   mw: 250, tier: 9 },
+        quantum_encoder: { ja: "量子エンコーダー", en: "Quantum Encoder", mw: 1000, tier: 9 },
+        packager:    { ja: "充填機",   en: "Packager",    mw: 10, tier: 5 }
       };
       /* conveyor belts (items/min) and pipes (m3/min), vanilla Mk tiers,
          each with the tier whose milestone unlocks it (belt Mk.1 = tier 0
@@ -2605,7 +2607,7 @@
         fuel:          { ja: "燃料", en: "Fuel", fluid: true, recipe: { m: "refinery", in: { crude_oil: 60 }, out: 40, by: { polymer_resin: 30 } } },
         heavy_oil_residue: { ja: "廃重油", en: "Heavy Oil Residue", fluid: true, viaByproduct: true,
                              recipe: { m: "refinery", in: { crude_oil: 30 }, out: 10, by: { plastic: 20 }, note: "プラスチック精製の副産物として生産" } },
-        polymer_resin: { ja: "合成樹脂", en: "Polymer Resin" },
+        polymer_resin: { ja: "合成樹脂", en: "Polymer Resin", external: true },
         petroleum_coke:{ ja: "石油コークス", en: "Petroleum Coke", recipe: { m: "refinery", in: { heavy_oil_residue: 40 }, out: 120 } },
 
         circuit_board: { ja: "回路基板", en: "Circuit Board", recipe: { m: "assembler", in: { copper_sheet: 15, plastic: 30 }, out: 7.5 } },
@@ -2891,6 +2893,10 @@
       /* base items whose standard recipe is itself unlocked by a MAM
          research node (item id -> research node name) */
       var BASE_RESEARCH = {"caterium_ingot":"Caterium Ingots","quickwire":"Quickwire","ai_limiter":"AI Limiter","high_speed_connector":"High-Speed Connector","quartz_crystal":"Quartz Crystals","silica":"Silica","crystal_oscillator":"Crystal Oscillator","compacted_coal":"Compacted Coal","turbofuel":"Turbofuel"};
+      /* standard-recipe unlock tier per item (ja.json schematic
+         mTechTier), for the target recipe prerequisite line;
+         MAM-research items are covered by BASE_RESEARCH instead */
+      var RECIPE_TIER = {"rotor":2,"modular_frame":2,"smart_plating":2,"copper_sheet":2,"steel_ingot":3,"steel_beam":3,"steel_pipe":3,"versatile_framework":3,"encased_industrial_beam":4,"stator":4,"motor":4,"automated_wiring":4,"plastic":5,"rubber":5,"fuel":5,"petroleum_coke":5,"circuit_board":5,"empty_canister":5,"computer":6,"heavy_modular_frame":6,"modular_engine":6,"adaptive_control_unit":6,"supercomputer":7,"radio_control_unit":7,"battery":7,"alumina_solution":7,"aluminum_scrap":7,"aluminum_ingot":7,"alclad_aluminum_sheet":7,"aluminum_casing":7,"sulfuric_acid":7,"heat_sink":8,"cooling_system":8,"turbo_motor":8,"nitric_acid":8,"electromagnetic_control_rod":8,"copper_powder":8,"fused_modular_frame":8,"pressure_conversion_cube":8,"nuclear_pasta":8,"empty_fluid_tank":8,"packaged_nitrogen_gas":8,"reanimated_sam":9,"dark_matter_residue":9,"excited_photonic_matter":9,"ficsite_trigon":9,"diamond":9,"dark_matter_crystal":9,"singularity_cell":9,"time_crystal":9};
       /* proven-optimal alternate assignments per target item
          (target -> list of item -> alternate id maps) */
       var SEED_MAPS = {"adaptive_control_unit":[{"copper_ingot":"copper_alloy_ingot","circuit_board":"caterium_circuit_board","iron_plate":"coated_iron_plate","iron_ingot":"pure_iron_ingot","copper_sheet":"steamed_copper_sheet","reinforced_iron_plate":"stitched_iron_plate","wire":"caterium_wire","concrete":"wet_concrete","cable":"coated_cable","heavy_modular_frame":"heavy_encased_frame","encased_industrial_beam":"encased_industrial_pipe","steel_pipe":"iron_pipe","modular_frame":"steeled_frame","stator":"quickwire_stator"}],"cooling_system":[{"heat_sink":"heat_exchanger","aluminum_ingot":"pure_aluminum_ingot"}],"fused_modular_frame":[{"aluminum_ingot":"pure_aluminum_ingot","encased_industrial_beam":"encased_industrial_pipe","steel_pipe":"iron_pipe","heavy_modular_frame":"heavy_encased_frame","iron_ingot":"pure_iron_ingot","modular_frame":"steeled_frame","reinforced_iron_plate":"adhered_iron_plate","concrete":"wet_concrete","alumina_solution":"sloppy_alumina"}],"heavy_modular_frame":[{"encased_industrial_beam":"encased_industrial_pipe","steel_pipe":"iron_pipe","heavy_modular_frame":"heavy_encased_frame","iron_ingot":"pure_iron_ingot","modular_frame":"steeled_frame","reinforced_iron_plate":"adhered_iron_plate","concrete":"wet_concrete"}],"modular_engine":[{"wire":"iron_wire","steel_pipe":"iron_pipe","rotor":"steel_rotor","reinforced_iron_plate":"adhered_iron_plate","iron_ingot":"pure_iron_ingot"}],"radio_control_unit":[{"radio_control_unit":"radio_control_system","quartz_crystal":"fused_quartz_crystal","high_speed_connector":"silicon_high_speed_connector","circuit_board":"caterium_circuit_board","copper_ingot":"copper_alloy_ingot","silica":"cheap_silica","copper_sheet":"steamed_copper_sheet","heat_sink":"heat_exchanger","aluminum_ingot":"pure_aluminum_ingot","ai_limiter":"plastic_ai_limiter","crystal_oscillator":"insulated_crystal_oscillator","computer":"crystal_computer"},{"radio_control_unit":"radio_control_system","quartz_crystal":"fused_quartz_crystal","high_speed_connector":"silicon_high_speed_connector","circuit_board":"caterium_circuit_board","copper_ingot":"copper_alloy_ingot","silica":"cheap_silica","copper_sheet":"steamed_copper_sheet","heat_sink":"heat_exchanger","aluminum_ingot":"pure_aluminum_ingot","alumina_solution":"sloppy_alumina","ai_limiter":"plastic_ai_limiter","crystal_oscillator":"insulated_crystal_oscillator","computer":"crystal_computer"},{"radio_control_unit":"radio_control_system","quartz_crystal":"fused_quartz_crystal","high_speed_connector":"silicon_high_speed_connector","circuit_board":"silicon_circuit_board","copper_ingot":"copper_alloy_ingot","silica":"cheap_silica","copper_sheet":"steamed_copper_sheet","heat_sink":"heat_exchanger","aluminum_ingot":"pure_aluminum_ingot","ai_limiter":"plastic_ai_limiter","crystal_oscillator":"insulated_crystal_oscillator"},{"radio_control_unit":"radio_control_system","quartz_crystal":"fused_quartz_crystal","high_speed_connector":"silicon_high_speed_connector","circuit_board":"silicon_circuit_board","copper_ingot":"copper_alloy_ingot","silica":"cheap_silica","copper_sheet":"steamed_copper_sheet","heat_sink":"heat_exchanger","aluminum_ingot":"pure_aluminum_ingot","alumina_solution":"sloppy_alumina","ai_limiter":"plastic_ai_limiter","crystal_oscillator":"insulated_crystal_oscillator"},{"screw":"cast_screw","silica":"cheap_silica"},{"reinforced_iron_plate":"stitched_iron_plate","silica":"cheap_silica"},{"reinforced_iron_plate":"stitched_iron_plate","copper_ingot":"copper_alloy_ingot","copper_sheet":"steamed_copper_sheet","quartz_crystal":"fused_quartz_crystal","silica":"cheap_silica","iron_ingot":"iron_alloy_ingot"},{"cable":"quickwire_cable","circuit_board":"caterium_circuit_board","silica":"cheap_silica","crystal_oscillator":"insulated_crystal_oscillator","ai_limiter":"plastic_ai_limiter","quartz_crystal":"fused_quartz_crystal"},{"computer":"crystal_computer","circuit_board":"caterium_circuit_board","silica":"cheap_silica","crystal_oscillator":"insulated_crystal_oscillator","ai_limiter":"plastic_ai_limiter","quartz_crystal":"fused_quartz_crystal"},{"copper_sheet":"steamed_copper_sheet","copper_ingot":"copper_alloy_ingot","aluminum_ingot":"pure_aluminum_ingot","alumina_solution":"sloppy_alumina","crystal_oscillator":"insulated_crystal_oscillator","ai_limiter":"plastic_ai_limiter","quartz_crystal":"fused_quartz_crystal","reinforced_iron_plate":"stitched_iron_plate","computer":"crystal_computer","circuit_board":"caterium_circuit_board"}],"supercomputer":[{"circuit_board":"caterium_circuit_board","ai_limiter":"plastic_ai_limiter","cable":"quickwire_cable"}],"turbo_motor":[{"radio_control_unit":"radio_control_system","heat_sink":"heat_exchanger","aluminum_ingot":"pure_aluminum_ingot","wire":"iron_wire","steel_pipe":"iron_pipe","turbo_motor":"turbo_electric_motor","motor":"rigor_motor","reinforced_iron_plate":"adhered_iron_plate","rotor":"steel_rotor","cable":"insulated_cable","iron_ingot":"pure_iron_ingot","quartz_crystal":"fused_quartz_crystal"},{"radio_control_unit":"radio_control_system","heat_sink":"heat_exchanger","aluminum_ingot":"pure_aluminum_ingot","wire":"iron_wire","steel_pipe":"iron_pipe","turbo_motor":"turbo_electric_motor","motor":"rigor_motor","reinforced_iron_plate":"adhered_iron_plate","rotor":"steel_rotor","cable":"insulated_cable","iron_ingot":"pure_iron_ingot","quartz_crystal":"fused_quartz_crystal","alumina_solution":"sloppy_alumina"},{"screw":"cast_screw","silica":"cheap_silica"},{"rotor":"copper_rotor","screw":"cast_screw","reinforced_iron_plate":"stitched_iron_plate","silica":"cheap_silica"},{"steel_pipe":"iron_pipe","rotor":"steel_rotor","reinforced_iron_plate":"stitched_iron_plate","copper_ingot":"copper_alloy_ingot","copper_sheet":"steamed_copper_sheet","iron_ingot":"iron_alloy_ingot","quartz_crystal":"fused_quartz_crystal","silica":"cheap_silica"},{"steel_pipe":"iron_pipe","motor":"rigor_motor","copper_sheet":"steamed_copper_sheet","rotor":"steel_rotor","reinforced_iron_plate":"stitched_iron_plate","copper_ingot":"copper_alloy_ingot","iron_ingot":"iron_alloy_ingot","quartz_crystal":"fused_quartz_crystal","silica":"cheap_silica"},{"steel_pipe":"iron_pipe","motor":"rigor_motor","copper_sheet":"steamed_copper_sheet","cable":"insulated_cable","reinforced_iron_plate":"adhered_iron_plate","rotor":"steel_rotor","copper_ingot":"copper_alloy_ingot","circuit_board":"silicon_circuit_board","iron_ingot":"pure_iron_ingot","quartz_crystal":"fused_quartz_crystal","iron_plate":"coated_iron_plate","silica":"cheap_silica"},{"motor":"rigor_motor","crystal_oscillator":"insulated_crystal_oscillator","quickwire":"fused_quickwire","copper_ingot":"copper_alloy_ingot","copper_sheet":"steamed_copper_sheet","quartz_crystal":"fused_quartz_crystal","reinforced_iron_plate":"adhered_iron_plate","wire":"caterium_wire","silica":"cheap_silica","cable":"insulated_cable","stator":"quickwire_stator","rotor":"steel_rotor","computer":"crystal_computer","circuit_board":"silicon_circuit_board"},{"radio_control_unit":"radio_control_system","aluminum_ingot":"pure_aluminum_ingot","motor":"rigor_motor","crystal_oscillator":"insulated_crystal_oscillator","rotor":"steel_rotor","copper_sheet":"steamed_copper_sheet","copper_ingot":"copper_alloy_ingot","wire":"caterium_wire","quartz_crystal":"fused_quartz_crystal","quickwire":"fused_quickwire","stator":"quickwire_stator","alumina_solution":"sloppy_alumina"}],"computer":[{"computer":"caterium_computer","copper_ingot":"copper_alloy_ingot","circuit_board":"caterium_circuit_board","copper_sheet":"steamed_copper_sheet","wire":"caterium_wire"},{"computer":"caterium_computer","copper_ingot":"copper_alloy_ingot","circuit_board":"caterium_circuit_board","copper_sheet":"steamed_copper_sheet","wire":"caterium_wire","cable":"quickwire_cable"},{"copper_sheet":"steamed_copper_sheet","copper_ingot":"copper_alloy_ingot"},{"cable":"quickwire_cable","copper_ingot":"copper_alloy_ingot","wire":"caterium_wire","circuit_board":"caterium_circuit_board","copper_sheet":"steamed_copper_sheet"}],"motor":[{"rotor":"steel_rotor","steel_pipe":"iron_pipe","wire":"iron_wire","iron_ingot":"pure_iron_ingot"},{"wire":"iron_wire","screw":"cast_screw"},{"rotor":"steel_rotor","steel_pipe":"iron_pipe","wire":"iron_wire","iron_ingot":"iron_alloy_ingot"}],"ai_limiter":[{"ai_limiter":"plastic_ai_limiter"}],"alclad_aluminum_sheet":[{"aluminum_ingot":"pure_aluminum_ingot"}],"aluminum_casing":[{"aluminum_ingot":"pure_aluminum_ingot"}],"aluminum_ingot":[{"aluminum_ingot":"pure_aluminum_ingot"}],"automated_wiring":[{"steel_pipe":"iron_pipe","wire":"iron_wire","iron_ingot":"pure_iron_ingot"}],"cable":[{"wire":"caterium_wire"}],"circuit_board":[{"circuit_board":"silicon_circuit_board","copper_sheet":"steamed_copper_sheet","copper_ingot":"copper_alloy_ingot"}],"concrete":[{"concrete":"wet_concrete"}],"copper_sheet":[{"copper_sheet":"steamed_copper_sheet"}],"crystal_oscillator":[{"crystal_oscillator":"insulated_crystal_oscillator","ai_limiter":"plastic_ai_limiter","quartz_crystal":"fused_quartz_crystal"}],"encased_industrial_beam":[{"concrete":"wet_concrete","steel_beam":"molded_beam"}],"heat_sink":[{"heat_sink":"heat_exchanger","aluminum_ingot":"pure_aluminum_ingot"}],"heavy_oil_residue":[{"heavy_oil_residue":"alt_heavy_oil_residue"}],"high_speed_connector":[{"high_speed_connector":"silicon_high_speed_connector","circuit_board":"caterium_circuit_board","silica":"cheap_silica"}],"iron_plate":[{"iron_ingot":"iron_alloy_ingot"}],"iron_rod":[{"iron_rod":"steel_rod"}],"modular_frame":[{"modular_frame":"bolted_frame","iron_ingot":"pure_iron_ingot","reinforced_iron_plate":"bolted_iron_plate","screw":"cast_screw"}],"quartz_crystal":[{"quartz_crystal":"fused_quartz_crystal"}],"reinforced_iron_plate":[{"reinforced_iron_plate":"adhered_iron_plate","iron_ingot":"iron_alloy_ingot"}],"rotor":[{"rotor":"steel_rotor","wire":"iron_wire","iron_ingot":"pure_iron_ingot","steel_pipe":"iron_pipe","iron_rod":"steel_rod"}],"screw":[{"screw":"cast_screw"}],"smart_plating":[{"rotor":"steel_rotor","wire":"iron_wire","iron_ingot":"pure_iron_ingot","steel_pipe":"iron_pipe","screw":"cast_screw","reinforced_iron_plate":"stitched_iron_plate"}],"stator":[{"steel_pipe":"iron_pipe","wire":"iron_wire","iron_ingot":"pure_iron_ingot"}],"versatile_framework":[{"iron_plate":"steel_cast_plate","iron_ingot":"iron_alloy_ingot","modular_frame":"bolted_frame","reinforced_iron_plate":"bolted_iron_plate","screw":"steel_screw"}]};
@@ -3156,7 +3162,10 @@
          snapshots from before the clock grid carry no marker
          and restore under the old 1/16-flow rule
          (layoutClockPin "legacy", flowScaleFor below).
-         Everything generated fresh uses marker 8. */
+         Marker 9 is marker 8 plus the manifold usage order
+         (see manifoldUsageOrder); everything generated fresh
+         uses marker 9, and marker 8 and older restore in
+         their generated STEP order. */
       var OC_RESEARCH = "Overclock Production";
       function ocResearchDone() { return researchNameDone(OC_RESEARCH); }
       function effectiveOcCap() {
@@ -3190,7 +3199,8 @@
          snapshots generated under it; older pins restore
          exactly as generated */
       function clockToleranceMode() {
-        return !layoutClockPin || layoutClockPin === "plate8";
+        return !layoutClockPin || layoutClockPin === "plate8"
+          || layoutClockPin === "plate9";
       }
       /* a total clock in whole grid units: the nearest unit,
          or the unit at or below it when floorOnly (the final
@@ -3347,30 +3357,50 @@
         if (mode === "manifold") return "manifold";
         if (mode === "plate") return "plate";
         if (mode === "plate7") return "plate7";
+        if (mode === "plate9") return "plate9";
         return "plate8";
       }
-      /* the grouping planGroups actually builds: plate7 and
-         plate8 group exactly like plate; the number only
-         records which clock rule the plan runs under (see
-         the note) */
+      /* the grouping planGroups actually builds: plate7,
+         plate8 and plate9 group exactly like plate; the
+         number only records which clock rule the plan runs
+         under (see the note) */
       function groupingModeForPlan(plan) {
         var mode = groupModeForPlan(plan);
-        return mode === "plate7" || mode === "plate8" ? "plate" : mode;
+        return mode === "plate7" || mode === "plate8"
+          || mode === "plate9" ? "plate" : mode;
       }
+      /* fresh plans record marker 9 (the manifold usage
+         order); a restored snapshot keeps its own marker, so
+         re-saving it does not upgrade its STEP order */
       function clockMarkerForMode(mode) {
+        if (layoutClockPin) {
+          return layoutClockPin === "bundle" ? 4
+            : layoutClockPin === "manifold" ? 6
+            : layoutClockPin === "plate" ? 5
+            : layoutClockPin === "plate7" ? 7
+            : layoutClockPin === "plate9" ? 9 : 8;
+        }
         return mode === "bundle" ? 4 : mode === "manifold" ? 6
-          : mode === "plate" ? 5 : mode === "plate7" ? 7 : 8;
+          : mode === "plate" ? 5 : mode === "plate7" ? 7 : 9;
       }
       function clockPinForMarker(marker) {
         return marker === 4 ? "bundle"
           : marker === 5 ? "plate"
           : marker === 6 ? "manifold"
           : marker === 7 ? "plate7"
-          : marker === 8 ? "plate8" : "legacy";
+          : marker === 8 ? "plate8"
+          : marker === 9 ? "plate9" : "legacy";
       }
       function validClockMarker(marker) {
         return marker === 4 || marker === 5 || marker === 6
-          || marker === 7 || marker === 8 ? marker : undefined;
+          || marker === 7 || marker === 8 || marker === 9
+          ? marker : undefined;
+      }
+      /* the manifold usage order applies to fresh plans and
+         to snapshots generated under marker 9; older pins
+         restore in their generated order */
+      function manifoldOrderEnabled() {
+        return !layoutClockPin || layoutClockPin === "plate9";
       }
       /* a configuration may build at a lower clock cap than the
          selected one — more machines at a lower clock, a
@@ -7468,7 +7498,7 @@
         var meta;
         if (kind === "miner") meta = "採鉱機 Mk." + minerFor(cond).mk + " ・ 高純度" + rates.pure + "／中純度" + rates.normal + "／低純度" + rates.impure + " 個/分";
         else if (kind === "oil") meta = "原油抽出機 ・ 高純度" + rates.pure + "／中純度" + rates.normal + "／低純度" + rates.impure + " m³/分";
-        else if (kind === "water") meta = "揚水ポンプ " + rates.count + " m³/分/台";
+        else if (kind === "water") meta = rates.count + " m³/分/台";
         else meta = "地下資源抽出機 ・ 高純度" + rates.pure + "／中純度" + rates.normal + "／低純度" + rates.impure + " m³/分 ・ 資源井加圧機×1台分";
         html += '<div class="node-meta">' + esc(meta) + "</div>";
         /* the supply and clock read the nodes actually in use
@@ -7687,7 +7717,10 @@
          collected from what this plan uses. Empty in the normal
          case, so no panel stands in the way */
       function planShortageLines(plan) {
-        var lines = [], seenResearch = {};
+        /* the list's order matches the layout prerequisites:
+           tier unlocks youngest tier first, then MAM research,
+           then the hard-drive (alternate) unlocks */
+        var tierLines = [], researchLines = [], acqLines = [], seenResearch = {};
         var rawIds = {}, rowIds = {};
         plan.res.raws.forEach(function (r) { rawIds[r.id] = true; });
         plan.res.rows.forEach(function (r) { rowIds[r.itemId || r.id] = true; });
@@ -7697,7 +7730,7 @@
           if ((rawIds[itemId] && !state.useUnresearchedAlt)
               || (rowIds[itemId] && state.useUnresearchedAlt)) {
             seenResearch[name] = true;
-            lines.push(researchShortageLine(itemId));
+            researchLines.push(researchShortageLine(itemId));
           }
         });
         var usedAlts = {};
@@ -7707,26 +7740,52 @@
           if (!a) return;
           var t = ALT_TIER[altId];
           if (t != null && t > state.tier) {
-            lines.push("代替『" + a.ja + "』：ティア" + t + "で解放");
+            tierLines.push({ tier: t, text: "代替『" + a.ja + "』：ティア" + t + "で解放" });
           }
           if (!altAcquired[altId]) {
-            lines.push("ハードドライブで代替『" + a.ja + "』の解放が必要です。");
+            acqLines.push("ハードドライブで代替『" + a.ja + "』の解放が必要です。");
           }
           (ALT_ROUTES[altId] || []).forEach(function (r) {
             if (r.r && !researchNameDone(r.r) && !seenResearch[r.r]) {
               seenResearch[r.r] = true;
               var node = MAM_BY_NAME[r.r];
-              lines.push("代替『" + a.ja + "』：MAM研究『" + mamNodeJa(r.r) + "』"
+              researchLines.push("代替『" + a.ja + "』：MAM研究『" + mamNodeJa(r.r) + "』"
                 + (node ? "（" + mamTreeJa(node.tree) + "）" : "") + "が未完了です。");
             }
           });
         });
+        /* production machines the plan rides on, judged like the
+           extractors below: used, and unlocking above the current
+           tier setting */
+        var usedMachines = {};
+        plan.res.rows.forEach(function (r) { if (r.machine) usedMachines[r.machine] = true; });
+        Object.keys(MACHINES).forEach(function (mk) {
+          var mc = MACHINES[mk];
+          if (usedMachines[mk] && mc.tier > state.tier) {
+            tierLines.push({ tier: mc.tier, text: mc.ja + "：ティア" + mc.tier + "で解放" });
+          }
+        });
+        /* the target's own standard recipe, when its milestone
+           unlocks above the current tier setting */
+        var recipeTier = RECIPE_TIER[state.target];
+        if (recipeTier != null && recipeTier > state.tier
+            && !plan.res.rows.some(function (r) { return r.altId && (r.itemId || r.id) === state.target; })) {
+          tierLines.push({ tier: recipeTier,
+            text: "レシピ『" + ITEMS[state.target].ja + "』：ティア" + recipeTier + "で解放" });
+        }
+        /* a plan that actually overclocks under the
+           include-unresearched setting needs the MAM unlock,
+           as the layout prerequisites already name it */
+        if (!ocResearchDone() && plan.res.rows.some(function (r) { return r.clock > 1 + 1e-9; })) {
+          researchLines.push("MAM研究『生産のオーバークロック』（パワー・スラッグ）が未完了です。");
+        }
         var miner = minerFor({ tier: state.tier, useTierAlt: state.useTierAlt });
         var usesMiner = plan.res.raws.some(function (r) {
           return nodeKind(r.id) === "miner";
         });
         if (usesMiner && miner.tier > state.tier) {
-          lines.push("採鉱機 Mk." + miner.mk + "：ティア" + miner.tier + "で解放");
+          tierLines.push({ tier: miner.tier,
+            text: "採鉱機 Mk." + miner.mk + "：ティア" + miner.tier + "で解放" });
         }
         /* the other extractors the plan rides on, judged like
            the alternates above: used, and unlocking above the
@@ -7738,16 +7797,44 @@
             return nodeKind(r.id) === e.kind;
           });
           if (used && e.tier > state.tier) {
-            lines.push(e.ja + "：ティア" + e.tier + "で解放");
+            tierLines.push({ tier: e.tier, text: e.ja + "：ティア" + e.tier + "で解放" });
           }
         });
-        return lines;
+        tierLines.sort(function (a, b) { return a.tier - b.tier; });
+        return tierLines.map(function (x) { return x.text; })
+          .concat(researchLines)
+          .concat(acqLines);
       }
-      function shortagePanelHtml(plan) {
-        var lines = planShortageLines(plan);
+      /* specified resources the chain consumes whose edited node
+         counts supply nothing: in node-limit mode that is a real
+         limit of 0, not an unspecified resource, so it needs its
+         own shortage line naming every such resource (the echo
+         names only the first bottleneck) */
+      function zeroSupplyLines(res) {
+        var supply = specifiedNodeSupply();
+        if (!supply || !res) return [];
+        var out = [];
+        res.raws.forEach(function (r) {
+          if (r.rate > 1e-9 && r.id in supply && !(supply[r.id] > 0)) {
+            out.push(ITEMS[r.id].ja + "：指定したノードの供給が 0 "
+              + unit(r.id) + "です。原材料で個数を増やしてください。");
+          }
+        });
+        return out;
+      }
+      /* refRes is the chain's composition at the search scale,
+         kept for a rate-0 plan whose own rows and raws are empty:
+         the prerequisite lines read it so tier / research /
+         alternate shortages do not vanish with the rate */
+      function shortagePanelHtml(plan, refRes) {
+        var zero = zeroSupplyLines(refRes || plan.res);
+        var lines = zero.concat(planShortageLines(refRes ? { res: refRes } : plan));
         if (!lines.length) return "";
-        return '<div class="limit-diag"><strong>不足している前提があります。</strong>'
-          + shortageListHtml(lines) + "</div>";
+        return '<div class="limit-diag"><strong>'
+          + (zero.length
+            ? "指定したノードの供給が0のため、生産できません。"
+            : "不足している前提があります。")
+          + "</strong>" + shortageListHtml(lines) + "</div>";
       }
       /* the node-limit diagnosis: the echo line's short form and
          the panel that names what is missing, reason by reason */
@@ -7780,7 +7867,8 @@
         var hasUnspecifiable = ids.some(function (id) {
           return ITEMS[id].manual || ITEMS[id].external;
         });
-        var reasonLines = forbiddenReasonLines(ids);
+        var reasonLines = forbiddenReasonLines(ids)
+          .concat(zeroSupplyLines(plan.res));
         /* prerequisites the plan uses beyond the current
            progress (an unresearched recipe included by the
            setting, an alternate above the tier) ride along,
@@ -7823,7 +7911,8 @@
           return ITEMS[sh.id].ja + "：" + fmt(sh.short) + " " + unit(sh.id)
             + "不足（必要 " + fmt(sh.need) + "／容量 " + fmt(sh.supply)
             + " " + unit(sh.id) + "）";
-        }).concat(planShortageLines(plan));
+        }).concat(planShortageLines(
+          plan.compositionRes ? { res: plan.compositionRes } : plan));
         return '<div class="limit-diag"><strong>指定したノードでは目標 '
           + fmtFine(state.rate) + " " + unit(state.target)
           + " を達成できません。</strong>"
@@ -7908,7 +7997,9 @@
             + (echoParts.length ? "（" + esc(echoParts.join("・")) + "）" : "")
             + "</span>";
         }
-        var totals = planTotals(plan, { tier: state.tier, useTierAlt: state.useTierAlt });
+        var displayCond = { tier: state.tier,
+          useTierAlt: state.useTierAlt, orderManifold: true };
+        var totals = planTotals(plan, displayCond);
         /* a specified supply of 0 is a real limit: the limit rate
            is 0 and that resource is the bottleneck. At rate 0 the
            solver drops every zero-need raw, which would take the
@@ -7916,15 +8007,16 @@
            mode — so the raw rows are kept from the chain's
            composition at the search scale, shown at zero need,
            and the steppers raise the counts from there */
-        var displayRaws = res.raws;
+        var displayRaws = res.raws, refRes = null;
         if ((plan.modeEff === "limit" || plan.targetCheck) && !(plan.rate > 0)) {
           var refPlan = runPlanAt(optimizedOverrides(), searchScaleRate());
+          refRes = refPlan.res;
           displayRaws = refPlan.res.raws.map(function (r) {
             return { id: r.id, rate: 0 };
           });
         }
         var html = targetShortHtml(plan);
-        if (!html) html = shortagePanelHtml(plan);
+        if (!html) html = shortagePanelHtml(plan, refRes);
         html += '<div class="stats">'
           + '<div class="stat hero"><div class="k">合計電力</div><div class="v num">' + fmtMw(totals.mw) + '<span class="u">MW</span></div>'
           + '<div class="note">生産 ' + fmtMw(totals.productionMw) + '／抽出 ' + fmtMw(totals.extractorMw) + ' MW</div></div>'
@@ -7943,7 +8035,7 @@
            generating the layout. A dedicated-line producer lists
            one row per consumer group, as its plates do */
         html += '<p class="sub-head"><span class="tick" aria-hidden="true"></span>工程</p><div class="toc">';
-        planUnits(plan).forEach(function (u, i) {
+        planUnits(plan, displayCond).forEach(function (u, i) {
           var n = i + 1;
           var iid = u.itemId || u.id, it = ITEMS[iid], mc = MACHINES[u.machine];
           var grp = totals.groups[iid] && totals.groups[iid].producer === u
@@ -8026,7 +8118,7 @@
           if (ITEMS[r.id].external) extNames.push(ITEMS[r.id].ja);
         });
         if (manNames.length) notes.push(manNames.join("・") + "は手動供給の原材料として上限なしで扱います。");
-        if (extNames.length) notes.push(extNames.join("・") + "は原子力発電の燃焼で生じる外部供給として扱います。");
+        if (extNames.length) notes.push(extNames.join("・") + "は外部供給として扱います。");
         if (notes.length) {
           html += '<div class="calc-notes">' + notes.map(function (n) { return "<p>" + esc(n) + "</p>"; }).join("") + "</div>";
         }
@@ -11826,7 +11918,7 @@
          numbers). The power total is production plus extraction;
          both parts ride along for the summary's breakdown */
       function planTotals(plan, cond) {
-        var units = plan.res.rows.slice();
+        var units = planUnits(plan, cond);
         var groups = planGroups(plan, units, cond).map;
         var machines = plan.res.totalCeil, shards = plan.res.totalShards, mw = plan.res.totalMw;
         Object.keys(groups).forEach(function (item) {
@@ -11845,11 +11937,149 @@
           extractorMw: extractorMw, groups: groups };
       }
       /* the plan's STEP order: production rows in display order
-         (upstream first, target last, as the solver sorts them).
-         The calc tab's process list and the layout number their
-         STEPs from this one order */
-      function planUnits(plan) {
-        return plan.res.rows.slice();
+         (upstream first, target last, as the solver sorts them),
+         reordered for the manifold usage order below when the
+         caller asks for display order (cond.orderManifold; the
+         search's totals calls do not, so the objective and the
+         chosen plan never see it). The calc tab's process list
+         and the layout number their STEPs from this one order */
+      function planUnits(plan, cond) {
+        var units = plan.res.rows.slice();
+        if (!cond || !cond.orderManifold || !manifoldOrderEnabled())
+          return units;
+        return manifoldUsageOrder(plan, units, cond);
+      }
+      /* Manifold usage order: where one item is shared by two
+         or more consumer steps on a manifold spine, the bigger
+         consumer taps first (upstream), so the line fills and
+         stabilises sooner; the smaller consumers follow in
+         usage order. Dedicated-line items, extraction (STEP 0)
+         and the final output are not ordered by this rule, and
+         ordinary splitting is untouched — only the STEP order
+         (and with it the plate order, the spine tap order and
+         the step index) changes; counts, clocks, flows and the
+         chosen alternates do not.
+         Dependencies are absolute: a step whose output feeds
+         another keeps its generated relative order with it,
+         whatever the usages say. Where several manifold items
+         want conflicting orders, the item with the larger total
+         flow wins and only the conflicting pair of the smaller
+         item is given up. Equal usages keep the generated
+         order. The result is the stable topological order
+         (smallest generated index first) of the dependency
+         edges plus the accepted usage edges. */
+      function manifoldUsageOrder(plan, units, cond) {
+        var n = units.length;
+        var groupsMap = planGroups(plan, units, cond).map;
+        var producer = {}, bySupply = {}, rawSupply = {};
+        units.forEach(function (u, i) {
+          var iid = u.itemId || u.id;
+          if (u.id === iid) producer[iid] = i;
+          if (u.by) Object.keys(u.by).forEach(function (k) {
+            (bySupply[k] = bySupply[k] || []).push(i);
+          });
+        });
+        (plan.res.raws || []).forEach(function (r) {
+          rawSupply[r.id] = true;
+        });
+        /* precedence edges, as adjacency sets */
+        var adj = units.map(function () { return {}; });
+        function addEdge(a, b) { adj[a][b] = true; }
+        function reaches(a, b) {
+          var seen = {}, stack = [a];
+          while (stack.length) {
+            var x = stack.pop();
+            if (x === b) return true;
+            if (seen[x]) continue;
+            seen[x] = true;
+            Object.keys(adj[x]).forEach(function (y) {
+              stack.push(+y);
+            });
+          }
+          return false;
+        }
+        /* dependency pairs keep their generated relative order */
+        units.forEach(function (u, b) {
+          Object.keys(u.inputs || {}).forEach(function (item) {
+            var srcs = [];
+            if (item in producer) srcs.push(producer[item]);
+            (bySupply[item] || []).forEach(function (s) {
+              if (srcs.indexOf(s) === -1) srcs.push(s);
+            });
+            srcs.forEach(function (a) {
+              if (a !== b) addEdge(Math.min(a, b), Math.max(a, b));
+            });
+          });
+        });
+        /* manifold items: shared by 2+ consumers, supplied on a
+           spine (producer / extraction / byproduct), not a
+           dedicated line and not the final output */
+        var consumers = {};
+        units.forEach(function (u, i) {
+          Object.keys(u.inputs || {}).forEach(function (item) {
+            var usage = u.machines * u.inputs[item];
+            if (!(usage > 0)) return;
+            (consumers[item] = consumers[item] || [])
+              .push({ idx: i, usage: usage });
+          });
+        });
+        var items = Object.keys(consumers).filter(function (item) {
+          return consumers[item].length >= 2 && !groupsMap[item]
+            && (item in producer || rawSupply[item] || bySupply[item])
+            && !(item === state.target && plan.rate > 0);
+        }).map(function (item) {
+          var total = 0;
+          consumers[item].forEach(function (c) { total += c.usage; });
+          return { item: item, total: total,
+            consumers: consumers[item].slice().sort(function (a, b) {
+              return b.usage - a.usage || a.idx - b.idx;
+            }) };
+        }).sort(function (a, b) {
+          return b.total - a.total
+            || a.consumers[0].idx - b.consumers[0].idx;
+        });
+        var skipped = [];
+        items.forEach(function (it) {
+          var cs = it.consumers;
+          for (var i = 0; i < cs.length; i++) {
+            for (var j = i + 1; j < cs.length; j++) {
+              var hi = cs[i], lo = cs[j];
+              if (hi.usage - lo.usage
+                  <= 1e-9 * Math.max(1, hi.usage)) continue;
+              if (adj[hi.idx][lo.idx]) continue;
+              if (reaches(lo.idx, hi.idx)) {
+                skipped.push({ item: it.item, hi: hi.idx,
+                  lo: lo.idx, hiUsage: hi.usage, loUsage: lo.usage });
+                continue;
+              }
+              addEdge(hi.idx, lo.idx);
+            }
+          }
+        });
+        /* stable topological order */
+        var indeg = units.map(function () { return 0; });
+        adj.forEach(function (set) {
+          Object.keys(set).forEach(function (b) { indeg[+b]++; });
+        });
+        var done = {}, order = [];
+        while (order.length < n) {
+          var pick = -1;
+          for (var i = 0; i < n; i++) {
+            if (!done[i] && indeg[i] === 0) { pick = i; break; }
+          }
+          if (pick === -1) break; /* cycle: keep the rest as-is */
+          done[pick] = true;
+          order.push(pick);
+          Object.keys(adj[pick]).forEach(function (b) {
+            indeg[+b]--;
+          });
+        }
+        for (var k = 0; k < n; k++) if (!done[k]) order.push(k);
+        /* kept for audit: which items drove the order and which
+           pairs were given up (transient, never saved) */
+        plan._manifoldOrder = { items: items, skipped: skipped,
+          order: order.slice() };
+        return order.map(function (i) { return units[i]; });
       }
       /* the external feed segments of every display plate: how
          each input arrives and the output leaves, as bundles of
@@ -16371,14 +16601,22 @@
          (production rows and raw inputs), kept for the
          required-actions list below */
       var layoutItemSet = {};
+      var layoutMachineSet = {};
       function generateLayout() {
         var plan = computePlan();
         var res = plan.res;
         layoutItemSet = {};
-        res.rows.forEach(function (r) { layoutItemSet[r.itemId || r.id] = true; });
+        layoutMachineSet = {};
+        res.rows.forEach(function (r) {
+          layoutItemSet[r.itemId || r.id] = true;
+          if (r.machine) layoutMachineSet[r.machine] = true;
+        });
         res.raws.forEach(function (r) { layoutItemSet[r.id] = true; });
         var totals = { split: 0, merge: 0, junction: 0, found: 0, machines: 0, splitLines: 0, plug: 0, over: 0, balanced: 0 };
-        var units = planUnits(plan);
+        var cond = Object.assign({},
+          layoutTransportPin || { tier: state.tier, useTierAlt: state.useTierAlt },
+          { orderManifold: true });
+        var units = planUnits(plan, cond);
         /* extraction rows follow the plan's STEP order: each raw is
            placed by the first step that consumes it; ties, and raws
            no step consumes directly, keep the solver's order */
@@ -16401,7 +16639,6 @@
            topCap read it — and rests back at uncapped afterwards, so
            the balancer never sees it. The condition is recorded in
            the snapshot below, whichever way it came in. */
-        var cond = layoutTransportPin || { tier: state.tier, useTierAlt: state.useTierAlt };
         transportCapTier = cond.useTierAlt ? 9 : cond.tier;
         /* tally the belt / pipe Mk this plan actually rides on while
            its diagram is built (beltFor notes each flow's Mk); the
@@ -16815,6 +17052,21 @@
               text: e.ja + "：ティア" + e.tier + "で解放" });
           }
         });
+        /* production machines and the target recipe, judged
+           against the current tier setting like the alternate
+           lines above */
+        Object.keys(MACHINES).forEach(function (mk) {
+          var mc = MACHINES[mk];
+          if (layoutMachineSet[mk] && mc.tier > state.tier) {
+            tierLines.push({ tier: mc.tier, text: mc.ja + "：ティア" + mc.tier + "で解放" });
+          }
+        });
+        var layoutRecipeTier = RECIPE_TIER[layoutSnapshot.target];
+        if (layoutRecipeTier != null && layoutRecipeTier > state.tier
+            && !(layoutSnapshot.altMap && layoutSnapshot.altMap[layoutSnapshot.target])) {
+          tierLines.push({ tier: layoutRecipeTier,
+            text: "レシピ『" + ITEMS[layoutSnapshot.target].ja + "』：ティア" + layoutRecipeTier + "で解放" });
+        }
         /* the list's order: tier unlocks youngest tier first, then
            MAM research shallowest in its tree first (ties broken by
            tree order), then the hard-drive (alternate) unlocks. The
