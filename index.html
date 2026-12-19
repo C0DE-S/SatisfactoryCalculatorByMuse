@@ -4758,12 +4758,23 @@
             }
           });
           if (tolBest && tolBest.err.exact) return finishNominal(tolBest);
-          if (!layoutClockPin && tolStepsExact) {
+          if (!layoutClockPin && (tolStepsExact || !tolBest)) {
             /* a different node composition may still make
                the extractors exact at the nominal rate: the
                specified subsets that put each extractor on
                the grid, combined, and the automatic rescue
-               compositions, alone and with that subset */
+               compositions, alone and with that subset. The
+               same compositions are also tried when no
+               nominal candidate stands within the tolerance
+               at all — a pure-node automatic composition (or
+               the pure composition a hand-typed flow was
+               given) can put an extractor clock at a third,
+               whose rounding alone pushes the imbalance past
+               1ppm and scales the whole line down, while a
+               compact composition stands at the nominal rate
+               within the tolerance; adopting it only then
+               keeps the real rate strictly higher, exactly
+               like the exact rescue */
             var condE = { tier: state.tier, useTierAlt: state.useTierAlt };
             var usedCombined = null;
             plan.res.raws.forEach(function (r) {
@@ -4786,7 +4797,9 @@
               try {
                 tolCaps.forEach(function (capVariant) {
                   var err = clockErrorFor(plan.res, pureRate, "plate8", capVariant);
-                  if (err && err.exact) {
+                  if (err && (err.exact
+                      || (!tolBest
+                        && err.ppm <= CLOCK_ERROR_LIMIT_PPM + 1e-9))) {
                     var cand = nominalCandidate(err, capVariant,
                       autoSpecs, usedSpecs);
                     if (betterNominal(cand, exactBest)) exactBest = cand;
@@ -4801,12 +4814,46 @@
             var strategiesE = ["grid", "compact", "normal", "compact1", "purePlus"];
             strategiesE.forEach(function (strategy) {
               var overrideE = {}, anyDiffE = false;
+              var usedOverrideE = null;
+              if (usedCombined) {
+                usedOverrideE = {};
+                Object.keys(usedCombined).forEach(function (k) {
+                  usedOverrideE[k] = usedCombined[k];
+                });
+              }
               plan.res.raws.forEach(function (r) {
-                if (nodeSpec[r.id]) return;
-                var sp = autoSpecStrategy(r.id, r.rate, condE, strategy);
-                if (sp) { overrideE[r.id] = sp; anyDiffE = true; }
+                var specE = nodeSpec[r.id];
+                if (!specE) {
+                  var sp = autoSpecStrategy(r.id, r.rate, condE, strategy);
+                  if (sp) { overrideE[r.id] = sp; anyDiffE = true; }
+                  return;
+                }
+                /* a hand-typed flow carries a composition the
+                   app invented (the fewest pure nodes), not a
+                   purity the user chose: when the typed flow
+                   differs from that composition's capacity, an
+                   alternative composition covering the need may
+                   stand at the nominal rate where the pure one
+                   scales the line down. A button-built flow
+                   equals its composition's capacity and is the
+                   user's own nodes, so it is never replaced */
+                if (typeof specE.flow !== "number" || !(r.rate > 0)) return;
+                if (Math.abs(specE.flow
+                    - nodeSupply(r.id, specE, condE)) <= 1e-9) return;
+                var needE = specE.flow > 0
+                  ? Math.min(r.rate, specE.flow) : r.rate;
+                var spF = autoSpecStrategy(r.id, needE, condE, strategy);
+                if (spF) {
+                  if (!usedOverrideE) usedOverrideE = {};
+                  usedOverrideE[r.id] = spF;
+                  anyDiffE = true;
+                }
               });
-              if (anyDiffE) tryExactComposition(overrideE, usedCombined);
+              if (anyDiffE) {
+                tryExactComposition(
+                  Object.keys(overrideE).length ? overrideE : null,
+                  usedOverrideE);
+              }
             });
             if (exactBest) return finishNominal(exactBest);
           }
