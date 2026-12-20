@@ -2068,6 +2068,25 @@
       </div>
     </div>
 
+    <!-- rename dialog for a saved tree: the same treatment as the
+         save dialog, with the current name pre-filled -->
+    <div class="modal-backdrop" id="rename-modal" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rename-title">
+        <div class="panel-head">
+          <h2 id="rename-title">ツリー名の変更</h2>
+        </div>
+        <div class="panel-body">
+          <span class="gh-label">ツリー名</span>
+          <input class="gh-input" id="rename-name" type="text" placeholder="" autocomplete="off" aria-label="新しいツリー名" />
+          <p class="gh-status" id="rename-status" aria-live="polite"></p>
+          <div class="modal-actions">
+            <button class="modal-btn primary" id="rename-go" type="button">名前を変更</button>
+            <button class="modal-btn" id="rename-cancel" type="button">キャンセル</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- one shared confirmation dialog (save / overwrite / load /
          delete): the buttons shown and their labels are set per use -->
     <div class="modal-backdrop" id="confirm-modal" hidden>
@@ -18995,10 +19014,14 @@
           var loadBtn = document.createElement("button");
           loadBtn.type = "button"; loadBtn.className = "alt-action"; loadBtn.textContent = "読み込み";
           loadBtn.addEventListener("click", function () { confirmLoadTree(t); });
+          var renameBtn = document.createElement("button");
+          renameBtn.type = "button"; renameBtn.className = "alt-action"; renameBtn.textContent = "名前変更";
+          renameBtn.addEventListener("click", function () { openRenameModal(t); });
           var delBtn = document.createElement("button");
           delBtn.type = "button"; delBtn.className = "alt-action"; delBtn.textContent = "削除";
           delBtn.addEventListener("click", function () { confirmDeleteTree(t); });
           acts.appendChild(loadBtn);
+          acts.appendChild(renameBtn);
           acts.appendChild(delBtn);
           row.appendChild(info);
           row.appendChild(acts);
@@ -19085,13 +19108,7 @@
           : ghGet("trees/" + file).then(function (cur) { return cur ? cur.sha : null; }).catch(function () { return null; });
         shaP.then(function (sha) {
           if (!sha) { depotStatus("ツリーが見つかりませんでした。"); return null; }
-          return fetch(ghUrl("trees/" + file), {
-            method: "DELETE", headers: ghHeaders({ "Content-Type": "application/json" }),
-            body: JSON.stringify({ message: "satisfactory-calculator: delete tree " + file, sha: sha })
-          }).then(function (res) {
-            if (!res.ok) { var err = new Error("gh"); err.status = res.status; throw err; }
-            return res;
-          });
+          return ghDeleteFile(file, sha);
         }).then(function (r) {
           if (r) {
             delete ghTreeSha[file];
@@ -19100,6 +19117,127 @@
             ghLoadTreeList();
           }
         }).catch(function () { depotStatus("ツリーの削除に失敗しました。"); });
+      }
+
+      function ghDeleteFile(file, sha) {
+        return fetch(ghUrl("trees/" + file), {
+          method: "DELETE", headers: ghHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ message: "satisfactory-calculator: delete tree " + file, sha: sha })
+        }).then(function (res) {
+          if (!res.ok) { var err = new Error("gh"); err.status = res.status; throw err; }
+          return res;
+        });
+      }
+
+      /* ---- rename a saved tree ----
+         The name rules are the save flow's: the display name is
+         kept as typed and the storage key / file base name is
+         ghSafeName(name). A rename never overwrites another tree:
+         a name already used at the same destination is refused
+         (the same name at the other destination stays a different
+         tree, as in the unified list). savedAt is kept, so the
+         list order does not move. On GitHub the new file is
+         created first and the old one deleted only after that
+         succeeds, so a failure midway never loses the tree; if
+         only the delete fails, both files remain and the status
+         says so. */
+      var renameTarget = null;
+      function openRenameModal(t) {
+        renameTarget = t;
+        var nameEl = document.getElementById("rename-name");
+        if (nameEl) nameEl.value = t.name;
+        var st = document.getElementById("rename-status");
+        if (st) st.textContent = "";
+        var go = document.getElementById("rename-go");
+        if (go) go.disabled = false;
+        showModal("rename-modal");
+        if (nameEl) { nameEl.focus(); nameEl.select(); }
+      }
+      function renameStatus(msg) {
+        var st = document.getElementById("rename-status");
+        if (st) st.textContent = msg;
+      }
+      function requestRenameTree() {
+        var t = renameTarget;
+        if (!t) return;
+        var nameEl = document.getElementById("rename-name");
+        var name = nameEl ? nameEl.value.trim() : "";
+        if (!name) { renameStatus("名前を入力してください。"); return; }
+        var safe = ghSafeName(name);
+        if (t.src === "local") {
+          if (safe !== t.key && localTrees[safe]) {
+            renameStatus("同じ名前のツリーがすでに保存されています。別の名前を入力してください。");
+            return;
+          }
+          var payload = localTrees[t.key];
+          if (!payload || typeof payload !== "object") {
+            hideModal("rename-modal");
+            depotStatus("ツリーが見つかりませんでした。");
+            renderDepotList();
+            return;
+          }
+          if (name === t.name && safe === t.key) { hideModal("rename-modal"); return; }
+          var copy = JSON.parse(JSON.stringify(payload));
+          copy.name = name;
+          if (safe !== t.key) delete localTrees[t.key];
+          localTrees[safe] = copy;
+          persistLocalTrees();
+          hideModal("rename-modal");
+          depotStatus("ツリー「" + t.name + "」の名前を「" + name + "」に変更しました。");
+          renderDepotList();
+          return;
+        }
+        if (!ghConfigured()) {
+          renameStatus("GitHubは未接続です。接続情報を入力してください。");
+          return;
+        }
+        var oldFile = t.key;
+        var newFile = safe + ".json";
+        if (name === t.name && newFile === oldFile) { hideModal("rename-modal"); return; }
+        var go = document.getElementById("rename-go");
+        if (go) go.disabled = true;
+        renameStatus("名前を変更しています…");
+        var putRes = null;
+        ghGet("trees/" + oldFile).then(function (cur) {
+          if (!cur || !cur.content) { var e = new Error("gh"); e.code = "notfound"; throw e; }
+          var data = JSON.parse(ghB64Decode(cur.content));
+          if (!data || typeof data !== "object") { var e2 = new Error("gh"); e2.code = "badformat"; throw e2; }
+          data.name = name;
+          if (newFile === oldFile) {
+            return ghPut("trees/" + oldFile, data, cur.sha, false);
+          }
+          return ghGet("trees/" + newFile).then(function (exists) {
+            if (exists) { var e3 = new Error("gh"); e3.code = "duplicate"; throw e3; }
+            return ghPut("trees/" + newFile, data, null, false);
+          }).then(function (res) {
+            putRes = res;
+            return ghDeleteFile(oldFile, cur.sha).then(function () { return res; }, function () {
+              var e4 = new Error("gh"); e4.code = "deletefailed"; throw e4;
+            });
+          });
+        }).then(function (res) {
+          if (res && res.content && res.content.sha) ghTreeSha[newFile] = res.content.sha;
+          if (newFile !== oldFile) delete ghTreeSha[oldFile];
+          hideModal("rename-modal");
+          depotStatus("ツリー「" + t.name + "」の名前を「" + name + "」に変更しました。");
+          ghTreeIndex = null;
+          ghLoadTreeList();
+        }).catch(function (err) {
+          if (go) go.disabled = false;
+          if (err && err.code === "duplicate") {
+            renameStatus("同じ名前のツリーがすでに保存されています。別の名前を入力してください。");
+          } else if (err && err.code === "notfound") {
+            renameStatus("ツリーが見つかりませんでした。一覧を更新してください。");
+          } else if (err && err.code === "deletefailed") {
+            if (putRes && putRes.content && putRes.content.sha) ghTreeSha[newFile] = putRes.content.sha;
+            hideModal("rename-modal");
+            depotStatus("新しい名前「" + name + "」で保存しましたが、旧ファイルの削除に失敗しました。旧ツリーも残っています。");
+            ghTreeIndex = null;
+            ghLoadTreeList();
+          } else {
+            renameStatus("名前の変更に失敗しました。通信環境と接続情報を確認してください。");
+          }
+        });
       }
 
       /* ---- the save flow (entry point: the layout tab's button) ---- */
@@ -19242,6 +19380,14 @@
         if (cancelBtn) cancelBtn.addEventListener("click", function () { hideModal("save-modal"); });
         var goBtn = document.getElementById("save-go");
         if (goBtn) goBtn.addEventListener("click", requestSaveTree);
+        var renameCancelBtn = document.getElementById("rename-cancel");
+        if (renameCancelBtn) renameCancelBtn.addEventListener("click", function () { hideModal("rename-modal"); });
+        var renameGoBtn = document.getElementById("rename-go");
+        if (renameGoBtn) renameGoBtn.addEventListener("click", requestRenameTree);
+        var renameNameEl = document.getElementById("rename-name");
+        if (renameNameEl) renameNameEl.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") requestRenameTree();
+        });
         var gotoBtn = document.getElementById("save-goto-settings");
         if (gotoBtn) gotoBtn.addEventListener("click", function () {
           hideModal("save-modal");
