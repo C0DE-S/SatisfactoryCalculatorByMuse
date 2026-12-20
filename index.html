@@ -5717,11 +5717,15 @@
           /* res already stands at the nominal priority demands:
              priority rows secured top-down, unchecked scaled into
              the remainder. The objective leads with each priority
-             row's actual secured rate in row order, then the
-             unchecked scale, both after the clock adjustment
-             below (factor 1 under the tolerance, the grid scale
-             otherwise), then the usual exact / error / steps /
-             machines / foundations order */
+             row's nominal secured rate in row order — nominal, not
+             clock-factored, so a sub-0.1% grid scale-down on one
+             assignment cannot outweigh any unchecked scale on
+             another (the priority rows stand at their typed rate
+             in both) — then the unchecked scale after the clock
+             adjustment below (factor 1 under the tolerance, the
+             grid scale otherwise), then the factor itself, then
+             the usual exact / error / steps / machines /
+             foundations order */
           pureRate = scaleRate;
         } else if (state.mode === "limit" && (specifiedNodeSupply() || !layoutNodePin)) {
           if (!layoutNodePin) {
@@ -5768,10 +5772,11 @@
           var v = [tier];
           targetList().forEach(function (t) {
             if (t.priority && t.rate > 0)
-              v.push(-(prio.actual[t.id] || 0) * factor);
+              v.push(-(prio.actual[t.id] || 0));
           });
           v.push(-(prio.q || 0) * factor);
-          v.push(exactFlag, ppm, res.rows.length, cnt, found, usedNodes);
+          v.push(-factor, exactFlag, ppm, res.rows.length, cnt, found,
+            usedNodes);
           return v;
         }
         function scaledRes(f, capVariant) {
