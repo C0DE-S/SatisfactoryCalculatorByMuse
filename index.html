@@ -236,6 +236,32 @@
         font-family: inherit; font-size: 18px; font-weight: 700;
       }
       .target-del:active { color: var(--orange); }
+      .target-priority {
+        flex: none; width: 40px; cursor: pointer;
+        display: flex; flex-direction: column; align-items: center;
+        justify-content: center; gap: 2px; padding: 4px 0;
+        border-right: 1px solid var(--line);
+        font-size: 11px; font-weight: 700; color: var(--muted);
+        line-height: 1.1; user-select: none;
+      }
+      .target-priority input {
+        appearance: none; -webkit-appearance: none; cursor: pointer;
+        width: 20px; height: 20px; margin: 0; flex: none;
+        background: #101114; border: 1px solid var(--line); border-radius: 3px;
+        display: grid; place-content: center;
+      }
+      .target-priority input:checked {
+        background: var(--orange); border-color: var(--orange);
+      }
+      .target-priority input:checked::after {
+        content: ""; width: 11px; height: 6px;
+        border-left: 3px solid var(--orange-ink);
+        border-bottom: 3px solid var(--orange-ink);
+        transform: rotate(-45deg) translate(1px, -1px);
+      }
+      .target-priority.on { color: var(--orange); background: rgba(250,149,73,.10); }
+      .target-priority.off { opacity: .35; cursor: default; }
+      .target-priority.off input { cursor: default; }
       .add-target-btn {
         appearance: none; cursor: pointer; width: 100%; min-height: 42px;
         margin-bottom: 12px; padding: 7px 14px;
@@ -255,6 +281,8 @@
         .target-rate input { width: 52px; font-size: 19px; }
         .target-rate .rate-unit { padding: 0 6px 0 1px; font-size: 11px; }
         .target-del { width: 30px; }
+        .target-priority { width: 34px; font-size: 10.5px; }
+        .target-priority input { width: 18px; height: 18px; }
       }
 
       /* ---------- summary ---------- */
@@ -1659,7 +1687,7 @@
               <li>合計クロックが0.0001%刻みに乗っていれば、同一工程・同一グループ内では最大0.0001%差の配分を許します（例：合計114.8849%を2台で57.4424%＋57.4425%）。均等に割れる場合は均等にします。</li>
               <li>オーバークロックはMAM研究「生産のオーバークロック」で解放されます。未完了の間は、「未研究のレシピを含める」がOFFなら上限100%で計算し、ONなら上限を使った上で配置の前提条件に研究が表示されます。</li>
               <li>計算モードは2つあります。「目標生産数」は指定した流量を上限に計算します。ノードを指定した資源はその供給量の合計も上限になり、目標を達成できるかどうかを計算結果に表示します。達成できない場合は、不足する資源と到達できる上限を表示し、生産ツリーは到達上限の範囲で生成します。目標は複数指定でき、共通の中間素材は合流して計算します。達成できない場合は、目標同士の比率を保ったまま全体を下げた到達上限を表示します。未指定の資源は自動でまかないます。指定したノードは全部使うのではなく、必要量を満たせる一番少ない個数だけを使います（同じ個数なら高純度を優先します）。</li>
-              <li>「ノード限界」は、指定した資源だけで作るモードです。原材料でノード個数を指定した資源だけが使え、その供給量が上限になります。限界の生産率と、ボトルネックの資源を表示します。目標が複数ある場合は、指定したレートの比率を保ったまま全体を最大化します。</li>
+              <li>「ノード限界」は、指定した資源だけで作るモードです。原材料でノード個数を指定した資源だけが使え、その供給量が上限になります。限界の生産率と、ボトルネックの資源を表示します。目標が複数ある場合は、指定したレートの比率を保ったまま全体を最大化します。目標の「優先」にチェックすると、その目標を設定レートで上から順に先に確保し、残った資源でチェックなしの目標を比率のまま最大化します。優先目標同士で資源が足りない場合は、上から確保して、足りない目標は到達できる分まで下げ、それより下は0になります。</li>
               <li>採鉱機・抽出機は、自動指定でも指定したノードでも、クロックを0.0001%刻みにそろえるために容量未満へアンダークロックしてよいものとして計算します。誤差が1ppm以内なら指定レート・限界率のまま採用し、超える場合だけ全体を下げて厳密に釣り合わせるため、実レートが少し下がることがあります。何％低いかを表示します。自動指定は通常、高純度で足りる個数のまま変えません。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ、容量の小さい純度構成を選ぶことがあり、その構成は原材料とSTEP 0に表示します（実ノードの純度に合わせたい場合はノードを指定してください）。</li>
               <li>資源が1つも指定されていない場合は生産不可として、「使う資源を指定してください」と表示します。指定した資源だけでは作れない場合も、必要な資源を表示します。手動供給の素材は指定できないため、ノード限界モードでは使えません。</li>
               <li>指定したノードの供給が0の資源があると限界率は0になります（その資源がボトルネックです）。原材料は全資源が固定表示され、使っていない資源は折りたたみの中から指定できます。</li>
@@ -4009,6 +4037,246 @@
         var d = targetDemandsAt(rate);
         return d[id] || 0;
       }
+      /* ================= node-limit priority targets =================
+         A checked ("priority") target row in node-limit mode is
+         secured at its typed rate first, top row first; whatever
+         specified supply remains scales the unchecked targets at
+         their typed ratio. When the priority rows alone exceed
+         the supply, they are secured top-down: the first one that
+         does not fit is cut to what remains and every row below
+         it (priority or not) runs at 0. The whole thing is still
+         one demands map through solveMulti, so shared steps merge
+         and byproducts net across priority and unchecked alike —
+         a priority byproduct can feed the unchecked side.
+         In target mode the check is inert (every target is a cap)
+         and the state is simply kept. */
+      function priorityActive() {
+        return state.mode === "limit" && !layoutLegacyTargetPin
+          && targetList().some(function (t) {
+            return t.priority && t.rate > 0;
+          });
+      }
+      function typedDemands() {
+        var demands = {};
+        targetList().forEach(function (t) {
+          if (t.rate > 0) demands[t.id] = (demands[t.id] || 0) + t.rate;
+        });
+        return demands;
+      }
+      function scaleDemands(demands, f) {
+        var out = {};
+        Object.keys(demands || {}).forEach(function (id) {
+          out[id] = demands[id] * f;
+        });
+        return out;
+      }
+      /* the plan's representative rate: the first target row's
+         actual demand, so plan.rate stays positive whenever any
+         target produces (an unchecked first row can sit at 0
+         while a priority row below it runs) */
+      function representativeRate(demands) {
+        var list = targetList();
+        for (var i = 0; i < list.length; i++) {
+          if (demands[list[i].id] > 0) return demands[list[i].id];
+        }
+        return 0;
+      }
+      /* how far base + scale*increment can go under the specified
+         supplies: the largest scale (capped at cap when given)
+         whose solved chain uses only allowed resources and stays
+         within every specified supply. Net raw demand is
+         piecewise linear in the scale (byproduct netting bends
+         it), so this brackets the boundary and closes in with
+         secant steps on the binding resource, bisection as the
+         fallback; feasibility is an interval from 0 because the
+         base itself is feasible. Uncapped with no binding
+         resource at scale 1 (the increment consumes no specified
+         supply, e.g. a byproduct covers it) reports unbounded
+         and stands at scale 1, the typed ratio. */
+      function priorityScaleLimit(base, increment, ovr, cap) {
+        var supply = specifiedNodeSupply();
+        function evalAt(s) {
+          var demands = {};
+          Object.keys(base).forEach(function (id) { demands[id] = base[id]; });
+          Object.keys(increment).forEach(function (id) {
+            demands[id] = (demands[id] || 0) + increment[id] * s;
+          });
+          var res = solveMulti(demands, { targetId: state.target,
+            targetIds: targetIdsOf(demands), ovr: ovr });
+          var forbidden = limitForbiddenRaws(res), over = [];
+          res.raws.forEach(function (r) {
+            if (supply && r.id in supply
+                && r.rate > supply[r.id]
+                  + 1e-12 * Math.max(1, supply[r.id])) over.push(r.id);
+          });
+          return { scale: s, demands: demands, res: res,
+            forbidden: forbidden, over: over,
+            ok: !forbidden.length && !over.length };
+        }
+        function rawOf(ev, id) {
+          for (var i = 0; i < ev.res.raws.length; i++)
+            if (ev.res.raws[i].id === id) return ev.res.raws[i].rate;
+          return 0;
+        }
+        function bottleneckOf(ev) {
+          var best = null;
+          if (!supply) return null;
+          ev.res.raws.forEach(function (r) {
+            if (!(r.id in supply) || !(supply[r.id] > 0)) return;
+            var ratio = r.rate / supply[r.id];
+            if (!best || ratio > best.ratio)
+              best = { id: r.id, supply: supply[r.id], ratio: ratio };
+          });
+          return best && best.ratio > 1 - 1e-6 ? best : null;
+        }
+        var lo = evalAt(0);
+        if (!lo.ok) return { scale: 0, res: lo.res, demands: lo.demands,
+          forbidden: lo.forbidden, over: lo.over, bottleneck: null,
+          unbounded: false, baseInfeasible: true };
+        var hi = null;
+        if (cap != null) {
+          hi = evalAt(cap);
+          if (hi.ok) return { scale: cap, res: hi.res,
+            demands: hi.demands, forbidden: [], over: [],
+            bottleneck: bottleneckOf(hi), unbounded: false };
+        } else {
+          var one = evalAt(1);
+          if (one.ok) {
+            /* estimate where the first specified supply binds */
+            var est = Infinity;
+            one.res.raws.forEach(function (r) {
+              if (!supply || !(r.id in supply)) return;
+              var slope = r.rate - rawOf(lo, r.id);
+              if (slope > 1e-12) {
+                var s = (supply[r.id] - rawOf(lo, r.id)) / slope;
+                if (s < est) est = s;
+              }
+            });
+            if (!(est < 1e6)) return { scale: 1, res: one.res,
+              demands: one.demands, forbidden: [], over: [],
+              bottleneck: null, unbounded: true };
+            if (est <= 1 + 1e-12) return { scale: 1, res: one.res,
+              demands: one.demands, forbidden: [], over: [],
+              bottleneck: bottleneckOf(one), unbounded: false };
+            lo = one;
+            hi = evalAt(est);
+            if (hi.ok) {
+              /* a byproduct bend moved the boundary out; walk up */
+              var guard = 0;
+              while (hi.ok && guard++ < 40) {
+                lo = hi;
+                hi = evalAt(hi.scale * 2);
+                if (hi.scale > 1e6)
+                  return { scale: 1, res: one.res, demands: one.demands,
+                    forbidden: [], over: [], bottleneck: null,
+                    unbounded: true };
+              }
+            }
+          } else hi = one;
+        }
+        for (var i = 0; i < 80; i++) {
+          if (hi.scale - lo.scale <= 1e-12 * Math.max(1, hi.scale)) break;
+          var s = null;
+          if (hi.over.length) {
+            var bind = hi.over[0], bindRatio = -1;
+            hi.over.forEach(function (id) {
+              var ratio = rawOf(hi, id) / Math.max(supply[id], 1e-12);
+              if (ratio > bindRatio) { bindRatio = ratio; bind = id; }
+            });
+            var slope2 = (rawOf(hi, bind) - rawOf(lo, bind))
+              / (hi.scale - lo.scale);
+            if (slope2 > 1e-12)
+              s = lo.scale + (supply[bind] - rawOf(lo, bind)) / slope2;
+          }
+          if (!(s > lo.scale && s < hi.scale))
+            s = (lo.scale + hi.scale) / 2;
+          /* keep clear of the bracket ends so it always shrinks */
+          var span = hi.scale - lo.scale;
+          s = Math.min(hi.scale - span * 1e-4,
+            Math.max(lo.scale + span * 1e-4, s));
+          var ev = evalAt(s);
+          if (ev.ok) lo = ev; else hi = ev;
+        }
+        return { scale: lo.scale, res: lo.res, demands: lo.demands,
+          forbidden: hi.forbidden, over: hi.over,
+          bottleneck: bottleneckOf(lo)
+            || (hi.over.length
+              ? { id: hi.over[0], supply: supply[hi.over[0]], ratio: 1 }
+              : null),
+          unbounded: false };
+      }
+      /* the nominal priority plan for one recipe assignment:
+         priority rows secured top-down at their typed rates, the
+         unchecked rows scaled into what remains. Null outside
+         priority mode or with nothing specified (the caller's
+         diagnosis paths own those). */
+      function prioritySolve(ovr) {
+        if (!priorityActive() || !specifiedNodeSupply()) return null;
+        var list = targetList().filter(function (t) { return t.rate > 0; });
+        var secured = {}, actual = {}, short = [];
+        var blocked = false, bottleneck = null;
+        var priorityForbidden = [];
+        list.filter(function (t) { return t.priority; })
+          .forEach(function (t) {
+            if (blocked) {
+              actual[t.id] = 0;
+              short.push({ id: t.id, typed: t.rate, actual: 0,
+                short: t.rate, bottleneck: bottleneck,
+                forbidden: [] });
+              return;
+            }
+            var inc = {}; inc[t.id] = t.rate;
+            var r = priorityScaleLimit(secured, inc, ovr, 1);
+            /* a scale this small only reads feasible through the
+               forbidden-raw threshold; it is zero production */
+            if (r.scale < 1e-9) r.scale = 0;
+            else if (r.scale > 1 - 1e-12) r.scale = 1;
+            actual[t.id] = t.rate * r.scale;
+            if (actual[t.id] > 0) secured[t.id] = actual[t.id];
+            if (r.scale < 1 - 1e-9) {
+              blocked = true;
+              bottleneck = r.bottleneck;
+              if (!(actual[t.id] > 0) && r.forbidden.length)
+                priorityForbidden = r.forbidden.slice();
+              short.push({ id: t.id, typed: t.rate,
+                actual: actual[t.id], short: t.rate - actual[t.id],
+                bottleneck: r.bottleneck, forbidden: r.forbidden });
+            }
+          });
+        var unchecked = list.filter(function (t) { return !t.priority; });
+        var q = null, demands = secured, nonForbidden = [],
+          unbounded = false;
+        if (unchecked.length) {
+          if (blocked) {
+            q = 0;
+            unchecked.forEach(function (t) { actual[t.id] = 0; });
+          } else {
+            var inc2 = {};
+            unchecked.forEach(function (t) { inc2[t.id] = t.rate; });
+            var r2 = priorityScaleLimit(secured, inc2, ovr, null);
+            q = r2.scale < 1e-9 ? 0 : r2.scale;
+            demands = q === 0 ? Object.assign({}, secured)
+              : r2.demands;
+            nonForbidden = r2.forbidden;
+            unbounded = !!r2.unbounded;
+            if (r2.bottleneck) bottleneck = r2.bottleneck;
+            unchecked.forEach(function (t) {
+              actual[t.id] = t.rate * q;
+            });
+          }
+        }
+        /* every typed target stands in the demands map, at 0 when
+           it does not run, so exits and echoes read one shape */
+        list.forEach(function (t) {
+          if (!(t.id in demands)) demands[t.id] = 0;
+          if (!(t.id in actual)) actual[t.id] = demands[t.id] || 0;
+        });
+        return { demands: demands, actual: actual, q: q,
+          short: short, bottleneck: bottleneck,
+          priorityForbidden: priorityForbidden,
+          nonForbidden: nonForbidden, unbounded: unbounded,
+          repRate: representativeRate(demands) };
+      }
       function solveMulti(demands, opts) {
         opts = opts || {};
         var ovr = opts.ovr || {};
@@ -4390,7 +4658,7 @@
          tell whether a different automatic node composition
          could still make the plan exact. Null outside the
          tolerance rule */
-      function clockErrorFor(res, rate, mode, capVariant) {
+      function clockErrorFor(res, rate, mode, capVariant, demandsOverride) {
         if (!clockToleranceMode() || !(rate > 0) || !res) return null;
         var cond = layoutTransportPin
           || { tier: state.tier, useTierAlt: state.useTierAlt };
@@ -4513,7 +4781,8 @@
               if (cI > 0 && cA > Math.max(1, Math.ceil(cI / capF - 1e-9)) * capF + 1e-9) rejected = true;
             }
             var err;
-            var tRate = targetRateAt(id, rate);
+            var tRate = demandsOverride
+              ? (demandsOverride[id] || 0) : targetRateAt(id, rate);
             if (tRate > 0) {
               var capT = topCap(!!ITEMS[id].fluid);
               if (sA - cA > Math.max(1, Math.ceil(tRate / capT - 1e-9)) * capT + 1e-9) rejected = true;
@@ -4586,11 +4855,12 @@
            capVariant, so its counts and grouping are that
            configuration's own */
         var rate = plan.rate * factor, res = null, totalsCount = 0;
+        var baseDemands = plan.demands || targetDemandsAt(plan.rate);
         var prevClockCap = clockCapPin;
         clockCapPin = capVariant;
         try {
           for (i = 0; i < 16; i++) {
-            var demands = targetDemandsAt(rate);
+            var demands = scaleDemands(baseDemands, total);
             res = solveMulti(demands, { targetId: state.target, targetIds: targetIdsOf(demands), ovr: ovr });
             var totals = planFlowsClocks({ res: res, rate: rate, groupMode: mode, clockCap: capVariant }, true).totals;
             totalsCount = totals.length;
@@ -4601,11 +4871,13 @@
             rate *= s;
           }
           if (i >= 16) return { ok: false, total: total, plan: null, totalsCount: totalsCount, mode: mode, capVariant: capVariant };
-          var next = runPlanAt(ovr, rate);
+          var next = runPlanAt(ovr, rate, scaleDemands(baseDemands, total));
           next.modeEff = plan.modeEff;
           next.limit = plan.limit;
           next.limitFallback = plan.limitFallback;
           next.targetCheck = plan.targetCheck;
+          next.priorityInfo = plan.priorityInfo || null;
+          next.pureDemands = plan.pureDemands || null;
           next.groupMode = mode;
           next.clockCap = capVariant;
           return { ok: true, total: total, plan: next, totalsCount: totalsCount, mode: mode, capVariant: capVariant };
@@ -4708,11 +4980,14 @@
               if (clockBase == null) clockBase = ltotal * q.flowScale;
             } else clockBase = null;
             ltotal *= q.scale;
-            next = runPlanAt(ovr, plan.rate * q.scale);
+            next = runPlanAt(ovr, plan.rate * q.scale,
+              plan.demands ? scaleDemands(plan.demands, q.scale) : null);
             next.modeEff = plan.modeEff;
             next.limit = plan.limit;
             next.limitFallback = plan.limitFallback;
             next.targetCheck = plan.targetCheck;
+            next.priorityInfo = plan.priorityInfo || null;
+            next.pureDemands = plan.pureDemands || null;
             plan = next;
           }
           plan.cleanScale = ltotal;
@@ -4799,7 +5074,7 @@
           var prevCap = clockCapPin;
           clockCapPin = capVariant;
           try {
-            var next = runPlanAt(ovr, pureRate);
+            var next = runPlanAt(ovr, pureRate, plan.demands || null);
           } finally {
             clockCapPin = prevCap;
           }
@@ -4807,6 +5082,8 @@
           next.limit = plan.limit;
           next.limitFallback = plan.limitFallback;
           next.targetCheck = plan.targetCheck;
+          next.priorityInfo = plan.priorityInfo || null;
+          next.pureDemands = plan.pureDemands || null;
           next.groupMode = "plate8";
           next.clockCap = capVariant;
           return next;
@@ -4862,7 +5139,8 @@
             : capVariants().slice().reverse();
           var tolBest = null, tolStepsExact = false;
           tolCaps.forEach(function (capVariant) {
-            var err = clockErrorFor(plan.res, pureRate, "plate8", capVariant);
+            var err = clockErrorFor(plan.res, pureRate, "plate8", capVariant,
+              plan.demands || null);
             if (!err) return;
             if (err.exactSteps && !err.exact) tolStepsExact = true;
             if (err.ppm <= CLOCK_ERROR_LIMIT_PPM + 1e-9) {
@@ -4909,7 +5187,8 @@
               usedSpecOverride = usedSpecs;
               try {
                 tolCaps.forEach(function (capVariant) {
-                  var err = clockErrorFor(plan.res, pureRate, "plate8", capVariant);
+                  var err = clockErrorFor(plan.res, pureRate, "plate8",
+                    capVariant, plan.demands || null);
                   if (err && (err.exact
                       || (!tolBest
                         && err.ppm <= CLOCK_ERROR_LIMIT_PPM + 1e-9))) {
@@ -5161,6 +5440,62 @@
           tp2.limitFallback = false;
           return applyCleanFlows(tp2, ovr);
         }
+        if (priorityActive() && specifiedNodeSupply()) {
+          var prio = prioritySolve(ovr);
+          if (prio.priorityForbidden.length) {
+            /* the priority chain itself needs a resource outside
+               the specified ones: the existing forbidden diagnosis,
+               with the typed chain as its composition */
+            var compDemands = typedDemands();
+            var comp = solveMulti(compDemands,
+              { targetId: state.target,
+                targetIds: targetIdsOf(compDemands), ovr: ovr });
+            var pdp = runPlanAt(ovr, 0, scaleDemands(compDemands, 0));
+            pdp.res = comp;
+            pdp.modeEff = "limit";
+            pdp.limit = null;
+            pdp.limitFallback = false;
+            pdp.limitDiag = "forbidden";
+            pdp.limitForbidden = prio.priorityForbidden;
+            pdp.priorityInfo = prio;
+            pdp.pureDemands = prio.demands;
+            pdp.cleanScale = 1;
+            pdp.pureRate = 0;
+            pdp.clockGridOk = true;
+            pdp.clockErrorPpm = null;
+            pdp.clockExact = true;
+            pdp.flowUnitUsed = null;
+            pdp.groupMode = groupModeForPlan(null);
+            pdp.clockCap = layoutCapPin != null ? layoutCapPin
+              : effectiveOcCap();
+            return pdp;
+          }
+          var pplan = runPlanAt(ovr, prio.repRate, prio.demands);
+          pplan.modeEff = "limit";
+          pplan.limit = prio.bottleneck
+            ? { rate: prio.repRate, bottleneck: prio.bottleneck.id,
+                supply: prio.bottleneck.supply }
+            : null;
+          pplan.limitFallback = false;
+          pplan.priorityInfo = prio;
+          pplan.pureDemands = prio.demands;
+          if (!(pplan.rate > 0)) {
+            var compDemands0 = typedDemands();
+            pplan.compositionRes = solveMulti(compDemands0,
+              { targetId: state.target,
+                targetIds: targetIdsOf(compDemands0), ovr: ovr });
+            pplan.cleanScale = 1;
+            pplan.pureRate = 0;
+            pplan.clockGridOk = true;
+            pplan.clockErrorPpm = null;
+            pplan.clockExact = true;
+            pplan.flowUnitUsed = null;
+            pplan.clockCap = layoutCapPin != null ? layoutCapPin
+              : effectiveOcCap();
+            return pplan;
+          }
+          return applyCleanFlows(pplan, ovr);
+        }
         /* a fresh node-limit plan first has to be feasible: with
            no resource specified, or with a raw input outside the
            specified resources, it is a diagnosis at rate 0 — the
@@ -5220,12 +5555,13 @@
          producer runs at its groups' clocks, not the whole step's,
          so the total comes from planTotals under the same transport
          condition the layout groups by */
-      function runPlanAt(ovr, rate) {
-        var demands = targetDemandsAt(rate);
+      function runPlanAt(ovr, rate, demandsOverride) {
+        var demands = demandsOverride || targetDemandsAt(rate);
         var res = solveMulti(demands, { targetId: state.target, targetIds: targetIdsOf(demands), ovr: ovr });
         var cond = layoutTransportPin || { tier: state.tier, useTierAlt: state.useTierAlt };
         var mw = planTotals({ res: res, rate: rate }, cond).mw;
-        return { res: res, rate: rate, mw: mw, groupMode: groupModeForPlan(null) };
+        return { res: res, rate: rate, demands: demands, mw: mw,
+          groupMode: groupModeForPlan(null) };
       }
 
       /* ================= alternate recipe auto-selection =================
@@ -5353,7 +5689,7 @@
          any other infeasible one. The res rows are scaled copies
          (the solver's rows are never mutated), so the grouping
          the objective reads is the grouping at the real rate */
-      function objectiveOf(res, scaleRate) {
+      function objectiveOf(res, scaleRate, prio) {
         /* the alternate search scores the plain automatic
            specification and the fewest-nodes specified subset;
            a rescue composition is the final plan's own choice,
@@ -5362,7 +5698,17 @@
         usedSpecOverride = null;
         var cond = layoutTransportPin || { tier: state.tier, useTierAlt: state.useTierAlt };
         var pureRate, tier = 0;
-        if (state.mode === "limit" && (specifiedNodeSupply() || !layoutNodePin)) {
+        if (prio) {
+          /* res already stands at the nominal priority demands:
+             priority rows secured top-down, unchecked scaled into
+             the remainder. The objective leads with each priority
+             row's actual secured rate in row order, then the
+             unchecked scale, both after the clock adjustment
+             below (factor 1 under the tolerance, the grid scale
+             otherwise), then the usual exact / error / steps /
+             machines / foundations order */
+          pureRate = scaleRate;
+        } else if (state.mode === "limit" && (specifiedNodeSupply() || !layoutNodePin)) {
           if (!layoutNodePin) {
             if (!specifiedNodeSupply()) return null;
             if (limitForbiddenRaws(res).length) return null;
@@ -5400,6 +5746,19 @@
           Object.keys(used).forEach(function (k) { usedNodes += used[k] || 0; });
         });
         var pureFactor = pureRate / scaleRate;
+        var prioErrO = null;
+        function objVector(factor, exactFlag, ppm, cnt, found) {
+          if (!prio) return [tier, -scaleRate * factor, exactFlag, ppm,
+            res.rows.length, cnt, found, usedNodes];
+          var v = [tier];
+          targetList().forEach(function (t) {
+            if (t.priority && t.rate > 0)
+              v.push(-(prio.actual[t.id] || 0) * factor);
+          });
+          v.push(-(prio.q || 0) * factor);
+          v.push(exactFlag, ppm, res.rows.length, cnt, found, usedNodes);
+          return v;
+        }
         function scaledRes(f, capVariant) {
           var prevClockCap = clockCapPin;
           clockCapPin = capVariant;
@@ -5481,10 +5840,19 @@
           var tolBestO = null;
           tolCapsO.forEach(function (capVariant) {
             var sr = scaledRes(pureFactor, capVariant);
-            var err = clockErrorFor(sr, pureRate, "plate8", capVariant);
-            if (!err || err.ppm > CLOCK_ERROR_LIMIT_PPM + 1e-9) return;
+            var err = clockErrorFor(sr, pureRate, "plate8", capVariant,
+              prio ? scaleDemands(prio.demands, pureFactor) : null);
+            if (!err) return;
             var counts = countsFor(sr, "plate8", capVariant, err.groups);
             var cand = { err: err, cnt: counts.cnt, found: counts.found };
+            if (prio && isFinite(err.ppm)
+                && (!prioErrO || cand.err.ppm < prioErrO.err.ppm - 1e-9
+                  || (Math.abs(cand.err.ppm - prioErrO.err.ppm) <= 1e-9
+                    && (cand.cnt < prioErrO.cnt
+                      || (cand.cnt === prioErrO.cnt
+                        && cand.found < prioErrO.found)))))
+              prioErrO = cand;
+            if (err.ppm > CLOCK_ERROR_LIMIT_PPM + 1e-9) return;
             if (!tolBestO
                 || (cand.err.exact !== tolBestO.err.exact ? cand.err.exact
                   : Math.abs(cand.err.ppm - tolBestO.err.ppm) > 1e-9
@@ -5495,9 +5863,8 @@
             }
           });
           if (tolBestO) {
-            return [tier, -pureRate, tolBestO.err.exact ? 0 : 1,
-              tolBestO.err.ppm, res.rows.length, tolBestO.cnt,
-              tolBestO.found, usedNodes];
+            return objVector(pureFactor, tolBestO.err.exact ? 0 : 1,
+              tolBestO.err.ppm, tolBestO.cnt, tolBestO.found);
           }
         }
         /* the grid factor one configuration settles at from a
@@ -5562,9 +5929,20 @@
             }
           });
         }
-        if (!best) return null;
+        if (!best) {
+          /* a priority assignment whose nominal clocks miss the
+             1ppm limit and whose grouping has no exact grid scale
+             still stands at its nominal demands in the final plan
+             (the rounded-clock fallback), so it scores there with
+             exactFlag 2 and its real error instead of dropping out
+             of the search and losing the priority securing */
+          if (prio && prioErrO)
+            return objVector(pureFactor, 2, prioErrO.err.ppm,
+              prioErrO.cnt, prioErrO.found);
+          return null;
+        }
         var counts = countsFor(best.res, best.mode, best.capVariant, best.groups);
-        return [tier, -scaleRate * best.factor, 0, 0, res.rows.length, counts.cnt, counts.found, usedNodes];
+        return objVector(best.factor, 0, 0, counts.cnt, counts.found);
       }
       function evalAssignment(ovr, demands) {
         var ev = evalAssignmentSoft(ovr, demands);
@@ -5585,13 +5963,30 @@
           return { feasible: false, obj: null, res: null, forbidden: [],
                    penalty: [Infinity, Infinity, Infinity] };
         }
-        var res = solveMulti(demands, { targetId: state.target, targetIds: targetIdsOf(demands), ovr: ovr });
+        var prio = priorityActive() ? prioritySolve(ovr) : null;
+        var effDemands = prio ? prio.demands : demands;
+        var res = solveMulti(effDemands, { targetId: state.target, targetIds: targetIdsOf(effDemands), ovr: ovr });
         var i, phantom = false;
         for (i = 0; i < res.raws.length; i++) {
           if (!ITEMS[res.raws[i].id].raw && !ITEMS[res.raws[i].id].recipe) phantom = true;
         }
-        var forbidden = limitForbiddenRaws(res);
-        var obj = phantom ? null : objectiveOf(res, demands[state.target]);
+        var forbidden = prio ? prio.priorityForbidden.slice()
+          : limitForbiddenRaws(res);
+        var obj = phantom || (prio && prio.priorityForbidden.length)
+          || (prio && !(prio.repRate > 0)) ? null
+          : objectiveOf(res, prio ? prio.repRate : demands[state.target],
+              prio);
+        if (!obj && prio) {
+          /* penalty guidance reads the typed chain, so the descent
+             can repair a priority chain that needs an unspecified
+             resource; a zero-rate priority plan is feasible as a
+             diagnosis but never an incumbent */
+          res = solveMulti(demands, { targetId: state.target,
+            targetIds: targetIdsOf(demands), ovr: ovr });
+          forbidden = limitForbiddenRaws(res);
+          if (prio.priorityForbidden.length)
+            forbidden = prio.priorityForbidden.slice();
+        }
         if (obj) return { feasible: true, obj: obj, res: res, forbidden: [], penalty: null };
         var scale = demands[state.target] > 0 ? demands[state.target] : 1;
         var demandSum = 0;
@@ -5658,7 +6053,8 @@
            against; an infeasible standard plan still fixes it at
            the search scale, and the descent repairs from there */
         var base = runPlan({});
-        var demands = targetDemandsAt(state.mode !== "limit" && !layoutLegacyTargetPin
+        var demands = priorityActive() ? typedDemands()
+          : targetDemandsAt(state.mode !== "limit" && !layoutLegacyTargetPin
           ? state.rate
           : (base.rate > 0 ? base.rate : searchScaleRate()));
         var candIds = altClosureCandidates();
@@ -5894,7 +6290,8 @@
           Object.keys(prepared.demands || {}).forEach(function (id) { demands[id] = prepared.demands[id]; });
         } else {
           var base = runPlan({});
-          demands = targetDemandsAt(state.mode !== "limit" && !layoutLegacyTargetPin
+          demands = priorityActive() ? typedDemands()
+            : targetDemandsAt(state.mode !== "limit" && !layoutLegacyTargetPin
             ? state.rate
             : (base.rate > 0 ? base.rate : searchScaleRate()));
         }
@@ -5987,16 +6384,20 @@
           if (key in evalMemo) return evalMemo[key];
           var o = ovrFromAssign(a);
           var out = { res: null, ev: null };
-          var res = solveMulti(demands, { targetId: state.target, targetIds: targetIdsOf(demands), ovr: o });
+          var prio = priorityActive() ? prioritySolve(o) : null;
+          var effDemands = prio ? prio.demands : demands;
+          var res = solveMulti(effDemands, { targetId: state.target, targetIds: targetIdsOf(effDemands), ovr: o });
           out.res = res;
           if (!assignmentHasCycle(o)) {
             var bad = false, i;
             for (i = 0; i < res.raws.length; i++) if (!ITEMS[res.raws[i].id].raw && !ITEMS[res.raws[i].id].recipe) { bad = true; break; }
-            if (!bad) {
+            if (!bad && !(prio && (prio.priorityForbidden.length
+                || !(prio.repRate > 0)))) {
               /* a null objective is an infeasible assignment
                  (node-limit mode: a raw input outside the
                  specified resources) and never becomes incumbent */
-              var obj = objectiveOf(res, demands[state.target]);
+              var obj = objectiveOf(res,
+                prio ? prio.repRate : demands[state.target], prio);
               if (obj) out.ev = { obj: obj, res: res };
             }
           }
@@ -6117,6 +6518,7 @@
              node-limit mode the pure rate is not bounded by the
              demand, so the walk enumerates with only the
              validity prunes and the depth budget */
+          if (priorityActive()) return false;
           if (state.mode === "limit" && (specifiedNodeSupply() || !layoutNodePin)) return false;
           if (limit[0] > 0) return false;
           if (limit[2] > 0) return false;
@@ -6637,7 +7039,9 @@
           clockRational, gcdBig, clockGridScale, flowScaleFor, extractorClock,
           extractorGridClock, groupingModeForPlan,
           solveMulti, targetList, primaryTarget, syncTargetMirror, isTargetDemand,
-          targetDemandsAt, targetRateAt, targetIdsOf,
+          targetDemandsAt, targetRateAt, priorityActive, typedDemands,
+          scaleDemands, representativeRate, priorityScaleLimit,
+          prioritySolve, targetIdsOf,
           tierCap, researchNameDone, altResearchOk, altUsable, searchScaleRate,
           altAsOvr, assignmentHasCycle, objectiveOf, evalAssignment, evalAssignmentSoft, objBetter,
           stageFoundations, bestSnapBetter, createExactSearch];
@@ -7163,11 +7567,13 @@
           if (byId[t.id]) {
             byId[t.id].rate += t.rate;
             byId[t.id].rateText = null;
+            if (t.priority === true) byId[t.id].priority = true;
             return;
           }
           if (out.length >= TARGET_MAX) return;
           var row = { id: t.id, rate: t.rate,
             rateText: validRateText(t.rateText, t.rate) };
+          if (t.priority === true) row.priority = true;
           byId[t.id] = row;
           out.push(row);
         });
@@ -7176,7 +7582,8 @@
       function targetsPayload() {
         return targetList().map(function (t) {
           return { id: t.id, rate: t.rate,
-            rateText: t.rateText || undefined };
+            rateText: t.rateText || undefined,
+            priority: t.priority ? true : undefined };
         });
       }
       /* ================= UI ================= */
@@ -7408,6 +7815,14 @@
         targetRowsEl.innerHTML = list.map(function (t, i) {
           var it = ITEMS[t.id];
           return '<div class="target-row' + (i === activeTargetIdx && !pendingAddTarget ? " active" : "") + '" data-idx="' + i + '">'
+            + '<label class="target-priority' + (t.priority ? " on" : "")
+            + (state.mode !== "limit" ? " off" : "") + '">'
+            + '<input type="checkbox" data-act="priority"'
+            + (t.priority ? " checked" : "")
+            + (state.mode !== "limit" ? " disabled" : "")
+            + ' aria-label="' + esc(it.ja)
+            + 'を優先目標にする（ノード限界モードで先に確保）" />'
+            + "<span>優先</span></label>"
             + '<button class="target-pick" type="button" data-act="pick" aria-label="目標' + (i + 1) + '：' + esc(it.ja) + '（選択）">'
             + iconImg(t.id, it.ja) + '<span class="txt">' + esc(it.ja) + "</span></button>"
             + '<div class="target-rate">'
@@ -7429,6 +7844,15 @@
             syncAddTargetBtn();
             renderTargetRows();
             syncPickerPressed();
+            render();
+          });
+          var prioBox = rowEl.querySelector('[data-act="priority"]');
+          if (prioBox) prioBox.addEventListener("change", function () {
+            var t = targetList()[idx];
+            if (prioBox.checked) t.priority = true;
+            else delete t.priority;
+            var lab = rowEl.querySelector(".target-priority");
+            if (lab) lab.classList.toggle("on", !!t.priority);
             render();
           });
           var input = rowEl.querySelector('[data-act="rate"]');
@@ -7625,7 +8049,15 @@
           b.setAttribute("aria-pressed", parseFloat(b.getAttribute("data-oc")) === state.ocCap ? "true" : "false");
         });
         /* target rates stay editable in node-limit mode: with
-           several targets they set the ratio the limit scales */
+           several targets they set the ratio the limit scales.
+           The priority check only means anything in node-limit
+           mode, so it dims and disables outside it; the checked
+           state itself is kept */
+        document.querySelectorAll(".target-priority").forEach(function (lab) {
+          var box = lab.querySelector('input[data-act="priority"]');
+          if (box) box.disabled = state.mode !== "limit";
+          lab.classList.toggle("off", state.mode !== "limit");
+        });
       }
       document.querySelectorAll("#mode-chips .chip").forEach(function (b) {
         b.addEventListener("click", function () {
@@ -8280,21 +8712,92 @@
          unreachable with the reachable ceiling — the shortfall
          panel below the echo carries the per-resource figures */
       /* "ローター 5 個/分・モーター 2 個/分" at a plan rate */
-      function targetsRateText(rate) {
+      function targetsRateText(rate, demands) {
         return targetList().filter(function (t) { return t.rate > 0; })
           .map(function (t) {
-            return ITEMS[t.id].ja + " " + fmtFine(targetRateAt(t.id, rate))
+            return ITEMS[t.id].ja + " " + fmtFine(demands
+                ? (demands[t.id] || 0) : targetRateAt(t.id, rate))
               + " " + unit(t.id);
           }).join("・");
       }
-      function targetsEchoHtml(rate) {
+      function targetsEchoHtml(rate, demands) {
         return targetList().filter(function (t) { return t.rate > 0; })
           .map(function (t) {
             return '<span class="te-item">' + iconImg(t.id, ITEMS[t.id].ja)
-              + "<span><strong>" + esc(ITEMS[t.id].ja) + "</strong> を "
-              + '<strong class="num">' + fmtFine(targetRateAt(t.id, rate))
+              + "<span><strong>" + esc(ITEMS[t.id].ja) + "</strong>"
+              + (t.priority && state.mode === "limit"
+                ? '<span class="src-tag">優先</span>' : "")
+              + " を "
+              + '<strong class="num">' + fmtFine(demands
+                  ? (demands[t.id] || 0) : targetRateAt(t.id, rate))
               + " " + unit(t.id) + "</strong></span></span>";
           }).join("<span>・</span>");
+      }
+      /* the priority diagnosis panel: which priority target fell
+         short of its typed rate and by how much, what runs at 0
+         because of it, and why the unchecked side stands at 0
+         when it does. Prerequisite shortages ride along in the
+         existing panel's construction */
+      function priorityPanelHtml(plan, refRes) {
+        var prio = plan.priorityInfo;
+        if (!prio) return "";
+        var lines = [];
+        prio.short.forEach(function (sh) {
+          var line = "優先目標『" + ITEMS[sh.id].ja + "』：設定 "
+            + fmtFine(sh.typed) + " " + unit(sh.id) + "に対して "
+            + fmtFine(sh.actual) + " " + unit(sh.id)
+            + "までしか確保できません（" + fmtFine(sh.short) + " "
+            + unit(sh.id) + "不足）。";
+          if (sh.bottleneck)
+            line += "ボトルネック：" + ITEMS[sh.bottleneck.id].ja
+              + " 容量 " + fmt(sh.bottleneck.supply) + " "
+              + unit(sh.bottleneck.id) + "。";
+          lines.push(line);
+          (sh.forbidden || []).forEach(function (id) {
+            forbiddenReasonLines([id]).forEach(function (l) {
+              if (lines.indexOf(l) === -1) lines.push(l);
+            });
+          });
+        });
+        var unchecked = targetList().filter(function (t) {
+          return t.rate > 0 && !t.priority;
+        });
+        if (unchecked.length && prio.q === 0) {
+          unchecked.forEach(function (t) {
+            lines.push("チェックなし目標『" + ITEMS[t.id].ja
+              + "』：残った資源では生産できません。");
+          });
+          (prio.nonForbidden || []).forEach(function (id) {
+            forbiddenReasonLines([id]).forEach(function (l) {
+              if (lines.indexOf(l) === -1) lines.push(l);
+            });
+          });
+          if (!prio.nonForbidden.length && prio.bottleneck
+              && !prio.short.length)
+            lines.push("ボトルネック：" + ITEMS[prio.bottleneck.id].ja
+              + " 容量 " + fmt(prio.bottleneck.supply) + " "
+              + unit(prio.bottleneck.id) + "。");
+        }
+        if (prio.unbounded)
+          lines.push("チェックなし目標は指定した資源を消費しないため、"
+            + "設定レートで計算しています。");
+        zeroSupplyLines(refRes || plan.compositionRes || plan.res)
+          .forEach(function (l) {
+            if (lines.indexOf(l) === -1) lines.push(l);
+          });
+        planShortageLines(refRes ? { res: refRes }
+          : plan.compositionRes ? { res: plan.compositionRes } : plan)
+          .forEach(function (l) {
+            if (lines.indexOf(l) === -1) lines.push(l);
+          });
+        if (!lines.length) return "";
+        return '<div class="limit-diag"><strong>'
+          + (prio.short.length
+            ? "優先目標を確保できません。"
+            : unchecked.length && prio.q === 0
+              ? "チェックなし目標は生産できません。"
+              : "不足している前提があります。")
+          + "</strong>" + shortageListHtml(lines) + "</div>";
       }
       function targetCheckEcho(plan) {
         var check = plan.targetCheck;
@@ -8373,7 +8876,8 @@
         var nodeCond = { tier: state.tier, useTierAlt: state.useTierAlt };
         if (plan.limitDiag) {
           var diag = limitDiagText(plan);
-          echoEl.innerHTML = "<span>生産不可：</span>" + targetsEchoHtml(state.rate)
+          echoEl.innerHTML = "<span>生産不可：</span>" + targetsEchoHtml(state.rate,
+              priorityActive() ? typedDemands() : null)
             + "<span>（" + esc(diag.echo) + "）</span>";
           var diagRaws = res.raws.map(function (r) { return { id: r.id, rate: 0 }; });
           outEl.innerHTML = '<div class="limit-diag">' + diag.body + "</div>"
@@ -8384,14 +8888,26 @@
           bindGenButton();
           return;
         }
-        if (plan.modeEff === "limit" && plan.limit) {
-          echoEl.innerHTML = "<span>限界率：</span>" + targetsEchoHtml(plan.rate)
+        if (plan.modeEff === "limit" && (plan.limit || plan.priorityInfo)) {
+          echoEl.innerHTML = "<span>限界率：</span>"
+            + targetsEchoHtml(plan.rate, plan.demands || null)
             + "<span>で生産（"
             + (planScaled(plan)
-              ? "純粋な限界 " + targetsRateText(plan.pureRate != null ? plan.pureRate : plan.limit.rate)
-                + " から -" + fmtLossPct(plan) + "%・"
-              : planErrorText(plan) ? esc(planErrorText(plan)) + "・" : "")
-            + "ボトルネック：" + esc(ITEMS[plan.limit.bottleneck].ja) + " 容量 " + fmt(plan.limit.supply) + " " + unit(plan.limit.bottleneck) + "）</span>";
+              ? "純粋な限界 " + targetsRateText(
+                  plan.pureRate != null ? plan.pureRate
+                    : plan.limit ? plan.limit.rate : plan.rate,
+                  plan.pureDemands || null)
+                + " から -" + fmtLossPct(plan) + "%"
+                + (plan.limit ? "・" : "")
+              : planErrorText(plan) ? esc(planErrorText(plan))
+                + (plan.limit ? "・" : "") : "")
+            + (plan.limit
+              ? "ボトルネック：" + esc(ITEMS[plan.limit.bottleneck].ja)
+                + " 容量 " + fmt(plan.limit.supply) + " "
+                + unit(plan.limit.bottleneck)
+              : plan.priorityInfo && plan.priorityInfo.q != null
+                ? "優先確保後の残りで最大化" : "優先目標を確保")
+            + "）</span>";
         } else {
           /* the plan rate, not the typed target: the clock-grid
              scale can put the actual production below the target
@@ -8405,10 +8921,12 @@
           if (planScaled(plan)) {
             echoParts.push((plan.targetCheck && !plan.targetCheck.reachable
                 ? "到達上限 " : "指定 ")
-              + targetsRateText(plan.pureRate != null ? plan.pureRate : state.rate)
+              + targetsRateText(plan.pureRate != null ? plan.pureRate : state.rate,
+                  plan.pureDemands || null)
               + " から -" + fmtLossPct(plan) + "%");
           }
-          echoEl.innerHTML = "<span>目標：</span>" + targetsEchoHtml(plan.rate)
+          echoEl.innerHTML = "<span>目標：</span>"
+            + targetsEchoHtml(plan.rate, plan.demands || null)
             + "<span>で生産"
             + (echoParts.length ? "（" + esc(echoParts.join("・")) + "）" : "")
             + "</span>";
@@ -8432,6 +8950,7 @@
           });
         }
         var html = targetShortHtml(plan);
+        html += priorityPanelHtml(plan, refRes);
         if (!html) html = shortagePanelHtml(plan, refRes);
         html += '<div class="stats">'
           + '<div class="stat hero"><div class="k">合計電力</div><div class="v num">' + fmtMw(totals.mw) + '<span class="u">MW</span></div>'
@@ -17108,7 +17627,8 @@
         /* the item buses between steps, built under the same tier
            cap so their segment Mk, parallel line counts and the
            splitter / merger totals agree with the plates */
-        busModel = buildBusModel(displayUnits, orderedRaws, groupsMap, feedParts, targetDemandsAt(plan.rate));
+        busModel = buildBusModel(displayUnits, orderedRaws, groupsMap, feedParts,
+          plan.demands || targetDemandsAt(plan.rate));
         busModel.cond = cond;
         totals.split += busModel.split;
         totals.merge += busModel.merge;
@@ -17144,15 +17664,26 @@
 
         var t = ITEMS[state.target];
         var html = '<p class="target-echo layout-target" style="margin:0 0 12px">'
-          + (plan.modeEff === "limit" && plan.limit
-            ? '<span>限界率：</span>' + targetsEchoHtml(plan.rate)
+          + (plan.modeEff === "limit" && (plan.limit || plan.priorityInfo)
+            ? '<span>限界率：</span>' + targetsEchoHtml(plan.rate, plan.demands || null)
               + '<span>で生産する工場ライン（'
               + (planScaled(plan)
-                ? '純粋な限界 ' + esc(targetsRateText(plan.pureRate != null ? plan.pureRate : plan.limit.rate))
-                  + ' から -' + fmtLossPct(plan) + '%・'
-                : planErrorText(plan) ? esc(planErrorText(plan)) + '・' : '')
-              + 'ボトルネック：' + esc(ITEMS[plan.limit.bottleneck].ja) + ' 容量 ' + fmt(plan.limit.supply) + ' ' + unit(plan.limit.bottleneck) + '）</span></p>'
-            : '<span>目標：</span>' + targetsEchoHtml(plan.rate)
+                ? '純粋な限界 ' + esc(targetsRateText(
+                    plan.pureRate != null ? plan.pureRate
+                      : plan.limit ? plan.limit.rate : plan.rate,
+                    plan.pureDemands || null))
+                  + ' から -' + fmtLossPct(plan) + '%'
+                  + (plan.limit ? '・' : '')
+                : planErrorText(plan) ? esc(planErrorText(plan))
+                  + (plan.limit ? '・' : '') : '')
+              + (plan.limit
+                ? 'ボトルネック：' + esc(ITEMS[plan.limit.bottleneck].ja)
+                  + ' 容量 ' + fmt(plan.limit.supply) + ' '
+                  + unit(plan.limit.bottleneck)
+                : plan.priorityInfo && plan.priorityInfo.q != null
+                  ? '優先確保後の残りで最大化' : '優先目標を確保')
+              + '）</span></p>'
+            : '<span>目標：</span>' + targetsEchoHtml(plan.rate, plan.demands || null)
               + '<span>で生産する工場ライン'
               + (function () {
                   var parts = [];
@@ -17162,7 +17693,8 @@
                   if (planScaled(plan)) {
                     parts.push((plan.targetCheck && !plan.targetCheck.reachable
                         ? '到達上限 ' : '指定 ')
-                      + targetsRateText(plan.pureRate != null ? plan.pureRate : state.rate)
+                      + targetsRateText(plan.pureRate != null ? plan.pureRate : state.rate,
+                          plan.pureDemands || null)
                       + ' から -' + fmtLossPct(plan) + '%');
                   }
                   return parts.length ? '（' + esc(parts.join('・')) + '）' : '';
@@ -17660,6 +18192,11 @@
         var elapsed = Date.now() - session.t0;
         var best = ctrl.bestObj();
         var bestTxt = !best ? "現在の最良：―"
+          : priorityActive()
+            ? "現在の最良：優先確保 " + fmt(-best[1]) + " "
+              + unit((targetList().filter(function (t) {
+                  return t.priority && t.rate > 0;
+                })[0] || {}).id || state.target)
           : state.mode === "limit" && specifiedNodeSupply()
             ? "現在の最良：限界率 " + fmt(-best[1]) + " " + unit(state.target)
             : "現在の最良：生産率 " + fmt(-best[1]) + " " + unit(state.target)
@@ -17759,7 +18296,13 @@
           var best = s.ctrl.bestObj();
           var body = document.getElementById("cancel-body");
           if (body) body.textContent = best
-            ? (state.mode === "limit" && specifiedNodeSupply()
+            ? (priorityActive()
+                ? "ここまでの最良は優先確保 " + fmt(-best[1]) + " "
+                  + unit((targetList().filter(function (t) {
+                      return t.priority && t.rate > 0;
+                    })[0] || {}).id || state.target)
+                  + "です。探索を中止しますか？"
+              : state.mode === "limit" && specifiedNodeSupply()
                 ? "ここまでの最良は限界率 " + fmt(-best[1]) + " " + unit(state.target) + "です。探索を中止しますか？"
                 : "ここまでの最良は生産率 " + fmt(-best[1]) + " " + unit(state.target) + "です。探索を中止しますか？")
             : "まだ組み合わせは見つかっていません。探索を中止しますか？";
