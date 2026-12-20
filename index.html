@@ -220,7 +220,22 @@
         display: flex; align-items: center; gap: 8px;
       }
       .target-pick img { width: 34px; height: 34px; object-fit: contain; flex: none; }
-      .target-pick .txt { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+      .target-pick .txt { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; display: flex; flex-direction: column; gap: 1px; }
+      /* the actual production rate under the item name: the arrow
+         separates the result from the typed rate on the right.
+         Orange when it differs from the typed rate (limit scale,
+         reachable ceiling, clock cut), red at 0, plain when the
+         typed rate stands as-is */
+      .target-result { font-size: 12.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+      .target-result.diff { color: var(--orange); }
+      .target-result.zero { color: var(--bad); }
+      .target-result[hidden] { display: none; }
+      /* the global half of the old echo line, directly under the
+         target list: mode label, clock error, bottleneck,
+         reachability. Per-target rates live on the rows */
+      .target-summary { margin: 0 0 10px; font-size: 13px; color: var(--muted); line-height: 1.55; }
+      .target-summary:empty { display: none; }
+      .target-summary strong { color: var(--orange); font-size: 14.5px; }
       .target-rate { display: flex; align-items: stretch; flex: none; border-left: 1px solid var(--line); background: #101114; }
       .target-rate .step-btn { width: 36px; min-height: 48px; font-size: 20px; }
       .target-rate input {
@@ -1625,6 +1640,7 @@
         </div>
         <div class="panel-body">
           <div class="target-rows" id="target-rows"></div>
+          <p class="target-summary" id="target-summary"></p>
           <button class="add-target-btn" id="btn-add-target" type="button" aria-pressed="false">＋ 目標を追加</button>
           <div class="target-tools">
             <div class="chips" id="chips" role="group" aria-label="よく使うレート"></div>
@@ -1653,7 +1669,6 @@
             <button class="chip" type="button" data-oc="2" aria-pressed="false">2個 200%</button>
             <button class="chip" type="button" data-oc="2.5" aria-pressed="false">3個 250%</button>
           </div></div>
-          <p class="target-echo" id="target-echo"></p>
         </div>
       </section>
 
@@ -7773,7 +7788,12 @@
       var balState = balNormalize(savedToolsRaw);
       var pickerEl = document.getElementById("picker");
       var outEl = document.getElementById("output");
-      var echoEl = document.getElementById("target-echo");
+      var summaryEl = document.getElementById("target-summary");
+      /* the last per-row results render() computed, reapplied
+         when the rows are rebuilt structurally (add / remove /
+         item swap) so the result lines do not blank out between
+         the rebuild and the next render */
+      var lastTargetResults = null;
       var defaultRateBtn = document.getElementById("btn-default-rate");
       var targetRowsEl = document.getElementById("target-rows");
       var addTargetBtn = document.getElementById("btn-add-target");
@@ -7824,7 +7844,8 @@
             + 'を優先目標にする（ノード限界モードで先に確保）" />'
             + "<span>優先</span></label>"
             + '<button class="target-pick" type="button" data-act="pick" aria-label="目標' + (i + 1) + '：' + esc(it.ja) + '（選択）">'
-            + iconImg(t.id, it.ja) + '<span class="txt">' + esc(it.ja) + "</span></button>"
+            + iconImg(t.id, it.ja) + '<span class="txt"><span>' + esc(it.ja) + '</span>'
+            + '<span class="target-result num" hidden></span></span></button>'
             + '<div class="target-rate">'
             + '<button class="step-btn" type="button" data-act="minus" aria-label="レートを下げる">−</button>'
             + '<input type="text" data-act="rate" value="' + esc(t.rateText || String(t.rate)) + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="' + esc(it.ja) + 'の目標レート（毎分）" />'
@@ -7902,6 +7923,8 @@
           });
         });
         syncAddTargetBtn();
+        if (lastTargetResults)
+          updateTargetResults(lastTargetResults.demands, lastTargetResults.rate);
       }
       if (addTargetBtn) addTargetBtn.addEventListener("click", function () {
         if (!pendingAddTarget && targetList().length >= TARGET_MAX) return;
@@ -8733,6 +8756,29 @@
               + " " + unit(t.id) + "</strong></span></span>";
           }).join("<span>・</span>");
       }
+      /* per-row result rates in the target list: text-only
+         updates, never a row rebuild, so rate typing keeps
+         focus. A rate-0 row is out of the calculation and
+         shows no result */
+      function updateTargetResults(demands, rate) {
+        lastTargetResults = { demands: demands, rate: rate };
+        if (!targetRowsEl) return;
+        var list = targetList();
+        targetRowsEl.querySelectorAll(".target-row").forEach(function (rowEl, idx) {
+          var span = rowEl.querySelector(".target-result");
+          if (!span) return;
+          var t = list[idx];
+          if (!t || !(t.rate > 0)) {
+            span.hidden = true; span.textContent = ""; return;
+          }
+          var v = demands ? (demands[t.id] || 0) : targetRateAt(t.id, rate);
+          span.hidden = false;
+          span.textContent = "→ " + fmtFine(v) + " " + unit(t.id);
+          span.classList.toggle("zero", !(v > 1e-9));
+          span.classList.toggle("diff",
+            v > 1e-9 && Math.abs(v - t.rate) > 1e-9 * Math.max(1, t.rate));
+        });
+      }
       /* the priority diagnosis panel: which priority target fell
          short of its typed rate and by how much, what runs at 0
          because of it, and why the unchecked side stands at 0
@@ -8862,8 +8908,8 @@
           defaultRateBtn.textContent = "1台分に戻す（" + fmt(ITEMS[actT.id].recipe.out) + " " + unit(actT.id) + "）";
         }
         if (state.mode !== "limit" && !(state.rate > 0)) {
-          echoEl.innerHTML = "<span>目標：</span>" + targetsEchoHtml(state.rate)
-            + "<span>で生産</span>";
+          updateTargetResults(null, 0);
+          summaryEl.innerHTML = "";
           var emptyCond = { tier: state.tier, useTierAlt: state.useTierAlt };
           outEl.innerHTML = '<p class="empty-note">レートを入力すると、必要な機械・原材料・電力がここに表示されます。</p>'
             + resourceSectionHtml([], emptyCond) + depthBoxHtml();
@@ -8876,9 +8922,9 @@
         var nodeCond = { tier: state.tier, useTierAlt: state.useTierAlt };
         if (plan.limitDiag) {
           var diag = limitDiagText(plan);
-          echoEl.innerHTML = "<span>生産不可：</span>" + targetsEchoHtml(state.rate,
-              priorityActive() ? typedDemands() : null)
-            + "<span>（" + esc(diag.echo) + "）</span>";
+          updateTargetResults({}, 0);
+          summaryEl.innerHTML = "<strong>生産不可</strong>（"
+            + esc(diag.echo) + "）";
           var diagRaws = res.raws.map(function (r) { return { id: r.id, rate: 0 }; });
           outEl.innerHTML = '<div class="limit-diag">' + diag.body + "</div>"
             + resourceSectionHtml(diagRaws, nodeCond)
@@ -8889,9 +8935,8 @@
           return;
         }
         if (plan.modeEff === "limit" && (plan.limit || plan.priorityInfo)) {
-          echoEl.innerHTML = "<span>限界率：</span>"
-            + targetsEchoHtml(plan.rate, plan.demands || null)
-            + "<span>で生産（"
+          updateTargetResults(plan.demands || null, plan.rate);
+          summaryEl.innerHTML = "<strong>限界率</strong>（"
             + (planScaled(plan)
               ? "純粋な限界 " + targetsRateText(
                   plan.pureRate != null ? plan.pureRate
@@ -8907,29 +8952,33 @@
                 + unit(plan.limit.bottleneck)
               : plan.priorityInfo && plan.priorityInfo.q != null
                 ? "優先確保後の残りで最大化" : "優先目標を確保")
-            + "）</span>";
+            + "）";
         } else {
           /* the plan rate, not the typed target: the clock-grid
              scale can put the actual production below the target
-             cap, and the echo must name what will really run and
+             cap, and the rows must name what will really run and
              how far below the typed rate it sits. With nodes
-             specified it also names the reachability verdict */
-          var checkEcho = targetCheckEcho(plan);
+             specified the summary also names the verdict */
+          /* the reachable ceiling itself is on the rows now, so
+             the summary names only the verdict; the typed rates
+             are on the rows too, so a clock cut is named as a
+             loss from the typed rate without repeating them */
+          var check = plan.targetCheck;
           var echoParts = [];
-          if (checkEcho) echoParts.push(checkEcho);
+          if (check) echoParts.push(!check.consumed
+            ? "指定した資源は未使用"
+            : check.reachable ? "指定ノードで達成可能"
+            : "指定ノードでは達成不可");
           if (planErrorText(plan)) echoParts.push(planErrorText(plan));
           if (planScaled(plan)) {
             echoParts.push((plan.targetCheck && !plan.targetCheck.reachable
-                ? "到達上限 " : "指定 ")
-              + targetsRateText(plan.pureRate != null ? plan.pureRate : state.rate,
-                  plan.pureDemands || null)
-              + " から -" + fmtLossPct(plan) + "%");
+                ? "到達上限" : "指定レート")
+              + "から -" + fmtLossPct(plan) + "%");
           }
-          echoEl.innerHTML = "<span>目標：</span>"
-            + targetsEchoHtml(plan.rate, plan.demands || null)
-            + "<span>で生産"
-            + (echoParts.length ? "（" + esc(echoParts.join("・")) + "）" : "")
-            + "</span>";
+          updateTargetResults(plan.demands || null, plan.rate);
+          summaryEl.innerHTML = echoParts.length
+            ? "<strong>目標</strong>（" + esc(echoParts.join("・")) + "）"
+            : "";
         }
         var displayCond = { tier: state.tier,
           useTierAlt: state.useTierAlt, orderManifold: true };
