@@ -18490,7 +18490,10 @@
       function ghB64Encode(str) { return btoa(unescape(encodeURIComponent(str))); }
       function ghB64Decode(b64) { return decodeURIComponent(escape(atob(String(b64).replace(/\s/g, "")))); }
       function ghGet(path) {
-        return fetch(ghUrl(path), { headers: ghHeaders() }).then(function (res) {
+        /* no-store: the Contents API sends Cache-Control max-age=60,
+           so a cached GET would show the pre-rename/delete list (and
+           stale SHAs) for up to a minute after a write. */
+        return fetch(ghUrl(path), { headers: ghHeaders(), cache: "no-store" }).then(function (res) {
           if (res.status === 404) return null;
           if (!res.ok) { var err = new Error("gh"); err.status = res.status; throw err; }
           return res.json();
@@ -18906,7 +18909,10 @@
         if (ltSaved && typeof ltSaved === "object") localTrees = ltSaved;
       } catch (e) { /* storage unavailable: the local depot stays empty */ }
       function persistLocalTrees() {
-        try { localStorage.setItem(LOCAL_TREES_KEY, JSON.stringify(localTrees)); } catch (e) { /* ignore */ }
+        try {
+          localStorage.setItem(LOCAL_TREES_KEY, JSON.stringify(localTrees));
+          return true;
+        } catch (e) { return false; }
       }
       function fmtBytes(n) {
         if (!n) return "0 KB";
@@ -18936,9 +18942,56 @@
       /* ---- the unified depot list ---- */
       var ghTreeIndex = null; /* null until the first fetch; then [{file, name, savedAt, target, rate}] */
       var ghTreeLoading = false;
+      var ghTreeLoadQueued = false;
+      /* Mutations the server has confirmed but a listing fetch may not
+         reflect yet (API cache / propagation delay). Applied to the
+         in-memory index at once so the list shows the new state
+         immediately, and re-applied to fetched listings for two
+         minutes so a stale listing cannot resurrect the old name. */
+      var ghTreeOps = [];
+      function ghApplyTreeOps(trees) {
+        var now = Date.now();
+        ghTreeOps = ghTreeOps.filter(function (op) { return op.until > now; });
+        var out = (trees || []).slice();
+        ghTreeOps.forEach(function (op) {
+          if (op.kind === "delete") {
+            out = out.filter(function (t) { return t.file !== op.file; });
+          } else if (op.kind === "rename") {
+            var hasNew = out.some(function (t) { return t.file === op.newFile; });
+            out = out.map(function (t) {
+              if (t.file !== op.newFile && !(t.file === op.oldFile && !hasNew)) return t;
+              /* a stale listing's entry may lack date/meta (its file
+                 GET 404s after the rename); keep the known metadata */
+              var prev = (ghTreeIndex || []).filter(function (x) {
+                return x.file === op.oldFile || x.file === op.newFile;
+              })[0] || {};
+              var merged = Object.assign({}, prev);
+              Object.keys(t).forEach(function (k) {
+                if (t[k] !== null && t[k] !== undefined && t[k] !== "") merged[k] = t[k];
+              });
+              merged.file = op.newFile;
+              merged.name = op.name;
+              return merged;
+            });
+          } else if (op.kind === "save") {
+            var replaced = false;
+            out = out.map(function (t) {
+              if (t.file === op.entry.file) { replaced = true; return op.entry; }
+              return t;
+            });
+            if (!replaced) out.push(op.entry);
+          }
+        });
+        return out;
+      }
+      function ghNoteTreeOp(op) {
+        op.until = Date.now() + 120000;
+        ghTreeOps.push(op);
+        if (ghTreeIndex) ghTreeIndex = ghApplyTreeOps(ghTreeIndex);
+      }
       function ghLoadTreeList() {
         if (!ghConfigured()) { ghTreeIndex = []; renderDepotList(); return; }
-        if (ghTreeLoading) return;
+        if (ghTreeLoading) { ghTreeLoadQueued = true; return; }
         ghTreeLoading = true;
         ghGet("trees").then(function (items) {
           if (!items || !Array.isArray(items)) { ghTreeIndex = []; return; }
@@ -18960,12 +19013,13 @@
             }).catch(function () {
               return { file: f.name, name: f.name.replace(/\.json$/i, ""), savedAt: "", target: null, rate: null };
             });
-          })).then(function (trees) { ghTreeIndex = trees || []; });
+          })).then(function (trees) { ghTreeIndex = ghApplyTreeOps(trees || []); });
         }).catch(function () {
           if (ghTreeIndex === null) ghTreeIndex = [];
         }).then(function () {
           ghTreeLoading = false;
           renderDepotList();
+          if (ghTreeLoadQueued) { ghTreeLoadQueued = false; ghLoadTreeList(); }
         });
       }
       function renderDepotList() {
@@ -19093,8 +19147,14 @@
       }
       function deleteTree(t) {
         if (t.src === "local") {
+          var backup = localTrees[t.key];
           delete localTrees[t.key];
-          persistLocalTrees();
+          if (!persistLocalTrees()) {
+            if (backup !== undefined) localTrees[t.key] = backup;
+            depotStatus("ツリーの削除に失敗しました。端末の保存容量を確認してください。");
+            renderDepotList();
+            return;
+          }
           depotStatus("ツリー「" + t.name + "」を削除しました。");
           renderDepotList();
           return;
@@ -19112,8 +19172,9 @@
         }).then(function (r) {
           if (r) {
             delete ghTreeSha[file];
+            ghNoteTreeOp({ kind: "delete", file: file });
             depotStatus("ツリー「" + name + "」を削除しました。");
-            ghTreeIndex = null;
+            renderDepotList();
             ghLoadTreeList();
           }
         }).catch(function () { depotStatus("ツリーの削除に失敗しました。"); });
@@ -19181,7 +19242,12 @@
           copy.name = name;
           if (safe !== t.key) delete localTrees[t.key];
           localTrees[safe] = copy;
-          persistLocalTrees();
+          if (!persistLocalTrees()) {
+            if (safe !== t.key) delete localTrees[safe];
+            localTrees[t.key] = payload;
+            renameStatus("名前の変更に失敗しました。端末の保存容量を確認してください。");
+            return;
+          }
           hideModal("rename-modal");
           depotStatus("ツリー「" + t.name + "」の名前を「" + name + "」に変更しました。");
           renderDepotList();
@@ -19218,9 +19284,10 @@
         }).then(function (res) {
           if (res && res.content && res.content.sha) ghTreeSha[newFile] = res.content.sha;
           if (newFile !== oldFile) delete ghTreeSha[oldFile];
+          ghNoteTreeOp({ kind: "rename", oldFile: oldFile, newFile: newFile, name: name });
           hideModal("rename-modal");
           depotStatus("ツリー「" + t.name + "」の名前を「" + name + "」に変更しました。");
-          ghTreeIndex = null;
+          renderDepotList();
           ghLoadTreeList();
         }).catch(function (err) {
           if (go) go.disabled = false;
@@ -19230,9 +19297,12 @@
             renameStatus("ツリーが見つかりませんでした。一覧を更新してください。");
           } else if (err && err.code === "deletefailed") {
             if (putRes && putRes.content && putRes.content.sha) ghTreeSha[newFile] = putRes.content.sha;
+            ghNoteTreeOp({ kind: "save", entry: { file: newFile, name: name,
+              savedAt: t.savedAt || "", target: t.target, rate: t.rate,
+              targets: t.targets, mode: t.mode, ocCap: t.ocCap } });
             hideModal("rename-modal");
             depotStatus("新しい名前「" + name + "」で保存しましたが、旧ファイルの削除に失敗しました。旧ツリーも残っています。");
-            ghTreeIndex = null;
+            renderDepotList();
             ghLoadTreeList();
           } else {
             renameStatus("名前の変更に失敗しました。通信環境と接続情報を確認してください。");
@@ -19330,8 +19400,20 @@
         var payload = treePayload(name);
         var file = path.split("/").pop();
         if (saveDest === "local") {
-          localTrees[ghSafeName(name)] = payload;
-          persistLocalTrees();
+          var localKey = ghSafeName(name);
+          var prevLocal = localTrees[localKey];
+          localTrees[localKey] = payload;
+          if (!persistLocalTrees()) {
+            if (prevLocal === undefined) delete localTrees[localKey];
+            else localTrees[localKey] = prevLocal;
+            renderDepotList();
+            showConfirm({
+              title: "保存できませんでした",
+              bodyHtml: "この端末への保存に失敗しました。保存容量を確認してください。",
+              yesLabel: "閉じる", cancelLabel: null
+            });
+            return;
+          }
           renderDepotList();
           showConfirm({
             title: "保存しました",
@@ -19342,7 +19424,11 @@
         }
         ghPut(path, payload, sha, false).then(function (res) {
           if (res && res.content && res.content.sha) ghTreeSha[file] = res.content.sha;
-          ghTreeIndex = null;
+          ghNoteTreeOp({ kind: "save", entry: { file: file, name: name,
+            savedAt: payload.savedAt || "", target: payload.target,
+            rate: payload.rate, targets: payload.targets,
+            mode: payload.mode, ocCap: payload.ocCap } });
+          renderDepotList();
           ghLoadTreeList();
           showConfirm({
             title: "保存しました",
@@ -19353,7 +19439,11 @@
           if (err && (err.status === 409 || err.status === 422)) {
             ghGet(path).then(function (cur) { return ghPut(path, payload, cur ? cur.sha : null, false); }).then(function (res) {
               if (res && res.content && res.content.sha) ghTreeSha[file] = res.content.sha;
-              ghTreeIndex = null;
+              ghNoteTreeOp({ kind: "save", entry: { file: file, name: name,
+                savedAt: payload.savedAt || "", target: payload.target,
+                rate: payload.rate, targets: payload.targets,
+                mode: payload.mode, ocCap: payload.ocCap } });
+              renderDepotList();
               ghLoadTreeList();
               showConfirm({
                 title: "保存しました",
