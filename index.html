@@ -3304,7 +3304,11 @@
          Marker 9 is marker 8 plus the manifold usage order
          (see manifoldUsageOrder); everything generated fresh
          uses marker 9, and marker 8 and older restore in
-         their generated STEP order. */
+         their generated STEP order. Marker 10 is marker 9
+         plus cap-sized parallel-line bins (see planGroups):
+         fresh plans use marker 10, and marker 9 and older
+         restore with the equal-share tap fit they were
+         generated under. */
       var OC_RESEARCH = "Overclock Production";
       function ocResearchDone() { return researchNameDone(OC_RESEARCH); }
       function effectiveOcCap() {
@@ -3339,7 +3343,8 @@
          exactly as generated */
       function clockToleranceMode() {
         return !layoutClockPin || layoutClockPin === "plate8"
-          || layoutClockPin === "plate9";
+          || layoutClockPin === "plate9"
+          || layoutClockPin === "plate10";
       }
       /* a total clock in whole grid units: the nearest unit,
          or the unit at or below it when floorOnly (the final
@@ -3497,16 +3502,33 @@
         if (mode === "plate") return "plate";
         if (mode === "plate7") return "plate7";
         if (mode === "plate9") return "plate9";
+        if (mode === "plate10") return "plate10";
         return "plate8";
       }
       /* the grouping planGroups actually builds: plate7,
          plate8 and plate9 group exactly like plate; the
          number only records which clock rule the plan runs
          under (see the note) */
+      /* the display tap-fit rule (see planGroups): the layout
+         diagram of a fresh plan or a marker-10 snapshot sizes
+         each parallel line to its taps' bin sum up to the belt /
+         pipe cap; older pins keep the equal-share lines they
+         were generated with. Evaluation — the alternate
+         objective, the clock-error ppm, the clock-grid scaling
+         and the machine / power tie-breaks inside it — never
+         reads this: it groups with the equal-share rule
+         (cond.capBin unset), so the rate and the chosen
+         alternates are the equal-share plan's. Display reads it
+         in both places that show the grouping: the drawn plates
+         and the calc tab's totals / process list, so the machine
+         count and power shown are the drawn plates' */
+      function displayCapBinGrouping() {
+        return !layoutClockPin || layoutClockPin === "plate10";
+      }
       function groupingModeForPlan(plan) {
         var mode = groupModeForPlan(plan);
         return mode === "plate7" || mode === "plate8"
-          || mode === "plate9" ? "plate" : mode;
+          || mode === "plate9" || mode === "plate10" ? "plate" : mode;
       }
       /* fresh plans record marker 9 (the manifold usage
          order); a restored snapshot keeps its own marker, so
@@ -3517,10 +3539,11 @@
             : layoutClockPin === "manifold" ? 6
             : layoutClockPin === "plate" ? 5
             : layoutClockPin === "plate7" ? 7
-            : layoutClockPin === "plate9" ? 9 : 8;
+            : layoutClockPin === "plate9" ? 9
+            : layoutClockPin === "plate10" ? 10 : 8;
         }
         return mode === "bundle" ? 4 : mode === "manifold" ? 6
-          : mode === "plate" ? 5 : mode === "plate7" ? 7 : 9;
+          : mode === "plate" ? 5 : mode === "plate7" ? 7 : 10;
       }
       function clockPinForMarker(marker) {
         return marker === 4 ? "bundle"
@@ -3528,18 +3551,21 @@
           : marker === 6 ? "manifold"
           : marker === 7 ? "plate7"
           : marker === 8 ? "plate8"
-          : marker === 9 ? "plate9" : "legacy";
+          : marker === 9 ? "plate9"
+          : marker === 10 ? "plate10" : "legacy";
       }
       function validClockMarker(marker) {
         return marker === 4 || marker === 5 || marker === 6
           || marker === 7 || marker === 8 || marker === 9
+          || marker === 10
           ? marker : undefined;
       }
       /* the manifold usage order applies to fresh plans and
          to snapshots generated under marker 9; older pins
          restore in their generated order */
       function manifoldOrderEnabled() {
-        return !layoutClockPin || layoutClockPin === "plate9";
+        return !layoutClockPin || layoutClockPin === "plate9"
+          || layoutClockPin === "plate10";
       }
       /* a configuration may build at a lower clock cap than the
          selected one — more machines at a lower clock, a
@@ -7076,7 +7102,7 @@
           inputLineAmounts, outputLineAmounts, planGroups, planFlowsClocks, boundaryFactors,
           gcdInt, clockUnitRational, scaleUnitFor, bestScaleForUnit, intersectScaleUnits,
           clockRational, gcdBig, clockGridScale, flowScaleFor, extractorClock,
-          extractorGridClock, groupingModeForPlan,
+          extractorGridClock, groupingModeForPlan, displayCapBinGrouping,
           solveMulti, targetList, primaryTarget, syncTargetMirror, isTargetDemand,
           targetDemandsAt, targetRateAt, priorityActive, typedDemands,
           scaleDemands, representativeRate, priorityScaleLimit,
@@ -9005,7 +9031,8 @@
             : "";
         }
         var displayCond = { tier: state.tier,
-          useTierAlt: state.useTierAlt, orderManifold: true };
+          useTierAlt: state.useTierAlt, orderManifold: true,
+          capBin: displayCapBinGrouping() };
         var totals = planTotals(plan, displayCond);
         /* a specified supply of 0 is a real limit: the limit rate
            is 0 and that resource is the bottleneck. At rate 0 the
@@ -12583,9 +12610,11 @@
          The manifold is the default between steps, drawn as
          parallel lines when its flow exceeds one line's cap
          (see assignLane). It switches to dedicated lines when
-         its taps cannot be fed whole from equal parallel lines:
-         the segment rides nLines = ceil(total / cap) lines of
-         total / nLines each, and every tap — one per feed
+         its taps cannot be fed whole from its parallel lines:
+         the segment rides nLines = ceil(total / cap) lines,
+         each sized to its taps' bin sum up to the cap itself
+         (marker 10; older snapshots restore with lines of
+         total / nLines each), and every tap — one per feed
          bundle of a consumer plate (see feedBins), in STEP
          order — must fit whole in one line's remaining flow,
          each tap sized at its rate minus the clock-grid
@@ -12737,7 +12766,8 @@
                 });
               });
               var nLines = Math.ceil(total / cap - 1e-9);
-              if (tapsFit(taps, total / nLines, nLines, tols)) return;
+              if (tapsFit(taps, (cond && cond.capBin) ? cap : total / nLines,
+                nLines, tols)) return;
               /* one group for a demand of consumer plate c, with
                  the link segments joining it to that plate. A
                  whole-plate group (consumerLines null) segments
@@ -12978,7 +13008,8 @@
          edges plus the accepted usage edges. */
       function manifoldUsageOrder(plan, units, cond) {
         var n = units.length;
-        var groupsMap = planGroups(plan, units, cond).map;
+        var groupsMap = planGroups(plan, units,
+          Object.assign({}, cond, { capBin: false })).map;
         var producer = {}, bySupply = {}, rawSupply = {};
         units.forEach(function (u, i) {
           var iid = u.itemId || u.id;
@@ -13101,7 +13132,7 @@
          plate footer alone names it. The bus model, the plate
          edge runs and the splitter / merger totals all read
          this one partition, so they cannot disagree. */
-      function feedPartitions(units, groupsMap) {
+      function feedPartitions(units, groupsMap, capBin) {
         var parts = {}, tapped = {};
         units.forEach(function (u) {
           parts[u.anchorKey] = { inputs: {}, output: null, byTapped: {} };
@@ -13197,7 +13228,8 @@
           });
           if (!taps.length || Math.abs(tapTotal - total) > 1e-4) return;
           var nLines = Math.ceil(total / cap - 1e-9);
-          var bins = tapBinAssign(taps, total / nLines, nLines, tols);
+          var bins = tapBinAssign(taps,
+            capBin ? cap : total / nLines, nLines, tols);
           if (!bins || bins.some(function (b) { return !b.length; })) return;
           var targets = bins.slice()
             .sort(function (a, b) {
@@ -17624,7 +17656,7 @@
         var totals = { split: 0, merge: 0, junction: 0, found: 0, machines: 0, splitLines: 0, plug: 0, over: 0, balanced: 0 };
         var cond = Object.assign({},
           layoutTransportPin || { tier: state.tier, useTierAlt: state.useTierAlt },
-          { orderManifold: true });
+          { orderManifold: true, capBin: displayCapBinGrouping() });
         var units = planUnits(plan, cond);
         /* extraction rows follow the plan's STEP order: each raw is
            placed by the first step that consumes it; ties, and raws
@@ -17695,7 +17727,7 @@
             return d.anchorKey === u.groupInfo.consumerKey;
           });
         });
-        var feedParts = feedPartitions(displayUnits, groupsMap);
+        var feedParts = feedPartitions(displayUnits, groupsMap, cond.capBin);
         displayUnits.forEach(function (u) { u.feed = feedParts[u.anchorKey]; });
         /* the item buses between steps, built under the same tier
            cap so their segment Mk, parallel line counts and the
