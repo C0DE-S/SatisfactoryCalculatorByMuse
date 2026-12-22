@@ -3,7 +3,7 @@
 // Satisfactory計算機 PWA service worker
 // 方針: ナビゲーションは network-first（オンライン時は常に最新を表示）、
 // それ以外は cache-first。プリキャッシュはオフライン起動用の保険のみ。
-var CACHE_NAME = "satcalc-precache-v1";
+var CACHE_NAME = "satcalc-precache-v2";
 var PRECACHE_URLS = ["./index.html", "./icon-180.png", "./manifest.webmanifest"];
 
 self.addEventListener("install", function (event) {
@@ -11,7 +11,13 @@ self.addEventListener("install", function (event) {
     caches
       .open(CACHE_NAME)
       .then(function (cache) {
-        return cache.addAll(PRECACHE_URLS);
+        return Promise.all(
+          PRECACHE_URLS.map(function (url) {
+            return fetch(url, { cache: "no-cache" }).then(function (res) {
+              return cache.put(url, res);
+            });
+          })
+        );
       })
       .then(function () {
         return self.skipWaiting();
@@ -48,8 +54,11 @@ self.addEventListener("fetch", function (event) {
 
   // ページ遷移は network-first。失敗した時だけキャッシュの index.html を返す。
   if (request.mode === "navigate") {
+    // cache: "no-cache" で毎回サーバーへ再検証する。GitHub Pages の
+    // max-age=600 のHTTPキャッシュに旧HTMLが残っていても、公開直後の
+    // 起動で旧版を表示し続けないため。
     event.respondWith(
-      fetch(request).catch(function () {
+      fetch(request, { cache: "no-cache" }).catch(function () {
         return caches.match("./index.html");
       })
     );
