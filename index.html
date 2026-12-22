@@ -1006,6 +1006,12 @@
          (the viewport scales the whole canvas), so the phone
          media query's smaller parts are overridden back here. */
       .bus-plan .stage { position: absolute; margin: 0; }
+      /* off-screen plates skip rendering while zooming/panning the
+         diagram (Safari 18+; older browsers render as before).
+         Every plate carries its computed width/height inline, so a
+         skipped plate keeps its exact box and the canvas size and
+         plate positions never move */
+      .bus-plan > .stage { content-visibility: auto; }
       /* one line only: STEP, icon, item name and any identity /
          warning tag — machine count, clock and rate live on the
          machine cards and the footer, not repeated here */
@@ -10391,6 +10397,12 @@
           if (oj >= 0 && oj < g) {
             collected += outRates[start + order[oj]] || 0;
           }
+          /* two entries can join at one shared drop (an extraction
+             split remainder at the next tile's column): the segment
+             between the coincident bounds has no extent and is not
+             drawn; the flow joins at the drop and the next segment
+             carries the collected sum */
+          if (Math.abs(bounds[j + 1] - bounds[j]) < 1e-9) continue;
           segs.push({ from: Math.min(bounds[j], bounds[j + 1]),
             to: Math.max(bounds[j], bounds[j + 1]),
             rate: collected, fluid: fluidOut });
@@ -10482,8 +10494,14 @@
           var dropRate = Array.isArray(perOut) ? perOut[idx] : perOut;
           var dropCol = grp.dropCols ? grp.dropCols[j] : dropOff + j;
           var dropMk = beltFor(dropRate, fluidOut).mk;
-          drops += '<span class="mani-drop' + overClass(dropRate, fluidOut) + beltBgClass(dropMk, fluidOut) + '" data-flow="d" style="left:'
-            + centerPct(dropCol, dropCols) + '%">' + chevHtmlV(dropMk, fluidOut) + '</span>';
+          /* an entry with no machine of its own (an extraction split
+             remainder joining at a tile's drop) draws no vertical
+             drop into the empty space above the bar; its merge
+             marker below still stands at the join */
+          if (!(grp.hiddenDrops && grp.hiddenDrops[j])) {
+            drops += '<span class="mani-drop' + overClass(dropRate, fluidOut) + beltBgClass(dropMk, fluidOut) + '" data-flow="d" style="left:'
+              + centerPct(dropCol, dropCols) + '%">' + chevHtmlV(dropMk, fluidOut) + '</span>';
+          }
           if (terminal) {
             /* the outermost drops are plain bends (their flow
                starts toward the centre); every inner drop merges
@@ -10762,7 +10780,16 @@
            own line construction — instead of staircasing
            right as the unit index grows. The plate is as
            wide as the fullest line row, not as the unit
-           count */
+           count.
+           A split remainder is not a unit and takes no column:
+           it joins the bar at the next tile's drop (the merge
+           marker there), so no drop rises into an empty column
+           and no bar segment crosses a blank to reach one. A
+           line fed only by a remainder has no tile row at all,
+           just its collection track. An overflow remainder
+           within the clock-grid tolerance is the units' rounded
+           clocks summing a hair past the need, not a flow, and
+           becomes no entry at all */
         var groups = [], ports = [], overCount = 0, maxCols = 1;
         raws.forEach(function (rw) {
           var fl = !!ITEMS[rw.id].fluid;
@@ -10791,13 +10818,15 @@
               remain -= amt;
               fillRoom -= amt;
             }
-            if (remain > 1e-9 && lineUnits.length) {
+            if (remain > Math.max(1e-9, rw.rate * 1e-6)
+                && lineUnits.length) {
               lineUnits[lineUnits.length - 1].push({ unit: u,
                 unitIdx: ui, amount: remain, tile: first });
             }
           });
           lineUnits.forEach(function (us) {
-            maxCols = Math.max(maxCols, Math.min(6, us.length));
+            maxCols = Math.max(maxCols, Math.min(6,
+              us.filter(function (e) { return e.tile; }).length));
           });
           groups.push({ rw: rw, fl: fl, lines: lines, ext: ext,
             lineUnits: lineUnits, warn: warn });
@@ -10810,26 +10839,56 @@
           grp.top = y;
           y += LAY.extPadY + LAY.extHead + (grp.warn ? 18 : 0);
           grp.lineRows = grp.lineUnits.map(function (us, li) {
-            var chunks = [];
-            us.forEach(function (e, ei) {
-              var row = Math.floor(ei / 6);
-              (chunks[row] = chunks[row] || []).push(e);
+            /* rows hold at most six tiles; a split remainder
+               stays with the tile it joins, never starting a row
+               of its own */
+            var chunks = [[]], chunkTiles = 0;
+            us.forEach(function (e) {
+              if (e.tile && chunkTiles >= 6) {
+                chunks.push([]); chunkTiles = 0;
+              }
+              chunks[chunks.length - 1].push(e);
+              if (e.tile) chunkTiles++;
             });
+            if (!chunks[0].length) chunks = [];
             var before = 0;
             var total = us.reduce(function (a, e) { return a + e.amount; }, 0);
             var chunkRows = chunks.map(function (chunk, gi) {
               var rates = chunk.map(function (e) { return e.amount; });
               var chunkTotal = rates.reduce(function (a, r) { return a + r; }, 0);
+              /* tiles take sequential columns; a remainder shares
+                 the next tile's column (the previous tile's when
+                 none follows, column 0 on a tile-less line) and
+                 draws no drop of its own */
+              var tileCol = -1, dropCols = [], hiddenDrops = [];
+              chunk.forEach(function (e) {
+                if (e.tile) { tileCol++; e.col = tileCol; }
+                dropCols.push(e.tile ? tileCol : null);
+                hiddenDrops.push(!e.tile);
+              });
+              var nextCol = null;
+              for (var ci = chunk.length - 1; ci >= 0; ci--) {
+                if (chunk[ci].tile) nextCol = dropCols[ci];
+                else if (dropCols[ci] === null) {
+                  dropCols[ci] = nextCol !== null ? nextCol
+                    : tileCol >= 0 ? tileCol : 0;
+                }
+              }
+              var tileCount = tileCol + 1;
               var g = { entries: chunk, rates: rates, g: chunk.length,
-                start: 0, cols: cols,
-                dropCols: chunk.map(function (e, ei) { return ei; }),
+                start: 0, cols: cols, dropCols: dropCols,
+                hiddenDrops: hiddenDrops,
                 outTrunk: { before: before, after: total - before - chunkTotal,
                   groupIdx: gi, groups: chunks.length } };
               g.outInfo = segLabelInfo(outputSegs(rates, grp.fl, g, 1,
                 groupW, 0, 0, 0), groupW);
+              /* a tile-less line is just its collection track:
+                 no empty machine band above the bar */
+              g.h = (tileCount ? LAY.machine : 0) + LAY.track
+                + LAY.labelGap + g.outInfo.h;
               g.top = y;
-              g.barDy = y + LAY.machine + 16;
-              y += LAY.machine + LAY.track + LAY.labelGap + g.outInfo.h;
+              g.barDy = y + (tileCount ? LAY.machine : 0) + 16;
+              y += g.h;
               before += chunkTotal;
               return g;
             });
@@ -10881,13 +10940,12 @@
                   var dir = exitDir
                     * ((lineRow.chunks.length - 1 - gi) % 2 ? -1 : 1);
                   html += '<div class="dgroup ext-units" style="grid-template-columns:repeat('
-                    + cols + ',minmax(0,1fr));height:'
-                    + (LAY.machine + LAY.track + LAY.labelGap + chunk.outInfo.h)
+                    + cols + ',minmax(0,1fr));height:' + chunk.h
                     + 'px;margin:0 ' + LAY.padX + 'px">';
-                  chunk.entries.forEach(function (e, ei) {
+                  chunk.entries.forEach(function (e) {
                     if (e.tile) {
                       html += extractorTileHtml(rw.id, e.unit, e.unitIdx,
-                        ei + 1);
+                        e.col + 1);
                     }
                   });
                   html += outputManifoldHtml(chunk.rates, chunk.rates, fl,
