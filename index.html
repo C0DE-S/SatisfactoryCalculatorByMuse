@@ -1775,6 +1775,13 @@
          (right-click, or long-press on a phone) */
       .fp-actions .bal-zbtn { display: inline-flex; align-items: center; gap: 5px; }
       .fp-ico { width: 15px; height: 15px; flex: none; }
+      /* keyboard hint on the rotate / delete buttons and in
+         the machine menu: Q / E / Del, same chip both places */
+      .fp-key { flex: none; padding: 1px 5px; border: 1px solid var(--line);
+        border-radius: 3px; background: var(--panel-2); color: var(--muted);
+        font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 11px;
+        font-weight: 700; line-height: 1.3; }
+      .fp-ctx .fp-key { margin-left: auto; }
       .fp-ctx { position: fixed; z-index: 60; min-width: 152px; padding: 4px;
         background: linear-gradient(180deg, var(--panel-2), var(--panel));
         border: 1px solid var(--line); border-radius: 6px;
@@ -2200,9 +2207,9 @@
           <div class="fp-palette" id="fp-palette" role="group" aria-label="置く機械"></div>
           <div class="fp-actions">
             <span class="fp-sel-lab" id="fp-sel-lab"></span>
-            <button class="bal-zbtn" id="fp-rotate-left" type="button" aria-label="左回転（45°）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>左回転</button>
-            <button class="bal-zbtn" id="fp-rotate-right" type="button" aria-label="右回転（45°）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>右回転</button>
-            <button class="bal-zbtn" id="fp-delete" type="button"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>削除</button>
+            <button class="bal-zbtn" id="fp-rotate-left" type="button" aria-label="左回転（45°、Qキー）" title="左回転（Q）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>左回転<span class="fp-key" aria-hidden="true">Q</span></button>
+            <button class="bal-zbtn" id="fp-rotate-right" type="button" aria-label="右回転（45°、Eキー）" title="右回転（E）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>右回転<span class="fp-key" aria-hidden="true">E</span></button>
+            <button class="bal-zbtn" id="fp-delete" type="button" aria-label="削除（Deleteキー）" title="削除（Del）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>削除<span class="fp-key" aria-hidden="true">Del</span></button>
             <button class="bal-zbtn" id="fp-clear" type="button">この階を消去</button>
             <button class="bal-zbtn" id="fp-zout" type="button" aria-label="縮小">−</button>
             <button class="bal-zbtn" id="fp-zin" type="button" aria-label="拡大">+</button>
@@ -2210,9 +2217,9 @@
           </div>
           <div class="fp-grid-wrap bal-view" id="fp-grid-wrap" role="group" aria-label="土台グリッドの表示"><div class="fp-grid bal-canvas" id="fp-grid" aria-label="土台グリッド"></div></div>
           <div class="fp-ctx" id="fp-ctx" role="menu" aria-label="配置した機械の操作" hidden>
-            <button type="button" role="menuitem" data-fp-ctx="left"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>左回転</button>
-            <button type="button" role="menuitem" data-fp-ctx="right"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>右回転</button>
-            <button type="button" role="menuitem" class="danger" data-fp-ctx="delete"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>削除</button>
+            <button type="button" role="menuitem" data-fp-ctx="left"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>左回転<span class="fp-key" aria-hidden="true">Q</span></button>
+            <button type="button" role="menuitem" data-fp-ctx="right"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>右回転<span class="fp-key" aria-hidden="true">E</span></button>
+            <button type="button" role="menuitem" class="danger" data-fp-ctx="delete"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>削除<span class="fp-key" aria-hidden="true">Del</span></button>
           </div>
           <div class="fp-stats" id="fp-stats"></div>
         </div>
@@ -2231,6 +2238,7 @@
               <li>機械を選んでマスをタップすると置けます。置く位置は機械の中心が1m刻みにスナップし、カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択して別のマスへ移すか、ドラッグで動かせます。ドラッグ中も重なる位置では赤くなります。機械名は回転しても水平に表示されます。</li>
               <li>回転は選択中の機械、または置く前の向きに効きます。置いた機械は右クリック（スマホでは長押し）でも左回転・右回転・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（Ctrl+Zで戻せます）。</li>
               <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
+              <li>キーボードでも操作できます。選択中はQで左回転、Eで右回転、Deleteで削除。Ctrl+Cでコピー、Ctrl+Xで切り取り、Ctrl+Vで貼り付け（置く位置をタップして確定します）。Ctrl+Zで戻る、Ctrl+Yでやり直しです。</li>
             </ul>
           </div>
         </div>
@@ -21441,6 +21449,7 @@
       var fpNotice = "";   /* one-line notice (machines dropped etc.) */
       var fpRot = 0;       /* orientation for the next placement */
       var fpSel = -1;      /* selected placed machine index */
+      var fpClip = null;   /* copied / cut machine {t, r} for paste */
       var fpViewCtrl = null; /* grid viewport (setupDiagramView) */
       var fpViewKey = "";    /* cols x rows the view last fitted */
       var fpViewW = 0;       /* viewport width last measured */
@@ -21906,6 +21915,70 @@
           saveState(); renderFloor();
         }
         document.getElementById("fp-delete").addEventListener("click", fpDeleteSel);
+        /* keyboard shortcuts for the floor plan, in the same
+           manner as the buttons: Ctrl+C copies the selected
+           machine, Ctrl+X cuts it (it leaves the grid, so the
+           imported remaining count comes back), and Ctrl+V
+           arms a paste of the same machine in the same
+           orientation — placement then follows the palette
+           manner exactly (ghost, tap to place, finishing
+           disarms, refusal keeps the wait, and the remaining
+           count drops as the pasted machine lands). Q / E
+           rotate left / right (the selected machine, or the
+           armed orientation, as the rotate buttons do) and
+           Delete / Backspace deletes the selection. Undo /
+           redo (Ctrl+Z / Ctrl+Y) already cover every floor
+           edit through the tools snapshot. The keys only act
+           while the floor plan is showing, and never inside a
+           text field or select, where the standard editing
+           keys win */
+        function fpCopySel(cut) {
+          if (fpSel < 0 || !fpItems()[fpSel]) return false;
+          var it = fpItems()[fpSel];
+          fpClip = { t: it.t, r: it.r };
+          if (cut) {
+            fpItems().splice(fpSel, 1);
+            fpSel = -1;
+            saveState();
+          }
+          renderFloor();
+          return true;
+        }
+        function fpPaste() {
+          if (!fpClip) return false;
+          fpPick = fpClip.t;
+          fpRot = fpClip.r;
+          fpSel = -1; fpNotice = "";
+          renderFloor();
+          return true;
+        }
+        document.addEventListener("keydown", function (ev) {
+          if (currentTab !== "tools" || balState.tool !== "floor") return;
+          if (ev.isComposing) return;
+          var t = ev.target;
+          if (t && (t.isContentEditable || t.tagName === "TEXTAREA"
+              || t.tagName === "SELECT"
+              || (t.tagName === "INPUT"
+                  && ["text", "search", "number", "password", "email",
+                      "url", "tel"].indexOf((t.type || "text").toLowerCase()) !== -1)))
+            return;
+          var key = (ev.key || "").toLowerCase();
+          if (ev.ctrlKey || ev.metaKey) {
+            if (ev.altKey) return;
+            if (key === "c" && fpCopySel(false)) ev.preventDefault();
+            else if (key === "x" && fpCopySel(true)) ev.preventDefault();
+            else if (key === "v" && fpPaste()) ev.preventDefault();
+            return;
+          }
+          if (ev.altKey) return;
+          if (key === "q" && (fpSel >= 0 || fpPick)) {
+            ev.preventDefault(); fpRotate(-1);
+          } else if (key === "e" && (fpSel >= 0 || fpPick)) {
+            ev.preventDefault(); fpRotate(1);
+          } else if ((key === "delete" || key === "backspace") && fpSel >= 0) {
+            ev.preventDefault(); fpDeleteSel();
+          }
+        });
         /* the placed machine's own menu: right-click on a
            computer, long-press on a phone. Opening it selects
            that machine, so the three actions land on it; it
