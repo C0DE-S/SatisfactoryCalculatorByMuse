@@ -21401,7 +21401,9 @@
          (w = width across the front, d = depth front-to-back;
          r counts quarter turns clockwise from front-down).
          Placement is tap-to-place from the palette (the pick
-         stays armed for the next one), tap a placed machine to
+         disarms after each placement, so the placement ghost
+         does not linger; pick again for the next one), tap a
+         placed machine to
          select it and tap a cell to move it, or drag it. Overlap
          and out-of-bounds placements are refused with a red
          flash of the refused rectangle. State rides in
@@ -22120,6 +22122,13 @@
             var pos = fpClampCenter(fpPick, 8 * cell.x, 8 * cell.y, fpRot);
             if (fpFits(fpPick, pos.x, pos.y, fpRot, -1)) {
               fpItems().push({ t: fpPick, x: pos.x, y: pos.y, r: fpRot });
+              /* disarm the pick after each placement: the ghost
+                 must not linger, and the placed machine is not
+                 left selected either (a selection is a tap-move
+                 wait, which would keep the ghost up). Pick from
+                 the palette again for the next one, even while
+                 an imported count still has some remaining */
+              fpPick = null; fpSel = -1;
               saveState(); renderFloor();
             } else {
               fpFlash(fpPick, pos.x, pos.y, fpRot);
