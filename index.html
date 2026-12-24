@@ -1695,8 +1695,10 @@
       .fp-actions { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
       .fp-actions .bal-zbtn { font-family: inherit; font-size: 12.5px; min-height: 36px; }
       .fp-sel-lab { font-size: 12.5px; font-weight: 700; color: var(--muted); margin-right: auto; min-width: 0; }
-      .fp-grid { position: relative; margin-top: 12px; width: 100%;
-        background-color: #101114; border: 1px solid var(--line); border-radius: 4px;
+      .fp-grid-wrap { margin-top: 12px; overflow: auto; max-height: 70vh;
+        border: 1px solid var(--line); border-radius: 4px; background: #101114; }
+      .fp-grid { position: relative; width: 100%;
+        background-color: #101114;
         background-image:
           linear-gradient(to right, var(--line-soft) 1px, transparent 1px),
           linear-gradient(to bottom, var(--line-soft) 1px, transparent 1px);
@@ -2141,8 +2143,11 @@
             <button class="bal-zbtn" id="fp-rotate" type="button">回転</button>
             <button class="bal-zbtn" id="fp-delete" type="button">削除</button>
             <button class="bal-zbtn" id="fp-clear" type="button">この階を消去</button>
+            <button class="bal-zbtn" id="fp-zout" type="button" aria-label="縮小">−</button>
+            <button class="bal-zbtn" id="fp-zin" type="button" aria-label="拡大">+</button>
+            <button class="bal-zbtn" id="fp-zfit" type="button">全体表示</button>
           </div>
-          <div class="fp-grid" id="fp-grid" aria-label="土台グリッド"></div>
+          <div class="fp-grid-wrap" id="fp-grid-wrap"><div class="fp-grid" id="fp-grid" aria-label="土台グリッド"></div></div>
           <div class="fp-stats" id="fp-stats"></div>
         </div>
       </section>
@@ -8068,8 +8073,8 @@
         if (t.floor && typeof t.floor === "object") {
           var fc = Math.floor(Number(t.floor.cols));
           var fr = Math.floor(Number(t.floor.rows));
-          if (isFinite(fc)) d.floor.cols = Math.min(24, Math.max(2, fc));
-          if (isFinite(fr)) d.floor.rows = Math.min(24, Math.max(2, fr));
+          if (isFinite(fc)) d.floor.cols = Math.min(30, Math.max(2, fc));
+          if (isFinite(fr)) d.floor.rows = Math.min(30, Math.max(2, fr));
           var normItems = function (arr) {
             if (!Array.isArray(arr)) return [];
             return arr.slice(0, 400).filter(function (it) {
@@ -21314,7 +21319,10 @@
         { id: "packager",    ja: "充填機",           mw: 8,  md: 8 },
         { id: "converter",   ja: "変換機",           mw: 16, md: 16 },
         { id: "accelerator", ja: "粒子加速器",       mw: 24, md: 38 },
-        { id: "quantum",     ja: "量子エンコーダー", mw: 22, md: 50 }
+        { id: "quantum",     ja: "量子エンコーダー", mw: 22, md: 50 },
+        { id: "space_elevator", ja: "軌道エレベーター", mw: 48, md: 54 },
+        { id: "storage",     ja: "貯蔵コンテナ",     mw: 5,  md: 11 },
+        { id: "industrial_storage", ja: "産業用貯蔵コンテナ", mw: 5, md: 11 }
       ];
       var FP_BY_ID = {};
       FP_MACHINES.forEach(function (m) {
@@ -21325,6 +21333,7 @@
       var fpPick = null;   /* palette machine id armed for placement */
       var fpRot = 0;       /* orientation for the next placement */
       var fpSel = -1;      /* selected placed machine index */
+      var fpZoom = 1;      /* grid zoom (memory only, not saved) */
       function fpDims(t, r) {
         var m = FP_BY_ID[t];
         return (r % 2 === 0) ? { w: m.w, d: m.d } : { w: m.d, d: m.w };
@@ -21484,6 +21493,7 @@
           });
         }
         /* grid + machines */
+        grid.style.width = (fpZoom * 100) + "%";
         grid.style.aspectRatio = f.cols + " / " + f.rows;
         grid.style.backgroundSize =
           "calc(100% / " + f.cols + ") calc(100% / " + f.rows + ")";
@@ -21547,7 +21557,7 @@
         var colsEl = document.getElementById("fp-cols");
         var rowsEl = document.getElementById("fp-rows");
         var s = "", i;
-        for (i = 2; i <= 24; i++) s += '<option value="' + i + '">' + i + " マス</option>";
+        for (i = 2; i <= 30; i++) s += '<option value="' + i + '">' + i + " マス</option>";
         if (colsEl) colsEl.innerHTML = s;
         if (rowsEl) rowsEl.innerHTML = s;
         function sizeChanged() {
@@ -21574,6 +21584,15 @@
             saveState(); renderFloor();
           });
         }
+        document.getElementById("fp-zin").addEventListener("click", function () {
+          fpZoom = Math.min(4, fpZoom * 1.4); renderFloor();
+        });
+        document.getElementById("fp-zout").addEventListener("click", function () {
+          fpZoom = Math.max(1, fpZoom / 1.4); renderFloor();
+        });
+        document.getElementById("fp-zfit").addEventListener("click", function () {
+          fpZoom = 1; renderFloor();
+        });
         document.getElementById("fp-import").addEventListener("click", fpImport);
         document.getElementById("fp-need-clear").addEventListener("click", function () {
           balState.floor.need = {};
