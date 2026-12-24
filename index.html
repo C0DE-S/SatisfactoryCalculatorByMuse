@@ -1714,6 +1714,24 @@
         padding: 2px; }
       .fp-mach { border-bottom: 3px solid var(--orange-deep); }
       .fp-arrow { bottom: 3px; left: 50%; transform: translateX(-50%); }
+      /* the centre point the 1m snap works on, and the input /
+         output labels with their port marks (belt = square,
+         pipe = round) along the back / front edges; they ride
+         inside the machine box so rotation carries them */
+      .fp-center { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px;
+        margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: transparent;
+        border: 1.5px solid var(--orange); box-sizing: border-box;
+        box-shadow: 0 0 0 1px rgba(0,0,0,.55); pointer-events: none; z-index: 1; }
+      .fp-io { position: absolute; left: 0; right: 0; display: flex;
+        align-items: center; justify-content: center; gap: 3px;
+        font-size: 9px; font-weight: 700; line-height: 1; color: var(--muted);
+        pointer-events: none; white-space: nowrap; }
+      .fp-io.in { top: 2px; }
+      .fp-io.out { bottom: 11px; color: var(--orange); }
+      .fp-io .fp-port { width: 6px; height: 6px; box-sizing: border-box;
+        border: 1.5px solid currentColor; flex: none; }
+      .fp-io .fp-port.pipe { border-radius: 50%; }
+      .fp-name { position: relative; z-index: 0; }
       .fp-mach.sel { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); }
       .fp-mach.drag { z-index: 3; cursor: grabbing; opacity: .85; }
       .fp-arrow { position: absolute; width: 10px; height: 7px; background: var(--orange);
@@ -2137,7 +2155,8 @@
           <div class="fp-palette" id="fp-palette" role="group" aria-label="置く機械"></div>
           <div class="fp-actions">
             <span class="fp-sel-lab" id="fp-sel-lab"></span>
-            <button class="bal-zbtn" id="fp-rotate" type="button">回転</button>
+            <button class="bal-zbtn" id="fp-rotate-left" type="button" aria-label="左回転（45°）">左回転</button>
+            <button class="bal-zbtn" id="fp-rotate-right" type="button" aria-label="右回転（45°）">右回転</button>
             <button class="bal-zbtn" id="fp-delete" type="button">削除</button>
             <button class="bal-zbtn" id="fp-clear" type="button">この階を消去</button>
             <button class="bal-zbtn" id="fp-zout" type="button" aria-label="縮小">−</button>
@@ -21340,25 +21359,25 @@
          history (which snapshots the whole tools object) covers
          it like every other tools setting */
       var FP_MACHINES = [
-        { id: "smelter",     ja: "製錬炉",           mw: 5,  md: 10 },
-        { id: "constructor", ja: "製作機",           mw: 8,  md: 10 },
-        { id: "foundry",     ja: "鋳造炉",           mw: 10, md: 10 },
-        { id: "assembler",   ja: "組立機",           mw: 9,  md: 16 },
-        { id: "manufacturer",ja: "製造機",           mw: 18, md: 20 },
-        { id: "refinery",    ja: "精製機",           mw: 10, md: 22 },
-        { id: "blender",     ja: "混合機",           mw: 18, md: 16 },
-        { id: "packager",    ja: "充填機",           mw: 8,  md: 8 },
-        { id: "converter",   ja: "変換機",           mw: 16, md: 16 },
-        { id: "accelerator", ja: "粒子加速器",       mw: 24, md: 38 },
-        { id: "quantum",     ja: "量子エンコーダー", mw: 22, md: 50 },
-        { id: "space_elevator", ja: "軌道エレベーター", mw: 48, md: 54 },
-        { id: "storage",     ja: "貯蔵コンテナ",     mw: 5,  md: 11 },
-        { id: "industrial_storage", ja: "産業用貯蔵コンテナ", mw: 5, md: 11 },
-        { id: "mam",         ja: "MAM",              mw: 5,  md: 9 },
-        { id: "hub",         ja: "HUB",              mw: 14, md: 26 },
-        { id: "equipment_workshop", ja: "装備作業場", mw: 10, md: 7 },
-        { id: "awesome_sink", ja: "AWESOMEシンク",   mw: 16, md: 13 },
-        { id: "awesome_shop", ja: "AWESOMEショップ", mw: 4,  md: 6 }
+        { id: "smelter",     ja: "製錬炉",           mw: 5,  md: 10, io: { ib: 1, ob: 1 } },
+        { id: "constructor", ja: "製作機",           mw: 8,  md: 10, io: { ib: 1, ob: 1 } },
+        { id: "foundry",     ja: "鋳造炉",           mw: 10, md: 10, io: { ib: 2, ob: 1 } },
+        { id: "assembler",   ja: "組立機",           mw: 9,  md: 16, io: { ib: 2, ob: 1 } },
+        { id: "manufacturer",ja: "製造機",           mw: 18, md: 20, io: { ib: 4, ob: 1 } },
+        { id: "refinery",    ja: "精製機",           mw: 10, md: 22, io: { ib: 1, ip: 1, ob: 1, op: 1 } },
+        { id: "blender",     ja: "混合機",           mw: 18, md: 16, io: { ib: 2, ip: 2, ob: 1, op: 1 } },
+        { id: "packager",    ja: "充填機",           mw: 8,  md: 8, io: { front: true, ib: 1, ob: 1, pipe: 1 } },
+        { id: "converter",   ja: "変換機",           mw: 16, md: 16, io: { ib: 2, ob: 1, op: 1 } },
+        { id: "accelerator", ja: "粒子加速器",       mw: 24, md: 38, io: { ib: 2, ip: 1, ob: 1 } },
+        { id: "quantum",     ja: "量子エンコーダー", mw: 22, md: 50, io: { ib: 3, ip: 1, ob: 1, op: 1 } },
+        { id: "space_elevator", ja: "軌道エレベーター", mw: 48, md: 54, io: { front: true, ib: 6 } },
+        { id: "storage",     ja: "貯蔵コンテナ",     mw: 5,  md: 11, io: { ib: 1, ob: 1 } },
+        { id: "industrial_storage", ja: "産業用貯蔵コンテナ", mw: 5, md: 11, io: { ib: 2, ob: 2 } },
+        { id: "mam",         ja: "MAM",              mw: 5,  md: 9, io: {} },
+        { id: "hub",         ja: "HUB",              mw: 14, md: 26, io: {} },
+        { id: "equipment_workshop", ja: "装備作業場", mw: 10, md: 7, io: {} },
+        { id: "awesome_sink", ja: "AWESOMEシンク",   mw: 16, md: 13, io: { front: true, ib: 1 } },
+        { id: "awesome_shop", ja: "AWESOMEショップ", mw: 4,  md: 6, io: {} }
       ];
       var FP_BY_ID = {};
       FP_MACHINES.forEach(function (m) {
@@ -21512,9 +21531,48 @@
         grid.appendChild(el);
         setTimeout(function () { el.remove(); }, 350);
       }
-      /* clamp a tapped cell so the machine's rectangle stays on
-         the grid (tapping near the right/bottom edge still
-         places, shifted back), then refuse overlaps */
+      /* input / output label for one edge: the word plus a mark
+         per port (square = belt, round = pipe), so the counts
+         read at a glance. front=true machines (packager belt
+         ports, sink, space elevator) take their input on the
+         front edge; the packager's pipe port sits on the back
+         and serves both directions */
+      function fpIoLabel(m, side) {
+        var io = m.io || {};
+        function marks(belt, pipe) {
+          var s = "", i;
+          for (i = 0; i < (belt || 0); i++) s += '<span class="fp-port"></span>';
+          for (i = 0; i < (pipe || 0); i++) s += '<span class="fp-port pipe"></span>';
+          return s;
+        }
+        function text(belt, pipe) {
+          var p = [];
+          if (belt) p.push("ベルト×" + belt);
+          if (pipe) p.push("パイプ×" + pipe);
+          return p.join("・");
+        }
+        if (side === "in") {
+          if (io.front) return io.pipe
+            ? '<span class="fp-io in">パイプ入出力' + marks(0, io.pipe) + "</span>" : "";
+          if (!io.ib && !io.ip) return "";
+          return '<span class="fp-io in">入力 ' + text(io.ib, io.ip)
+            + marks(io.ib, io.ip) + "</span>";
+        }
+        if (io.front) {
+          if (!io.ib && !io.ob) return "";
+          return '<span class="fp-io out">'
+            + (io.ob ? "入力→出力 ベルト各×" + io.ib
+                     : "入力 " + text(io.ib, 0))
+            + marks(io.ib, 0) + "</span>";
+        }
+        if (!io.ob && !io.op) return "";
+        return '<span class="fp-io out">出力 ' + text(io.ob, io.op)
+          + marks(io.ob, io.op) + "</span>";
+      }
+      /* snap a centre (in metres, fractional) to the 1m grid and
+         clamp it so the machine's rectangle stays on the grid
+         (a centre tapped near an edge still places, shifted
+         back inside), then refuse overlaps */
       function fpClampCenter(t, cx8, cy8, r) {
         var f = balState.floor, dm = fpDims(t, r);
         return {
@@ -21523,12 +21581,6 @@
           y: Math.min(Math.max(Math.ceil(4 * dm.d), Math.round(cy8)),
                       Math.max(Math.ceil(4 * dm.d), Math.floor(8 * f.rows - 4 * dm.d)))
         };
-      }
-      /* tap point (in cells, fractional) is where the bounding
-         box's top-left goes; the centre snaps to the 1m grid */
-      function fpClamp(t, x, y, r) {
-        var dm = fpDims(t, r);
-        return fpClampCenter(t, 8 * (x + dm.w / 2), 8 * (y + dm.d / 2), r);
       }
       function renderFloor() {
         var grid = document.getElementById("fp-grid");
@@ -21591,22 +21643,25 @@
         grid.innerHTML = fpItems().map(function (it, i) {
           var m = FP_BY_ID[it.t];
           return '<div class="fp-mach' + (i === fpSel ? " sel" : "")
-            + '" data-fp-i="' + i + '" data-r="' + it.r + '" role="button"'
+            + '" data-fp-i="' + i + '" data-r="' + it.r
+            + '" data-cx="' + it.x + '" data-cy="' + it.y + '" role="button"'
             + ' aria-label="' + m.ja + '" style="'
             + "left:calc(" + ((it.x / 8 - m.w / 2) / f.cols * 100) + "% + 2px);"
             + "top:calc(" + ((it.y / 8 - m.d / 2) / f.rows * 100) + "% + 2px);"
             + "width:calc(" + (m.w / f.cols * 100) + "% - 4px);"
             + "height:calc(" + (m.d / f.rows * 100) + "% - 4px);"
             + "transform:rotate(" + (it.r * 45) + "deg)\">"
+            + fpIoLabel(m, "in") + fpIoLabel(m, "out")
             + '<span class="fp-arrow" aria-hidden="true"></span>'
-            + m.ja + "</div>";
+            + '<span class="fp-center" aria-hidden="true"></span>'
+            + '<span class="fp-name">' + m.ja + "</span></div>";
         }).join("");
         /* selection label + action buttons */
         var lab = document.getElementById("fp-sel-lab");
         if (lab) {
           lab.textContent = fpSel >= 0 && fpItems()[fpSel]
             ? FP_BY_ID[fpItems()[fpSel].t].ja + "を選択中"
-            : (fpPick ? FP_BY_ID[fpPick].ja + "を置くマスをタップ" : "");
+            : (fpPick ? FP_BY_ID[fpPick].ja + "の中心を置く位置をタップ" : "");
         }
         var del = document.getElementById("fp-delete");
         if (del) del.disabled = fpSel < 0;
@@ -21723,22 +21778,26 @@
           balState.floor.need = {};
           saveState(); renderFloor();
         });
-        document.getElementById("fp-rotate").addEventListener("click", function () {
-          var f = balState.floor;
+        /* rotate in 45-degree steps, either direction; the
+           centre point never moves — a turn that would push the
+           machine off the grid or into a neighbour at the same
+           centre is refused, not shifted to fit */
+        function fpRotate(dir) {
           if (fpSel >= 0 && fpItems()[fpSel]) {
-            var it = fpItems()[fpSel], nr = (it.r + 1) % 8;
-            var pos = fpClampCenter(it.t, it.x, it.y, nr);
-            if (fpFits(it.t, pos.x, pos.y, nr, fpSel)) {
-              it.x = pos.x; it.y = pos.y; it.r = nr;
+            var it = fpItems()[fpSel], nr = (it.r + dir + 8) % 8;
+            if (fpFits(it.t, it.x, it.y, nr, fpSel)) {
+              it.r = nr;
               saveState(); renderFloor();
             } else {
-              fpFlash(it.t, pos.x, pos.y, nr);
+              fpFlash(it.t, it.x, it.y, nr);
             }
           } else {
-            fpRot = (fpRot + 1) % 8;
+            fpRot = (fpRot + dir + 8) % 8;
             renderFloor();
           }
-        });
+        }
+        document.getElementById("fp-rotate-left").addEventListener("click", function () { fpRotate(-1); });
+        document.getElementById("fp-rotate-right").addEventListener("click", function () { fpRotate(1); });
         document.getElementById("fp-delete").addEventListener("click", function () {
           if (fpSel < 0) return;
           fpItems().splice(fpSel, 1);
@@ -21771,6 +21830,7 @@
           var cell = fpCellAt(ev);
           drag = { idx: idx, el: el, sx: ev.clientX, sy: ev.clientY,
             grabX: 8 * cell.x - it.x, grabY: 8 * cell.y - it.y,
+            ox: it.x, oy: it.y, pos: { x: it.x, y: it.y },
             rot: it.r * 45, moved: false };
         });
         window.addEventListener("pointermove", function (ev) {
@@ -21779,10 +21839,21 @@
           if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
           drag.moved = true;
           drag.el.classList.add("drag");
-          /* the canvas is scaled by the viewport zoom, so the
-             screen travel is divided back to canvas pixels */
-          var sc = fpViewCtrl ? fpViewCtrl.scale() : 1;
-          drag.el.style.transform = "translate(" + dx / sc + "px," + dy / sc + "px) rotate(" + drag.rot + "deg)";
+          /* the preview itself snaps: the centre rides the 1m
+             grid while dragging (the grab offset is kept, the
+             centre is what rounds), so the machine steps in 1m
+             increments instead of sliding freely and snapping
+             only on release */
+          var it = fpItems()[drag.idx];
+          if (!it) return;
+          var cell = fpCellAt(ev);
+          drag.pos = fpClampCenter(it.t, 8 * cell.x - drag.grabX,
+                                   8 * cell.y - drag.grabY, it.r);
+          var f = balState.floor;
+          var pxPerM = grid.clientWidth / (f.cols * 8);
+          drag.el.style.transform = "translate("
+            + (drag.pos.x - drag.ox) * pxPerM + "px,"
+            + (drag.pos.y - drag.oy) * pxPerM + "px) rotate(" + drag.rot + "deg)";
         });
         window.addEventListener("pointerup", function (ev) {
           if (!drag) return;
@@ -21793,8 +21864,7 @@
           d.el.style.transform = "";
           var it = fpItems()[d.idx];
           if (!it) { renderFloor(); return; }
-          var cell = fpCellAt(ev);
-          var pos = fpClampCenter(it.t, 8 * cell.x - d.grabX, 8 * cell.y - d.grabY, it.r);
+          var pos = d.pos; /* the snapped centre the preview showed */
           if (fpFits(it.t, pos.x, pos.y, it.r, d.idx)) {
             it.x = pos.x; it.y = pos.y;
             fpSel = d.idx; fpPick = null;
@@ -21820,7 +21890,7 @@
           var cell = fpCellAt(ev);
           if (cell.x < 0 || cell.y < 0 || cell.x >= f.cols || cell.y >= f.rows) return;
           if (fpPick) {
-            var pos = fpClamp(fpPick, cell.x, cell.y, fpRot);
+            var pos = fpClampCenter(fpPick, 8 * cell.x, 8 * cell.y, fpRot);
             if (fpFits(fpPick, pos.x, pos.y, fpRot, -1)) {
               fpItems().push({ t: fpPick, x: pos.x, y: pos.y, r: fpRot });
               saveState(); renderFloor();
@@ -21829,7 +21899,7 @@
             }
           } else if (fpSel >= 0 && fpItems()[fpSel]) {
             var it = fpItems()[fpSel];
-            var mpos = fpClamp(it.t, cell.x, cell.y, it.r);
+            var mpos = fpClampCenter(it.t, 8 * cell.x, 8 * cell.y, it.r);
             if (fpFits(it.t, mpos.x, mpos.y, it.r, fpSel)) {
               it.x = mpos.x; it.y = mpos.y;
               saveState(); renderFloor();
