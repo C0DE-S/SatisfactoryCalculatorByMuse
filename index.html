@@ -124,9 +124,13 @@
       /* predictive candidates: while the tier groups are folded
          away, search matches drop down under the search box like
          conversion candidates, one full-width row per item */
-      .picker-suggest { border: 1px solid var(--line); border-radius: 4px;
-        overflow: hidden auto; max-height: 336px; margin-bottom: 10px;
-        background: #101114; }
+      .picker-search-wrap { position: relative; margin-bottom: 10px; }
+      .picker-search-wrap .picker-search { margin-bottom: 0; }
+      .picker-suggest { position: absolute; left: 0; right: 0;
+        top: calc(100% + 2px); z-index: 30;
+        border: 1px solid var(--line); border-radius: 4px;
+        overflow: hidden auto; max-height: 336px;
+        background: #101114; box-shadow: 0 10px 28px rgba(0,0,0,.55); }
       .picker-suggest[hidden] { display: none; }
       .picker-suggest .item-btn { width: 100%; border: 0;
         border-left: 3px solid #3a3f47; border-radius: 0;
@@ -281,8 +285,8 @@
       /* the global half of the old echo line, directly under the
          target list: mode label, clock error, bottleneck,
          reachability. Per-target rates live on the rows */
-      .target-summary { margin: 0 0 10px; font-size: 13px; color: var(--muted); line-height: 1.55; }
-      .target-summary:empty { display: none; }
+      .target-summary { margin: 0 0 10px; min-height: calc(14.5px * 1.55);
+        font-size: 13px; color: var(--muted); line-height: 1.55; }
       .target-summary strong { color: var(--orange); font-size: 14.5px; }
       .target-rate { display: flex; align-items: stretch; flex: none; border-left: 1px solid var(--line); background: #101114; }
       .target-rate .step-btn { width: 36px; min-height: 48px; font-size: 20px; }
@@ -327,6 +331,7 @@
       .target-priority.off input { cursor: default; }
       .add-target-btn {
         appearance: none; cursor: pointer; width: 100%; min-height: 42px;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         margin-bottom: 12px; padding: 7px 14px;
         background: rgba(250,149,73,.10); color: var(--orange);
         border: 1px dashed rgba(250,149,73,.55); border-radius: 4px;
@@ -336,7 +341,8 @@
       .item-btn.active-target { border-left-width: 6px; }
       .target-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
       .target-tools .chips { flex: 1 1 220px; }
-      .target-tools .default-rate-btn { margin-top: 0; }
+      .target-tools .default-rate-btn { margin-top: 0; flex: none;
+        min-width: 12.5em; justify-content: center; }
       @media (max-width: 560px) {
         .target-pick { padding: 6px 6px; gap: 6px; font-size: 12.5px; }
         .target-pick img { width: 28px; height: 28px; }
@@ -1246,16 +1252,16 @@
       .gh-input { width: 100%; min-height: 44px; padding: 9px 12px; margin-bottom: 8px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: inherit; font-size: 14.5px; outline: none; }
       .gh-input:focus { border-color: var(--orange-deep); }
       .gh-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-      .gh-status { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; line-height: 1.6; }
-      .gh-status:empty { margin: 0; }
+      .gh-status { font-size: 12.5px; color: var(--muted); margin: 8px 0 0;
+        line-height: 1.6; min-height: 1.6em; }
       .gh-tree-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; }
       .gh-tree-row:last-child { border-bottom: 0; }
       .gh-tree-name { font-weight: 700; font-size: 13.5px; overflow-wrap: anywhere; }
       .gh-tree-date { font-size: 11.5px; color: var(--faint); font-family: "Rajdhani", "Noto Sans JP", sans-serif; }
       .gh-tree-actions { margin-left: auto; display: flex; gap: 6px; flex: none; }
       /* ---------- depot tab （倉庫） ---------- */
-      .depot-usage { font-size: 12.5px; color: var(--muted); margin: 0 0 6px; line-height: 1.6; }
-      .depot-usage:empty { margin: 0; }
+      .depot-usage { font-size: 12.5px; color: var(--muted); margin: 0 0 6px;
+        line-height: 1.6; min-height: 1.6em; }
       .gh-tree-info { min-width: 0; }
       .gh-tree-meta { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
       .src-badge { flex: none; font-size: 10.5px; font-weight: 900; letter-spacing: .06em; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); background: #101114; white-space: nowrap; vertical-align: 2px; }
@@ -1534,7 +1540,12 @@
       .bal-rate-input:focus { border-color: var(--orange-deep); }
       .bal-unit { flex: none; color: var(--muted); font-size: 13px; font-weight: 700; }
       .switch[disabled] { opacity: .45; cursor: default; }
-      .bal-warn { border: 1px solid var(--orange-deep); border-radius: 4px; background: rgba(250,149,73,.08); padding: 9px 12px; margin-top: 12px; font-size: 12.5px; line-height: 1.65; }
+      .bal-warn { border: 1px solid var(--orange-deep); border-radius: 4px; background: rgba(250,149,73,.08); padding: 9px 12px; font-size: 12.5px; line-height: 1.65; }
+      /* the warning slot keeps one warning's height whether or not
+         a warning is showing, so typing never shoves the diagram */
+      #bal-warnings { min-height: 76px; padding-top: 12px; box-sizing: border-box; }
+      #bal-warnings[hidden] { display: block; }
+      @media (max-width: 560px) { #bal-warnings { min-height: 150px; } }
       .bal-warn p { margin: 0 0 3px; }
       .bal-warn p:last-child { margin-bottom: 0; }
       .bal-plate { position: relative; }
@@ -1699,7 +1710,13 @@
       .fp-palette .alt-filter .fp-dim { font-family: "Rajdhani", sans-serif; font-weight: 700; opacity: .75; margin-left: 5px; }
       .fp-actions { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
       .fp-actions .bal-zbtn { font-family: inherit; font-size: 12.5px; min-height: 36px; }
-      .fp-sel-lab { font-size: 12.5px; font-weight: 700; color: var(--muted); margin-right: auto; min-width: 0; }
+      /* the status line keeps its own row whether or not it has
+         anything to say: appearing text must never push the
+         buttons and grid below it down (no layout shift) */
+      .fp-sel-lab { flex: 0 0 100%; min-width: 0; min-height: 1.5em;
+        font-size: 12.5px; font-weight: 700; color: var(--muted);
+        line-height: 1.5; white-space: nowrap; overflow: hidden;
+        text-overflow: ellipsis; }
       /* the grid rides the diagram viewport (bal-view / bal-canvas,
          setupDiagramView): fitted whole at first, the same
          − / ＋ / 全体表示 buttons, ctrl+wheel and pinch zoom and
@@ -1764,10 +1781,12 @@
       .fp-flash { position: absolute; box-sizing: border-box; z-index: 2;
         border: 2px solid var(--bad, #e5534b); border-radius: 4px;
         background: rgba(229,83,75,.18); pointer-events: none; }
-      .fp-stats { margin-top: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+      .fp-stats { margin-top: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.7;
+        min-height: calc(1.7em * 2); }
       .fp-stats b { color: var(--ink); font-family: "Rajdhani", "Noto Sans JP", sans-serif; }
       .fp-floors { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-      .fp-palette .alt-filter .fp-remain { color: var(--orange); font-weight: 700; margin-left: 5px; }
+      .fp-palette .alt-filter .fp-remain { display: inline-block; min-width: 3.8em;
+        color: var(--orange); font-weight: 700; margin-left: 5px; }
       .fp-palette .alt-filter[aria-pressed="true"] .fp-remain { color: inherit; }
       .fp-palette .alt-filter.done { opacity: .5; }
       /* rotate / delete carry an SVG icon beside the word, in
@@ -1849,8 +1868,10 @@
             <div class="chips" id="chips" role="group" aria-label="よく使うレート"></div>
             <button class="default-rate-btn" id="btn-default-rate" type="button">1台分に戻す</button>
           </div>
-          <input class="picker-search" id="picker-search" type="search" placeholder="アイテム名で検索" aria-label="アイテムを検索" />
-          <div class="picker-suggest" id="picker-suggest" hidden></div>
+          <div class="picker-search-wrap">
+            <input class="picker-search" id="picker-search" type="search" placeholder="アイテム名で検索" aria-label="アイテムを検索" />
+            <div class="picker-suggest" id="picker-suggest" hidden></div>
+          </div>
           <button class="sub-head fold-toggle" id="picker-fold-head" type="button" aria-expanded="true" aria-controls="picker"><span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span>アイテム一覧<span class="fold-sum">ティア0〜MAM</span></button>
           <div id="picker"></div>
         </div>
@@ -8994,12 +9015,17 @@
          below in the same cells, so an unused resource can be
          specified (and a specification survives a chain change) */
       function resourceSectionHtml(displayRaws, cond) {
-        var used = {}, top = displayRaws.slice(), folded = [];
-        displayRaws.forEach(function (r) { used[r.id] = true; });
+        /* fixed order, never by rate: the cells must not swap
+           places as the typed numbers change */
+        var rateById = {}, top = [], folded = [];
+        displayRaws.forEach(function (r) { rateById[r.id] = r.rate; });
         RESOURCE_IDS.forEach(function (id) {
-          if (used[id]) return;
-          if (nodeSpec[id]) top.push({ id: id, rate: 0 });
+          if (id in rateById) top.push({ id: id, rate: rateById[id] });
+          else if (nodeSpec[id]) top.push({ id: id, rate: 0 });
           else folded.push({ id: id, rate: 0 });
+        });
+        displayRaws.forEach(function (r) {
+          if (RESOURCE_IDS.indexOf(r.id) === -1) top.push(r);
         });
         var html = '<p class="sub-head" style="margin-top:14px"><span class="tick" aria-hidden="true"></span>原材料（合計）</p>';
         if (top.length) {
@@ -9690,7 +9716,10 @@
 
         if (res.surplus.length) {
           html += '<p class="sub-head green"><span class="tick" aria-hidden="true"></span>副産物・余剰</p><div class="raw-grid">';
-          res.surplus.forEach(function (r) {
+          var itemOrder = Object.keys(ITEMS);
+          res.surplus.slice().sort(function (a, b) {
+            return itemOrder.indexOf(a.id) - itemOrder.indexOf(b.id);
+          }).forEach(function (r) {
             html += '<div class="raw-cell surplus"><div class="n">' + iconImg(r.id, ITEMS[r.id].ja) + esc(ITEMS[r.id].ja) + '</div><div class="v num">' + fmt(r.rate) + ' <span class="u">' + unit(r.id) + "</span></div></div>";
           });
           html += "</div>";
@@ -20558,9 +20587,12 @@
           + '<div class="stat"><div class="k">部品</div><div class="v sm num">分配器 ' + (K - 1) + '</div><div class="note">合流器 ' + mergers + '</div></div>'
           + '</div>';
         var warns = [];
+        var overInputs = [];
         balState.inputs.forEach(function (v, jj) {
-          if (v > 1200) warns.push('入力' + (jj + 1) + 'の流量がベルト上限（1,200個/分）を超えています。');
+          if (v > 1200) overInputs.push(jj + 1);
         });
+        if (overInputs.length) warns.push('入力' + overInputs.join('・')
+          + 'の流量がベルト上限（1,200個/分）を超えています。');
         if (T > 1200) warns.push('入力の合計が1,200個/分を超えています。合流した幹線は1本のベルトに乗り切らないため、入力を分けるか流量を下げてください。');
         else if (Tp > 1200) warns.push('帰還ループで循環する流量が最大 ' + fmt(Tp) + ' 個/分になり、ベルト上限を超える区間があります。');
         wn.innerHTML = warns.length ? '<div class="bal-warn">' + warns.map(function (w) { return '<p>' + w + '</p>'; }).join("") + '</div>' : "";
