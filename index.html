@@ -1078,17 +1078,26 @@
       .bus-plan .in-label { height: 26px; margin: 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
       .bus-plan .in-chip { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 7px; background: #14161a; padding-right: 6px; min-width: 0; }
       .bus-plan .in-chip > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      /* every manifold bar bridges the vertical runs crossing
-         it — the serial trunk's turns and the through runs —
-         with a 3px plate-coloured gap above and below the bar,
-         so the run underneath reads as passing under, never
-         melting into a plain cross joint. Input bars always
-         had this; output bars did not, and a trunk turn
-         crossing an output bar fused with it. The over-cap
-         red frame rides inside the same shadow list so
-         neither reading cancels the other */
-      .bus-plan .mani-bar { z-index: 1; box-shadow: 0 -3px 0 #14161a, 0 3px 0 #14161a; }
-      .bus-plan .mani-bar.over { box-shadow: inset 0 0 0 2px var(--bad), 0 -3px 0 #14161a, 0 3px 0 #14161a; }
+      /* a vertical run that passes THROUGH a manifold bar —
+         the serial trunk's turns, the through runs — reads as
+         passing under it: applyCrossGaps lays a plate-coloured
+         mask (.cross-gap) over the run at the crossing alone,
+         3px above and below the bar, so the run breaks there
+         and never melts into a plain cross joint. The mask is
+         local to the crossing on purpose: the earlier form, a
+         box-shadow stripe along the bar's whole length, also
+         cut every run that CONNECTS to the bar (the trunk's
+         corner, a through run's end) 3px short of it, so lines
+         that must join looked broken. Runs that end at the bar
+         now stay continuous; only a through crossing breaks */
+      .bus-plan .mani-bar { z-index: 1; }
+      .bus-plan .mani-bar.over { box-shadow: inset 0 0 0 2px var(--bad); }
+      .bus-plan .cross-gap { position: absolute; z-index: 0;
+        background: #14161a; pointer-events: none; }
+      /* measuring pass for applyCrossGaps: off-screen plates
+         must lay out their children once so crossings can be
+         found; removed again in the same frame */
+      .bus-plan.measuring > .stage { content-visibility: visible; }
       /* the serial trunk's turn between two machine rows: one
          vertical run at the row's turn edge (or one channel
          out, where turns overlap), painted under the bars,
@@ -9647,6 +9656,65 @@
          junction saving, which is the one total the column set
          changes */
       var layoutCache = null;
+      /* lay the underpass masks (see .cross-gap) over every
+         vertical run that passes through a manifold bar, in
+         every plate alike. Geometry is read from the rendered
+         boxes and converted back to plan pixels through the
+         plate's own scale, so the masks sit in the plate's
+         coordinate space and zoom/pan with it. A run that ends
+         at the bar (a connection) gets no mask and stays
+         continuous. Idempotent: old masks are dropped first.
+         While the layout tab is hidden there is no geometry to
+         read, so the pass waits for switchTab's entry call */
+      function applyCrossGaps() {
+        var plan = document.getElementById("bus-plan");
+        if (!plan || !plan.offsetWidth) return;
+        plan.querySelectorAll(".cross-gap").forEach(function (m) {
+          m.remove();
+        });
+        plan.classList.add("measuring");
+        void plan.offsetHeight; /* lay out skipped plates once */
+        plan.querySelectorAll(":scope > .stage").forEach(function (stage) {
+          var sr = stage.getBoundingClientRect();
+          if (!sr.width || !stage.offsetWidth) return;
+          var scale = sr.width / stage.offsetWidth;
+          function box(el) {
+            var r = el.getBoundingClientRect();
+            return {
+              l: (r.left - sr.left) / scale, t: (r.top - sr.top) / scale,
+              r: (r.right - sr.left) / scale, b: (r.bottom - sr.top) / scale,
+              w: r.width / scale, h: r.height / scale
+            };
+          }
+          var bars = Array.prototype.map.call(
+            stage.querySelectorAll(".mani-bar"), box)
+            .filter(function (b) { return b.w > 4; });
+          var verts = Array.prototype.map.call(
+            stage.querySelectorAll(".snake-run,.mani-thru"), box)
+            .filter(function (v) { return v.h > 3 && v.w < 34; });
+          var seen = {};
+          bars.forEach(function (b) {
+            verts.forEach(function (v) {
+              var x = v.l + v.w / 2;
+              if (x < b.l - 1 || x > b.r + 1) return;
+              /* through the bar, not ending at it */
+              if (!(b.t - v.t > 4 && v.b - b.b > 4)) return;
+              var key = Math.round(x) + ":" + Math.round(b.t);
+              if (seen[key]) return;
+              seen[key] = true;
+              var m = document.createElement("span");
+              m.className = "cross-gap";
+              m.setAttribute("aria-hidden", "true");
+              m.style.left = (x - (v.w + 4) / 2) + "px";
+              m.style.top = (b.t - 3) + "px";
+              m.style.width = (v.w + 4) + "px";
+              m.style.height = (b.h + 6) + "px";
+              stage.appendChild(m);
+            });
+          });
+        });
+        plan.classList.remove("measuring");
+      }
       function relayoutDiagram() {
         if (!layoutCache) return false;
         var canvas = document.getElementById("layout-canvas");
@@ -9672,6 +9740,7 @@
           + '<div class="bus-overlay" aria-hidden="true">'
           + busOverlayHtml(layout, layoutCache.bus) + '</div></div>';
         transportCapTier = 9;
+        applyCrossGaps();
         layoutCanvasW = layout.W;
         layoutCache.key = layout.key;
         var splitEl = document.getElementById("stat-split");
@@ -9776,6 +9845,7 @@
         if (name === "layout") {
           renderLayoutActions();
           relayoutDiagram();
+          applyCrossGaps();
           setupLayoutView();
           fitGuideColumns();
         }
@@ -18424,6 +18494,7 @@
 
         layoutEl.innerHTML = html;
         layoutStagesEl.innerHTML = diagramHtml;
+        applyCrossGaps();
         layoutNotesEl.innerHTML = notesHtml;
         layoutEl.querySelectorAll("[data-goto-step]").forEach(function (b) {
           b.addEventListener("click", function () {
