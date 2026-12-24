@@ -1688,6 +1688,11 @@
          setting rows, buttons — is the existing alt-filter /
          bal-set-row / bal-zbtn treatment as it stands */
       .fp-size-row { display: flex; gap: 10px; }
+      @media (max-width: 560px) {
+        .fp-size-row { gap: 6px; }
+        .fp-size-row .bal-set-row { gap: 4px; }
+        .fp-size-row .bal-select { padding: 9px 4px; font-size: 13px; }
+      }
       .fp-size-row .bal-set-row { flex: 1; min-width: 0; }
       .fp-size-row .bal-set-label { width: auto; }
       .fp-palette { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
@@ -1711,23 +1716,51 @@
         display: flex; align-items: center; justify-content: center;
         font-size: clamp(9px, 2.4vw, 13px); font-weight: 700; line-height: 1.15;
         text-align: center; overflow: hidden; white-space: nowrap; cursor: grab; touch-action: none;
-        padding: 2px; }
+        padding: 2px; container-type: inline-size; }
+      /* the thick edge is the front; its colour follows the
+         front ports in the game's own port colours (input
+         orange, output green), split when the front carries
+         both, plain orange-deep when there are no ports */
       .fp-mach { border-bottom: 3px solid var(--orange-deep); }
+      .fp-mach.front-out { border-bottom-color: var(--good); }
+      .fp-mach.front-in { border-bottom-color: var(--orange); }
+      .fp-mach.front-both { border-bottom-color: transparent;
+        background-image: linear-gradient(90deg, var(--orange) 50%, var(--good) 50%);
+        background-size: 100% 3px; background-repeat: no-repeat;
+        background-position: bottom; }
       /* entrance / exit shown by position, not words: one mark
          per port on the edge it sits on, an inward triangle for
          an entrance (green), an outward one for an exit
          (orange), square for a belt port, round for a pipe.
          They ride inside the machine box so rotation carries
          them; the centre the 1m snap works on is not drawn */
-      .fp-portmark { position: absolute; width: 12px; height: 12px;
+      .fp-portmark { position: absolute; width: min(12px, 30%); aspect-ratio: 1;
         transform: translateX(-50%); pointer-events: none; z-index: 1;
         filter: drop-shadow(0 0 1px rgba(0,0,0,.7)); }
       .fp-portmark.back { top: 1px; }
       .fp-portmark.front { bottom: 1px; }
-      .fp-portmark svg { display: block; width: 12px; height: 12px; }
-      .fp-name { position: relative; z-index: 0; }
-      .fp-mach.sel { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); }
+      .fp-portmark svg { display: block; width: 100%; height: 100%; }
+      .fp-name { position: relative; z-index: 0; display: inline-block; }
+      /* on a machine too narrow to read (30x30 on a phone) the
+         name only clips into noise; the port marks stay */
+      @container (max-width: 42px) { .fp-name { display: none; } }
+      .fp-mach.sel { border-color: var(--ink);
+        box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 1px var(--ink); }
       .fp-mach.drag { z-index: 3; cursor: grabbing; opacity: .85; }
+      .fp-mach.drag.bad { border-color: var(--bad);
+        box-shadow: 0 0 0 2px var(--bad); background: rgba(229,83,75,.35); }
+      /* placement ghost under the cursor while a palette pick
+         (or a tap-move) is armed: the snapped footprint itself,
+         green when it fits there, red when it does not */
+      .fp-ghost { position: absolute; box-sizing: border-box; z-index: 2;
+        border: 2px dashed var(--good); border-radius: 4px;
+        background: rgba(87, 171, 90, .18); pointer-events: none;
+        display: flex; align-items: center; justify-content: center;
+        font-size: clamp(9px, 2.4vw, 13px); font-weight: 700; line-height: 1.15;
+        text-align: center; overflow: hidden; white-space: nowrap;
+        container-type: inline-size; }
+      .fp-ghost.bad { border-color: var(--bad); background: rgba(229,83,75,.22); }
+      .fp-ghost .fp-name { opacity: .85; }
       .fp-flash { position: absolute; box-sizing: border-box; z-index: 2;
         border: 2px solid var(--bad, #e5534b); border-radius: 4px;
         background: rgba(229,83,75,.18); pointer-events: none; }
@@ -2155,9 +2188,9 @@
         </div>
         <div class="panel-body">
           <div class="fp-size-row">
-            <div class="bal-set-row"><span class="bal-set-label">横（マス）</span><select class="bal-select" id="fp-cols" aria-label="土台の横マス数"></select></div>
-            <div class="bal-set-row"><span class="bal-set-label">縦（マス）</span><select class="bal-select" id="fp-rows" aria-label="土台の縦マス数"></select></div>
-            <div class="bal-set-row"><span class="bal-set-label">階数</span><select class="bal-select" id="fp-floorcount" aria-label="階数"></select></div>
+            <div class="bal-set-row"><span class="bal-set-label">横</span><select class="bal-select" id="fp-cols" aria-label="土台の横マス数"></select></div>
+            <div class="bal-set-row"><span class="bal-set-label">縦</span><select class="bal-select" id="fp-rows" aria-label="土台の縦マス数"></select></div>
+            <div class="bal-set-row"><span class="bal-set-label">階</span><select class="bal-select" id="fp-floorcount" aria-label="階数"></select></div>
           </div>
           <div class="fp-actions">
             <button class="bal-zbtn" id="fp-import" type="button">配置タブの台数を読み込む</button>
@@ -2191,11 +2224,11 @@
             <h4 class="guide-h">マスと機械の大きさ</h4>
             <ul>
               <li>1マスは土台1枚（8m×8m）です。機械の占有マスは実寸を8mで割って切り上げています（製錬炉・製作機1×2、鋳造炉・組立機・変換機2×2、製造機3×3、精製機2×3、混合機3×2、充填機1×1、粒子加速器3×5、量子エンコーダー3×7）。</li>
-              <li>オレンジの辺と三角が機械の正面（出力側）です。</li>
+              <li>太い辺が機械の正面です。入口と出口は辺の上の印の位置で示します。入力はオレンジの内向き三角、出力は緑の外向き三角で、実ゲームのポート色に合わせています。四角はベルト口、丸はパイプ口です。正面の太い辺の色も正面ポートに合わせます（出力だけなら緑、入力だけならオレンジ、両方ある充填機は半々）。</li>
             </ul>
             <h4 class="guide-h">操作</h4>
             <ul>
-              <li>機械を選んでマスをタップすると置けます。置いた機械はタップで選択して別のマスへ移すか、ドラッグで動かせます。</li>
+              <li>機械を選んでマスをタップすると置けます。置く位置は機械の中心が1m刻みにスナップし、カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択して別のマスへ移すか、ドラッグで動かせます。ドラッグ中も重なる位置では赤くなります。機械名は回転しても水平に表示されます。</li>
               <li>回転は選択中の機械、または置く前の向きに効きます。置いた機械は右クリック（スマホでは長押し）でも左回転・右回転・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（Ctrl+Zで戻せます）。</li>
               <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
             </ul>
@@ -21403,6 +21436,7 @@
         FP_BY_ID[m.id] = m;
       });
       var fpPick = null;   /* palette machine id armed for placement */
+      var fpNotice = "";   /* one-line notice (machines dropped etc.) */
       var fpRot = 0;       /* orientation for the next placement */
       var fpSel = -1;      /* selected placed machine index */
       var fpViewCtrl = null; /* grid viewport (setupDiagramView) */
@@ -21496,6 +21530,32 @@
         saveState();
         renderFloor();
       }
+      /* the machine's box in grid percent: the footprint edges
+         land exactly on the grid lines they occupy (no inset),
+         so what is drawn is the rectangle the overlap test
+         uses, at every zoom */
+      function fpBoxStyle(m, cx, cy, r) {
+        var f = balState.floor;
+        return "left:" + ((cx / 8 - m.w / 2) / f.cols * 100) + "%;"
+          + "top:" + ((cy / 8 - m.d / 2) / f.rows * 100) + "%;"
+          + "width:" + (m.w / f.cols * 100) + "%;"
+          + "height:" + (m.d / f.rows * 100) + "%;"
+          + "transform:rotate(" + (r * 45) + "deg)";
+      }
+      /* which way the front edge faces, for the label */
+      function fpFrontDir(r) {
+        return ["下", "左下", "左", "左上", "上", "右上", "右", "右下"][r % 8];
+      }
+      /* front-edge colour class from the front ports */
+      function fpFrontClass(m) {
+        var io = m.io || {};
+        var fin = io.front ? (io.ib || 0) : 0;
+        var fout = io.front ? (io.ob || 0) : ((io.ob || 0) + (io.op || 0));
+        if (fin && fout) return "front-both";
+        if (fout) return "front-out";
+        if (fin) return "front-in";
+        return "";
+      }
       function fpFits(t, x, y, r, skip) {
         return fpFitsItems(fpItems(), t, x, y, r, skip);
       }
@@ -21537,14 +21597,12 @@
       }
       function fpFlash(t, cx2, cy2, r) {
         var grid = document.getElementById("fp-grid");
-        var f = balState.floor, dm = fpDims(t, r);
         if (!grid) return;
         var el = document.createElement("div");
         el.className = "fp-flash";
-        el.style.left = "calc(" + ((cx2 / 8 - dm.w / 2) / f.cols * 100) + "% + 2px)";
-        el.style.top = "calc(" + ((cy2 / 8 - dm.d / 2) / f.rows * 100) + "% + 2px)";
-        el.style.width = "calc(" + (dm.w / f.cols * 100) + "% - 4px)";
-        el.style.height = "calc(" + (dm.d / f.rows * 100) + "% - 4px)";
+        /* the refused footprint itself, rotated — not its
+           axis-aligned bounding box */
+        el.setAttribute("style", fpBoxStyle(FP_BY_ID[t], cx2, cy2, r));
         grid.appendChild(el);
         setTimeout(function () { el.remove(); }, 350);
       }
@@ -21552,7 +21610,8 @@
          spread evenly along the edge the port sits on. The
          triangle points the way the goods flow — into the
          machine at an entrance, out of it at an exit — and its
-         colour follows (green in, orange out); the outline is
+         colour is the game's own port colour (input orange,
+         output green); the outline is
          square for a belt port, round for a pipe. front=true
          machines (packager belt ports, sink, space elevator)
          take their input on the front edge; the packager's
@@ -21561,8 +21620,8 @@
       function fpPortMarks(m) {
         var io = m.io || {};
         function mark(kind, dir, edge, leftPct) {
-          var col = dir === "in" ? "var(--good)"
-            : dir === "out" ? "var(--orange)" : "var(--fluid)";
+          var col = dir === "in" ? "var(--orange)"
+            : dir === "out" ? "var(--good)" : "var(--fluid)";
           var down = (edge === "back") === (dir === "in");
           var tri = dir === "both"
             ? '<polygon points="6,1.8 3.4,5.4 8.6,5.4" fill="' + col + '"/>'
@@ -21647,12 +21706,11 @@
         var pal = document.getElementById("fp-palette");
         if (pal) {
           pal.innerHTML = FP_MACHINES.map(function (m) {
-            var dm = fpDims(m.id, fpRot);
             var remain = hasNeed && Object.prototype.hasOwnProperty.call(f.need, m.id) ? fpRemaining(m.id, placed) : null;
             return '<button class="alt-filter' + (remain === 0 ? " done" : "")
               + '" type="button" data-fp-pick="' + m.id
               + '" aria-pressed="' + (fpPick === m.id ? "true" : "false") + '">'
-              + m.ja + '<span class="fp-dim">' + Math.round(dm.w * 10) / 10 + "×" + Math.round(dm.d * 10) / 10 + "</span>"
+              + m.ja + '<span class="fp-dim">' + m.w + "×" + m.d + "</span>"
               + (remain !== null
                 ? '<span class="fp-remain">残り' + remain + "</span>" : "")
               + "</button>";
@@ -21661,7 +21719,7 @@
             btn.addEventListener("click", function () {
               var id = btn.getAttribute("data-fp-pick");
               fpPick = (fpPick === id) ? null : id;
-              fpSel = -1;
+              fpSel = -1; fpNotice = "";
               renderFloor();
             });
           });
@@ -21674,23 +21732,24 @@
         grid.innerHTML = fpItems().map(function (it, i) {
           var m = FP_BY_ID[it.t];
           return '<div class="fp-mach' + (i === fpSel ? " sel" : "")
+            + " " + fpFrontClass(m)
             + '" data-fp-i="' + i + '" data-r="' + it.r
             + '" data-cx="' + it.x + '" data-cy="' + it.y + '" role="button"'
             + ' aria-label="' + m.ja + '" style="'
-            + "left:calc(" + ((it.x / 8 - m.w / 2) / f.cols * 100) + "% + 2px);"
-            + "top:calc(" + ((it.y / 8 - m.d / 2) / f.rows * 100) + "% + 2px);"
-            + "width:calc(" + (m.w / f.cols * 100) + "% - 4px);"
-            + "height:calc(" + (m.d / f.rows * 100) + "% - 4px);"
-            + "transform:rotate(" + (it.r * 45) + "deg)\">"
+            + fpBoxStyle(m, it.x, it.y, it.r) + '">'
             + fpPortMarks(m)
-            + '<span class="fp-name">' + m.ja + "</span></div>";
+            + '<span class="fp-name" style="transform:rotate('
+            + (-it.r * 45) + 'deg)">' + m.ja + "</span></div>";
         }).join("");
         /* selection label + action buttons */
         var lab = document.getElementById("fp-sel-lab");
         if (lab) {
-          lab.textContent = fpSel >= 0 && fpItems()[fpSel]
-            ? FP_BY_ID[fpItems()[fpSel].t].ja + "を選択中"
-            : (fpPick ? FP_BY_ID[fpPick].ja + "の中心を置く位置をタップ" : "");
+          lab.textContent = fpNotice
+            || (fpSel >= 0 && fpItems()[fpSel]
+              ? FP_BY_ID[fpItems()[fpSel].t].ja + "を選択中（正面："
+                + fpFrontDir(fpItems()[fpSel].r) + "）"
+              : (fpPick ? FP_BY_ID[fpPick].ja + "の中心を置く位置をタップ（正面："
+                  + fpFrontDir(fpRot) + "）" : ""));
         }
         var del = document.getElementById("fp-delete");
         if (del) del.disabled = fpSel < 0;
@@ -21758,10 +21817,17 @@
         if (colsEl) colsEl.innerHTML = s;
         if (rowsEl) rowsEl.innerHTML = s;
         function sizeChanged() {
+          var before = 0;
+          balState.floor.floors.forEach(function (fl) { before += fl.items.length; });
           balState.floor.cols = Number(colsEl.value);
           balState.floor.rows = Number(rowsEl.value);
           fpSel = -1;
           fpSanitize(); /* machines pushed off the grid drop out */
+          var after = 0;
+          balState.floor.floors.forEach(function (fl) { after += fl.items.length; });
+          fpNotice = after < before
+            ? "はみ出した機械" + (before - after) + "台を消しました（Ctrl+Zで戻せます）"
+            : "";
           saveState();
           renderFloor();
         }
@@ -21774,6 +21840,10 @@
           fcEl.innerHTML = fs;
           fcEl.addEventListener("change", function () {
             var n = Number(fcEl.value), f = balState.floor;
+            var dropped = 0, i2;
+            for (i2 = n; i2 < f.floors.length; i2++) dropped += f.floors[i2].items.length;
+            fpNotice = dropped
+              ? "減らした階の機械" + dropped + "台を消しました（Ctrl+Zで戻せます）" : "";
             while (f.floors.length < n) f.floors.push({ items: [] });
             f.floors.length = n;
             if (f.cur >= n) f.cur = n - 1;
@@ -21900,6 +21970,7 @@
           lpCancel();
           if (!drag) return;
           drag.el.classList.remove("drag");
+          drag.el.classList.remove("bad");
           drag.el.style.transform = "";
           drag = null;
           grid.dataset.fpSuppressClick = "1";
@@ -21952,6 +22023,8 @@
           var cell = fpCellAt(ev);
           drag.pos = fpClampCenter(it.t, 8 * cell.x - drag.grabX,
                                    8 * cell.y - drag.grabY, it.r);
+          drag.el.classList.toggle("bad",
+            !fpFits(it.t, drag.pos.x, drag.pos.y, it.r, drag.idx));
           var f = balState.floor;
           var pxPerM = grid.clientWidth / (f.cols * 8);
           drag.el.style.transform = "translate("
@@ -21974,6 +22047,7 @@
           drag = null;
           if (!d.moved) return; /* tap: click selects */
           d.el.classList.remove("drag");
+          d.el.classList.remove("bad");
           d.el.style.transform = "";
           var it = fpItems()[d.idx];
           if (!it) { renderFloor(); return; }
@@ -21993,7 +22067,44 @@
         window.addEventListener("pointercancel", function (ev) {
           if (lp && ev.pointerId === lp.id) lpCancel();
         });
+        /* placement ghost: while a pick is armed (or a machine
+           is selected for tap-move), hovering the grid shows the
+           snapped footprint that a tap would place, green when
+           it fits and red when it does not — the same clamp and
+           fit test the tap itself uses */
+        var fpGhost = null;
+        function fpGhostHide() {
+          if (fpGhost) { fpGhost.remove(); fpGhost = null; }
+        }
+        grid.addEventListener("pointermove", function (ev) {
+          if (drag || (ev.pointerType !== "mouse" && ev.pointerType !== "pen")) {
+            fpGhostHide(); return;
+          }
+          var t = null, r = fpRot, skip = -1;
+          if (fpPick) t = fpPick;
+          else if (fpSel >= 0 && fpItems()[fpSel]) {
+            t = fpItems()[fpSel].t; r = fpItems()[fpSel].r; skip = fpSel;
+          }
+          if (!t) { fpGhostHide(); return; }
+          var cell = fpCellAt(ev), f2 = balState.floor;
+          if (cell.x < 0 || cell.y < 0 || cell.x >= f2.cols || cell.y >= f2.rows) {
+            fpGhostHide(); return;
+          }
+          var pos = fpClampCenter(t, 8 * cell.x, 8 * cell.y, r);
+          var m = FP_BY_ID[t];
+          if (!fpGhost) {
+            fpGhost = document.createElement("div");
+            grid.appendChild(fpGhost);
+          }
+          fpGhost.className = "fp-ghost" + (fpFits(t, pos.x, pos.y, r, skip) ? "" : " bad");
+          fpGhost.setAttribute("style", fpBoxStyle(m, pos.x, pos.y, r));
+          fpGhost.innerHTML = fpPortMarks(m)
+            + '<span class="fp-name" style="transform:rotate('
+            + (-r * 45) + 'deg)">' + m.ja + "</span>";
+        });
+        grid.addEventListener("pointerleave", fpGhostHide);
         document.getElementById("fp-grid-wrap").addEventListener("click", function (ev) {
+          fpGhostHide(); fpNotice = "";
           if (grid.dataset.fpSuppressClick) return;
           var f = balState.floor;
           var el = ev.target.closest ? ev.target.closest("[data-fp-i]") : null;
