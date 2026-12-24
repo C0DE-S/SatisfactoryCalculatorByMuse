@@ -1713,29 +1713,21 @@
         text-align: center; overflow: hidden; white-space: nowrap; cursor: grab; touch-action: none;
         padding: 2px; }
       .fp-mach { border-bottom: 3px solid var(--orange-deep); }
-      .fp-arrow { bottom: 3px; left: 50%; transform: translateX(-50%); }
-      /* the centre point the 1m snap works on, and the input /
-         output labels with their port marks (belt = square,
-         pipe = round) along the back / front edges; they ride
-         inside the machine box so rotation carries them */
-      .fp-center { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px;
-        margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: transparent;
-        border: 1.5px solid var(--orange); box-sizing: border-box;
-        box-shadow: 0 0 0 1px rgba(0,0,0,.55); pointer-events: none; z-index: 1; }
-      .fp-io { position: absolute; left: 0; right: 0; display: flex;
-        align-items: center; justify-content: center; gap: 3px;
-        font-size: 9px; font-weight: 700; line-height: 1; color: var(--muted);
-        pointer-events: none; white-space: nowrap; }
-      .fp-io.in { top: 2px; }
-      .fp-io.out { bottom: 11px; color: var(--orange); }
-      .fp-io .fp-port { width: 6px; height: 6px; box-sizing: border-box;
-        border: 1.5px solid currentColor; flex: none; }
-      .fp-io .fp-port.pipe { border-radius: 50%; }
+      /* entrance / exit shown by position, not words: one mark
+         per port on the edge it sits on, an inward triangle for
+         an entrance (green), an outward one for an exit
+         (orange), square for a belt port, round for a pipe.
+         They ride inside the machine box so rotation carries
+         them; the centre the 1m snap works on is not drawn */
+      .fp-portmark { position: absolute; width: 12px; height: 12px;
+        transform: translateX(-50%); pointer-events: none; z-index: 1;
+        filter: drop-shadow(0 0 1px rgba(0,0,0,.7)); }
+      .fp-portmark.back { top: 1px; }
+      .fp-portmark.front { bottom: 1px; }
+      .fp-portmark svg { display: block; width: 12px; height: 12px; }
       .fp-name { position: relative; z-index: 0; }
       .fp-mach.sel { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); }
       .fp-mach.drag { z-index: 3; cursor: grabbing; opacity: .85; }
-      .fp-arrow { position: absolute; width: 10px; height: 7px; background: var(--orange);
-        clip-path: polygon(0 0, 100% 0, 50% 100%); pointer-events: none; }
       .fp-flash { position: absolute; box-sizing: border-box; z-index: 2;
         border: 2px solid var(--bad, #e5534b); border-radius: 4px;
         background: rgba(229,83,75,.18); pointer-events: none; }
@@ -21531,43 +21523,55 @@
         grid.appendChild(el);
         setTimeout(function () { el.remove(); }, 350);
       }
-      /* input / output label for one edge: the word plus a mark
-         per port (square = belt, round = pipe), so the counts
-         read at a glance. front=true machines (packager belt
-         ports, sink, space elevator) take their input on the
-         front edge; the packager's pipe port sits on the back
-         and serves both directions */
-      function fpIoLabel(m, side) {
+      /* entrance / exit marks by position: one mark per port,
+         spread evenly along the edge the port sits on. The
+         triangle points the way the goods flow — into the
+         machine at an entrance, out of it at an exit — and its
+         colour follows (green in, orange out); the outline is
+         square for a belt port, round for a pipe. front=true
+         machines (packager belt ports, sink, space elevator)
+         take their input on the front edge; the packager's
+         pipe port sits on the back and serves both directions,
+         drawn with both triangles */
+      function fpPortMarks(m) {
         var io = m.io || {};
-        function marks(belt, pipe) {
-          var s = "", i;
-          for (i = 0; i < (belt || 0); i++) s += '<span class="fp-port"></span>';
-          for (i = 0; i < (pipe || 0); i++) s += '<span class="fp-port pipe"></span>';
-          return s;
+        function mark(kind, dir, edge, leftPct) {
+          var col = dir === "in" ? "var(--good)"
+            : dir === "out" ? "var(--orange)" : "var(--fluid)";
+          var down = (edge === "back") === (dir === "in");
+          var tri = dir === "both"
+            ? '<polygon points="6,1.8 3.4,5.4 8.6,5.4" fill="' + col + '"/>'
+              + '<polygon points="6,10.2 3.4,6.6 8.6,6.6" fill="' + col + '"/>'
+            : '<polygon points="' + (down
+                ? "6,9.4 2.6,3.8 9.4,3.8" : "6,2.6 2.6,8.2 9.4,8.2")
+              + '" fill="' + col + '"/>';
+          var outline = kind === "pipe"
+            ? '<circle cx="6" cy="6" r="5" fill="rgba(16,17,20,.55)" stroke="'
+              + col + '" stroke-width="1.6"/>'
+            : '<rect x="1" y="1" width="10" height="10" fill="rgba(16,17,20,.55)" stroke="'
+              + col + '" stroke-width="1.6"/>';
+          return '<span class="fp-portmark ' + edge + " " + dir + " " + kind
+            + '" style="left:' + leftPct + '%" aria-hidden="true">'
+            + '<svg viewBox="0 0 12 12">' + outline + tri + "</svg></span>";
         }
-        function text(belt, pipe) {
-          var p = [];
-          if (belt) p.push("ベルト×" + belt);
-          if (pipe) p.push("パイプ×" + pipe);
-          return p.join("・");
+        function edge(edge, ports) {
+          return ports.map(function (p, i) {
+            return mark(p[0], p[1], edge, (i + 1) / (ports.length + 1) * 100);
+          }).join("");
         }
-        if (side === "in") {
-          if (io.front) return io.pipe
-            ? '<span class="fp-io in">パイプ入出力' + marks(0, io.pipe) + "</span>" : "";
-          if (!io.ib && !io.ip) return "";
-          return '<span class="fp-io in">入力 ' + text(io.ib, io.ip)
-            + marks(io.ib, io.ip) + "</span>";
+        function list(belt, pipe, dir) {
+          var a = [], i;
+          for (i = 0; i < (belt || 0); i++) a.push(["belt", dir]);
+          for (i = 0; i < (pipe || 0); i++) a.push(["pipe", dir]);
+          return a;
         }
         if (io.front) {
-          if (!io.ib && !io.ob) return "";
-          return '<span class="fp-io out">'
-            + (io.ob ? "入力→出力 ベルト各×" + io.ib
-                     : "入力 " + text(io.ib, 0))
-            + marks(io.ib, 0) + "</span>";
+          var front = list(io.ib, 0, "in").concat(list(io.ob, 0, "out"));
+          return edge("front", front)
+            + (io.pipe ? edge("back", [["pipe", "both"]]) : "");
         }
-        if (!io.ob && !io.op) return "";
-        return '<span class="fp-io out">出力 ' + text(io.ob, io.op)
-          + marks(io.ob, io.op) + "</span>";
+        return edge("back", list(io.ib, io.ip, "in"))
+          + edge("front", list(io.ob, io.op, "out"));
       }
       /* snap a centre (in metres, fractional) to the 1m grid and
          clamp it so the machine's rectangle stays on the grid
@@ -21651,9 +21655,7 @@
             + "width:calc(" + (m.w / f.cols * 100) + "% - 4px);"
             + "height:calc(" + (m.d / f.rows * 100) + "% - 4px);"
             + "transform:rotate(" + (it.r * 45) + "deg)\">"
-            + fpIoLabel(m, "in") + fpIoLabel(m, "out")
-            + '<span class="fp-arrow" aria-hidden="true"></span>'
-            + '<span class="fp-center" aria-hidden="true"></span>'
+            + fpPortMarks(m)
             + '<span class="fp-name">' + m.ja + "</span></div>";
         }).join("");
         /* selection label + action buttons */
