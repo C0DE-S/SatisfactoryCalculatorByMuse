@@ -11404,13 +11404,21 @@
            row to row tapping / collecting in order. A flow
            past the cap, or split into several external lines
            (dedicated links), keeps one trunk per line */
+        /* the serial trunk is for a one-line plate only: with
+           several lines, each line is fed and drained on its
+           own row and the plate-edge feed run distributes /
+           collects between them. A plate-wide serial trunk
+           over stacked lines snakes turn by turn, and its
+           turns cross the other trunk's bars at both edges */
         var serialIn = {};
         inputs.forEach(function (inp) {
           var segs = feed && feed.inputs[inp.id];
-          serialIn[inp.id] = inp.total <= topCap(inp.fluid) + 1e-9
+          serialIn[inp.id] = numLines === 1
+            && inp.total <= topCap(inp.fluid) + 1e-9
             && !!segs && segs.length === 1;
         });
-        var serialOut = row.produced <= topCap(fluidOut) + 1e-9
+        var serialOut = numLines === 1
+          && row.produced <= topCap(fluidOut) + 1e-9
           && (!feed || !feed.output || feed.output.length === 1);
         inputs.forEach(function (inp) {
           var segs = feed && feed.inputs[inp.id];
@@ -12661,10 +12669,19 @@
         }
         var maxPerLine = machinesPerLine(inputs, outRates,
           !!ITEMS[iid].fluid, bys);
+        /* a line is one drawn row of at most six machines (the
+           plate's column count): a stage with more machines
+           than one row holds splits into parallel lines fed
+           and drained per line, instead of one line folding
+           into stacked rows whose serial trunk snakes back and
+           forth across the plate, crossing itself at every
+           turn. More, shorter lines always fit the caps the
+           longer line fit, so rates and counts are untouched */
+        maxPerLine = Math.min(maxPerLine, 6);
         var lineCounts = spreadCounts(maxPerLine);
         if (!lineSumsFit(lineCounts)) {
-          maxPerLine = machinesPerLine(inputs, outRates,
-            !!ITEMS[iid].fluid, bys, true);
+          maxPerLine = Math.min(6, machinesPerLine(inputs, outRates,
+            !!ITEMS[iid].fluid, bys, true));
           lineCounts = spreadCounts(maxPerLine);
         }
         var numLines = lineCounts.length;
@@ -12685,7 +12702,14 @@
           var kLines = Math.ceil(row.produced / outCap - 1e-9);
           var base = Math.floor(n / kLines);
           var rem = n - base * kLines;
-          if (base >= 1 && rem >= 1) {
+          /* the pool form only stands when the remainder is
+             nearly a full line: a one-machine pool line in
+             front of five-machine lines (eleven foundries
+             split 1 + 5 + 5) reads as a stray machine over a
+             blank row, and the even spread (6 + 5) with the
+             balanced segments splitting the longer line at
+             the plate edge is the clearer construction */
+          if (base >= 1 && rem >= Math.max(1, base - 1)) {
             var cand = [rem], ci;
             for (ci = 0; ci < kLines; ci++) cand.push(base);
             /* every line's every flow within its cap, read
