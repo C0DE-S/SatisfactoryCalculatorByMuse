@@ -1676,6 +1676,58 @@
       .pw-col-lab { font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 14px; fill: var(--orange); text-anchor: middle; letter-spacing: .05em; }
       .pw-in { fill: var(--orange); }
       .pw-in-lab { font-weight: 700; font-size: 14px; fill: var(--ink); }
+      /* ---------- tools tab: floor plan ----------
+         One cell is one foundation (8m). The grid box keeps the
+         foundation rectangle's aspect ratio and draws the cell
+         lines as its own background, sized by the column/row
+         counts the renderer sets inline; machines are absolutely
+         positioned by cell coordinates in percent, inset 2px so
+         neighbouring machines never touch. The orange edge and
+         the small triangle mark the machine's front (output
+         side), rotating with it. Everything else — palette chips,
+         setting rows, buttons — is the existing alt-filter /
+         bal-set-row / bal-zbtn treatment as it stands */
+      .fp-size-row { display: flex; gap: 10px; }
+      .fp-size-row .bal-set-row { flex: 1; min-width: 0; }
+      .fp-size-row .bal-set-label { width: auto; }
+      .fp-palette { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .fp-palette .alt-filter .fp-dim { font-family: "Rajdhani", sans-serif; font-weight: 700; opacity: .75; margin-left: 5px; }
+      .fp-actions { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+      .fp-actions .bal-zbtn { font-family: inherit; font-size: 12.5px; min-height: 36px; }
+      .fp-sel-lab { font-size: 12.5px; font-weight: 700; color: var(--muted); margin-right: auto; min-width: 0; }
+      .fp-grid { position: relative; margin-top: 12px; width: 100%;
+        background-color: #101114; border: 1px solid var(--line); border-radius: 4px;
+        background-image:
+          linear-gradient(to right, var(--line-soft) 1px, transparent 1px),
+          linear-gradient(to bottom, var(--line-soft) 1px, transparent 1px);
+        user-select: none; -webkit-user-select: none; }
+      .fp-mach { position: absolute; box-sizing: border-box;
+        background: var(--panel-3); border: 1px solid var(--line); border-radius: 4px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: clamp(9px, 2.4vw, 13px); font-weight: 700; line-height: 1.15;
+        text-align: center; overflow: hidden; white-space: nowrap; cursor: grab; touch-action: none;
+        padding: 2px; }
+      .fp-mach[data-r="0"] { border-bottom: 3px solid var(--orange-deep); }
+      .fp-mach[data-r="1"] { border-left: 3px solid var(--orange-deep); }
+      .fp-mach[data-r="2"] { border-top: 3px solid var(--orange-deep); }
+      .fp-mach[data-r="3"] { border-right: 3px solid var(--orange-deep); }
+      .fp-mach.sel { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); }
+      .fp-mach.drag { z-index: 3; cursor: grabbing; opacity: .85; }
+      .fp-arrow { position: absolute; width: 10px; height: 7px; background: var(--orange);
+        clip-path: polygon(0 0, 100% 0, 50% 100%); pointer-events: none; }
+      .fp-mach[data-r="0"] .fp-arrow { bottom: 3px; left: 50%; transform: translateX(-50%); }
+      .fp-mach[data-r="1"] .fp-arrow { left: 3px; top: 50%; transform: translateY(-50%) rotate(90deg); }
+      .fp-mach[data-r="2"] .fp-arrow { top: 3px; left: 50%; transform: translateX(-50%) rotate(180deg); }
+      .fp-mach[data-r="3"] .fp-arrow { right: 3px; top: 50%; transform: translateY(-50%) rotate(-90deg); }
+      .fp-flash { position: absolute; box-sizing: border-box; z-index: 2;
+        border: 2px solid var(--bad, #e5534b); border-radius: 4px;
+        background: rgba(229,83,75,.18); pointer-events: none; }
+      .fp-stats { margin-top: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+      .fp-stats b { color: var(--ink); font-family: "Rajdhani", "Noto Sans JP", sans-serif; }
+      .fp-floors { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .fp-palette .alt-filter .fp-remain { color: var(--orange); font-weight: 700; margin-left: 5px; }
+      .fp-palette .alt-filter[aria-pressed="true"] .fp-remain { color: inherit; }
+      .fp-palette .alt-filter.done { opacity: .5; }
     </style>
   </head>
   <body>
@@ -1970,6 +2022,7 @@
       <div class="alt-filters" role="group" aria-label="ツールの切り替え" style="margin-top:14px">
         <button class="alt-filter" id="toolsw-balancer" type="button" aria-pressed="true">バランサー</button>
         <button class="alt-filter" id="toolsw-power" type="button" aria-pressed="false">配電マップ</button>
+        <button class="alt-filter" id="toolsw-floor" type="button" aria-pressed="false">配置レイアウト</button>
       </div>
 
       <div id="tool-balancer">
@@ -2060,6 +2113,58 @@
         </div>
       </div>
       </div><!-- /tool-power -->
+
+      <div id="tool-floor" hidden>
+      <!-- 07 FLOOR PLAN: one cell = one foundation; machines are
+           placed on the grid by tap or drag (see the floor plan
+           section of the script) -->
+      <section class="panel" aria-labelledby="h-floor">
+        <div class="panel-head">
+          <span class="no">07</span>
+          <h2 id="h-floor">配置レイアウト</h2>
+          <span class="en">Floor Plan</span>
+        </div>
+        <div class="panel-body">
+          <div class="fp-size-row">
+            <div class="bal-set-row"><span class="bal-set-label">横（マス）</span><select class="bal-select" id="fp-cols" aria-label="土台の横マス数"></select></div>
+            <div class="bal-set-row"><span class="bal-set-label">縦（マス）</span><select class="bal-select" id="fp-rows" aria-label="土台の縦マス数"></select></div>
+            <div class="bal-set-row"><span class="bal-set-label">階数</span><select class="bal-select" id="fp-floorcount" aria-label="階数"></select></div>
+          </div>
+          <div class="fp-actions">
+            <button class="bal-zbtn" id="fp-import" type="button">配置タブの台数を読み込む</button>
+            <button class="bal-zbtn" id="fp-need-clear" type="button">読み込み解除</button>
+          </div>
+          <div class="fp-floors" id="fp-floors" role="group" aria-label="階の切り替え"></div>
+          <div class="fp-palette" id="fp-palette" role="group" aria-label="置く機械"></div>
+          <div class="fp-actions">
+            <span class="fp-sel-lab" id="fp-sel-lab"></span>
+            <button class="bal-zbtn" id="fp-rotate" type="button">回転</button>
+            <button class="bal-zbtn" id="fp-delete" type="button">削除</button>
+            <button class="bal-zbtn" id="fp-clear" type="button">この階を消去</button>
+          </div>
+          <div class="fp-grid" id="fp-grid" aria-label="土台グリッド"></div>
+          <div class="fp-stats" id="fp-stats"></div>
+        </div>
+      </section>
+      <div class="legend-panel">
+        <button class="legend-head fold-head" type="button" aria-expanded="false"><span class="tick" aria-hidden="true"></span>補足<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>
+        <div class="legend-body" hidden>
+          <div class="guide">
+            <h4 class="guide-h">マスと機械の大きさ</h4>
+            <ul>
+              <li>1マスは土台1枚（8m×8m）です。機械の占有マスは実寸を8mで割って切り上げています（製錬炉・製作機1×2、鋳造炉・組立機・変換機2×2、製造機3×3、精製機2×3、混合機3×2、充填機1×1、粒子加速器3×5、量子エンコーダー3×7）。</li>
+              <li>オレンジの辺と三角が機械の正面（出力側）です。</li>
+            </ul>
+            <h4 class="guide-h">操作</h4>
+            <ul>
+              <li>機械を選んでマスをタップすると置けます。置いた機械はタップで選択して別のマスへ移すか、ドラッグで動かせます。</li>
+              <li>回転は選択中の機械、または置く前の向きに効きます。土台を小さくすると、はみ出した機械は消えます（Ctrl+Zで戻せます）。</li>
+              <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      </div><!-- /tool-floor -->
       </div><!-- /tab-tools -->
 
       <div class="hazard" aria-hidden="true" style="margin-top:14px"></div>
@@ -7912,7 +8017,7 @@
             research: Object.keys(researchDone).filter(function (id) { return researchDone[id]; }),
             layout: layoutSnapshot, tab: currentTab, layoutSwapped: layoutSwapped,
             alt: Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }),
-            tools: { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powMk: balState.powMk }
+            tools: { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powMk: balState.powMk, floor: JSON.parse(JSON.stringify(balState.floor)) }
           }));
         } catch (e) { /* ignore */ }
         /* every state change funnels through here (render() calls
@@ -7931,9 +8036,10 @@
       var BAL_MAX_IN = 8;
       var POW_MAX_ROWS = 10, POW_MAX_PER = 30;
       function balNormalize(t) {
-        var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powMk: 1 };
+        var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powMk: 1,
+          floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {} } };
         if (!t || typeof t !== "object") return d;
-        if (t.tool === "power") d.tool = "power";
+        if (t.tool === "power" || t.tool === "floor") d.tool = t.tool;
         var n = Math.floor(Number(t.inCount));
         if (isFinite(n)) d.inCount = Math.min(BAL_MAX_IN, Math.max(1, n));
         if (Array.isArray(t.inputs)) {
@@ -7955,6 +8061,43 @@
         }
         var pm = Math.floor(Number(t.powMk));
         if (pm === 2 || pm === 3) d.powMk = pm;
+        /* floor plan settings ride in the same tools object too;
+           only the shape is normalized here — machine ids, bounds
+           and overlaps are checked where the machine table lives
+           (fpSanitize, tools section) */
+        if (t.floor && typeof t.floor === "object") {
+          var fc = Math.floor(Number(t.floor.cols));
+          var fr = Math.floor(Number(t.floor.rows));
+          if (isFinite(fc)) d.floor.cols = Math.min(24, Math.max(2, fc));
+          if (isFinite(fr)) d.floor.rows = Math.min(24, Math.max(2, fr));
+          var normItems = function (arr) {
+            if (!Array.isArray(arr)) return [];
+            return arr.slice(0, 400).filter(function (it) {
+              return it && typeof it.t === "string"
+                && isFinite(Number(it.x)) && isFinite(Number(it.y));
+            }).map(function (it) {
+              var r = Math.floor(Number(it.r)) || 0;
+              return { t: it.t, x: Math.floor(Number(it.x)),
+                y: Math.floor(Number(it.y)), r: ((r % 4) + 4) % 4 };
+            });
+          };
+          if (Array.isArray(t.floor.floors) && t.floor.floors.length) {
+            d.floor.floors = t.floor.floors.slice(0, 10).map(function (fl) {
+              return { items: normItems(fl && fl.items) };
+            });
+          } else if (Array.isArray(t.floor.items)) {
+            /* the first form kept one floor's items at the top */
+            d.floor.floors = [{ items: normItems(t.floor.items) }];
+          }
+          var cur = Math.floor(Number(t.floor.cur));
+          if (isFinite(cur)) d.floor.cur = Math.min(d.floor.floors.length - 1, Math.max(0, cur));
+          if (t.floor.need && typeof t.floor.need === "object") {
+            Object.keys(t.floor.need).forEach(function (k) {
+              var v = Math.floor(Number(t.floor.need[k]));
+              if (isFinite(v) && v > 0) d.floor.need[k] = Math.min(999, v);
+            });
+          }
+        }
         return d;
       }
       var balState = balNormalize(savedToolsRaw);
@@ -7995,7 +8138,8 @@
           progressView: progressView, layoutSwapped: layoutSwapped,
           tools: { tool: balState.tool, inCount: balState.inCount,
             inputs: balState.inputs.slice(), out: balState.out,
-            powRows: balState.powRows.slice(), powMk: balState.powMk }
+            powRows: balState.powRows.slice(), powMk: balState.powMk,
+            floor: JSON.parse(JSON.stringify(balState.floor)) }
         });
       }
       function historyCommitPending() {
@@ -20276,13 +20420,16 @@
         return html;
       }
       function renderTools() {
-        var bal = balState.tool !== "power";
+        var tool = balState.tool;
         var bEl = document.getElementById("tool-balancer");
         var pEl = document.getElementById("tool-power");
-        if (bEl) bEl.hidden = !bal;
-        if (pEl) pEl.hidden = bal;
-        document.getElementById("toolsw-balancer").setAttribute("aria-pressed", bal ? "true" : "false");
-        document.getElementById("toolsw-power").setAttribute("aria-pressed", bal ? "false" : "true");
+        var fEl = document.getElementById("tool-floor");
+        if (bEl) bEl.hidden = tool !== "balancer";
+        if (pEl) pEl.hidden = tool !== "power";
+        if (fEl) fEl.hidden = tool !== "floor";
+        document.getElementById("toolsw-balancer").setAttribute("aria-pressed", tool === "balancer" ? "true" : "false");
+        document.getElementById("toolsw-power").setAttribute("aria-pressed", tool === "power" ? "true" : "false");
+        document.getElementById("toolsw-floor").setAttribute("aria-pressed", tool === "floor" ? "true" : "false");
       }
       /* the settings rows above the diagram; rebuilt only when the
          input count changes, so typing a rate never loses focus */
@@ -21140,6 +21287,406 @@
           + '<span class="st-meta">機械 ' + total + ' 台 ・ 電柱 Mk.' + balState.powMk + '（' + cap + '接続）</span></div>'
           + '<div class="plate">' + s + '</div></div>';
       }
+
+      /* ================= tools tab: floor plan =================
+         A foundation-grid sketch pad, independent of the calc /
+         layout data like the other two tools. One cell is one
+         foundation (8m square); a machine occupies ceil(size/8)
+         cells per side from its real footprint in metres
+         (w = width across the front, d = depth front-to-back;
+         r counts quarter turns clockwise from front-down).
+         Placement is tap-to-place from the palette (the pick
+         stays armed for the next one), tap a placed machine to
+         select it and tap a cell to move it, or drag it. Overlap
+         and out-of-bounds placements are refused with a red
+         flash of the refused rectangle. State rides in
+         balState.floor, so saveState persists it and the undo
+         history (which snapshots the whole tools object) covers
+         it like every other tools setting */
+      var FP_MACHINES = [
+        { id: "smelter",     ja: "製錬炉",           mw: 5,  md: 10 },
+        { id: "constructor", ja: "製作機",           mw: 8,  md: 10 },
+        { id: "foundry",     ja: "鋳造炉",           mw: 10, md: 10 },
+        { id: "assembler",   ja: "組立機",           mw: 9,  md: 16 },
+        { id: "manufacturer",ja: "製造機",           mw: 18, md: 20 },
+        { id: "refinery",    ja: "精製機",           mw: 10, md: 22 },
+        { id: "blender",     ja: "混合機",           mw: 18, md: 16 },
+        { id: "packager",    ja: "充填機",           mw: 8,  md: 8 },
+        { id: "converter",   ja: "変換機",           mw: 16, md: 16 },
+        { id: "accelerator", ja: "粒子加速器",       mw: 24, md: 38 },
+        { id: "quantum",     ja: "量子エンコーダー", mw: 22, md: 50 }
+      ];
+      var FP_BY_ID = {};
+      FP_MACHINES.forEach(function (m) {
+        m.w = Math.ceil(m.mw / 8);
+        m.d = Math.ceil(m.md / 8);
+        FP_BY_ID[m.id] = m;
+      });
+      var fpPick = null;   /* palette machine id armed for placement */
+      var fpRot = 0;       /* orientation for the next placement */
+      var fpSel = -1;      /* selected placed machine index */
+      function fpDims(t, r) {
+        var m = FP_BY_ID[t];
+        return (r % 2 === 0) ? { w: m.w, d: m.d } : { w: m.d, d: m.w };
+      }
+      function fpItems() {
+        var f = balState.floor;
+        if (!f.floors[f.cur]) f.cur = 0;
+        return f.floors[f.cur].items;
+      }
+      function fpPlacedCounts() {
+        var counts = Object.create(null);
+        balState.floor.floors.forEach(function (fl) {
+          fl.items.forEach(function (it) { counts[it.t] = (counts[it.t] || 0) + 1; });
+        });
+        return counts;
+      }
+      function fpRemaining(t, placed) {
+        var need = balState.floor.need[t] || 0;
+        return Math.max(0, need - (placed[t] || 0));
+      }
+      /* read the machine counts of the current plan — the same
+         count the layout tab builds (dedicated-line groups
+         included, as in planTotals) — as the needed counts */
+      function fpImport() {
+        var plan = computePlan();
+        var cond = { tier: state.tier, useTierAlt: state.useTierAlt,
+          orderManifold: true, capBin: displayCapBinGrouping() };
+        var units = planUnits(plan, cond);
+        var groups = planGroups(plan, units, cond).map;
+        var need = Object.create(null);
+        var idMap = Object.create(null);
+        idMap.particle_accelerator = "accelerator";
+        idMap.quantum_encoder = "quantum";
+        function add(machine, n) {
+          var id = idMap[machine] || machine;
+          if (FP_BY_ID[id] && n) need[id] = (need[id] || 0) + n;
+        }
+        units.forEach(function (u) { add(u.machine, u.count); });
+        Object.keys(groups).forEach(function (item) {
+          var g = groups[item];
+          add(g.producer.machine, -g.producer.count);
+          g.groups.forEach(function (gr) { add(g.producer.machine, gr.count); });
+        });
+        Object.keys(need).forEach(function (k) { if (need[k] <= 0) delete need[k]; });
+        balState.floor.need = need;
+        saveState();
+        renderFloor();
+      }
+      function fpFits(t, x, y, r, skip) {
+        var f = balState.floor, dm = fpDims(t, r);
+        if (x < 0 || y < 0 || x + dm.w > f.cols || y + dm.d > f.rows) return false;
+        var items = fpItems();
+        for (var i = 0; i < items.length; i++) {
+          if (i === skip) continue;
+          var it = items[i], idm = fpDims(it.t, it.r);
+          if (x < it.x + idm.w && it.x < x + dm.w
+              && y < it.y + idm.d && it.y < y + dm.d) return false;
+        }
+        return true;
+      }
+      /* drop unknown / out-of-bounds / overlapping items from a
+         loaded save, keeping the first of any overlapping set */
+      function fpSanitize() {
+        var f = balState.floor;
+        f.floors.forEach(function (fl) {
+        var kept = [];
+        fl.items.forEach(function (it) {
+          if (!FP_BY_ID[it.t]) return;
+          var dm = fpDims(it.t, it.r);
+          if (it.x < 0 || it.y < 0 || it.x + dm.w > f.cols || it.y + dm.d > f.rows) return;
+          var clash = kept.some(function (k) {
+            var kdm = fpDims(k.t, k.r);
+            return it.x < k.x + kdm.w && k.x < it.x + dm.w
+              && it.y < k.y + kdm.d && k.y < it.y + dm.d;
+          });
+          if (!clash) kept.push(it);
+        });
+        fl.items = kept;
+        });
+        if (f.cur >= f.floors.length) f.cur = f.floors.length - 1;
+        if (fpSel >= fpItems().length) fpSel = -1;
+      }
+      function fpFlash(x, y, w, d) {
+        var grid = document.getElementById("fp-grid");
+        var f = balState.floor;
+        if (!grid) return;
+        var el = document.createElement("div");
+        el.className = "fp-flash";
+        el.style.left = "calc(" + (x / f.cols * 100) + "% + 2px)";
+        el.style.top = "calc(" + (y / f.rows * 100) + "% + 2px)";
+        el.style.width = "calc(" + (w / f.cols * 100) + "% - 4px)";
+        el.style.height = "calc(" + (d / f.rows * 100) + "% - 4px)";
+        grid.appendChild(el);
+        setTimeout(function () { el.remove(); }, 350);
+      }
+      /* clamp a tapped cell so the machine's rectangle stays on
+         the grid (tapping near the right/bottom edge still
+         places, shifted back), then refuse overlaps */
+      function fpClamp(t, x, y, r) {
+        var f = balState.floor, dm = fpDims(t, r);
+        return {
+          x: Math.min(Math.max(0, x), Math.max(0, f.cols - dm.w)),
+          y: Math.min(Math.max(0, y), Math.max(0, f.rows - dm.d))
+        };
+      }
+      function renderFloor() {
+        var grid = document.getElementById("fp-grid");
+        if (!grid) return;
+        fpSanitize();
+        var f = balState.floor;
+        var colsEl = document.getElementById("fp-cols");
+        var rowsEl = document.getElementById("fp-rows");
+        if (colsEl) colsEl.value = String(f.cols);
+        if (rowsEl) rowsEl.value = String(f.rows);
+        var fcEl = document.getElementById("fp-floorcount");
+        if (fcEl) fcEl.value = String(f.floors.length);
+        var floorsEl = document.getElementById("fp-floors");
+        if (floorsEl) {
+          floorsEl.innerHTML = f.floors.map(function (fl, i) {
+            return '<button class="alt-filter" type="button" data-fp-floor="' + i
+              + '" aria-pressed="' + (i === f.cur ? "true" : "false") + '">'
+              + (i + 1) + "F</button>";
+          }).join("");
+          floorsEl.querySelectorAll("[data-fp-floor]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              balState.floor.cur = Number(btn.getAttribute("data-fp-floor"));
+              fpSel = -1;
+              saveState(); renderFloor();
+            });
+          });
+        }
+        var placed = fpPlacedCounts();
+        var hasNeed = Object.keys(f.need).length > 0;
+        var needClear = document.getElementById("fp-need-clear");
+        if (needClear) needClear.disabled = !hasNeed;
+        /* palette */
+        var pal = document.getElementById("fp-palette");
+        if (pal) {
+          pal.innerHTML = FP_MACHINES.map(function (m) {
+            var dm = fpDims(m.id, fpRot);
+            var remain = hasNeed && f.need[m.id] ? fpRemaining(m.id, placed) : null;
+            return '<button class="alt-filter' + (remain === 0 ? " done" : "")
+              + '" type="button" data-fp-pick="' + m.id
+              + '" aria-pressed="' + (fpPick === m.id ? "true" : "false") + '">'
+              + m.ja + '<span class="fp-dim">' + dm.w + "×" + dm.d + "</span>"
+              + (remain !== null
+                ? '<span class="fp-remain">残り' + remain + "</span>" : "")
+              + "</button>";
+          }).join("");
+          pal.querySelectorAll("[data-fp-pick]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              var id = btn.getAttribute("data-fp-pick");
+              fpPick = (fpPick === id) ? null : id;
+              fpSel = -1;
+              renderFloor();
+            });
+          });
+        }
+        /* grid + machines */
+        grid.style.aspectRatio = f.cols + " / " + f.rows;
+        grid.style.backgroundSize =
+          "calc(100% / " + f.cols + ") calc(100% / " + f.rows + ")";
+        grid.innerHTML = fpItems().map(function (it, i) {
+          var m = FP_BY_ID[it.t], dm = fpDims(it.t, it.r);
+          return '<div class="fp-mach' + (i === fpSel ? " sel" : "")
+            + '" data-fp-i="' + i + '" data-r="' + it.r + '" role="button"'
+            + ' aria-label="' + m.ja + '" style="'
+            + "left:calc(" + (it.x / f.cols * 100) + "% + 2px);"
+            + "top:calc(" + (it.y / f.rows * 100) + "% + 2px);"
+            + "width:calc(" + (dm.w / f.cols * 100) + "% - 4px);"
+            + "height:calc(" + (dm.d / f.rows * 100) + "% - 4px)\">"
+            + '<span class="fp-arrow" aria-hidden="true"></span>'
+            + m.ja + "</div>";
+        }).join("");
+        /* selection label + action buttons */
+        var lab = document.getElementById("fp-sel-lab");
+        if (lab) {
+          lab.textContent = fpSel >= 0 && fpItems()[fpSel]
+            ? FP_BY_ID[fpItems()[fpSel].t].ja + "を選択中"
+            : (fpPick ? FP_BY_ID[fpPick].ja + "を置くマスをタップ" : "");
+        }
+        var del = document.getElementById("fp-delete");
+        if (del) del.disabled = fpSel < 0;
+        var clr = document.getElementById("fp-clear");
+        if (clr) clr.disabled = !fpItems().length;
+        /* stats */
+        var st = document.getElementById("fp-stats");
+        if (st) {
+          var counts = placed;
+          var total = 0;
+          Object.keys(counts).forEach(function (k) { total += counts[k]; });
+          var parts = FP_MACHINES.filter(function (m) { return counts[m.id] || f.need[m.id]; })
+            .map(function (m) {
+              return m.ja + " <b>" + (counts[m.id] || 0) + "</b>台"
+                + (f.need[m.id] ? "（残り" + fpRemaining(m.id, counts) + "）" : "");
+            });
+          var remainTotal = 0;
+          Object.keys(f.need).forEach(function (k) { remainTotal += fpRemaining(k, counts); });
+          st.innerHTML = "土台 <b>" + f.cols + "×" + f.rows + " = "
+            + (f.cols * f.rows) + "</b>枚"
+            + (f.floors.length > 1 ? " × <b>" + f.floors.length + "</b>階" : "")
+            + " ・ 機械 <b>" + total + "</b>台（この階 " + fpItems().length + "台）"
+            + (hasNeed ? " ・ 残り <b>" + remainTotal + "</b>台" : "")
+            + (parts.length ? "<br>" + parts.join(" ・ ") : "");
+        }
+      }
+      function fpCellAt(ev) {
+        var grid = document.getElementById("fp-grid");
+        var rect = grid.getBoundingClientRect();
+        var f = balState.floor;
+        return {
+          x: Math.floor((ev.clientX - rect.left) / rect.width * f.cols),
+          y: Math.floor((ev.clientY - rect.top) / rect.height * f.rows),
+          rect: rect
+        };
+      }
+      function initFloor() {
+        var grid = document.getElementById("fp-grid");
+        if (!grid) return;
+        var colsEl = document.getElementById("fp-cols");
+        var rowsEl = document.getElementById("fp-rows");
+        var s = "", i;
+        for (i = 2; i <= 24; i++) s += '<option value="' + i + '">' + i + " マス</option>";
+        if (colsEl) colsEl.innerHTML = s;
+        if (rowsEl) rowsEl.innerHTML = s;
+        function sizeChanged() {
+          balState.floor.cols = Number(colsEl.value);
+          balState.floor.rows = Number(rowsEl.value);
+          fpSel = -1;
+          fpSanitize(); /* machines pushed off the grid drop out */
+          saveState();
+          renderFloor();
+        }
+        if (colsEl) colsEl.addEventListener("change", sizeChanged);
+        if (rowsEl) rowsEl.addEventListener("change", sizeChanged);
+        var fcEl = document.getElementById("fp-floorcount");
+        if (fcEl) {
+          var fs = "";
+          for (i = 1; i <= 10; i++) fs += '<option value="' + i + '">' + i + " 階</option>";
+          fcEl.innerHTML = fs;
+          fcEl.addEventListener("change", function () {
+            var n = Number(fcEl.value), f = balState.floor;
+            while (f.floors.length < n) f.floors.push({ items: [] });
+            f.floors.length = n;
+            if (f.cur >= n) f.cur = n - 1;
+            fpSel = -1;
+            saveState(); renderFloor();
+          });
+        }
+        document.getElementById("fp-import").addEventListener("click", fpImport);
+        document.getElementById("fp-need-clear").addEventListener("click", function () {
+          balState.floor.need = {};
+          saveState(); renderFloor();
+        });
+        document.getElementById("fp-rotate").addEventListener("click", function () {
+          var f = balState.floor;
+          if (fpSel >= 0 && fpItems()[fpSel]) {
+            var it = fpItems()[fpSel], nr = (it.r + 1) % 4;
+            var pos = fpClamp(it.t, it.x, it.y, nr);
+            if (fpFits(it.t, pos.x, pos.y, nr, fpSel)) {
+              it.x = pos.x; it.y = pos.y; it.r = nr;
+              saveState(); renderFloor();
+            } else {
+              var dm = fpDims(it.t, nr);
+              fpFlash(pos.x, pos.y, dm.w, dm.d);
+            }
+          } else {
+            fpRot = (fpRot + 1) % 4;
+            renderFloor();
+          }
+        });
+        document.getElementById("fp-delete").addEventListener("click", function () {
+          if (fpSel < 0) return;
+          fpItems().splice(fpSel, 1);
+          fpSel = -1;
+          saveState(); renderFloor();
+        });
+        document.getElementById("fp-clear").addEventListener("click", function () {
+          if (!fpItems().length) return;
+          balState.floor.floors[balState.floor.cur].items = [];
+          fpSel = -1;
+          saveState(); renderFloor();
+        });
+        /* drag a placed machine; a press that does not move is a
+           tap (handled by the click listener below) */
+        var drag = null;
+        grid.addEventListener("pointerdown", function (ev) {
+          var el = ev.target.closest ? ev.target.closest("[data-fp-i]") : null;
+          if (!el) return;
+          var idx = Number(el.getAttribute("data-fp-i"));
+          var it = fpItems()[idx];
+          if (!it) return;
+          var cell = fpCellAt(ev);
+          drag = { idx: idx, el: el, sx: ev.clientX, sy: ev.clientY,
+            grabX: cell.x - it.x, grabY: cell.y - it.y, moved: false };
+        });
+        window.addEventListener("pointermove", function (ev) {
+          if (!drag) return;
+          var dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
+          if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+          drag.moved = true;
+          drag.el.classList.add("drag");
+          drag.el.style.transform = "translate(" + dx + "px," + dy + "px)";
+        });
+        window.addEventListener("pointerup", function (ev) {
+          if (!drag) return;
+          var d = drag;
+          drag = null;
+          if (!d.moved) return; /* tap: click selects */
+          d.el.classList.remove("drag");
+          d.el.style.transform = "";
+          var it = fpItems()[d.idx];
+          if (!it) { renderFloor(); return; }
+          var cell = fpCellAt(ev);
+          var pos = fpClamp(it.t, cell.x - d.grabX, cell.y - d.grabY, it.r);
+          if (fpFits(it.t, pos.x, pos.y, it.r, d.idx)) {
+            it.x = pos.x; it.y = pos.y;
+            fpSel = d.idx; fpPick = null;
+            saveState(); renderFloor();
+          } else {
+            renderFloor();
+            var dm = fpDims(it.t, it.r);
+            fpFlash(pos.x, pos.y, dm.w, dm.d);
+          }
+          /* swallow the click that follows the drag */
+          grid.dataset.fpSuppressClick = "1";
+          setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 50);
+        });
+        grid.addEventListener("click", function (ev) {
+          if (grid.dataset.fpSuppressClick) return;
+          var f = balState.floor;
+          var el = ev.target.closest ? ev.target.closest("[data-fp-i]") : null;
+          if (el) {
+            fpSel = Number(el.getAttribute("data-fp-i"));
+            fpPick = null;
+            renderFloor();
+            return;
+          }
+          var cell = fpCellAt(ev);
+          if (cell.x < 0 || cell.y < 0 || cell.x >= f.cols || cell.y >= f.rows) return;
+          if (fpPick) {
+            var pos = fpClamp(fpPick, cell.x, cell.y, fpRot);
+            if (fpFits(fpPick, pos.x, pos.y, fpRot, -1)) {
+              fpItems().push({ t: fpPick, x: pos.x, y: pos.y, r: fpRot });
+              saveState(); renderFloor();
+            } else {
+              var dm = fpDims(fpPick, fpRot);
+              fpFlash(pos.x, pos.y, dm.w, dm.d);
+            }
+          } else if (fpSel >= 0 && fpItems()[fpSel]) {
+            var it = fpItems()[fpSel];
+            var mpos = fpClamp(it.t, cell.x, cell.y, it.r);
+            if (fpFits(it.t, mpos.x, mpos.y, it.r, fpSel)) {
+              it.x = mpos.x; it.y = mpos.y;
+              saveState(); renderFloor();
+            } else {
+              var mdm = fpDims(it.t, it.r);
+              fpFlash(mpos.x, mpos.y, mdm.w, mdm.d);
+            }
+          }
+        });
+      }
       (function initTools() {
         var inc = document.getElementById("bal-incount");
         var outc = document.getElementById("bal-outcount");
@@ -21170,6 +21717,10 @@
         document.getElementById("toolsw-power").addEventListener("click", function () {
           if (balState.tool !== "power") { balState.tool = "power"; saveState(); renderTools(); }
         });
+        document.getElementById("toolsw-floor").addEventListener("click", function () {
+          if (balState.tool !== "floor") { balState.tool = "floor"; saveState(); renderTools(); renderFloor(); }
+        });
+        initFloor();
         var prc = document.getElementById("pow-rowcount");
         var ppl = document.getElementById("pow-pole");
         if (prc && ppl) {
@@ -21201,6 +21752,7 @@
         renderBalOutput();
         renderPowSettings();
         renderPowOutput();
+        renderFloor();
       }
       /* the label stagger is estimated from the plate width, so a
          resize re-renders the diagram (debounced) — its geometry
