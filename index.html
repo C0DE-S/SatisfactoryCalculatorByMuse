@@ -1078,7 +1078,17 @@
       .bus-plan .in-label { height: 26px; margin: 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
       .bus-plan .in-chip { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 7px; background: #14161a; padding-right: 6px; min-width: 0; }
       .bus-plan .in-chip > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .bus-plan .mani-bar.in { box-shadow: 0 -3px 0 #14161a, 0 3px 0 #14161a; }
+      /* every manifold bar bridges the vertical runs crossing
+         it — the serial trunk's turns and the through runs —
+         with a 3px plate-coloured gap above and below the bar,
+         so the run underneath reads as passing under, never
+         melting into a plain cross joint. Input bars always
+         had this; output bars did not, and a trunk turn
+         crossing an output bar fused with it. The over-cap
+         red frame rides inside the same shadow list so
+         neither reading cancels the other */
+      .bus-plan .mani-bar { z-index: 1; box-shadow: 0 -3px 0 #14161a, 0 3px 0 #14161a; }
+      .bus-plan .mani-bar.over { box-shadow: inset 0 0 0 2px var(--bad), 0 -3px 0 #14161a, 0 3px 0 #14161a; }
       /* the serial trunk's turn between two machine rows: one
          vertical run at the row's turn edge (or one channel
          out, where turns overlap), painted under the bars,
@@ -11404,21 +11414,13 @@
            row to row tapping / collecting in order. A flow
            past the cap, or split into several external lines
            (dedicated links), keeps one trunk per line */
-        /* the serial trunk is for a one-line plate only: with
-           several lines, each line is fed and drained on its
-           own row and the plate-edge feed run distributes /
-           collects between them. A plate-wide serial trunk
-           over stacked lines snakes turn by turn, and its
-           turns cross the other trunk's bars at both edges */
         var serialIn = {};
         inputs.forEach(function (inp) {
           var segs = feed && feed.inputs[inp.id];
-          serialIn[inp.id] = numLines === 1
-            && inp.total <= topCap(inp.fluid) + 1e-9
+          serialIn[inp.id] = inp.total <= topCap(inp.fluid) + 1e-9
             && !!segs && segs.length === 1;
         });
-        var serialOut = numLines === 1
-          && row.produced <= topCap(fluidOut) + 1e-9
+        var serialOut = row.produced <= topCap(fluidOut) + 1e-9
           && (!feed || !feed.output || feed.output.length === 1);
         inputs.forEach(function (inp) {
           var segs = feed && feed.inputs[inp.id];
@@ -12669,19 +12671,10 @@
         }
         var maxPerLine = machinesPerLine(inputs, outRates,
           !!ITEMS[iid].fluid, bys);
-        /* a line is one drawn row of at most six machines (the
-           plate's column count): a stage with more machines
-           than one row holds splits into parallel lines fed
-           and drained per line, instead of one line folding
-           into stacked rows whose serial trunk snakes back and
-           forth across the plate, crossing itself at every
-           turn. More, shorter lines always fit the caps the
-           longer line fit, so rates and counts are untouched */
-        maxPerLine = Math.min(maxPerLine, 6);
         var lineCounts = spreadCounts(maxPerLine);
         if (!lineSumsFit(lineCounts)) {
-          maxPerLine = Math.min(6, machinesPerLine(inputs, outRates,
-            !!ITEMS[iid].fluid, bys, true));
+          maxPerLine = machinesPerLine(inputs, outRates,
+            !!ITEMS[iid].fluid, bys, true);
           lineCounts = spreadCounts(maxPerLine);
         }
         var numLines = lineCounts.length;
