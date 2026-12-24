@@ -1737,6 +1737,26 @@
       .fp-palette .alt-filter .fp-remain { color: var(--orange); font-weight: 700; margin-left: 5px; }
       .fp-palette .alt-filter[aria-pressed="true"] .fp-remain { color: inherit; }
       .fp-palette .alt-filter.done { opacity: .5; }
+      /* rotate / delete carry an SVG icon beside the word, in
+         the toolbar and in the placed machine's own menu
+         (right-click, or long-press on a phone) */
+      .fp-actions .bal-zbtn { display: inline-flex; align-items: center; gap: 5px; }
+      .fp-ico { width: 15px; height: 15px; flex: none; }
+      .fp-ctx { position: fixed; z-index: 60; min-width: 152px; padding: 4px;
+        background: linear-gradient(180deg, var(--panel-2), var(--panel));
+        border: 1px solid var(--line); border-radius: 6px;
+        box-shadow: 0 10px 28px rgba(0,0,0,.55); }
+      .fp-ctx[hidden] { display: none; }
+      .fp-ctx button { display: flex; align-items: center; gap: 8px; width: 100%;
+        min-height: 40px; padding: 6px 10px; background: none; border: 0;
+        border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px;
+        font-weight: 700; text-align: left; cursor: pointer; }
+      .fp-ctx button:hover, .fp-ctx button:active { background: var(--panel-3); }
+      .fp-ctx button.danger { color: var(--bad); }
+      /* a long press on a machine is the menu, never iOS text
+         selection or the save-image callout */
+      .fp-grid, .fp-mach { -webkit-touch-callout: none;
+        -webkit-user-select: none; user-select: none; }
     </style>
   </head>
   <body>
@@ -2147,15 +2167,20 @@
           <div class="fp-palette" id="fp-palette" role="group" aria-label="置く機械"></div>
           <div class="fp-actions">
             <span class="fp-sel-lab" id="fp-sel-lab"></span>
-            <button class="bal-zbtn" id="fp-rotate-left" type="button" aria-label="左回転（45°）">左回転</button>
-            <button class="bal-zbtn" id="fp-rotate-right" type="button" aria-label="右回転（45°）">右回転</button>
-            <button class="bal-zbtn" id="fp-delete" type="button">削除</button>
+            <button class="bal-zbtn" id="fp-rotate-left" type="button" aria-label="左回転（45°）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>左回転</button>
+            <button class="bal-zbtn" id="fp-rotate-right" type="button" aria-label="右回転（45°）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>右回転</button>
+            <button class="bal-zbtn" id="fp-delete" type="button"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>削除</button>
             <button class="bal-zbtn" id="fp-clear" type="button">この階を消去</button>
             <button class="bal-zbtn" id="fp-zout" type="button" aria-label="縮小">−</button>
             <button class="bal-zbtn" id="fp-zin" type="button" aria-label="拡大">+</button>
             <button class="bal-zbtn fit" id="fp-zfit" type="button">全体表示</button>
           </div>
           <div class="fp-grid-wrap bal-view" id="fp-grid-wrap" role="group" aria-label="土台グリッドの表示"><div class="fp-grid bal-canvas" id="fp-grid" aria-label="土台グリッド"></div></div>
+          <div class="fp-ctx" id="fp-ctx" role="menu" aria-label="配置した機械の操作" hidden>
+            <button type="button" role="menuitem" data-fp-ctx="left"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>左回転</button>
+            <button type="button" role="menuitem" data-fp-ctx="right"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>右回転</button>
+            <button type="button" role="menuitem" class="danger" data-fp-ctx="delete"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>削除</button>
+          </div>
           <div class="fp-stats" id="fp-stats"></div>
         </div>
       </section>
@@ -2171,7 +2196,7 @@
             <h4 class="guide-h">操作</h4>
             <ul>
               <li>機械を選んでマスをタップすると置けます。置いた機械はタップで選択して別のマスへ移すか、ドラッグで動かせます。</li>
-              <li>回転は選択中の機械、または置く前の向きに効きます。土台を小さくすると、はみ出した機械は消えます（Ctrl+Zで戻せます）。</li>
+              <li>回転は選択中の機械、または置く前の向きに効きます。置いた機械は右クリック（スマホでは長押し）でも左回転・右回転・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（Ctrl+Zで戻せます）。</li>
               <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
             </ul>
           </div>
@@ -21589,6 +21614,8 @@
       function renderFloor() {
         var grid = document.getElementById("fp-grid");
         if (!grid) return;
+        var ctxEl = document.getElementById("fp-ctx");
+        if (ctxEl) ctxEl.hidden = true;
         fpSanitize();
         var f = balState.floor;
         var colsEl = document.getElementById("fp-cols");
@@ -21800,12 +21827,61 @@
         }
         document.getElementById("fp-rotate-left").addEventListener("click", function () { fpRotate(-1); });
         document.getElementById("fp-rotate-right").addEventListener("click", function () { fpRotate(1); });
-        document.getElementById("fp-delete").addEventListener("click", function () {
+        function fpDeleteSel() {
           if (fpSel < 0) return;
           fpItems().splice(fpSel, 1);
           fpSel = -1;
           saveState(); renderFloor();
-        });
+        }
+        document.getElementById("fp-delete").addEventListener("click", fpDeleteSel);
+        /* the placed machine's own menu: right-click on a
+           computer, long-press on a phone. Opening it selects
+           that machine, so the three actions land on it; it
+           closes on an outside tap/click, Esc, scroll or resize,
+           and is clamped inside the viewport */
+        var fpCtx = document.getElementById("fp-ctx");
+        function fpCtxHide() { if (fpCtx) fpCtx.hidden = true; }
+        function fpCtxOpen(idx, x, y) {
+          if (!fpCtx || !fpItems()[idx]) return;
+          fpSel = idx; fpPick = null;
+          renderFloor(); /* selects it; also hides any old menu */
+          fpCtx.hidden = false;
+          var w = fpCtx.offsetWidth, h = fpCtx.offsetHeight;
+          fpCtx.style.left = Math.max(8, Math.min(x, window.innerWidth - w - 8)) + "px";
+          fpCtx.style.top = Math.max(8, Math.min(y, window.innerHeight - h - 8)) + "px";
+        }
+        if (fpCtx) {
+          fpCtx.querySelectorAll("[data-fp-ctx]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              var act = btn.getAttribute("data-fp-ctx");
+              fpCtxHide();
+              if (act === "left") fpRotate(-1);
+              else if (act === "right") fpRotate(1);
+              else if (act === "delete") fpDeleteSel();
+            });
+          });
+          document.addEventListener("pointerdown", function (ev) {
+            if (fpCtx.hidden || fpCtx.contains(ev.target)) return;
+            fpCtxHide();
+            /* the tap that dismisses the menu does not also
+               place / move / select underneath it */
+            if (ev.button === 0) {
+              grid.dataset.fpSuppressClick = "1";
+              setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 400);
+            }
+          }, true);
+          document.addEventListener("keydown", function (ev) {
+            if (ev.key === "Escape") fpCtxHide();
+          });
+          window.addEventListener("resize", fpCtxHide);
+          window.addEventListener("scroll", fpCtxHide, true);
+          grid.addEventListener("contextmenu", function (ev) {
+            var el = ev.target.closest ? ev.target.closest("[data-fp-i]") : null;
+            if (!el) return;
+            ev.preventDefault();
+            fpCtxOpen(Number(el.getAttribute("data-fp-i")), ev.clientX, ev.clientY);
+          });
+        }
         document.getElementById("fp-clear").addEventListener("click", function () {
           if (!fpItems().length) return;
           balState.floor.floors[balState.floor.cur].items = [];
@@ -21815,7 +21891,13 @@
         /* drag a placed machine; a press that does not move is a
            tap (handled by the click listener below) */
         var drag = null;
+        var lp = null; /* pending / fired long-press on a machine */
+        function lpCancel() {
+          if (lp && lp.timer) clearTimeout(lp.timer);
+          lp = null;
+        }
         fpDragRef.cancel = function () {
+          lpCancel();
           if (!drag) return;
           drag.el.classList.remove("drag");
           drag.el.style.transform = "";
@@ -21834,8 +21916,27 @@
             grabX: 8 * cell.x - it.x, grabY: 8 * cell.y - it.y,
             ox: it.x, oy: it.y, pos: { x: it.x, y: it.y },
             rot: it.r * 45, moved: false };
+          /* a phone long-press on the machine opens its menu:
+             hold still for 500ms and the press becomes the menu
+             (the drag is dropped, never started); moving first
+             cancels the long-press and the drag wins */
+          lpCancel();
+          if (ev.pointerType === "touch" || ev.pointerType === "pen") {
+            lp = { id: ev.pointerId, idx: idx, x: ev.clientX, y: ev.clientY,
+              fired: false, timer: setTimeout(function () {
+                if (!lp) return;
+                lp.fired = true;
+                drag = null; /* the menu, not a drag */
+                grid.dataset.fpSuppressClick = "1";
+                fpCtxOpen(lp.idx, lp.x, lp.y);
+              }, 500) };
+          }
         });
         window.addEventListener("pointermove", function (ev) {
+          if (lp && !lp.fired && ev.pointerId === lp.id
+              && Math.abs(ev.clientX - lp.x) + Math.abs(ev.clientY - lp.y) > 10) {
+            lpCancel(); /* moved: it is a drag, not a long-press */
+          }
           if (!drag) return;
           var dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
           if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
@@ -21858,6 +21959,16 @@
             + (drag.pos.y - drag.oy) * pxPerM + "px) rotate(" + drag.rot + "deg)";
         });
         window.addEventListener("pointerup", function (ev) {
+          if (lp && ev.pointerId === lp.id) {
+            var fired = lp.fired;
+            lpCancel();
+            if (fired) {
+              /* swallow the click that follows the long-press;
+                 a deliberate tap after that still lands */
+              setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 400);
+              return;
+            }
+          }
           if (!drag) return;
           var d = drag;
           drag = null;
@@ -21878,6 +21989,9 @@
           /* swallow the click that follows the drag */
           grid.dataset.fpSuppressClick = "1";
           setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 50);
+        });
+        window.addEventListener("pointercancel", function (ev) {
+          if (lp && ev.pointerId === lp.id) lpCancel();
         });
         document.getElementById("fp-grid-wrap").addEventListener("click", function (ev) {
           if (grid.dataset.fpSuppressClick) return;
