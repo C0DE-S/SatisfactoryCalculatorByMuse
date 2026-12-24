@@ -1695,9 +1695,14 @@
       .fp-actions { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
       .fp-actions .bal-zbtn { font-family: inherit; font-size: 12.5px; min-height: 36px; }
       .fp-sel-lab { font-size: 12.5px; font-weight: 700; color: var(--muted); margin-right: auto; min-width: 0; }
-      .fp-grid-wrap { margin-top: 12px; overflow: auto; max-height: 70vh;
+      /* the grid rides the diagram viewport (bal-view / bal-canvas,
+         setupDiagramView): fitted whole at first, the same
+         − / ＋ / 全体表示 buttons, ctrl+wheel and pinch zoom and
+         drag pan as the layout plan. max-height caps a tall
+         rectangle's fitted height; the rest is pan room */
+      .fp-grid-wrap { margin-top: 12px; max-height: 70vh;
         border: 1px solid var(--line); border-radius: 4px; background: #101114; }
-      .fp-grid { position: relative; width: 100%;
+      .fp-grid {
         background-color: #101114;
         background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%208%208%27%3E%3Cpath%20d%3D%27M2%200V8M0%202H8%27%20stroke%3D%27%239aa3ad%27%20stroke-opacity%3D%27.30%27%20stroke-width%3D%27.1%27%20stroke-dasharray%3D%27.5%20.5%27%2F%3E%3Cpath%20d%3D%27M6%200V8M0%206H8%27%20stroke%3D%27%239aa3ad%27%20stroke-opacity%3D%27.30%27%20stroke-width%3D%27.1%27%20stroke-dasharray%3D%27.5%20.5%27%2F%3E%3Cpath%20d%3D%27M4%200V8M0%204H8%27%20stroke%3D%27%23aeb6bf%27%20stroke-opacity%3D%27.48%27%20stroke-width%3D%27.12%27%2F%3E%3Cpath%20d%3D%27M0%200H8M0%200V8%27%20stroke%3D%27%23c3cad2%27%20stroke-opacity%3D%27.85%27%20stroke-width%3D%27.18%27%2F%3E%3C%2Fsvg%3E");
         user-select: none; -webkit-user-select: none; }
@@ -2137,9 +2142,9 @@
             <button class="bal-zbtn" id="fp-clear" type="button">この階を消去</button>
             <button class="bal-zbtn" id="fp-zout" type="button" aria-label="縮小">−</button>
             <button class="bal-zbtn" id="fp-zin" type="button" aria-label="拡大">+</button>
-            <button class="bal-zbtn" id="fp-zfit" type="button">全体表示</button>
+            <button class="bal-zbtn fit" id="fp-zfit" type="button">全体表示</button>
           </div>
-          <div class="fp-grid-wrap" id="fp-grid-wrap"><div class="fp-grid" id="fp-grid" aria-label="土台グリッド"></div></div>
+          <div class="fp-grid-wrap bal-view" id="fp-grid-wrap" role="group" aria-label="土台グリッドの表示"><div class="fp-grid bal-canvas" id="fp-grid" aria-label="土台グリッド"></div></div>
           <div class="fp-stats" id="fp-stats"></div>
         </div>
       </section>
@@ -20859,6 +20864,10 @@
         var ready = false;
         var natW = 0, natH = 0, fit = 1, max = 1, s = 1, tx = 0, ty = 0;
         var lastTransform = "";
+        function panRoom() {
+          return natW * s > view.clientWidth + 1
+            || natH * s > view.clientHeight + 1;
+        }
         function apply() {
           tx = Math.min(0, Math.max(view.clientWidth - natW * s, tx));
           ty = Math.min(0, Math.max(view.clientHeight - natH * s, ty));
@@ -20873,9 +20882,11 @@
           }
           if (zout && zout.disabled !== (s <= fit * 1.001)) zout.disabled = s <= fit * 1.001;
           if (zin && zin.disabled !== (s >= max * 0.999)) zin.disabled = s >= max * 0.999;
-          /* at fit the browser scrolls the page itself (pan-y);
-             zoomed in the box owns the gesture outright (none) */
-          var ta = s <= fit * 1.001 ? "pan-y" : "none";
+          /* with no pan room the browser scrolls the page itself
+             (pan-y); with pan room (zoomed in, or a canvas taller
+             than its capped viewport even at fit) the box owns
+             the gesture outright (none) */
+          var ta = panRoom() ? "none" : "pan-y";
           if (view.style.touchAction !== ta) view.style.touchAction = ta;
         }
         function measure() {
@@ -20888,7 +20899,9 @@
              layout tab) keeps that height, and apply() clamps
              the pan against the real clientHeight either way */
           view.style.height = "";
-          view.style.minHeight = Math.round(natH * fit) + "px";
+          var fitH = Math.round(natH * fit);
+          if (opts && opts.maxFitHeight) fitH = Math.min(fitH, opts.maxFitHeight());
+          view.style.minHeight = fitH + "px";
         }
         function init() {
           if (ready || !view.clientWidth) return;
@@ -20943,7 +20956,7 @@
              and would otherwise claim the pinch as a page zoom:
              a second finger landing on the box is always ours */
           var pointers = {}, pointerIds = [];
-          var drag = null, pinch = null, pinchEndedAt = 0;
+          var drag = null, pinch = null, pinchEndedAt = 0, dragEndedAt = 0;
           view.addEventListener("touchstart", function (e) {
             if (e.touches.length > 1) e.preventDefault();
           }, { passive: false });
@@ -20953,7 +20966,7 @@
              pan. At fit this stays out of the way and the native
              scroll is the whole gesture, as before */
           view.addEventListener("touchmove", function (e) {
-            if (s > fit * 1.001) e.preventDefault();
+            if (panRoom()) e.preventDefault();
           }, { passive: false });
           /* pointer positions are plain client coordinates: the
              page does not scroll during a zoomed-in gesture, so
@@ -20963,7 +20976,7 @@
             return { x: px - rect.left, y: py - rect.top };
           }
           function startDrag(id, p) {
-            drag = { id: id, x: p.x, y: p.y };
+            drag = { id: id, x: p.x, y: p.y, sx: p.x, sy: p.y, moved: false };
           }
           function startPinch() {
             var a = pointers[pointerIds[0]], b = pointers[pointerIds[1]];
@@ -20972,17 +20985,32 @@
                       dist: Math.hypot(b.x - a.x, b.y - a.y) || 1,
                       s0: s, tx0: tx, ty0: ty, cx0: c.x, cy0: c.y };
             drag = null;
+            /* a canvas with its own one-pointer drag (the floor
+               plan's machines) cancels it when the pinch takes
+               the gesture over */
+            if (opts && opts.onPinchStart) opts.onPinchStart();
           }
           view.addEventListener("pointerdown", function (e) {
             if (pointers[e.pointerId]) return;
             pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
             pointerIds.push(e.pointerId);
-            try { view.setPointerCapture(e.pointerId); } catch (err) {}
-            view.classList.add("drag");
+            /* an interactive target (a placed machine) keeps its
+               own drag: the pointer is tracked so a second finger
+               can still pinch, but it neither pans nor captures —
+               capture would retarget the machine's click */
+            var interactive = pointerIds.length === 1
+              && opts && opts.interactive && opts.interactive(e);
+            if (!interactive) {
+              try { view.setPointerCapture(e.pointerId); } catch (err) {}
+              view.classList.add("drag");
+            }
             if (pointerIds.length === 2) startPinch();
-            else if (pointerIds.length === 1) startDrag(e.pointerId, pointers[e.pointerId]);
+            else if (pointerIds.length === 1 && !interactive) startDrag(e.pointerId, pointers[e.pointerId]);
           });
-          view.addEventListener("pointermove", function (e) {
+          /* move/up on the window: captured pointers bubble here
+             anyway, and an uncaptured interactive pointer that
+             leaves the box still ends (and pinches) correctly */
+          window.addEventListener("pointermove", function (e) {
             var p = pointers[e.pointerId];
             if (!p) return;
             p.x = e.clientX; p.y = e.clientY;
@@ -21011,6 +21039,7 @@
                here as moves) */
             tx += p.x - drag.x;
             ty += p.y - drag.y;
+            if (Math.abs(p.x - drag.sx) + Math.abs(p.y - drag.sy) > 6) drag.moved = true;
             drag.x = p.x; drag.y = p.y;
             apply();
           });
@@ -21027,16 +21056,24 @@
             } else if (drag && e.pointerId === drag.id) {
               /* no fling on release: the canvas stops where
                  the finger leaves it */
+              if (drag.moved) dragEndedAt = Date.now();
               drag = null;
             }
             if (!pointerIds.length) view.classList.remove("drag");
           }
-          view.addEventListener("pointerup", endPointer);
-          view.addEventListener("pointercancel", endPointer);
+          window.addEventListener("pointerup", endPointer);
+          window.addEventListener("pointercancel", endPointer);
           /* lifting the fingers after a pinch must not click
-             whatever sits under them in the canvas */
+             whatever sits under them in the canvas; on an
+             interactive canvas a pan drag must not click either
+             (it would place a machine where the pan ended) */
           view.addEventListener("click", function (e) {
-            if (Date.now() - pinchEndedAt < 400) {
+            if (Date.now() - pinchEndedAt < 400
+                || (opts && opts.suppressClickAfterDrag
+                    && Date.now() - dragEndedAt < 400)) {
+              /* one suppressed click only: a deliberate click
+                 right after must still land */
+              pinchEndedAt = 0; dragEndedAt = 0;
               e.preventDefault();
               e.stopPropagation();
             }
@@ -21332,7 +21369,9 @@
       var fpPick = null;   /* palette machine id armed for placement */
       var fpRot = 0;       /* orientation for the next placement */
       var fpSel = -1;      /* selected placed machine index */
-      var fpZoom = 1;      /* grid zoom (memory only, not saved) */
+      var fpViewCtrl = null; /* grid viewport (setupDiagramView) */
+      var fpViewKey = "";    /* cols x rows the view last fitted */
+      var fpViewW = 0;       /* viewport width last measured */
       /* r counts 45-degree steps clockwise from front-down.
          An item's x/y is its centre in metres (eighths of a
          cell), so diagonal
@@ -21544,8 +21583,8 @@
             });
           });
         }
-        /* grid + machines */
-        grid.style.width = (fpZoom * 100) + "%";
+        /* grid + machines (the viewport controller owns the
+           canvas width and transform; see initFloor) */
         grid.style.aspectRatio = f.cols + " / " + f.rows;
         grid.style.backgroundSize =
           "calc(100% / " + f.cols + ") calc(100% / " + f.rows + ")";
@@ -21591,7 +21630,28 @@
             + (f.floors.length > 1 ? " × <b>" + f.floors.length + "</b>階" : "")
             + " ・ 機械 <b>" + total + "</b>台（この階 " + fpItems().length + "台）"
             + (hasNeed ? " ・ 残り <b>" + remainTotal + "</b>台" : "")
-            + (parts.length ? "<br>" + parts.join(" ・ ") : "");
+            if (parts.length ? "<br>" + parts.join(" ・ ") : "");
+        }
+        fpSyncView();
+      }
+      /* keep the viewport fitted to the current rectangle: a size
+         change refits the whole grid, a width change (rotation,
+         resize) remeasures around the reader's zoom, and the
+         first show initialises a controller that waited hidden */
+      function fpSyncView() {
+        var wrap = document.getElementById("fp-grid-wrap");
+        if (!wrap || !fpViewCtrl) return;
+        var f = balState.floor, key = f.cols + "x" + f.rows;
+        if (!wrap.clientWidth) { fpViewKey = key; return; }
+        if (!fpViewCtrl.ready()) {
+          fpViewCtrl.init();
+          fpViewKey = key; fpViewW = wrap.clientWidth;
+        } else if (key !== fpViewKey) {
+          fpViewKey = key; fpViewW = wrap.clientWidth;
+          fpViewCtrl.refit();
+        } else if (wrap.clientWidth !== fpViewW) {
+          fpViewW = wrap.clientWidth;
+          fpViewCtrl.remeasure();
         }
       }
       function fpCellAt(ev) {
@@ -21637,15 +21697,27 @@
             saveState(); renderFloor();
           });
         }
-        document.getElementById("fp-zin").addEventListener("click", function () {
-          fpZoom = Math.min(4, fpZoom * 1.4); renderFloor();
-        });
-        document.getElementById("fp-zout").addEventListener("click", function () {
-          fpZoom = Math.max(1, fpZoom / 1.4); renderFloor();
-        });
-        document.getElementById("fp-zfit").addEventListener("click", function () {
-          fpZoom = 1; renderFloor();
-        });
+        /* the grid viewport, in the layout plan's manner: fitted
+           whole at first (the canvas's natural width is the
+           viewport width, so fit is scale 1), − / ＋ stepping
+           1.3x to at most 3x, ctrl+wheel zooming around the
+           cursor, pinch around its centre, drag to pan. A press
+           on a placed machine is that machine's drag, not a pan;
+           a second finger turns it into a pinch and cancels the
+           machine drag. Nothing is persisted */
+        var fpDragRef = { cancel: null };
+        fpViewCtrl = setupDiagramView(
+          document.getElementById("fp-grid-wrap"), grid,
+          document.getElementById("fp-zin"),
+          document.getElementById("fp-zout"),
+          document.getElementById("fp-zfit"),
+          { natWidth: function (viewW) { return viewW; },
+            maxFitHeight: function () { return Math.round(window.innerHeight * 0.7); },
+            interactive: function (e) {
+              return !!(e.target.closest && e.target.closest("[data-fp-i]"));
+            },
+            onPinchStart: function () { if (fpDragRef.cancel) fpDragRef.cancel(); },
+            suppressClickAfterDrag: true });
         document.getElementById("fp-import").addEventListener("click", fpImport);
         document.getElementById("fp-need-clear").addEventListener("click", function () {
           balState.floor.need = {};
@@ -21682,6 +21754,14 @@
         /* drag a placed machine; a press that does not move is a
            tap (handled by the click listener below) */
         var drag = null;
+        fpDragRef.cancel = function () {
+          if (!drag) return;
+          drag.el.classList.remove("drag");
+          drag.el.style.transform = "";
+          drag = null;
+          grid.dataset.fpSuppressClick = "1";
+          setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 400);
+        };
         grid.addEventListener("pointerdown", function (ev) {
           var el = ev.target.closest ? ev.target.closest("[data-fp-i]") : null;
           if (!el) return;
@@ -21699,7 +21779,10 @@
           if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
           drag.moved = true;
           drag.el.classList.add("drag");
-          drag.el.style.transform = "translate(" + dx + "px," + dy + "px) rotate(" + drag.rot + "deg)";
+          /* the canvas is scaled by the viewport zoom, so the
+             screen travel is divided back to canvas pixels */
+          var sc = fpViewCtrl ? fpViewCtrl.scale() : 1;
+          drag.el.style.transform = "translate(" + dx / sc + "px," + dy / sc + "px) rotate(" + drag.rot + "deg)";
         });
         window.addEventListener("pointerup", function (ev) {
           if (!drag) return;
@@ -21724,7 +21807,7 @@
           grid.dataset.fpSuppressClick = "1";
           setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 50);
         });
-        grid.addEventListener("click", function (ev) {
+        document.getElementById("fp-grid-wrap").addEventListener("click", function (ev) {
           if (grid.dataset.fpSuppressClick) return;
           var f = balState.floor;
           var el = ev.target.closest ? ev.target.closest("[data-fp-i]") : null;
