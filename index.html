@@ -91,11 +91,38 @@
       .panel-head h2 { margin: 0; font-size: 15px; font-weight: 900; letter-spacing: .06em; }
       .panel-head .en { margin-left: auto; font-family: "Rajdhani", sans-serif; font-weight: 600; font-size: 11px; letter-spacing: .22em; color: var(--faint); text-transform: uppercase; }
       .panel-body { padding: 14px 11px; }
+      .share-code-box { margin-top: 14px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
+      .share-code-input { width: 100%; box-sizing: border-box; resize: vertical; word-break: break-all; }
+      /* foldable panel / section heads: the whole head is the
+         button, the SVG triangle sits at its left end at about
+         the heading's own height (closed = pointing right,
+         open = pointing down), same manner as .tier-head */
+      .fold-toggle { appearance: none; cursor: pointer; width: 100%;
+        font-family: inherit; color: inherit; text-align: left; }
+      .fold-toggle .chev { flex: none; width: 20px; height: 20px;
+        display: inline-flex; align-items: center; justify-content: center;
+        color: var(--orange); transition: transform .15s; }
+      .fold-toggle .chev svg { width: 18px; height: 18px; display: block; flex: none; }
+      .fold-toggle[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+      .fold-toggle .fold-sum { margin-left: auto; min-width: 0;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        font-size: 12px; font-weight: 700; color: var(--muted); }
+      button.sub-head { appearance: none; cursor: pointer; width: 100%;
+        background: none; border: 0; padding: 6px 0; font-family: inherit;
+        text-align: left; min-height: 36px; }
+      button.sub-head .chev { flex: none; width: 18px; height: 18px;
+        display: inline-flex; align-items: center; justify-content: center;
+        color: var(--orange); transition: transform .15s; }
+      button.sub-head .chev svg { width: 16px; height: 16px; display: block; flex: none; }
+      button.sub-head[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+      button.sub-head .fold-sum { font-size: 11.5px; font-weight: 700;
+        color: var(--faint); letter-spacing: .04em; }
 
       /* ---------- item picker (tier groups) ---------- */
       .picker-search { width: 100%; min-height: 44px; padding: 9px 12px; margin-bottom: 10px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: inherit; font-size: 14.5px; outline: none; }
       .picker-search:focus { border-color: var(--orange-deep); }
       .item-btn[hidden] { display: none; }
+      .alt-grid > .alt-card, #picker .tier { content-visibility: auto; contain-intrinsic-size: auto 120px; }
       .tier { margin-bottom: 10px; border: 1px solid var(--line-soft); border-radius: 4px; overflow: hidden; }
       .tier:last-child { margin-bottom: 0; }
       .tier-head {
@@ -1639,12 +1666,14 @@
       <div id="tab-calc" role="tabpanel">
       <!-- 01 TARGET -->
       <section class="panel" aria-labelledby="h-target">
-        <div class="panel-head">
+        <button class="panel-head fold-toggle" id="target-fold-head" type="button" aria-expanded="true" aria-controls="target-fold-body">
+          <span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span>
           <span class="no">01</span>
           <h2 id="h-target">生産目標アイテム</h2>
+          <span class="fold-sum" id="target-fold-sum" hidden></span>
           <span class="en">Target Item</span>
-        </div>
-        <div class="panel-body">
+        </button>
+        <div class="panel-body" id="target-fold-body">
           <div class="target-rows" id="target-rows"></div>
           <p class="target-summary" id="target-summary"></p>
           <button class="add-target-btn" id="btn-add-target" type="button" aria-pressed="false">＋ 目標を追加</button>
@@ -1851,6 +1880,15 @@
           <p class="depot-usage" id="depot-usage"></p>
           <p class="gh-status" id="depot-status" aria-live="polite"></p>
           <div id="depot-list"></div>
+          <div class="share-code-box">
+            <span class="gh-label">共有コード</span>
+            <textarea class="gh-input share-code-input" id="share-code-input" rows="3" placeholder="SAT1.… のコードを貼り付け" autocomplete="off" spellcheck="false" aria-label="共有コード"></textarea>
+            <div class="gh-btns">
+              <button class="alt-action" id="share-code-copy" type="button">今の設定のコードをコピー</button>
+              <button class="alt-action" id="share-code-load" type="button">コードを読み込む</button>
+            </div>
+            <p class="gh-status" id="share-code-status" aria-live="polite"></p>
+          </div>
           <div class="gh-btns" style="margin-top:10px">
             <button class="alt-action" id="depot-refresh" type="button">一覧を更新</button>
           </div>
@@ -7716,7 +7754,14 @@
       var altAcquired = {};
       var researchDone = {}; /* MAM research node id -> true */
       var progressView = "alt"; /* the progress tab's inner view: "alt" or "mam" */
+      /* foldable sections (target picker / process list): open
+         unless the save says closed, so old saves read as before */
+      var foldOpen = { target: true, process: true };
       var altSearch = "";
+      /* hidden tabs render on first entry, not at startup: the
+         progress tab alone is ~2800 elements. A render asked for
+         while its tab is hidden only marks it dirty */
+      var altDirty = true, mamDirty = true, toolsDirty = true;
       var altFilter = "all";
       try {
         var saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
@@ -7736,6 +7781,10 @@
           if (typeof saved.useTierAlt === "boolean") state.useTierAlt = saved.useTierAlt;
           if (typeof saved.useUnresearchedAlt === "boolean") state.useUnresearchedAlt = saved.useUnresearchedAlt;
           if (saved.progressView === "mam") progressView = "mam";
+          if (saved.folds && typeof saved.folds === "object") {
+            if (saved.folds.target === false) foldOpen.target = false;
+            if (saved.folds.process === false) foldOpen.process = false;
+          }
           if (Array.isArray(saved.research)) saved.research.forEach(function (id) { if (MAM_IDS[id]) researchDone[id] = true; });
           /* edited node counts; saves from before they existed have
              none and every resource reads as automatic */
@@ -7792,7 +7841,7 @@
             mode: state.mode, ocCap: state.ocCap, flowUnit: state.flowUnit,
             useUnacquiredAlt: state.useUnacquiredAlt,
             tier: state.tier, useTierAlt: state.useTierAlt, useUnresearchedAlt: state.useUnresearchedAlt,
-            progressView: progressView,
+            progressView: progressView, folds: foldOpen,
             nodeSpec: nodeSpec,
             research: Object.keys(researchDone).filter(function (id) { return researchDone[id]; }),
             layout: layoutSnapshot, tab: currentTab, layoutSwapped: layoutSwapped,
@@ -7979,6 +8028,7 @@
           });
         });
         syncAddTargetBtn();
+        if (typeof syncTargetFold === "function") syncTargetFold();
         if (lastTargetResults)
           updateTargetResults(lastTargetResults.demands, lastTargetResults.rate);
       }
@@ -8114,6 +8164,32 @@
           render();
         });
       }
+      function syncTargetFold() {
+        var head = document.getElementById("target-fold-head");
+        var body = document.getElementById("target-fold-body");
+        var sum = document.getElementById("target-fold-sum");
+        if (!head || !body) return;
+        head.setAttribute("aria-expanded", foldOpen.target ? "true" : "false");
+        body.hidden = !foldOpen.target;
+        if (sum) {
+          var list = targetList();
+          sum.textContent = list.map(function (t) {
+            return ITEMS[t.id].ja + " " + fmt(t.rate);
+          }).join("・");
+          sum.hidden = foldOpen.target;
+        }
+        var en = head.querySelector(".en");
+        if (en) en.hidden = !foldOpen.target;
+      }
+      (function initTargetFold() {
+        var head = document.getElementById("target-fold-head");
+        if (head) head.addEventListener("click", function () {
+          foldOpen.target = !foldOpen.target;
+          saveState();
+          syncTargetFold();
+        });
+        syncTargetFold();
+      })();
       renderTargetRows();
       syncPickerPressed();
       /* calculation mode and overclock cap chips: persisted
@@ -9075,7 +9151,8 @@
            breakdown, so the clock split reads here without
            generating the layout. A dedicated-line producer lists
            one row per consumer group, as its plates do */
-        html += '<p class="sub-head"><span class="tick" aria-hidden="true"></span>工程</p><div class="toc">';
+        var procRows = "";
+        var procCount = 0;
         planUnits(plan, displayCond).forEach(function (u, i) {
           var n = i + 1;
           var iid = u.itemId || u.id, it = ITEMS[iid], mc = MACHINES[u.machine];
@@ -9094,7 +9171,8 @@
                 : v.consumerStep ? 'クロック 100%' : '')
               + (v.shards > 0
                 ? ((bd || v.consumerStep) ? ' ・ ' : '') + 'シャード ×' + v.shards : '');
-            html += '<div class="toc-row static"><span class="step">STEP ' + n + '</span>'
+            procCount++;
+            procRows += '<div class="toc-row static"><span class="step">STEP ' + n + '</span>'
               + iconImg(iid, it.ja)
               + '<span class="toc-names"><span class="ja">' + esc(it.ja)
               + (u.altId && ALT_BY_ID[u.altId] ? '<span class="alt-tag">' + esc(ALT_BY_ID[u.altId].ja) + '</span>' : '')
@@ -9105,7 +9183,12 @@
               + '<br>生産 ' + fmt(v.produced) + ' ' + unit(iid) + '</span></div>';
           });
         });
-        html += "</div>";
+        html += '<button class="sub-head fold-toggle" id="process-fold-head" type="button" aria-expanded="'
+          + (foldOpen.process ? "true" : "false") + '" aria-controls="process-fold-body">'
+          + '<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span>'
+          + '工程<span class="fold-sum">' + procCount + '件</span></button>'
+          + '<div class="toc" id="process-fold-body"' + (foldOpen.process ? "" : " hidden") + '>'
+          + procRows + "</div>";
 
         if (res.surplus.length) {
           html += '<p class="sub-head green"><span class="tick" aria-hidden="true"></span>副産物・余剰</p><div class="raw-grid">';
@@ -9174,6 +9257,14 @@
         bindDepthBox();
         bindResourceCells(displayRaws, nodeCond);
         bindGenButton();
+        var pfHead = document.getElementById("process-fold-head");
+        if (pfHead) pfHead.addEventListener("click", function () {
+          foldOpen.process = !foldOpen.process;
+          saveState();
+          pfHead.setAttribute("aria-expanded", foldOpen.process ? "true" : "false");
+          var pfBody = document.getElementById("process-fold-body");
+          if (pfBody) pfBody.hidden = !foldOpen.process;
+        });
       }
       /* ================= layout tab （配置） =================
          Algorithm: take the solver's per-item rates, order stages upstream-first
@@ -9295,8 +9386,16 @@
         if (!layoutCache) return false;
         var canvas = document.getElementById("layout-canvas");
         if (!canvas) return false;
+        /* layoutPlan searches column assignments and is by far the
+           most expensive step of entering the layout tab; the same
+           available width always picks the same assignment, so a
+           re-entry at an unchanged width keeps the placed diagram
+           (and the reader's zoom / pan) exactly as it was */
+        var availW = layoutAvailW();
+        if (layoutCache.availW === availW) return false;
         var layout = layoutPlan(layoutCache.models, layoutCache.bus,
-          layoutAvailW());
+          availW);
+        layoutCache.availW = availW;
         if (layout.key === layoutCache.key) return false;
         transportCapTier = layoutCache.cond.useTierAlt
           ? 9 : layoutCache.cond.tier;
@@ -9417,6 +9516,12 @@
         }
         /* the depot list is re-rendered on entry; the GitHub side is
            fetched once per session (the refresh button refetches) */
+        if (name === "alt") {
+          renderProgressView();
+          if (progressView === "mam") { if (mamDirty) renderMam(); }
+          else if (altDirty) renderAlt();
+        }
+        if (name === "tools" && toolsDirty) renderToolsAll();
         if (name === "depot") {
           renderDepotList();
           if (ghConfigured() && ghTreeIndex === null) ghLoadTreeList();
@@ -9449,6 +9554,8 @@
          rises or the cap is lifted. */
       function altTierLocked(r) { return (ALT_TIER[r.id] || 0) > tierCap(); }
       function renderAlt() {
+        if (currentTab !== "alt") { altDirty = true; return; }
+        altDirty = false;
         var grid = document.getElementById("alt-grid");
         var empty = document.getElementById("alt-empty");
         if (!grid) return;
@@ -9553,6 +9660,8 @@
       /* ---------- progress tab: MAM research ---------- */
       var mamOpen = {}; /* tree name -> open; the first tree starts open */
       function renderMam() {
+        if (currentTab !== "alt") { mamDirty = true; return; }
+        mamDirty = false;
         var wrap = document.getElementById("mam-groups");
         if (!wrap) return;
         var done = MAM_NODES.filter(function (n) { return researchDone[n.id]; }).length;
@@ -9637,8 +9746,8 @@
       (function initProgress() {
         var sa = document.getElementById("progsw-alt");
         var sm = document.getElementById("progsw-mam");
-        if (sa) sa.addEventListener("click", function () { if (progressView !== "alt") { progressView = "alt"; saveState(); renderProgressView(); } });
-        if (sm) sm.addEventListener("click", function () { if (progressView !== "mam") { progressView = "mam"; saveState(); renderProgressView(); } });
+        if (sa) sa.addEventListener("click", function () { if (progressView !== "alt") { progressView = "alt"; saveState(); renderProgressView(); if (altDirty) renderAlt(); } });
+        if (sm) sm.addEventListener("click", function () { if (progressView !== "mam") { progressView = "mam"; saveState(); renderProgressView(); if (mamDirty) renderMam(); } });
         /* the progress tab's tier stepper: the same commit as the
            calc tab's copy; syncTierUI (inside commitTier) keeps both
            copies showing the same tier */
@@ -17803,7 +17912,8 @@
         displayUnits.forEach(function (u) {
           models.push(stageModel(u, u.stepNo, totals, u));
         });
-        var layout = layoutPlan(models, busModel, layoutAvailW());
+        var genAvailW = layoutAvailW();
+        var layout = layoutPlan(models, busModel, genAvailW);
         /* device totals follow the placed parallel-line
            assignment, not the bus model's STEP-order count */
         totals.split -= layout.coSaved.split;
@@ -17811,6 +17921,7 @@
         totals.junction -= layout.coSaved.junction;
         layoutCanvasW = layout.W;
         layoutCache = { models: models, bus: busModel, cond: cond,
+          availW: genAvailW,
           key: layout.key,
           splitBase: totals.split + layout.coSaved.split,
           mergeBase: totals.merge + (layout.coSaved.merge || 0),
@@ -20659,11 +20770,17 @@
           });
         }
         renderTools();
+        /* settings / diagrams render on first entry to the tools
+           tab (switchTab), not at startup */
+      })();
+      function renderToolsAll() {
+        toolsDirty = false;
+        renderTools();
         renderBalSettings();
         renderBalOutput();
         renderPowSettings();
         renderPowOutput();
-      })();
+      }
       /* the label stagger is estimated from the plate width, so a
          resize re-renders the diagram (debounced) — its geometry
          itself is pure coordinate arithmetic and never measured */
@@ -20740,6 +20857,275 @@
          remote alts.json / settings.json are folded in over the
          restored local state */
       ghStartupSync();
+      /* ================= programmatic API (window.SatCalc) =================
+         A local-only handle so the assistant (voice / browser task)
+         can drive this page by function calls instead of tapping:
+         read the conditions, set targets / conditions, compute,
+         generate the layout, and save / load depot trees on this
+         device. Nothing here sends data anywhere; the GitHub side
+         of the depot is deliberately not exposed.
+         The same conditions travel in a link as #c=<base64url JSON>
+         (SatCalc.shareUrl() builds one; opening it applies the
+         conditions over the saved state, gen:1 also generates). */
+      function apiConditions() {
+        return {
+          targets: targetList().map(function (t) {
+            var o = { id: t.id, rate: t.rate };
+            if (t.priority) o.priority = true;
+            return o;
+          }),
+          mode: state.mode, tier: state.tier, ocCap: state.ocCap,
+          useTierAlt: state.useTierAlt,
+          useUnacquiredAlt: state.useUnacquiredAlt,
+          useUnresearchedAlt: state.useUnresearchedAlt,
+          depth: searchDepth,
+          nodeSpec: JSON.parse(JSON.stringify(nodeSpec))
+        };
+      }
+      function apiApplyConditions(c) {
+        if (!c || typeof c !== "object") return false;
+        var changed = false;
+        if (Array.isArray(c.targets)) {
+          var list = normTargets(c.targets);
+          if (list) {
+            state.targets = list;
+            activeTargetIdx = 0;
+            pendingAddTarget = false;
+            syncTargetMirror();
+            changed = true;
+          }
+        }
+        if (c.mode === "limit" || c.mode === "target") { state.mode = c.mode; changed = true; }
+        if (typeof c.tier === "number" && isFinite(c.tier)) {
+          state.tier = Math.min(9, Math.max(1, Math.floor(c.tier))); changed = true;
+        }
+        if ([1, 1.5, 2, 2.5].indexOf(c.ocCap) !== -1) { state.ocCap = c.ocCap; changed = true; }
+        ["useTierAlt", "useUnacquiredAlt", "useUnresearchedAlt"].forEach(function (k) {
+          if (typeof c[k] === "boolean") { state[k] = c[k]; changed = true; }
+        });
+        if (c.nodeSpec && typeof c.nodeSpec === "object") {
+          nodeSpec = normNodeSpec(c.nodeSpec); changed = true;
+        }
+        if (Array.isArray(c.alt)) {
+          altAcquired = {};
+          c.alt.forEach(function (id) { if (ALT_IDS[id]) altAcquired[id] = true; });
+          markAltChanged();
+          changed = true;
+        }
+        if (typeof c.depth === "string"
+            && DEPTH_LEVELS.some(function (d) { return d.id === c.depth; })) {
+          searchDepth = c.depth; changed = true;
+        }
+        if (!changed) return false;
+        saveState();
+        renderTargetRows();
+        syncPickerPressed();
+        syncTierUI();
+        renderAlt();
+        render();
+        return true;
+      }
+      function apiResult() {
+        var plan = computePlan();
+        var cond = { tier: state.tier, useTierAlt: state.useTierAlt,
+          orderManifold: true, capBin: displayCapBinGrouping() };
+        var totals = planTotals(plan, cond);
+        return {
+          rate: plan.rate,
+          demands: plan.demands || null,
+          mode: plan.modeEff || state.mode,
+          limitDiag: plan.limitDiag || null,
+          bottleneck: plan.limit ? plan.limit.bottleneck : null,
+          clockErrorPpm: plan.clockErrorPpm != null ? plan.clockErrorPpm : null,
+          machines: totals.machines, mw: totals.mw, shards: totals.shards,
+          altMap: Object.fromEntries(plan.res.rows.filter(function (r) { return r.altId; })
+            .map(function (r) { return [r.itemId || r.id, r.altId]; })),
+          raws: plan.res.raws.map(function (r) { return { id: r.id, rate: r.rate }; }),
+          summary: summaryEl ? summaryEl.textContent : ""
+        };
+      }
+      function apiEncode(c) {
+        var bytes = new TextEncoder().encode(JSON.stringify(c));
+        var bin = "";
+        bytes.forEach(function (b) { bin += String.fromCharCode(b); });
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+      function apiDecode(text) {
+        var bin = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+        var bytes = Uint8Array.from(bin, function (ch) { return ch.charCodeAt(0); });
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+      window.SatCalc = {
+        version: 1,
+        getConditions: apiConditions,
+        setConditions: apiApplyConditions,
+        setTargets: function (targets) { return apiApplyConditions({ targets: targets }); },
+        compute: apiResult,
+        generate: function (depth) {
+          if (depth) apiApplyConditions({ depth: depth });
+          startGeneration();
+          return apiResult();
+        },
+        switchTab: function (name) { switchTab(name); },
+        listTrees: function () {
+          return Object.keys(localTrees).map(function (key) {
+            var p = localTrees[key] || {};
+            return { src: "local", key: key, name: p.name || key,
+              savedAt: p.savedAt || "", target: p.target, rate: p.rate,
+              targets: p.targets, mode: p.mode };
+          });
+        },
+        saveTree: function (name) {
+          if (!layoutSnapshot) return null;
+          var treeName = (name || "").trim() || defaultTreeName();
+          var key = ghSafeName(treeName);
+          var prev = localTrees[key];
+          localTrees[key] = treePayload(treeName);
+          if (!persistLocalTrees()) {
+            if (prev === undefined) delete localTrees[key];
+            else localTrees[key] = prev;
+            return null;
+          }
+          renderDepotList();
+          return key;
+        },
+        loadTree: function (nameOrKey) {
+          var key = localTrees[nameOrKey] ? nameOrKey : ghSafeName(nameOrKey || "");
+          if (!localTrees[key]) return false;
+          loadTree({ src: "local", key: key, name: localTrees[key].name || key });
+          return true;
+        },
+        shareUrl: function (opts) {
+          var c = apiConditions();
+          if (opts && opts.gen) c.gen = 1;
+          if (opts && opts.alt) {
+            c.alt = Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; });
+          }
+          return location.origin + location.pathname + "#c=" + apiEncode(c);
+        }
+      };
+
+      /* ---- share code: the conditions + generated layout, embedded
+         in the code itself (gzip + base64url when available).
+         No server: a short random token alone could not restore
+         anything on another device, so the code carries the data.
+         Payload is the depot tree payload (targets / priority /
+         alt map / generation conditions / clock marker) plus the
+         calc conditions, so loading it reproduces the same layout. */
+      function sharePayload() {
+        var payload = { v: 1, cond: apiConditions() };
+        if (layoutSnapshot) payload.tree = treePayload(defaultTreeName() || "共有コード");
+        return payload;
+      }
+      function b64urlEncode(bytes) {
+        var bin = "";
+        bytes.forEach(function (b) { bin += String.fromCharCode(b); });
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+      function b64urlDecode(text) {
+        var bin = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+        return Uint8Array.from(bin, function (ch) { return ch.charCodeAt(0); });
+      }
+      async function shareCodeEncode(payload) {
+        var json = JSON.stringify(payload);
+        if (window.CompressionStream) {
+          try {
+            var stream = new Blob([json]).stream()
+              .pipeThrough(new CompressionStream("gzip"));
+            var buf = await new Response(stream).arrayBuffer();
+            return "SAT1G." + b64urlEncode(new Uint8Array(buf));
+          } catch (e) { /* fall through to the plain form */ }
+        }
+        return "SAT1." + apiEncode(payload);
+      }
+      async function shareCodeDecode(code) {
+        var text = (code || "").trim();
+        if (text.indexOf("SAT1G.") === 0) {
+          if (!window.DecompressionStream) throw new Error("gzip未対応");
+          var stream = new Blob([b64urlDecode(text.slice(6))]).stream()
+            .pipeThrough(new DecompressionStream("gzip"));
+          return JSON.parse(await new Response(stream).text());
+        }
+        if (text.indexOf("SAT1.") === 0) return apiDecode(text.slice(5));
+        throw new Error("形式不明");
+      }
+      async function shareCodeLoad(code) {
+        var payload = await shareCodeDecode(code);
+        if (!payload || payload.v !== 1) throw new Error("形式不明");
+        if (payload.tree) {
+          var snap = treeToSnapshot(payload.tree);
+          if (!validSnapshot(snap)) throw new Error("ツリー形式不正");
+          if (payload.cond) apiApplyConditions(payload.cond);
+          applyTreeSnapshot(snap);
+          return "layout";
+        }
+        if (payload.cond && apiApplyConditions(payload.cond)) {
+          switchTab("calc");
+          return "conditions";
+        }
+        throw new Error("形式不明");
+      }
+      window.SatCalc.shareCode = function () { return shareCodeEncode(sharePayload()); };
+      window.SatCalc.loadCode = shareCodeLoad;
+      window.SatCalc.shareCodeUrl = async function () {
+        var code = await shareCodeEncode(sharePayload());
+        return location.origin + location.pathname + "#s=" + code;
+      };
+      (function initShareCode() {
+        var input = document.getElementById("share-code-input");
+        var status = document.getElementById("share-code-status");
+        var copyBtn = document.getElementById("share-code-copy");
+        var loadBtn = document.getElementById("share-code-load");
+        function say(msg) { if (status) status.textContent = msg; }
+        if (copyBtn) copyBtn.addEventListener("click", async function () {
+          try {
+            var code = await shareCodeEncode(sharePayload());
+            if (input) input.value = code;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(code);
+              say("共有コードをコピーしました（" + code.length + "文字）。");
+            } else {
+              if (input) { input.focus(); input.select(); }
+              say("共有コードを表示しました。長押しでコピーしてください（" + code.length + "文字）。");
+            }
+          } catch (e) { say("共有コードを作れませんでした。"); }
+        });
+        if (loadBtn) loadBtn.addEventListener("click", async function () {
+          var code = input ? input.value : "";
+          if (!code.trim()) { say("共有コードを貼り付けてください。"); return; }
+          try {
+            await shareCodeLoad(code);
+            say("共有コードを読み込みました。");
+          } catch (e) {
+            say("このコードは読み込めません。SAT1. または SAT1G. で始まるコード全体を貼り付けてください。");
+          }
+        });
+        /* a #s= link carries a share code */
+        var m = /[#&]s=(SAT1G?\.[A-Za-z0-9_-]+)/.exec(location.hash || "");
+        if (m) {
+          shareCodeLoad(m[1]).catch(function () { /* malformed link: nothing changes */ });
+          try {
+            history.replaceState(null, "", location.pathname + location.search);
+          } catch (e) { /* file:// may refuse */ }
+        }
+      })();
+      /* a #c= link applies its conditions once, over the restored
+         state; the hash is then cleared so a reload does not
+         re-apply it over later edits */
+      (function applyHashConditions() {
+        var m = /[#&]c=([A-Za-z0-9_-]+)/.exec(location.hash || "");
+        if (!m) return;
+        try {
+          var c = apiDecode(m[1]);
+          if (apiApplyConditions(c)) {
+            switchTab("calc");
+            if (c.gen) startGeneration();
+          }
+        } catch (e) { /* a malformed link changes nothing */ }
+        try {
+          history.replaceState(null, "", location.pathname + location.search);
+        } catch (e) { /* file:// may refuse; the link still applied */ }
+      })();
     </script>
     <script>
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
