@@ -121,6 +121,27 @@
       /* ---------- item picker (tier groups) ---------- */
       .picker-search { width: 100%; min-height: 44px; padding: 9px 12px; margin-bottom: 10px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: inherit; font-size: 14.5px; outline: none; }
       .picker-search:focus { border-color: var(--orange-deep); }
+      /* predictive candidates: while the tier groups are folded
+         away, search matches drop down under the search box like
+         conversion candidates, one full-width row per item */
+      .picker-suggest { border: 1px solid var(--line); border-radius: 4px;
+        overflow: hidden auto; max-height: 336px; margin-bottom: 10px;
+        background: #101114; }
+      .picker-suggest[hidden] { display: none; }
+      .picker-suggest .item-btn { width: 100%; border: 0;
+        border-left: 3px solid #3a3f47; border-radius: 0;
+        border-bottom: 1px solid var(--line-soft); }
+      .picker-suggest .item-btn:last-child { border-bottom: 0; }
+      .picker-suggest .item-btn[aria-pressed="true"] {
+        border-left-color: var(--orange); }
+      .suggest-empty { padding: 12px; font-size: 13px; color: var(--muted); }
+      #picker-fold-head { margin: 0; }
+      /* process list fold: same boxed head as the unused-resources
+         fold (.legend-panel/.legend-head), so open/closed reads at
+         a glance; the toc rows sit flush inside the box */
+      #process-fold-body { border: 0; border-radius: 0; margin: 0; }
+      #picker { margin-top: 8px; }
+      #picker[hidden] { display: none; }
       .item-btn[hidden] { display: none; }
       .alt-grid > .alt-card, #picker .tier { content-visibility: auto; contain-intrinsic-size: auto 120px; }
       .tier { margin-bottom: 10px; border: 1px solid var(--line-soft); border-radius: 4px; overflow: hidden; }
@@ -1666,14 +1687,12 @@
       <div id="tab-calc" role="tabpanel">
       <!-- 01 TARGET -->
       <section class="panel" aria-labelledby="h-target">
-        <button class="panel-head fold-toggle" id="target-fold-head" type="button" aria-expanded="true" aria-controls="target-fold-body">
-          <span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span>
+        <div class="panel-head">
           <span class="no">01</span>
           <h2 id="h-target">生産目標アイテム</h2>
-          <span class="fold-sum" id="target-fold-sum" hidden></span>
           <span class="en">Target Item</span>
-        </button>
-        <div class="panel-body" id="target-fold-body">
+        </div>
+        <div class="panel-body">
           <div class="target-rows" id="target-rows"></div>
           <p class="target-summary" id="target-summary"></p>
           <button class="add-target-btn" id="btn-add-target" type="button" aria-pressed="false">＋ 目標を追加</button>
@@ -1682,6 +1701,8 @@
             <button class="default-rate-btn" id="btn-default-rate" type="button">1台分に戻す</button>
           </div>
           <input class="picker-search" id="picker-search" type="search" placeholder="アイテム名で検索" aria-label="アイテムを検索" />
+          <div class="picker-suggest" id="picker-suggest" hidden></div>
+          <button class="sub-head fold-toggle" id="picker-fold-head" type="button" aria-expanded="true" aria-controls="picker"><span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span>アイテム一覧<span class="fold-sum">ティア0〜MAM</span></button>
           <div id="picker"></div>
         </div>
       </section>
@@ -7754,9 +7775,16 @@
       var altAcquired = {};
       var researchDone = {}; /* MAM research node id -> true */
       var progressView = "alt"; /* the progress tab's inner view: "alt" or "mam" */
-      /* foldable sections (target picker / process list): open
-         unless the save says closed, so old saves read as before */
-      var foldOpen = { target: true, process: true };
+      /* foldable sections (picker tier groups / process list):
+         open unless the save says closed, so old saves read as
+         before. The picker fold covers only the tier groups under
+         the search box; the target rows and the search box itself
+         always stay visible */
+      var foldOpen = { picker: true, process: false };
+      /* the process list defaults closed; only an explicit toggle
+         (recorded as folds.processTouched) restores an open state,
+         so saves from before this default read as closed */
+      var processFoldTouched = false;
       var altSearch = "";
       /* hidden tabs render on first entry, not at startup: the
          progress tab alone is ~2800 elements. A render asked for
@@ -7782,8 +7810,16 @@
           if (typeof saved.useUnresearchedAlt === "boolean") state.useUnresearchedAlt = saved.useUnresearchedAlt;
           if (saved.progressView === "mam") progressView = "mam";
           if (saved.folds && typeof saved.folds === "object") {
-            if (saved.folds.target === false) foldOpen.target = false;
-            if (saved.folds.process === false) foldOpen.process = false;
+            /* v1.9.0 saved the whole-panel fold as folds.target;
+               it now reads as the tier-groups fold */
+            if (saved.folds.picker === false
+                || (saved.folds.picker === undefined
+                    && saved.folds.target === false))
+              foldOpen.picker = false;
+            if (saved.folds.processTouched === true) {
+              processFoldTouched = true;
+              foldOpen.process = saved.folds.process === true;
+            }
           }
           if (Array.isArray(saved.research)) saved.research.forEach(function (id) { if (MAM_IDS[id]) researchDone[id] = true; });
           /* edited node counts; saves from before they existed have
@@ -7841,7 +7877,9 @@
             mode: state.mode, ocCap: state.ocCap, flowUnit: state.flowUnit,
             useUnacquiredAlt: state.useUnacquiredAlt,
             tier: state.tier, useTierAlt: state.useTierAlt, useUnresearchedAlt: state.useUnresearchedAlt,
-            progressView: progressView, folds: foldOpen,
+            progressView: progressView,
+            folds: { picker: foldOpen.picker, process: foldOpen.process,
+              processTouched: processFoldTouched },
             nodeSpec: nodeSpec,
             research: Object.keys(researchDone).filter(function (id) { return researchDone[id]; }),
             layout: layoutSnapshot, tab: currentTab, layoutSwapped: layoutSwapped,
@@ -8028,7 +8066,6 @@
           });
         });
         syncAddTargetBtn();
-        if (typeof syncTargetFold === "function") syncTargetFold();
         if (lastTargetResults)
           updateTargetResults(lastTargetResults.demands, lastTargetResults.rate);
       }
@@ -8043,6 +8080,33 @@
 
       var tierRecs = [];
       var pickerSearchEl = document.getElementById("picker-search");
+      var pickerSuggestEl = document.getElementById("picker-suggest");
+      /* choosing an item, from a tier group or from the search
+         candidates under the search box: one shared manner */
+      function pickPickerItem(id, rec) {
+        var list = targetList();
+        var existing = -1;
+        list.forEach(function (t, i) { if (t.id === id) existing = i; });
+        if (existing !== -1) {
+          /* no duplicate rows: choosing an existing target
+             just makes its row active */
+          activeTargetIdx = existing;
+        } else if (pendingAddTarget) {
+          if (list.length >= TARGET_MAX) return;
+          list.push({ id: id, rate: ITEMS[id].recipe.out, rateText: null });
+          activeTargetIdx = list.length - 1;
+        } else {
+          activeTarget().id = id;
+        }
+        pendingAddTarget = false;
+        if (rec) rec.open = true;
+        syncTargetMirror();
+        syncAddTargetBtn();
+        renderTargetRows();
+        syncPickerPressed();
+        if (pickerSearchEl && pickerSearchEl.value) { pickerSearchEl.value = ""; applyPickerSearch(); }
+        render();
+      }
       TIERS.forEach(function (tier) {
         var sec = document.createElement("div");
         sec.className = "tier";
@@ -8079,30 +8143,7 @@
           b.dataset.item = id;
           b.setAttribute("aria-pressed", "false");
           b.innerHTML = iconImg(id, it.ja) + '<span class="txt">' + esc(it.ja) + '<span class="sub">' + esc(mc.ja) + " ・ " + fmt(r.out) + " " + unit(id) + "/台</span></span>";
-          b.addEventListener("click", function () {
-            var list = targetList();
-            var existing = -1;
-            list.forEach(function (t, i) { if (t.id === id) existing = i; });
-            if (existing !== -1) {
-              /* no duplicate rows: choosing an existing target
-                 just makes its row active */
-              activeTargetIdx = existing;
-            } else if (pendingAddTarget) {
-              if (list.length >= TARGET_MAX) return;
-              list.push({ id: id, rate: ITEMS[id].recipe.out, rateText: null });
-              activeTargetIdx = list.length - 1;
-            } else {
-              activeTarget().id = id;
-            }
-            pendingAddTarget = false;
-            rec.open = true;
-            syncTargetMirror();
-            syncAddTargetBtn();
-            renderTargetRows();
-            syncPickerPressed();
-            if (pickerSearchEl && pickerSearchEl.value) { pickerSearchEl.value = ""; applyPickerSearch(); }
-            render();
-          });
+          b.addEventListener("click", function () { pickPickerItem(id, rec); });
           grid.appendChild(b);
         });
         body.appendChild(grid);
@@ -8113,16 +8154,54 @@
       /* item search: while a query is present, ALL tiers are searched and
          only tiers with a match stay open (the rest close away); clearing
          the query restores each tier's own open/closed state, so groups
-         are only ever open when they are needed */
+         are only ever open when they are needed. While the whole tier
+         list is folded away, the matches instead drop down under the
+         search box as predictive candidates to pick from */
+      function pickerItemHit(id, q) {
+        var it = ITEMS[id];
+        var hay = (it.ja + " " + it.en + " " + MACHINES[it.recipe.m].ja).toLowerCase();
+        return hay.indexOf(q) !== -1;
+      }
+      function renderPickerSuggest(q) {
+        if (!pickerSuggestEl) return;
+        if (!q || foldOpen.picker) {
+          pickerSuggestEl.hidden = true;
+          pickerSuggestEl.innerHTML = "";
+          return;
+        }
+        var ids = {};
+        targetList().forEach(function (t) { ids[t.id] = true; });
+        var act = activeTarget();
+        var html = "";
+        TIERS.forEach(function (tier) {
+          tier.items.forEach(function (id) {
+            if (!pickerItemHit(id, q)) return;
+            var it = ITEMS[id], r = it.recipe, mc = MACHINES[r.m];
+            html += '<button type="button" class="item-btn'
+              + (!pendingAddTarget && act && act.id === id ? " active-target" : "")
+              + '" data-item="' + id + '" aria-pressed="'
+              + (ids[id] ? "true" : "false") + '">'
+              + iconImg(id, it.ja) + '<span class="txt">' + esc(it.ja)
+              + '<span class="sub">' + esc(mc.ja) + " ・ " + fmt(r.out)
+              + " " + unit(id) + "/台</span></span></button>";
+          });
+        });
+        pickerSuggestEl.innerHTML = html
+          || '<div class="suggest-empty">一致するアイテムがありません</div>';
+        pickerSuggestEl.hidden = false;
+        pickerSuggestEl.querySelectorAll(".item-btn").forEach(function (b) {
+          b.addEventListener("click", function () {
+            pickPickerItem(b.dataset.item, null);
+          });
+        });
+      }
       function applyPickerSearch() {
         if (!pickerSearchEl) return;
         var q = pickerSearchEl.value.trim().toLowerCase();
         tierRecs.forEach(function (rec) {
           var any = false;
           rec.grid.querySelectorAll(".item-btn").forEach(function (b) {
-            var it = ITEMS[b.dataset.item];
-            var hay = (it.ja + " " + it.en + " " + MACHINES[it.recipe.m].ja).toLowerCase();
-            var hit = !q || hay.indexOf(q) !== -1;
+            var hit = !q || pickerItemHit(b.dataset.item, q);
             b.hidden = !hit;
             if (hit) any = true;
           });
@@ -8135,6 +8214,7 @@
             rec.head.setAttribute("aria-expanded", rec.open ? "true" : "false");
           }
         });
+        renderPickerSuggest(q);
       }
       if (pickerSearchEl) pickerSearchEl.addEventListener("input", applyPickerSearch);
 
@@ -8164,31 +8244,25 @@
           render();
         });
       }
-      function syncTargetFold() {
-        var head = document.getElementById("target-fold-head");
-        var body = document.getElementById("target-fold-body");
-        var sum = document.getElementById("target-fold-sum");
-        if (!head || !body) return;
-        head.setAttribute("aria-expanded", foldOpen.target ? "true" : "false");
-        body.hidden = !foldOpen.target;
-        if (sum) {
-          var list = targetList();
-          sum.textContent = list.map(function (t) {
-            return ITEMS[t.id].ja + " " + fmt(t.rate);
-          }).join("・");
-          sum.hidden = foldOpen.target;
-        }
-        var en = head.querySelector(".en");
-        if (en) en.hidden = !foldOpen.target;
+      /* the parent fold over every tier group (Tier 0 .. MAM),
+         under the search box: closing it folds only the groups,
+         the target rows and the search box stay visible, and a
+         search while closed shows predictive candidates */
+      function syncPickerFold() {
+        var head = document.getElementById("picker-fold-head");
+        if (head) head.setAttribute("aria-expanded",
+          foldOpen.picker ? "true" : "false");
+        if (pickerEl) pickerEl.hidden = !foldOpen.picker;
+        applyPickerSearch();
       }
-      (function initTargetFold() {
-        var head = document.getElementById("target-fold-head");
+      (function initPickerFold() {
+        var head = document.getElementById("picker-fold-head");
         if (head) head.addEventListener("click", function () {
-          foldOpen.target = !foldOpen.target;
+          foldOpen.picker = !foldOpen.picker;
           saveState();
-          syncTargetFold();
+          syncPickerFold();
         });
-        syncTargetFold();
+        syncPickerFold();
       })();
       renderTargetRows();
       syncPickerPressed();
@@ -9152,8 +9226,8 @@
            generating the layout. A dedicated-line producer lists
            one row per consumer group, as its plates do */
         var procRows = "";
-        var procCount = 0;
-        planUnits(plan, displayCond).forEach(function (u, i) {
+        var procUnits = planUnits(plan, displayCond);
+        procUnits.forEach(function (u, i) {
           var n = i + 1;
           var iid = u.itemId || u.id, it = ITEMS[iid], mc = MACHINES[u.machine];
           var grp = totals.groups[iid] && totals.groups[iid].producer === u
@@ -9171,7 +9245,6 @@
                 : v.consumerStep ? 'クロック 100%' : '')
               + (v.shards > 0
                 ? ((bd || v.consumerStep) ? ' ・ ' : '') + 'シャード ×' + v.shards : '');
-            procCount++;
             procRows += '<div class="toc-row static"><span class="step">STEP ' + n + '</span>'
               + iconImg(iid, it.ja)
               + '<span class="toc-names"><span class="ja">' + esc(it.ja)
@@ -9183,12 +9256,13 @@
               + '<br>生産 ' + fmt(v.produced) + ' ' + unit(iid) + '</span></div>';
           });
         });
-        html += '<button class="sub-head fold-toggle" id="process-fold-head" type="button" aria-expanded="'
+        html += '<div class="legend-panel" style="margin-top:14px">'
+          + '<button class="legend-head" id="process-fold-head" type="button" aria-expanded="'
           + (foldOpen.process ? "true" : "false") + '" aria-controls="process-fold-body">'
-          + '<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span>'
-          + '工程<span class="fold-sum">' + procCount + '件</span></button>'
+          + '<span class="tick" aria-hidden="true"></span>工程（' + procUnits.length + 'ステップ）'
+          + '<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>'
           + '<div class="toc" id="process-fold-body"' + (foldOpen.process ? "" : " hidden") + '>'
-          + procRows + "</div>";
+          + procRows + "</div></div>";
 
         if (res.surplus.length) {
           html += '<p class="sub-head green"><span class="tick" aria-hidden="true"></span>副産物・余剰</p><div class="raw-grid">';
@@ -9260,6 +9334,7 @@
         var pfHead = document.getElementById("process-fold-head");
         if (pfHead) pfHead.addEventListener("click", function () {
           foldOpen.process = !foldOpen.process;
+          processFoldTouched = true;
           saveState();
           pfHead.setAttribute("aria-expanded", foldOpen.process ? "true" : "false");
           var pfBody = document.getElementById("process-fold-body");
