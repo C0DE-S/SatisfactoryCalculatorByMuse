@@ -22056,9 +22056,13 @@
           var pos = d.pos; /* the snapped centre the preview showed */
           if (fpFits(it.t, pos.x, pos.y, it.r, d.idx)) {
             it.x = pos.x; it.y = pos.y;
-            fpSel = d.idx; fpPick = null;
+            /* one manner for every placement-like operation:
+               finishing disarms (no lingering ghost), being
+               refused keeps the selection so it can be retried */
+            fpSel = -1; fpPick = null;
             saveState(); renderFloor();
           } else {
+            fpSel = d.idx; fpPick = null;
             renderFloor();
             fpFlash(it.t, pos.x, pos.y, it.r);
           }
@@ -22138,6 +22142,11 @@
             var mpos = fpClampCenter(it.t, 8 * cell.x, 8 * cell.y, it.r);
             if (fpFits(it.t, mpos.x, mpos.y, it.r, fpSel)) {
               it.x = mpos.x; it.y = mpos.y;
+              /* finishing a re-place disarms too, same as a
+                 fresh placement: the ghost must not linger.
+                 A refused re-place keeps the selection (below)
+                 so it can be retried */
+              fpSel = -1; fpPick = null;
               saveState(); renderFloor();
             } else {
               fpFlash(it.t, mpos.x, mpos.y, it.r);
