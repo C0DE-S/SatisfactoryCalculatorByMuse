@@ -601,6 +601,15 @@
       /* search progress bar: same parts as .alt-bar */
       .prog-bar { height: 8px; background: var(--panel-3); border-radius: 99px; overflow: hidden; border: 1px solid var(--line-soft); }
       .prog-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--orange-deep), var(--orange)); transition: width .25s ease-out; }
+      /* before a measurable search starts (or while a fast
+         generation runs) the bar is indeterminate: a segment
+         sliding across, so the press visibly registers */
+      .prog-bar.indeterminate i { width: 40%; transition: none;
+        animation: prog-slide .9s ease-in-out infinite alternate; }
+      @keyframes prog-slide {
+        from { transform: translateX(0); }
+        to { transform: translateX(150%); }
+      }
 
       /* ---------- layout tab ---------- */
       /* ---------- legend panel ---------- */
@@ -18590,6 +18599,53 @@
       var warnApproved = {}; /* depth -> true, for this session only (never saved) */
       var genSession = null; /* the running chunked search, while one is up */
       var warnChoice = null; /* callback awaiting the warning dialog's answer */
+      /* the progress dialog doubles as the press feedback for
+         every generation, fast or slow: it is shown (with an
+         indeterminate bar) before any work starts, the work is
+         deferred until it has painted, and it stays up at least
+         GEN_BUSY_MIN_MS so a fast generation still visibly
+         registers. A heavy exact search then takes the same
+         dialog over with its measured bar and cancel button */
+      var GEN_BUSY_MIN_MS = 350;
+      var genBusy = false, genBusyShownAt = 0;
+      function showGenBusy() {
+        genBusy = true;
+        genBusyShownAt = Date.now();
+        var title = document.getElementById("progress-title");
+        if (title) title.textContent = "生成中";
+        var wrap = document.getElementById("prog-bar-wrap");
+        if (wrap) { wrap.classList.add("indeterminate"); wrap.removeAttribute("aria-valuenow"); }
+        var body = document.getElementById("progress-body");
+        if (body) body.textContent = "生産ツリーを生成しています…";
+        var pc = document.getElementById("prog-cancel");
+        if (pc) pc.hidden = true; /* nothing to cancel until a search session exists */
+        showModal("progress-modal");
+      }
+      function hideGenBusy() {
+        genBusy = false;
+        hideModal("progress-modal");
+        var pc = document.getElementById("prog-cancel");
+        if (pc) pc.hidden = false;
+      }
+      /* run cb once the busy dialog has been up for the minimum
+         time, hiding it first; a long search passes straight
+         through with no added wait */
+      function genBusyDone(cb) {
+        var wait = GEN_BUSY_MIN_MS - (Date.now() - genBusyShownAt);
+        if (!genBusy || wait <= 0) { hideGenBusy(); cb(); return; }
+        setTimeout(function () { hideGenBusy(); cb(); }, wait);
+      }
+      /* defer the work until the busy dialog has painted (two
+         animation frames), with a timer fallback for a hidden
+         or throttled page where frames may not fire */
+      function afterGenBusyPaint(cb) {
+        var ran = false;
+        function run() { if (!ran) { ran = true; cb(); } }
+        if (window.requestAnimationFrame) {
+          requestAnimationFrame(function () { requestAnimationFrame(run); });
+        }
+        setTimeout(run, 80);
+      }
 
       function showModal(id) { var m = document.getElementById(id); if (m) m.hidden = false; }
       function hideModal(id) { var m = document.getElementById(id); if (m) m.hidden = true; }
@@ -18603,7 +18659,7 @@
       }
 
       function startGeneration() {
-        if (genSession) return;
+        if (genSession || genBusy) return;
         if (state.mode !== "limit" && !(state.rate > 0)) return;
         /* nothing to generate while the plan is a diagnosis with
            no resource specified, or a zero rate the current depth
@@ -18614,11 +18670,15 @@
         if (plan0.limitDiag === "no-spec") return;
         if (!(plan0.rate > 0) && !exactDepth) return;
         var t0 = Date.now();
+        showGenBusy();
+        afterGenBusyPaint(function () { startGenerationWork(t0); });
+      }
+      function startGenerationWork(t0) {
         if (searchDepth === "off") {
           layoutOvrPin = {};
           generateLayout();
           layoutOvrPin = null;
-          switchTab("layout");
+          genBusyDone(function () { switchTab("layout"); });
           return;
         }
         if (searchDepth === "small") {
@@ -18633,14 +18693,23 @@
         }
         if (est.combos > WARN_LINE[depth] && !warnApproved[depth]) {
           warnChoice = function (choice) {
-            if (choice === "yes") { warnApproved[depth] = true; runExactGeneration(depth, est, t0); }
-            else if (choice === "small") finishGeneration(optimizedOverrides(), { t0: t0, note: "small" });
+            if (choice === "yes") {
+              warnApproved[depth] = true;
+              showGenBusy();
+              afterGenBusyPaint(function () { runExactGeneration(depth, est, t0); });
+            } else if (choice === "small") {
+              showGenBusy();
+              afterGenBusyPaint(function () {
+                finishGeneration(optimizedOverrides(), { t0: t0, note: "small" });
+              });
+            }
           };
           var timeText = depth === "mid" ? "最大で10秒ほど" : (depth === "large" ? "最大で2分ほど" : null);
           var wb = document.getElementById("warn-body");
           if (wb) wb.textContent = "深度「" + depthJa(depth) + "」で代替レシピを探索します。候補の組み合わせが多いため、"
             + (timeText ? "生成に" + timeText + "かかる見込みです。" : "上限がないため、生成にかなり時間がかかる場合があります。")
             + "よろしいですか？";
+          hideGenBusy();
           showModal("warn-modal");
           var wy = document.getElementById("warn-yes");
           if (wy) wy.focus();
@@ -18672,6 +18741,10 @@
           predictedMs: Math.max(4000, Math.min(600000, est.combos * 2.5))
         };
         genSession = session;
+        var genTitle = document.getElementById("progress-title");
+        if (genTitle) genTitle.textContent = "代替レシピを探索中";
+        var genPc = document.getElementById("prog-cancel");
+        if (genPc) genPc.hidden = false;
         updateProgress(session);
         showModal("progress-modal");
         var pc = document.getElementById("prog-cancel");
@@ -18736,6 +18809,7 @@
         }
         var bar = document.getElementById("prog-bar");
         var wrap = document.getElementById("prog-bar-wrap");
+        if (wrap) wrap.classList.remove("indeterminate");
         if (bar) bar.style.width = pct + "%";
         if (wrap) wrap.setAttribute("aria-valuenow", String(pct));
         var body = document.getElementById("progress-body");
@@ -18761,9 +18835,11 @@
               ? "上限までの探索では、指定した資源だけで作れる組み合わせが見つかりませんでした。使う資源を指定するか、代替レシピの条件を変えてください。"
               : "指定した資源だけでは作れる組み合わせがありません。使う資源を指定するか、代替レシピの条件を変えてください。")
             : "生産率が0のため生成できません。指定したノードの供給を確認してください。";
-          showModal("done-modal");
-          var dc = document.getElementById("done-close");
-          if (dc) dc.focus();
+          genBusyDone(function () {
+            showModal("done-modal");
+            var dc = document.getElementById("done-close");
+            if (dc) dc.focus();
+          });
           return;
         }
         var stdPlan = runPlan({});
@@ -18789,9 +18865,11 @@
         if (doneGoto) doneGoto.hidden = false;
         var body = document.getElementById("done-body");
         if (body) body.innerHTML = lines.map(function (l) { return esc(l); }).join("<br>");
-        showModal("done-modal");
-        var dg = document.getElementById("done-goto");
-        if (dg) dg.focus();
+        genBusyDone(function () {
+          showModal("done-modal");
+          var dg = document.getElementById("done-goto");
+          if (dg) dg.focus();
+        });
       }
 
       (function initGenDialogs() {
@@ -18812,7 +18890,7 @@
           if (!s) return;
           if (s.timer) { clearTimeout(s.timer); clearInterval(s.timer); s.timer = null; }
           if (s.ctrl.pause) s.ctrl.pause();
-          hideModal("progress-modal");
+          hideGenBusy();
           var best = s.ctrl.bestObj();
           var body = document.getElementById("cancel-body");
           if (body) body.textContent = best
@@ -18835,6 +18913,10 @@
           var s = genSession;
           hideModal("cancel-modal");
           if (!s) return;
+          var resumeTitle = document.getElementById("progress-title");
+          if (resumeTitle) resumeTitle.textContent = "代替レシピを探索中";
+          var resumePc = document.getElementById("prog-cancel");
+          if (resumePc) resumePc.hidden = false;
           updateProgress(s);
           showModal("progress-modal");
           if (s.ctrl.resume) s.ctrl.resume();
@@ -18852,6 +18934,7 @@
         var ca = document.getElementById("cancel-abort");
         if (ca) ca.addEventListener("click", function () {
           hideModal("cancel-modal");
+          hideGenBusy();
           if (genSession && genSession.ctrl.dispose) genSession.ctrl.dispose();
           genSession = null; /* the existing layout is left as it was */
         });
