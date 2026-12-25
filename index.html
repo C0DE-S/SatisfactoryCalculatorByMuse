@@ -1798,6 +1798,8 @@
         filter: drop-shadow(0 0 1px rgba(0,0,0,.7)); }
       .fp-portmark.back { top: 1px; }
       .fp-portmark.front { bottom: 1px; }
+      .fp-portmark.left { left: 1px; transform: translateY(-50%); }
+      .fp-portmark.right { right: 1px; transform: translateY(-50%); }
       .fp-portmark svg { display: block; width: 100%; height: 100%; }
       .fp-name { position: relative; z-index: 0; display: inline-block; }
       /* on a machine too narrow to read (30x30 on a phone) the
@@ -21856,7 +21858,12 @@
         { id: "converter",   ja: "変換機",           mw: 16, md: 16, io: { ib: 2, ob: 1, op: 1 } },
         { id: "accelerator", ja: "粒子加速器",       mw: 24, md: 38, io: { ib: 2, ip: 1, ob: 1 } },
         { id: "quantum",     ja: "量子エンコーダー", mw: 22, md: 50, io: { ib: 3, ip: 1, ob: 1, op: 1 } },
-        { id: "space_elevator", ja: "軌道エレベーター", mw: 48, md: 54, io: { front: true, ib: 6 } },
+        /* space elevator: 50m wide (the long edge is the
+           front) x 47m deep, three belt inputs on the rear
+           half of each side edge — measured in game by the
+           user 2026-12-25, superseding the 48x54 of the
+           building databases */
+        { id: "space_elevator", ja: "軌道エレベーター", mw: 50, md: 47, io: { sides: true, ib: 3 } },
         { id: "storage",     ja: "貯蔵コンテナ",     mw: 5,  md: 11, io: { ib: 1, ob: 1 } },
         { id: "industrial_storage", ja: "産業用貯蔵コンテナ", mw: 5, md: 11, io: { ib: 2, ob: 2 } },
         { id: "mam",         ja: "MAM",              mw: 5,  md: 9, io: {} },
@@ -22058,34 +22065,52 @@
          colour is the game's own port colour (input orange,
          output green); the outline is
          square for a belt port, round for a pipe. front=true
-         machines (packager belt ports, sink, space elevator)
-         take their input on the front edge; the packager's
-         pipe port sits on the back and serves both directions,
-         drawn with both triangles */
+         machines (packager belt ports, sink) take their input
+         on the front edge; the packager's pipe port sits on
+         the back and serves both directions, drawn with both
+         triangles. sides=true (space elevator) takes ib belt
+         inputs on the rear half of each side edge */
       function fpPortMarks(m) {
         var io = m.io || {};
-        function mark(kind, dir, edge, leftPct) {
+        function mark(kind, dir, edge, posStyle) {
           var col = dir === "in" ? "var(--orange)"
             : dir === "out" ? "var(--good)" : "var(--fluid)";
-          var down = (edge === "back") === (dir === "in");
+          /* the triangle points the way the goods flow */
+          var pts = {
+            down: "6,9.4 2.6,3.8 9.4,3.8",
+            up: "6,2.6 2.6,8.2 9.4,8.2",
+            right: "9.4,6 3.8,2.6 3.8,9.4",
+            left: "2.6,6 8.2,2.6 8.2,9.4"
+          };
+          var flow = edge === "back" ? (dir === "in" ? "down" : "up")
+            : edge === "front" ? (dir === "in" ? "up" : "down")
+            : edge === "left" ? (dir === "in" ? "right" : "left")
+            : (dir === "in" ? "left" : "right");
           var tri = dir === "both"
             ? '<polygon points="6,1.8 3.4,5.4 8.6,5.4" fill="' + col + '"/>'
               + '<polygon points="6,10.2 3.4,6.6 8.6,6.6" fill="' + col + '"/>'
-            : '<polygon points="' + (down
-                ? "6,9.4 2.6,3.8 9.4,3.8" : "6,2.6 2.6,8.2 9.4,8.2")
-              + '" fill="' + col + '"/>';
+            : '<polygon points="' + pts[flow] + '" fill="' + col + '"/>';
           var outline = kind === "pipe"
             ? '<circle cx="6" cy="6" r="5" fill="rgba(16,17,20,.55)" stroke="'
               + col + '" stroke-width="1.6"/>'
             : '<rect x="1" y="1" width="10" height="10" fill="rgba(16,17,20,.55)" stroke="'
               + col + '" stroke-width="1.6"/>';
           return '<span class="fp-portmark ' + edge + " " + dir + " " + kind
-            + '" style="left:' + leftPct + '%" aria-hidden="true">'
+            + '" style="' + posStyle + '" aria-hidden="true">'
             + '<svg viewBox="0 0 12 12">' + outline + tri + "</svg></span>";
         }
         function edge(edge, ports) {
           return ports.map(function (p, i) {
-            return mark(p[0], p[1], edge, (i + 1) / (ports.length + 1) * 100);
+            return mark(p[0], p[1], edge,
+              "left:" + (i + 1) / (ports.length + 1) * 100 + "%");
+          }).join("");
+        }
+        /* side-edge ports sit on the rear half of the edge
+           (the back is the top), spread evenly over that half */
+        function sideEdge(edge, ports) {
+          return ports.map(function (p, i) {
+            return mark(p[0], p[1], edge,
+              "top:" + (i + 1) / (ports.length + 1) * 50 + "%");
           }).join("");
         }
         function list(belt, pipe, dir) {
@@ -22093,6 +22118,10 @@
           for (i = 0; i < (belt || 0); i++) a.push(["belt", dir]);
           for (i = 0; i < (pipe || 0); i++) a.push(["pipe", dir]);
           return a;
+        }
+        if (io.sides) {
+          return sideEdge("left", list(io.ib, 0, "in"))
+            + sideEdge("right", list(io.ib, 0, "in"));
         }
         if (io.front) {
           var front = list(io.ib, 0, "in").concat(list(io.ob, 0, "out"));
