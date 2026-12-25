@@ -2293,7 +2293,7 @@
           <div class="guide">
             <h4 class="guide-h">マスと機械の大きさ</h4>
             <ul>
-              <li>1マスは土台1枚（8m×8m）です。機械の占有マスは実寸を8mで割って切り上げています（製錬炉・製作機1×2、鋳造炉・組立機・変換機2×2、製造機3×3、精製機2×3、混合機3×2、充填機1×1、粒子加速器3×5、量子エンコーダー3×7）。</li>
+              <li>1マスは土台1枚（8m×8m）です。機械は実寸どおりに描きます（製作機8×10m、製錬炉5×10m、組立機9×16mなど。パレットの数字が幅×奥行きのメートルです）。マスの中の実線は4mごと、点線は2mごとです。</li>
               <li>太い辺が機械の正面です。入口と出口は辺の上の印の位置で示します。入力はオレンジの内向き三角、出力は緑の外向き三角で、実ゲームのポート色に合わせています。四角はベルト口、丸はパイプ口です。正面の太い辺の色も正面ポートに合わせます（出力だけなら緑、入力だけならオレンジ、両方ある充填機は半々）。</li>
             </ul>
             <h4 class="guide-h">操作</h4>
@@ -21825,8 +21825,10 @@
       /* ================= tools tab: floor plan =================
          A foundation-grid sketch pad, independent of the calc /
          layout data like the other two tools. One cell is one
-         foundation (8m square); a machine occupies ceil(size/8)
-         cells per side from its real footprint in metres
+         foundation (8m square); a machine is drawn at its
+         real footprint in metres (mw x md, not rounded up to
+         whole cells), so a constructor is 8m x 10m on the
+         grid, a smelter 5m x 10m, and so on
          (w = width across the front, d = depth front-to-back;
          r counts quarter turns clockwise from front-down).
          Placement is tap-to-place from the palette (the pick
@@ -21862,8 +21864,16 @@
       ];
       var FP_BY_ID = {};
       FP_MACHINES.forEach(function (m) {
-        m.w = Math.ceil(m.mw / 8);
-        m.d = Math.ceil(m.md / 8);
+        /* w/d are the footprint in cell units (metres / 8),
+           fractional on purpose: the drawn rectangle, the
+           overlap test and the out-of-bounds test all use the
+           real size, never a rounded-up cell count. Saved
+           centres are in metres, so layouts placed under the
+           old rounded-up sizes keep their position and
+           orientation and only shrink to the real rectangle;
+           shrinking cannot create a new overlap. */
+        m.w = m.mw / 8;
+        m.d = m.md / 8;
         FP_BY_ID[m.id] = m;
       });
       var fpPick = null;   /* palette machine id armed for placement */
@@ -22142,7 +22152,7 @@
             return '<button class="alt-filter' + (remain === 0 ? " done" : "")
               + '" type="button" data-fp-pick="' + m.id
               + '" aria-pressed="' + (fpPick === m.id ? "true" : "false") + '">'
-              + m.ja + '<span class="fp-dim">' + m.w + "×" + m.d + "</span>"
+              + m.ja + '<span class="fp-dim">' + m.mw + "×" + m.md + "m</span>"
               + (remain !== null
                 ? '<span class="fp-remain">残り' + remain + "</span>" : "")
               + "</button>";
