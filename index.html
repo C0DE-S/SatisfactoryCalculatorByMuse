@@ -1766,9 +1766,12 @@
          rectangle's fitted height; the rest is pan room */
       .fp-grid-wrap { margin-top: 12px; max-height: 70vh;
         border: 1px solid var(--line); border-radius: 4px; background: #101114; }
+      /* grid lines, darkest first: every 10m (top layer,
+         its own 10m tile), then the 8m foundation boundary,
+         4m solid and 2m dotted inside each foundation */
       .fp-grid {
         background-color: #101114;
-        background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%208%208%27%3E%3Cpath%20d%3D%27M2%200V8M0%202H8%27%20stroke%3D%27%239aa3ad%27%20stroke-opacity%3D%27.30%27%20stroke-width%3D%27.1%27%20stroke-dasharray%3D%27.5%20.5%27%2F%3E%3Cpath%20d%3D%27M6%200V8M0%206H8%27%20stroke%3D%27%239aa3ad%27%20stroke-opacity%3D%27.30%27%20stroke-width%3D%27.1%27%20stroke-dasharray%3D%27.5%20.5%27%2F%3E%3Cpath%20d%3D%27M4%200V8M0%204H8%27%20stroke%3D%27%23aeb6bf%27%20stroke-opacity%3D%27.48%27%20stroke-width%3D%27.12%27%2F%3E%3Cpath%20d%3D%27M0%200H8M0%200V8%27%20stroke%3D%27%23c3cad2%27%20stroke-opacity%3D%27.85%27%20stroke-width%3D%27.18%27%2F%3E%3C%2Fsvg%3E");
+        background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2010%2010%27%3E%3Cpath%20d%3D%27M0%200H10M0%200V10%27%20stroke%3D%27%23f2f5f8%27%20stroke-opacity%3D%271%27%20stroke-width%3D%27.26%27%2F%3E%3C%2Fsvg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%208%208%27%3E%3Cpath%20d%3D%27M2%200V8M0%202H8%27%20stroke%3D%27%239aa3ad%27%20stroke-opacity%3D%27.30%27%20stroke-width%3D%27.1%27%20stroke-dasharray%3D%27.5%20.5%27%2F%3E%3Cpath%20d%3D%27M6%200V8M0%206H8%27%20stroke%3D%27%239aa3ad%27%20stroke-opacity%3D%27.30%27%20stroke-width%3D%27.1%27%20stroke-dasharray%3D%27.5%20.5%27%2F%3E%3Cpath%20d%3D%27M4%200V8M0%204H8%27%20stroke%3D%27%23aeb6bf%27%20stroke-opacity%3D%27.48%27%20stroke-width%3D%27.12%27%2F%3E%3Cpath%20d%3D%27M0%200H8M0%200V8%27%20stroke%3D%27%23c3cad2%27%20stroke-opacity%3D%27.85%27%20stroke-width%3D%27.18%27%2F%3E%3C%2Fsvg%3E");
         user-select: none; -webkit-user-select: none; }
       .fp-mach { position: absolute; box-sizing: border-box;
         background: var(--panel-3); border: 1px solid var(--line); border-radius: 4px;
@@ -2295,7 +2298,7 @@
           <div class="guide">
             <h4 class="guide-h">マスと機械の大きさ</h4>
             <ul>
-              <li>1マスは土台1枚（8m×8m）です。機械は実寸どおりに描きます（製作機8×10m、製錬炉5×10m、組立機9×16mなど。パレットの数字が幅×奥行きのメートルです）。マスの中の実線は4mごと、点線は2mごとです。</li>
+              <li>1マスは土台1枚（8m×8m）です。機械は実寸どおりに描きます（製作機8×10m、製錬炉5×10m、組立機9×16mなど。パレットの数字が幅×奥行きのメートルです）。線は10mごとが最も濃く、土台の境界（8m）が次に濃い実線で、マスの中の実線は4mごと、点線は2mごとです。</li>
               <li>太い辺が機械の正面です。入口と出口は辺の上の印の位置で示します。入力はオレンジの内向き三角、出力は緑の外向き三角で、実ゲームのポート色に合わせています。四角はベルト口、丸はパイプ口です。正面の太い辺の色も正面ポートに合わせます（出力だけなら緑、入力だけならオレンジ、両方ある充填機は半々）。</li>
             </ul>
             <h4 class="guide-h">操作</h4>
@@ -22210,8 +22213,11 @@
         /* grid + machines (the viewport controller owns the
            canvas width and transform; see initFloor) */
         grid.style.aspectRatio = f.cols + " / " + f.rows;
+        /* two background layers: the 10m tile on top of the
+           8m foundation tile (10m is 125% of an 8m cell) */
         grid.style.backgroundSize =
-          "calc(100% / " + f.cols + ") calc(100% / " + f.rows + ")";
+          "calc(125% / " + f.cols + ") calc(125% / " + f.rows + "), "
+          + "calc(100% / " + f.cols + ") calc(100% / " + f.rows + ")";
         grid.innerHTML = fpItems().map(function (it, i) {
           var m = FP_BY_ID[it.t];
           return '<div class="fp-mach' + (i === fpSel ? " sel" : "")
