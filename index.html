@@ -1232,6 +1232,10 @@
       .bus-overlay .bus-vpart { position: absolute; left: 50%; transform: translateX(-50%); overflow: hidden; border-radius: 0; }
       .bus-overlay .nd { z-index: 3; }
       .bus-overlay .nd.merge-v-up::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 100%, 100% 100%, 50% 0); }
+      /* a split reads as a downward triangle (the through
+         flow), never the plain dot a crossing could be
+         mistaken for */
+      .bus-overlay .nd.split::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
       .bus-overlay .nd.merge-l::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
       .bus-overlay .nd.merge-r::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
       /* pipe junctions are the blue circle whichever way the flow
@@ -11636,7 +11640,7 @@
         var width = Math.max(LAY.plateW, cols * 116 + 16);
         var groupX = 1 + LAY.padX, groupW = width - 2 - LAY.padX * 2;
         var y = LAY.header;
-        groups.forEach(function (grp) {
+        groups.forEach(function (grp, grpIdx) {
           grp.top = y;
           y += LAY.extPadY + LAY.extHead + (grp.warn ? 18 : 0);
           grp.lineRows = grp.lineUnits.map(function (us, li) {
@@ -11707,6 +11711,11 @@
             return { chunks: chunkRows, rate: grp.lines[li] };
           });
           y += LAY.extPadY;
+          /* the group's 1px bottom border is real height the
+             next group's bands sit below; leaving it out of
+             the model drifted every later group's port 1px
+             further above its collection bar */
+          if (grpIdx + 1 < groups.length) y += 1;
           grp.height = y - grp.top;
         });
         return {
@@ -17589,6 +17598,17 @@
           }
           var segs = [];
           laneGeo[li].verticals.forEach(function (vt) {
+            /* the exit / surplus tail below the spine end is a
+               belt run too: horizontals crossing it bridge under
+               it and labels are charged for covering it, exactly
+               like the spine it extends */
+            if (vt.exit > 1e-9 || vt.surplus > 1e-9) {
+              segs.push({ x: laneVerticalX(cx, L, vt.v),
+                y0: laneGeo[li].botY,
+                y1: laneGeo[li].botY
+                  + (vt.exit > 1e-9 && vt.surplus > 1e-9 ? 64 : 40),
+                flow: vt.exit + vt.surplus, v: vt.v, tail: true });
+            }
             vt.segments.forEach(function (sg) {
               /* a stretch carrying no flow is not drawn (see
                  finishDeal), so it neither masks a connector
@@ -17649,7 +17669,7 @@
           var cx = layout.laneCx[li];
           laneSegs[li].forEach(function (sg) {
             lineRects.push({ x: sg.x - 6, y: sg.y0, w: 12,
-              h: sg.y1 - sg.y0, lane: li });
+              h: sg.y1 - sg.y0, lane: li, tail: !!sg.tail });
           });
           lanePts[li].forEach(function (pt, ei) {
             var targetX = pt.barX != null ? pt.barX : pt.x;
@@ -17782,7 +17802,7 @@
            own rate, so no breakdown rides under it */
         function termLabBox(L, rate, kindWord, kind) {
           var rateText = fmt(rate) + (L.fluid ? " m³/分" : " 個/分");
-          var w = 66 + estTextW(kindWord, 6, 11)
+          var w = 52 + estTextW(kindWord, 6, 11)
             + estTextW(ITEMS[L.id].ja, 6, 11.5)
             + estTextW(rateText, 6, 11.5);
           return { term: exitTermHtml(L.id, kindWord, ITEMS[L.id].ja,
@@ -17790,11 +17810,23 @@
             w: w, h: 30 };
         }
         var labHtmls = [];
-        function renderLab(box, rect) {
+        function renderLab(box, rect, align) {
           if (box.term) {
+            /* the estimated box runs wider than the rendered
+               tag, so anchoring by its left edge shifted the
+               tag's real centre off the tail it connects to.
+               Centre on the box centre, or pin the connecting
+               edge to the box edge, so the belt meets the tag
+               where the solver put it */
+            var style = align === "center"
+              ? 'left:' + (rect.x + box.w / 2) + 'px;top:' + rect.y
+                + 'px;transform:translateX(-50%)'
+              : align === "right"
+              ? 'left:' + (rect.x + box.w) + 'px;top:' + rect.y
+                + 'px;transform:translateX(-100%)'
+              : 'left:' + rect.x + 'px;top:' + rect.y + 'px';
             labHtmls.push(box.term.replace('<span class="exit-term',
-              '<span style="left:' + rect.x + 'px;top:' + rect.y
-              + 'px" class="exit-term'));
+              '<span style="' + style + '" class="exit-term'));
             return;
           }
           labHtmls.push('<span class="bus-lab' + box.cls + '" style="left:' + rect.x
@@ -17947,12 +17979,12 @@
           var cuts = [];
           layout.plugBarsAbs.forEach(function (pb) {
             if (pb.x <= x0 + 8 || pb.x >= x1 - 8) return;
-            if (y >= pb.y0 - 1 && y <= pb.y1 + 1) cuts.push([pb.x - 7 - x0, pb.x + 7 - x0]);
+            if (y >= pb.y0 - 1 && y <= pb.y1 + 1) cuts.push([pb.x - 11 - x0, pb.x + 11 - x0]);
           });
           (layout.feedBarsAbs || []).forEach(function (fb) {
             if (fb.x > x0 + 8 && fb.x < x1 - 8
                 && y >= fb.y0 - 1 && y <= fb.y1 + 1) {
-              cuts.push([fb.x - 7 - x0, fb.x + 7 - x0]);
+              cuts.push([fb.x - 11 - x0, fb.x + 11 - x0]);
             }
             /* a drop tree's straight drops bridge the horizontals
                they cross the same way its channel would */
@@ -17960,7 +17992,7 @@
               fb.branches.forEach(function (br) {
                 if (br.x <= x0 + 8 || br.x >= x1 - 8) return;
                 if (y >= fb.entryY - 1 && y <= br.y + 1) {
-                  cuts.push([br.x - 7 - x0, br.x + 7 - x0]);
+                  cuts.push([br.x - 11 - x0, br.x + 11 - x0]);
                 }
               });
             }
@@ -17971,7 +18003,7 @@
           (layout.snakeBarsAbs || []).forEach(function (sb2) {
             if (sb2.x > x0 + 8 && sb2.x < x1 - 8
                 && y >= sb2.y0 - 1 && y <= sb2.y1 + 1) {
-              cuts.push([sb2.x - 7 - x0, sb2.x + 7 - x0]);
+              cuts.push([sb2.x - 11 - x0, sb2.x + 11 - x0]);
             }
           });
           return cuts;
@@ -18044,14 +18076,14 @@
                   if (sg.x <= x0 + 8 || sg.x >= x1 - 8) return;
                   if (ci === li && exchanged[sg.v]) return;
                   if (y >= sg.y0 - 1 && y <= sg.y1 + 1) {
-                    cuts.push([sg.x - 7 - x0, sg.x + 7 - x0]);
+                    cuts.push([sg.x - 11 - x0, sg.x + 11 - x0]);
                   }
                 });
               });
               (layout.channelVerticals || []).forEach(function (cv) {
                 if (cv.x <= x0 + 8 || cv.x >= x1 - 8) return;
                 if (y >= cv.y0 - 1 && y <= cv.y1 + 1) {
-                  cuts.push([cv.x - 7 - x0, cv.x + 7 - x0]);
+                  cuts.push([cv.x - 11 - x0, cv.x + 11 - x0]);
                 }
               });
               cuts = cuts.concat(crossCuts(x0, x1, y));
@@ -18381,12 +18413,13 @@
             }
             if (vt.exit > 1e-9) {
               exitLabs.push({ box: termLabBox(L, vt.exit, "出力", "final"),
-                cx: vx, cy: botY + 40, lane: li, rate: vt.exit,
-                fluid: L.fluid, split: !!vt.tailSplit });
+                cx: vx, cy: botY + 40, tailY: botY, lane: li,
+                rate: vt.exit, fluid: L.fluid, split: !!vt.tailSplit });
             }
             if (vt.surplus > 1e-9) {
               exitLabs.push({ box: termLabBox(L, vt.surplus, "余剰", "surplus"),
-                cx: vx, cy: botY + (vt.exit > 1e-9 ? 64 : 40), lane: li,
+                cx: vx, cy: botY + (vt.exit > 1e-9 ? 64 : 40),
+                tailY: botY, lane: li,
                 rate: vt.surplus, fluid: L.fluid, split: false });
             }
           });
@@ -18471,8 +18504,8 @@
               score: (el.split ? 100 : -400) + Math.abs(dy) });
           });
           [0, 1].forEach(function (flip) {
-            [0, 18, 36].forEach(function (away) {
-              [0, 22, -22, 44, -44, 66, -66]
+            [64, 96, 128].forEach(function (away) {
+              [0, 22, 44, 66]
               .forEach(function (dy) {
                 var x = flip ? el.cx - 9 - away - box.w : el.cx + 9 + away;
                 cands.push({ x: x, y: el.cy - box.h / 2 + dy,
@@ -18484,42 +18517,64 @@
              ends above the tag, so a clear spot never needs to
              hide a parallel vertical or a connector of its
              own lane either */
-          var rect = pickRect(cands, box.w, box.h, lineRects, 0.1);
-          renderLab(box, rect);
-          /* a tag the solver stepped aside from its tail still
-             connects to it: an elbow belt from the tail's end
-             into the tag's side, at the tag's own Mk */
+          /* its own tail is the connection, not a run to
+             avoid covering; other lanes' tails still count */
+          var rect = pickRect(cands, box.w, box.h,
+            lineRects.filter(function (r) {
+              return !(r.tail && r.lane === el.lane);
+            }), 0.1);
           var rectCx = rect.x + box.w / 2, rectCy = rect.y + box.h / 2;
-          if (Math.abs(rectCx - el.cx) > 1 || Math.abs(rectCy - el.cy) > 1) {
-            var bb = beltFor(el.rate, el.fluid);
-            var half = 4;
+          var centred = Math.abs(rectCx - el.cx) <= 1;
+          renderLab(box, rect,
+            centred ? "center" : rectCx > el.cx ? "left" : "right");
+          /* the connecting belt itself, always: from the spine
+             end straight down into the tag's top centre when
+             centred, or down to the tag's centre height and one
+             bend into its side when stepped aside. Without it
+             the tag floated below the spine end with no visible
+             connection — where the flow comes from and which
+             edge it enters could not be read */
+          var bb = beltFor(el.rate, el.fluid);
+          var half = 4;
+          var bendY = centred ? rectCy : rectCy;
+          var vTop = el.tailY - half;
+          var vH = bendY - el.tailY + half * 2;
+          html += '<span class="bus-vrun" style="left:' + el.cx
+            + 'px;top:' + vTop + 'px;width:12px;height:' + vH + 'px">'
+            + '<span class="bus-vpart' + (el.fluid ? " pipe" : "")
+            + overClass(el.rate, el.fluid)
+            + beltBgClass(bb.mk, el.fluid) + '" data-flow="d"'
+            + ' style="top:0px;width:8px;height:' + vH
+            + 'px;background:'
+            + (BELT_STYLE.enabled
+                ? (el.fluid ? PIPE_STYLE.bg[bb.mk] : BELT_STYLE.bg[bb.mk])
+                : (el.fluid ? "var(--fluid)" : "#d7dbe0")) + '">'
+            + chevHtmlV(bb.mk, el.fluid, "background-position:50% 2px")
+            + '</span></span>';
+          if (!centred) {
             var edgeX = rectCx > el.cx ? rect.x : rect.x + box.w;
             var dirR = edgeX > el.cx;
-            if (Math.abs(rectCy - el.cy) > 1) {
-              var vTop = Math.min(el.cy, rectCy) - half;
-              var vH = Math.abs(rectCy - el.cy) + half * 2;
-              html += '<span class="bus-vrun" style="left:' + el.cx
-                + 'px;top:' + vTop + 'px;width:12px;height:' + vH + 'px">'
-                + '<span class="bus-vpart' + (el.fluid ? " pipe" : "")
-                + overClass(el.rate, el.fluid)
-                + beltBgClass(bb.mk, el.fluid) + '" data-flow="'
-                + (rectCy > el.cy ? "d" : "u") + '" style="top:0px;width:8px;height:' + vH
-                + 'px;background:'
-                + (BELT_STYLE.enabled
-                    ? (el.fluid ? PIPE_STYLE.bg[bb.mk] : BELT_STYLE.bg[bb.mk])
-                    : (el.fluid ? "var(--fluid)" : "#d7dbe0")) + '">'
-                + (rectCy > el.cy
-                    ? chevHtmlV(bb.mk, el.fluid, "background-position:50% 2px")
-                    : chevHtmlU(bb.mk, el.fluid, "background-position:50% 2px"))
-                + '</span></span>';
-            }
             var hx0 = Math.min(el.cx, edgeX) - (dirR ? half : 0);
             var hx1 = Math.max(el.cx, edgeX) + (dirR ? 0 : half);
             var hPhase = "background-position:" + (2 - hx0) + "px 50%";
+            /* spines crossing the elbow pass over it: the same
+               bridge gap every connector horizontal gets, so
+               the bend into the tag is not read as a junction
+               with each spine it crosses */
+            var ecuts = [];
+            laneSegs.forEach(function (segs2) {
+              segs2.forEach(function (sg) {
+                if (sg.x <= hx0 + 8 || sg.x >= hx1 - 8) return;
+                if (rectCy >= sg.y0 - 1 && rectCy <= sg.y1 + 1) {
+                  ecuts.push([sg.x - 7 - hx0, sg.x + 7 - hx0]);
+                }
+              });
+            });
             html += '<div class="bus-hbar' + (el.fluid ? " pipe" : "")
               + overClass(el.rate, el.fluid) + beltBgClass(bb.mk, el.fluid)
               + '" data-flow="' + (dirR ? "r" : "l") + '" style="left:' + hx0
-              + 'px;top:' + rectCy + 'px;width:' + (hx1 - hx0) + 'px">'
+              + 'px;top:' + rectCy + 'px;width:' + (hx1 - hx0) + 'px'
+              + bridgeMask(hx0, hx1, ecuts) + '">'
               + (dirR ? chevHtml(bb.mk, el.fluid, hPhase)
                   : chevHtmlL(bb.mk, el.fluid, hPhase)) + '</div>';
           }
