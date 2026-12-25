@@ -1077,6 +1077,16 @@
          or tail) ends at it and gets no gap */
       .bus-overlay .label-gap { position: absolute; z-index: 3;
         background: #101114; pointer-events: none; }
+      /* the underpass gap where an overlay horizontal crosses
+         a vertical run: laid by applyCrossGaps from the
+         rendered boxes over EVERY such crossing alike, so a
+         connector path the generator's own cut list missed
+         (its own lane's vertical at another height, a feed
+         stub crossing a spine) still breaks under the
+         vertical instead of merging into it. Above the
+         horizontals (z 1), below the verticals (z 2) */
+      .bus-overlay .cross-mask { position: absolute; z-index: 1;
+        background: #101114; pointer-events: none; }
 
       /* ---------- coordinate diagram (layout plan) ----------
          The plan is drawn in ONE coordinate space, the balancer's
@@ -7841,19 +7851,20 @@
       }
 
       /* ================= formatting ================= */
-      /* a value that terminates within seven decimals prints
-         exactly, trailing zeros dropped — a 1/16-unit flow
-         (59.0625), a relaxed 1/128-unit flow (0.0078125) and
-         a recipe rate like 2.8125 all read as they are,
-         never rounded to two decimals. Anything finer or
-         repeating keeps the two-decimal form, as before */
+      /* enough decimals that the printed per-machine rate
+         multiplies back to the printed total: a repeating
+         rate rounded to two decimals read 21.91 for a wire
+         constructor, and 21.91 x 17 = 372.47 against the
+         372.5 total — the line looked 0.03 short. Four
+         decimals at 10 and up (21.9118), five below it,
+         seven for sub-unit flows (0.0078125), trailing
+         zeros dropped; a clock-grid rate a hair off a
+         round number (24.9999925) prints as that number */
       function fmt(n) {
-        var exact = Math.round(n * 1e7) / 1e7;
-        if (Math.abs(n - exact) <= 1e-9) {
-          return exact.toFixed(7).replace(/\.?0+$/, "");
-        }
-        if (Math.abs(n - Math.round(n)) < 0.005) return String(Math.round(n));
-        return (Math.round(n * 100) / 100).toString();
+        var a = Math.abs(n);
+        var d = a >= 10 ? 4 : a >= 1 ? 5 : 7;
+        var r = Math.round(n * Math.pow(10, d)) / Math.pow(10, d);
+        return r.toFixed(d).replace(/\.?0+$/, "");
       }
       function fmtMw(n) {
         if (n >= 1000) return String(Math.round(n));
@@ -9949,7 +9960,7 @@
       function applyCrossGaps() {
         var plan = document.getElementById("bus-plan");
         if (!plan || !plan.offsetWidth) return;
-        plan.querySelectorAll(".cross-gap,.label-gap").forEach(function (m) {
+        plan.querySelectorAll(".cross-gap,.label-gap,.cross-mask").forEach(function (m) {
           m.remove();
         });
         plan.classList.add("measuring");
@@ -10032,6 +10043,47 @@
               w: r.width / pscale, h: r.height / pscale
             };
           }
+          /* every horizontal x vertical crossing in the
+             overlay gets the underpass gap, measured from the
+             rendered boxes — the generator's cut list is an
+             optimisation for the paths it knows, this pass is
+             the rule. A junction (split/merge marker on the
+             crossing) and a run ending at the vertical (a
+             bend or connection, its centre within 8px of the
+             horizontal's end) stay continuous */
+          var hbars = Array.prototype.map.call(
+            overlay.querySelectorAll(".bus-hbar"), pbox)
+            .filter(function (v) { return v.w > 12 && v.h < 20; });
+          var vparts = Array.prototype.map.call(
+            overlay.querySelectorAll(".bus-vpart"), pbox)
+            .filter(function (v) { return v.h > 12 && v.w < 20; });
+          var marks = Array.prototype.map.call(
+            overlay.querySelectorAll(".nd"), pbox);
+          var maskSeen = {};
+          hbars.forEach(function (h) {
+            var cy = h.t + h.h / 2;
+            vparts.forEach(function (v) {
+              var cx = v.l + v.w / 2;
+              if (cx <= h.l + 8 || cx >= h.r - 8) return;
+              if (!(v.t < cy - 4 && v.b > cy + 4)) return;
+              var junction = marks.some(function (n) {
+                return Math.abs(n.l + n.w / 2 - cx) < 12
+                  && Math.abs(n.t + n.h / 2 - cy) < 12;
+              });
+              if (junction) return;
+              var key = Math.round(cx) + ":" + Math.round(cy);
+              if (maskSeen[key]) return;
+              maskSeen[key] = true;
+              var m = document.createElement("span");
+              m.className = "cross-mask";
+              m.setAttribute("aria-hidden", "true");
+              m.style.left = (cx - 7) + "px";
+              m.style.top = h.t + "px";
+              m.style.width = "14px";
+              m.style.height = h.h + "px";
+              overlay.appendChild(m);
+            });
+          });
           var labs = Array.prototype.map.call(
             overlay.querySelectorAll(
               ".bus-head,.bus-line-lab,.bus-lab,.exit-term"), pbox);
@@ -10608,8 +10660,10 @@
           + '<span class="mnum num">' + (idx + 1) + "</span>"
           + badge + iconImg(rawId, ITEMS[rawId].ja)
           + '<span class="mn">' + esc(unitInfo.label) + "</span>"
-          + '<span class="mi num">' + fmt(unitInfo.rate) + " "
-          + unit(rawId) + "</span></div>";
+          /* the machine tiles' own form (rate + /分): the full
+             個/分 unit clipped to an ellipsis in the tile */
+          + '<span class="mi num">' + fmt(unitInfo.rate)
+          + "/分" + "</span></div>";
       }
 
       /* foundations estimate: machine footprint + 2m side gap, +10m depth for
@@ -17963,8 +18017,17 @@
         function bridgeMask(x0, x1, cuts) {
           if (!cuts.length) return "";
           cuts.sort(function (a, b2) { return a[0] - b2[0]; });
-          var stops = ["#000 0px"], cur = 0;
+          /* merge overlapping cuts first: a cut that starts
+             inside the previous one still extends past it, and
+             dropping it left that tail drawn over the vertical */
+          var merged = [];
           cuts.forEach(function (cut) {
+            var last = merged[merged.length - 1];
+            if (last && cut[0] <= last[1]) last[1] = Math.max(last[1], cut[1]);
+            else merged.push([cut[0], cut[1]]);
+          });
+          var stops = ["#000 0px"], cur = 0;
+          merged.forEach(function (cut) {
             if (cut[0] > cur) {
               stops.push("#000 " + cut[0] + "px", "transparent " + cut[0] + "px",
                 "transparent " + cut[1] + "px", "#000 " + cut[1] + "px");
@@ -17979,12 +18042,12 @@
           var cuts = [];
           layout.plugBarsAbs.forEach(function (pb) {
             if (pb.x <= x0 + 8 || pb.x >= x1 - 8) return;
-            if (y >= pb.y0 - 1 && y <= pb.y1 + 1) cuts.push([pb.x - 11 - x0, pb.x + 11 - x0]);
+            if (y >= pb.y0 - 1 && y <= pb.y1 + 1) cuts.push([pb.x - 7 - x0, pb.x + 7 - x0]);
           });
           (layout.feedBarsAbs || []).forEach(function (fb) {
             if (fb.x > x0 + 8 && fb.x < x1 - 8
                 && y >= fb.y0 - 1 && y <= fb.y1 + 1) {
-              cuts.push([fb.x - 11 - x0, fb.x + 11 - x0]);
+              cuts.push([fb.x - 7 - x0, fb.x + 7 - x0]);
             }
             /* a drop tree's straight drops bridge the horizontals
                they cross the same way its channel would */
@@ -17992,7 +18055,7 @@
               fb.branches.forEach(function (br) {
                 if (br.x <= x0 + 8 || br.x >= x1 - 8) return;
                 if (y >= fb.entryY - 1 && y <= br.y + 1) {
-                  cuts.push([br.x - 11 - x0, br.x + 11 - x0]);
+                  cuts.push([br.x - 7 - x0, br.x + 7 - x0]);
                 }
               });
             }
@@ -18003,7 +18066,7 @@
           (layout.snakeBarsAbs || []).forEach(function (sb2) {
             if (sb2.x > x0 + 8 && sb2.x < x1 - 8
                 && y >= sb2.y0 - 1 && y <= sb2.y1 + 1) {
-              cuts.push([sb2.x - 11 - x0, sb2.x + 11 - x0]);
+              cuts.push([sb2.x - 7 - x0, sb2.x + 7 - x0]);
             }
           });
           return cuts;
@@ -18076,14 +18139,14 @@
                   if (sg.x <= x0 + 8 || sg.x >= x1 - 8) return;
                   if (ci === li && exchanged[sg.v]) return;
                   if (y >= sg.y0 - 1 && y <= sg.y1 + 1) {
-                    cuts.push([sg.x - 11 - x0, sg.x + 11 - x0]);
+                    cuts.push([sg.x - 7 - x0, sg.x + 7 - x0]);
                   }
                 });
               });
               (layout.channelVerticals || []).forEach(function (cv) {
                 if (cv.x <= x0 + 8 || cv.x >= x1 - 8) return;
                 if (y >= cv.y0 - 1 && y <= cv.y1 + 1) {
-                  cuts.push([cv.x - 11 - x0, cv.x + 11 - x0]);
+                  cuts.push([cv.x - 7 - x0, cv.x + 7 - x0]);
                 }
               });
               cuts = cuts.concat(crossCuts(x0, x1, y));
