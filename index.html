@@ -2298,7 +2298,7 @@
             </ul>
             <h4 class="guide-h">操作</h4>
             <ul>
-              <li>機械を選んでマスをタップすると置けます。置く位置は機械の中心が1m刻みにスナップし、カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択して別のマスへ移すか、ドラッグで動かせます。ドラッグ中も重なる位置では赤くなります。機械名は回転しても水平に表示されます。</li>
+              <li>機械を選んでマスをタップすると置けます。置く位置は機械の中心が50cm刻みにスナップし、カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択して別のマスへ移すか、ドラッグで動かせます。ドラッグ中も重なる位置では赤くなります。機械名は回転しても水平に表示されます。</li>
               <li>回転は選択中の機械、または置く前の向きに効きます。置いた機械は右クリック（スマホでは長押し）でも左回転・右回転・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（Ctrl+Zで戻せます）。</li>
               <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
               <li>キーボードでも操作できます。選択中はQで左回転、Eで右回転、Deleteで削除。Ctrl+Cでコピー、Ctrl+Xで切り取り、Ctrl+Vで貼り付け（置く位置をタップして確定します）。Ctrl+Zで戻る、Ctrl+Yでやり直しです。</li>
@@ -8220,8 +8220,11 @@
                 && isFinite(Number(it.x)) && isFinite(Number(it.y));
             }).map(function (it) {
               var r = Math.floor(Number(it.r)) || 0;
-              return { t: it.t, x: Math.floor(Number(it.x)),
-                y: Math.floor(Number(it.y)), r: ((r % 8) + 8) % 8 };
+              /* centres snap to 0.5m; keep the half metre
+                 through save/load (older 1m centres are
+                 integers and pass through unchanged) */
+              return { t: it.t, x: Math.round(Number(it.x) * 2) / 2,
+                y: Math.round(Number(it.y) * 2) / 2, r: ((r % 8) + 8) % 8 };
             });
           };
           if (Array.isArray(t.floor.floors) && t.floor.floors.length) {
@@ -22099,17 +22102,26 @@
         return edge("back", list(io.ib, io.ip, "in"))
           + edge("front", list(io.ob, io.op, "out"));
       }
-      /* snap a centre (in metres, fractional) to the 1m grid and
-         clamp it so the machine's rectangle stays on the grid
-         (a centre tapped near an edge still places, shifted
-         back inside), then refuse overlaps */
+      /* snap a centre (in metres, fractional) to the 0.5m grid
+         and clamp it so the machine's rectangle stays on the
+         grid (a centre tapped near an edge still places,
+         shifted back inside), then refuse overlaps. This is
+         the one path every placement-like operation goes
+         through — tap placement, tap-move, the drag preview
+         and the hover ghost — so the 50cm snap is uniform.
+         Rotation never moves the centre. Centres saved on
+         the old 1m grid are already on the 0.5m grid. */
       function fpClampCenter(t, cx8, cy8, r) {
         var f = balState.floor, dm = fpDims(t, r);
+        var lo = function (half) { return Math.ceil(half * 2) / 2; };
+        var hi = function (span, half) {
+          return Math.max(lo(half), Math.floor((span - half) * 2) / 2);
+        };
         return {
-          x: Math.min(Math.max(Math.ceil(4 * dm.w), Math.round(cx8)),
-                      Math.max(Math.ceil(4 * dm.w), Math.floor(8 * f.cols - 4 * dm.w))),
-          y: Math.min(Math.max(Math.ceil(4 * dm.d), Math.round(cy8)),
-                      Math.max(Math.ceil(4 * dm.d), Math.floor(8 * f.rows - 4 * dm.d)))
+          x: Math.min(Math.max(lo(4 * dm.w), Math.round(cx8 * 2) / 2),
+                      hi(8 * f.cols, 4 * dm.w)),
+          y: Math.min(Math.max(lo(4 * dm.d), Math.round(cy8 * 2) / 2),
+                      hi(8 * f.rows, 4 * dm.d))
         };
       }
       function renderFloor() {
@@ -22519,11 +22531,11 @@
           if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
           drag.moved = true;
           drag.el.classList.add("drag");
-          /* the preview itself snaps: the centre rides the 1m
-             grid while dragging (the grab offset is kept, the
-             centre is what rounds), so the machine steps in 1m
-             increments instead of sliding freely and snapping
-             only on release */
+          /* the preview itself snaps: the centre rides the
+             0.5m grid while dragging (the grab offset is kept,
+             the centre is what rounds), so the machine steps
+             in 50cm increments instead of sliding freely and
+             snapping only on release */
           var it = fpItems()[drag.idx];
           if (!it) return;
           var cell = fpCellAt(ev);
