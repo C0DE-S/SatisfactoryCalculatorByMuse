@@ -249,8 +249,22 @@
       .target-echo img { width: 30px; height: 30px; object-fit: contain; flex: none; }
       .target-echo strong { color: var(--orange); font-size: 16px; }
       .target-echo .te-item { display: inline-flex; align-items: center; gap: 8px; flex: none; white-space: nowrap; }
-      .target-echo.layout-target { flex-wrap: wrap; }
-      .target-echo.layout-target > span { flex: none; min-width: 0; max-width: 100%; }
+      /* the layout plan's target list: one row per target —
+         icon, name, priority tag, rate at the right edge — so
+         the rows line up however many targets there are,
+         instead of flowing inline with '・' separators that
+         wrap raggedly and strand a separator at a line head */
+      .target-echo.layout-target { display: block; }
+      .layout-target .lt-head { display: block; margin-bottom: 2px; }
+      .layout-target .lt-row {
+        display: flex; align-items: center; gap: 8px;
+        min-height: 34px; min-width: 0;
+      }
+      .layout-target .lt-row .lt-name {
+        min-width: 0; line-height: 1.25; overflow-wrap: anywhere;
+      }
+      .layout-target .lt-row .lt-rate { margin-left: auto; flex: none; white-space: nowrap; }
+      .layout-target .lt-foot { display: block; margin-top: 2px; }
 
       /* ---------- target rows (multiple fixed targets) ---------- */
       .target-rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
@@ -9402,15 +9416,14 @@
       function targetsEchoHtml(rate, demands) {
         return targetList().filter(function (t) { return t.rate > 0; })
           .map(function (t) {
-            return '<span class="te-item">' + iconImg(t.id, ITEMS[t.id].ja)
-              + "<span><strong>" + esc(ITEMS[t.id].ja) + "</strong>"
+            return '<span class="lt-row">' + iconImg(t.id, ITEMS[t.id].ja)
+              + '<strong class="lt-name">' + esc(ITEMS[t.id].ja) + "</strong>"
               + (t.priority && state.mode === "limit"
                 ? '<span class="src-tag">優先</span>' : "")
-              + " を "
-              + '<strong class="num">' + fmtFine(demands
+              + '<strong class="lt-rate num">' + fmtFine(demands
                   ? (demands[t.id] || 0) : targetRateAt(t.id, rate))
-              + " " + unit(t.id) + "</strong></span></span>";
-          }).join("<span>・</span>");
+              + " " + unit(t.id) + "</strong></span>";
+          }).join("");
       }
       /* per-row result rates in the target list: text-only
          updates, never a row rebuild, so rate typing keeps
@@ -11015,11 +11028,26 @@
          (+1 rightward). startOff / endOff are the snake
          channel's distance past the group edge in px (0 at
          the trunk's entry edge and at its last drop) */
-      function inputSegs(inp, grp, slotIdx, slotCount, dir, groupW, colOffset, startOff, endOff) {
+      function inputSegs(inp, grp, slotIdx, slotCount, dir, groupW, colOffset, startOff, endOff, slotSign) {
         var g = grp.g, start = grp.start;
         var trunk = grp.inTrunk[slotIdx];
+        /* the drop slot inside a machine column is the input's
+           own place, mirrored by ONE sign shared by every input
+           of the group (slotSign), never by this input's own
+           flow direction: in the wide layout each input enters
+           from its own lane's side, so two inputs can flow in
+           opposite directions along their bars, and mirroring
+           each slot by its own dir landed both drops on the
+           same x — the upper input's through run and the lower
+           input's drop and splitter stacked into one line, and
+           the lower input read as passing straight over the
+           machines without connecting (stator: steel pipe and
+           wire). With one shared sign the slots stay distinct
+           for every direction mix, and a group whose inputs all
+           flow the same way (slotSign = that dir) draws exactly
+           as before */
         var fBase = (slotCount - slotIdx) / (slotCount + 1);
-        var f = dir > 0 ? fBase : 1 - fBase;
+        var f = (slotSign == null ? dir : slotSign) > 0 ? fBase : 1 - fBase;
         /* the drop lands on the machine box's top edge, never
            beside it: the box is centred in its column at
            min(column - 8, 132) wide, so the slot offset is clamped
@@ -11140,12 +11168,12 @@
         }
         return segs;
       }
-      function inputManifoldHtml(inp, grp, slotIdx, slotCount, dir, groupW, phaseBase, colOffset) {
+      function inputManifoldHtml(inp, grp, slotIdx, slotCount, dir, groupW, phaseBase, colOffset, slotSign) {
         var trunk = grp.inTrunk[slotIdx];
         var m = inputSegs(inp, grp, slotIdx, slotCount, dir, groupW,
           colOffset,
           trunk.startConn ? 14 * trunk.startConn.channel : 0,
-          trunk.endConn ? 14 * trunk.endConn.channel : 0);
+          trunk.endConn ? 14 * trunk.endConn.channel : 0, slotSign);
         var info = grp.inInfos[slotIdx];
         var dropMk = beltFor(inp.per, inp.fluid).mk;
         var drops = "", j, idx;
@@ -12628,6 +12656,13 @@
                  sits under the entry-side machines instead of
                  stretching across the plate */
               var colOffset = inSide > 0 ? 0 : grp.cols - grp.g;
+              /* one slot sign for every input of this group:
+                 the first input's flow direction (see
+                 inputSegs) */
+              var slotSign = inputs.length
+                ? itemDir(inputs[0].id)
+                  * (grp.inTrunk[0].groupIdx % 2 ? -1 : 1)
+                : 1;
               html += '<div class="dgroup" style="grid-template-columns:repeat(' + grp.cols
                 + ',minmax(0,1fr));height:' + grp.h + 'px;margin-bottom:'
                 + (grp.start + grp.g < grp.lineStart + grp.lineCount ? 8 : 0) + 'px">';
@@ -12640,7 +12675,7 @@
                 var inDir = itemDir(inp.id)
                   * (grp.inTrunk[slotIdx].groupIdx % 2 ? -1 : 1);
                 var m = inputSegs(inp, grp, slotIdx, inputs.length,
-                  inDir, groupW, colOffset, 0, 0);
+                  inDir, groupW, colOffset, 0, 0, slotSign);
                 var bandTop = 0, s2;
                 for (s2 = 0; s2 < slotIdx; s2++) {
                   bandTop += (grp.inHead[s2] ? LAY.inLabel : 0)
@@ -12677,7 +12712,7 @@
                 }
                 var inDir = itemDir(inp.id)
                   * (grp.inTrunk[slotIdx].groupIdx % 2 ? -1 : 1);
-                html += inputManifoldHtml(inp, grp, slotIdx, inputs.length, inDir, groupW, left + groupX, colOffset);
+                html += inputManifoldHtml(inp, grp, slotIdx, inputs.length, inDir, groupW, left + groupX, colOffset, slotSign);
               });
               for (var i = 0; i < grp.g; i++) {
                 html += '<div class="mbox' + tileClockClass(grp.start + i) + '" style="grid-column:'
@@ -18533,10 +18568,10 @@
         layoutTransportTrack = null;
 
         var t = ITEMS[state.target];
-        var html = '<p class="target-echo layout-target" style="margin:0 0 12px">'
+        var html = '<div class="target-echo layout-target" style="margin:0 0 12px">'
           + (plan.modeEff === "limit" && (plan.limit || plan.priorityInfo)
-            ? '<span>限界率：</span>' + targetsEchoHtml(plan.rate, plan.demands || null)
-              + '<span>で生産する工場ライン（'
+            ? '<span class="lt-head">限界率：</span>' + targetsEchoHtml(plan.rate, plan.demands || null)
+              + '<span class="lt-foot">で生産する工場ライン（'
               + (planScaled(plan)
                 ? '純粋な限界 ' + esc(targetsRateText(
                     plan.pureRate != null ? plan.pureRate
@@ -18552,9 +18587,9 @@
                   + unit(plan.limit.bottleneck)
                 : plan.priorityInfo && plan.priorityInfo.q != null
                   ? '優先確保後の残りで最大化' : '優先目標を確保')
-              + '）</span></p>'
-            : '<span>目標：</span>' + targetsEchoHtml(plan.rate, plan.demands || null)
-              + '<span>で生産する工場ライン'
+              + '）</span></div>'
+            : '<span class="lt-head">目標：</span>' + targetsEchoHtml(plan.rate, plan.demands || null)
+              + '<span class="lt-foot">で生産する工場ライン'
               + (function () {
                   var parts = [];
                   var ce = targetCheckEcho(plan);
@@ -18569,7 +18604,7 @@
                   }
                   return parts.length ? '（' + esc(parts.join('・')) + '）' : '';
                 })()
-              + '</span></p>');
+              + '</span></div>');
 
         /* the step index: one row per STEP, just enough to find
            the stage — STEP number, icon, item names and the
