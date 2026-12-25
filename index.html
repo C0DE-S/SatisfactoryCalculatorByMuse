@@ -848,9 +848,21 @@
       .mani-track.out:not(.pipe) .nd::after, .lg-node:not(.pipe) .nd.merge::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
       /* belt merge on a vertical run: the same triangle pointing down */
       .nd.merge-v::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
-      /* pipe markers keep the pipe blue family, a circle for both
-         split and merge */
-      .mani-track.pipe .nd::after, .lg-node.pipe .nd::after { background: var(--fluid); border-radius: 50%; clip-path: none; }
+      /* one marker rule everywhere in the layout tab: the
+         triangle's back is the IN side and its tip points
+         along the OUT direction — a splitter's tip follows
+         the incoming flow's travel direction, a merger's
+         tip follows the outgoing flow. Direction classes
+         name where the tip points, for split and merge
+         alike, on plate bars, feed runs and spines */
+      .nd.split-r::after, .nd.merge-r::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+      .nd.split-l::after, .nd.merge-l::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+      .nd.split-v::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+      .nd.split-v-up::after, .nd.merge-v-up::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 100%, 100% 100%, 50% 0); }
+      /* pipe markers keep the pipe blue family, the same
+         triangles as belts so IN / OUT reads the same way */
+      .mani-track.pipe .nd::after, .lg-node.pipe .nd::after,
+      .nd.pipe::after { background: var(--fluid); }
       .mani-track .nd { position: absolute; transform: translate(-50%, -50%); z-index: 2; }
       /* marker centre = the bar's vertical centre, derived from the
          track's geometry vars (never a hard-coded px offset): the input
@@ -1026,7 +1038,6 @@
       .bus-vbar.pipe .chevs-v { background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.2 3.5 L6 8.5 L9.8 3.5' fill='none' stroke='%23eef4f8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
       .bus-hbar.pipe .chevs { background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3.5 2.2 L8.5 6 L3.5 9.8' fill='none' stroke='%23eef4f8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
       .bus-overlay .nd { position: absolute; transform: translate(-50%, -50%); z-index: 2; }
-      .bus-overlay .nd.pipe::after { background: var(--fluid); border-radius: 50%; clip-path: none; }
       .bus-lab { position: absolute; z-index: 2; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 11px; font-weight: 700; line-height: 1.35; color: var(--ink); background: rgba(16,17,20,.9); border: 1px solid var(--line-soft); border-radius: 3px; padding: 1px 5px; white-space: nowrap; }
       .bus-lab .bl-sub { display: block; font-size: 10px; font-weight: 600; color: var(--muted); }
       .bus-lab.surplus { color: var(--good); }
@@ -1232,6 +1243,7 @@
       .bus-plan .ext-main .em { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
       .bus-plan .ext-group .ext-line { display: block; height: 18px; line-height: 18px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .bus-plan .ext-exit { padding: 0 12px; }
+      .bus-plan .ext-sub { padding: 0 12px; }
       .bus-plan .ext-main .em2 { color: var(--muted); font-size: 11.5px; margin-left: auto; flex: none; }
       /* bus overlay layers: connectors under the spines (a crossing
          connector is masked with a bridge gap at the lane it
@@ -1241,16 +1253,9 @@
       .bus-overlay .bus-vrun { position: absolute; transform: translateX(-50%); z-index: 2; }
       .bus-overlay .bus-vpart { position: absolute; left: 50%; transform: translateX(-50%); overflow: hidden; border-radius: 0; }
       .bus-overlay .nd { z-index: 3; }
-      .bus-overlay .nd.merge-v-up::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 100%, 100% 100%, 50% 0); }
-      /* a split reads as a downward triangle (the through
-         flow), never the plain dot a crossing could be
-         mistaken for */
-      .bus-overlay .nd.split::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
-      .bus-overlay .nd.merge-l::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
-      .bus-overlay .nd.merge-r::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
-      /* pipe junctions are the blue circle whichever way the flow
-         turns (the merge triangles above are belt-only) */
-      .bus-overlay .nd.pipe::after { background: var(--fluid); border-radius: 50%; clip-path: none; }
+      /* overlay markers take the same direction classes:
+         tip along the OUT direction, back toward the IN */
+      .bus-overlay .nd.pipe::after { background: var(--fluid); }
       .bus-head { transform: translateX(-50%); }
       /* ---------- guide blocks: explanations are written as short
          headed sections and bullet lines, never one unbroken
@@ -1646,7 +1651,7 @@
       .mani-track.out .nd.merge-v::after, .bus-plan .term-nd.merge-v::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
       .bus-plan .term-nd.merge-l::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
       .bus-plan .term-nd.merge::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
-      .bus-plan .term-nd.pipe::after { width: 9px; height: 9px; background: var(--fluid); border-radius: 50%; clip-path: none; }
+      .bus-plan .term-nd.pipe::after { background: var(--fluid); }
       /* the diagram's coordinate space: ONE relative box whose
          height the renderer computes by stacking the bands (label
          blocks at their computed heights, tracks at the
@@ -10051,11 +10056,52 @@
              crossing) and a run ending at the vertical (a
              bend or connection, its centre within 8px of the
              horizontal's end) stay continuous */
-          var hbars = Array.prototype.map.call(
-            overlay.querySelectorAll(".bus-hbar"), pbox)
-            .filter(function (v) { return v.w > 12 && v.h < 20; });
-          var vparts = Array.prototype.map.call(
-            overlay.querySelectorAll(".bus-vpart"), pbox)
+          /* every horizontal run in the plan against every
+             vertical run, whichever layer drew it: a plate's
+             own manifold bar reaching into the gutter crosses
+             spine verticals exactly as an overlay connector
+             does, and the underpass gap is the same rule.
+             Collinear segment elements merge into one run
+             first, so a segment seam near a crossing cannot
+             read as the run ending there */
+          function mergeRuns(boxes, horiz) {
+            var byKey = {};
+            boxes.forEach(function (b) {
+              var c = horiz ? b.t + b.h / 2 : b.l + b.w / 2;
+              var key = Math.round(c * 2);
+              (byKey[key] = byKey[key] || []).push(b);
+            });
+            var out = [];
+            Object.keys(byKey).forEach(function (key) {
+              var list = byKey[key].sort(function (a, b) {
+                return horiz ? a.l - b.l : a.t - b.t;
+              });
+              var cur = null;
+              list.forEach(function (b) {
+                if (cur && (horiz ? b.l <= cur.r + 1 : b.t <= cur.b + 1)) {
+                  cur.l = Math.min(cur.l, b.l);
+                  cur.r = Math.max(cur.r, b.r);
+                  cur.t = Math.min(cur.t, b.t);
+                  cur.b = Math.max(cur.b, b.b);
+                } else {
+                  cur = { l: b.l, r: b.r, t: b.t, b: b.b };
+                  out.push(cur);
+                }
+              });
+            });
+            out.forEach(function (b) {
+              b.w = b.r - b.l; b.h = b.b - b.t;
+            });
+            return out;
+          }
+          var hbars = mergeRuns(Array.prototype.map.call(
+            plan.querySelectorAll(".bus-hbar,.mani-bar"), pbox)
+            .filter(function (v) { return v.w > 4 && v.h < 20; }), true)
+            .filter(function (v) { return v.w > 12; });
+          var vparts = mergeRuns(Array.prototype.map.call(
+            plan.querySelectorAll(
+              ".bus-vpart,.snake-run,.mani-thru"), pbox)
+            .filter(function (v) { return v.h > 4 && v.w < 34; }), false)
             .filter(function (v) { return v.h > 12 && v.w < 20; });
           var marks = Array.prototype.map.call(
             overlay.querySelectorAll(".nd"), pbox);
@@ -11320,7 +11366,8 @@
           var lastOverall = lastInFlow
             && trunk.groupIdx >= trunk.groups - 1;
           if (!lastOverall) {
-            drops += '<span class="nd split' + (inp.fluid ? " pipe" : "") + '" style="left:' + m.dropPct(j) + '%" aria-hidden="true"></span>';
+            drops += '<span class="nd split-' + (dir > 0 ? "r" : "l")
+              + (inp.fluid ? " pipe" : "") + '" style="left:' + m.dropPct(j) + '%" aria-hidden="true"></span>';
           }
         }
         return '<div class="mani-wrap" style="height:' + (info.h + LAY.labelGap + LAY.track) + 'px">'
@@ -11761,8 +11808,34 @@
               item: grp.rw.id, kind: "merge", dy: portDy,
               dxR: chunkRows.length ? groupX : 13,
               dxL: chunkRows.length ? groupX + groupW : width - 13 });
-            y += LAY.extExit;
-            return { chunks: chunkRows, rate: grp.lines[li] };
+            /* a unit split across lines stands as a tile on
+               the first line it feeds at its full rate, so
+               the tiles alone read 240+240 over a 300 line
+               and 120 under the next 300 — the split itself
+               (the second miner's 240 going 60 + 180) was
+               nowhere written. Name each split unit's share
+               of this line on the exit row, by tile number,
+               so tile rates and line rate reconcile */
+            var hasSplit = us.some(function (e) {
+              return e.amount < e.unit.rate
+                - Math.max(1e-9, e.unit.rate * 1e-4);
+            });
+            var splitNote = "";
+            if (hasSplit) {
+              var parts = [];
+              us.forEach(function (e) {
+                var s = fmt(e.amount);
+                if (parts.length && parts[parts.length - 1].s === s) {
+                  parts[parts.length - 1].n++;
+                } else parts.push({ s: s, n: 1 });
+              });
+              splitNote = parts.map(function (p) {
+                return p.n > 1 ? p.s + "×" + p.n : p.s;
+              }).join("+");
+            }
+            y += LAY.extExit + (splitNote ? 16 : 0);
+            return { chunks: chunkRows, rate: grp.lines[li],
+              splitNote: splitNote };
           });
           y += LAY.extPadY;
           /* the group's 1px bottom border is real height the
@@ -11838,9 +11911,14 @@
                   + exitSampleHtml(lineRow.rate, fl, side, 0)
                   + '：' + fmt(lineRow.rate) + ' ' + unit(rw.id)
                   + (grp.lines.length > 1
-                      ? '（' + (li + 1) + '/' + grp.lines.length + 'ライン）'
+                      ? '（' + (li + 1) + '/' + grp.lines.length
+                        + 'ライン）'
                       : "")
-                  + '</span></div>';
+                  + '</span></div>'
+                  + (lineRow.splitNote
+                      ? '<div class="foot-sub ext-sub">内訳 '
+                        + lineRow.splitNote + '</div>'
+                      : "");
               });
               html += '</div>';
             });
@@ -12499,7 +12577,13 @@
                the drop's own x; the entry branch turns down into
                its plug bar at the horizontal's end, a plain bend */
             branches.forEach(function (br) {
-              br.marker = br === entry ? null : "split";
+              /* flow runs along the entry horizontal toward
+                 the entry port: the tip points that way
+                 (dxR orientation; the renderer flips it with
+                 the plate side) */
+              br.marker = br === entry ? null
+                : entry.dxR > br.dxR ? "split-r" : "split-l";
+              br.markerFlip = true;
               br.markerAtPort = br !== entry;
               br.markerDy = entry.dy;
             });
@@ -12512,14 +12596,23 @@
             branches.slice().sort(function (a, b) {
               return a.line - b.line;
             }).forEach(function (br, idx) {
+              /* flat input: flow runs along the horizontal
+                 toward the farthest line (line 0); the tip
+                 points that way in dxR orientation */
               br.marker = idx === 0 ? null
-                : kind === "in" ? "split" : "merge-exit";
+                : kind === "in"
+                  ? (branches[0].dxR > br.dxR ? "split-r" : "split-l")
+                  : "merge-exit";
+              br.markerFlip = kind === "in";
               br.markerAtPort = idx > 0;
             });
           } else if (kind === "in") {
             var order = entryAtTop ? byDy : byDy.slice().reverse();
             order.forEach(function (br, idx) {
-              br.marker = idx < order.length - 1 ? "split" : null;
+              /* the run distributes away from the entry end:
+                 tip along that travel, back toward the IN */
+              br.marker = idx < order.length - 1
+                ? (entryAtTop ? "split-v" : "split-v-up") : null;
             });
           } else {
             var order2 = entryAtTop ? byDy : byDy.slice().reverse();
@@ -14739,12 +14832,14 @@
            splitter / merger devices and a marker class */
         function junctionAt(gItems, partsOf, v, flowAbove,
                             flowBelow, hasBelow) {
-          var inN = 0, outN = 0, outBranch = null;
-          if (flowAbove > EPS) inN++;
+          var inN = 0, outN = 0, outBranch = null, inDir = null;
+          if (flowAbove > EPS) { inN++; inDir = "down"; }
           else if (flowAbove < -EPS) { outN++; outBranch = "up"; }
           if (hasBelow && flowBelow > EPS) {
             outN++; outBranch = "down";
-          } else if (hasBelow && flowBelow < -EPS) inN++;
+          } else if (hasBelow && flowBelow < -EPS) {
+            inN++; inDir = "up";
+          }
           gItems.forEach(function (it) {
             var parts = partsOf[it.ev.anchor] || [];
             var side = it.pt.side;
@@ -14770,25 +14865,36 @@
             var toward = -(atV + farther), away = -farther;
             if (toward > EPS) {
               outN++; outBranch = side > 0 ? "r" : "l";
-            } else if (toward < -EPS) inN++;
+            } else if (toward < -EPS) {
+              inN++; inDir = side > 0 ? "l" : "r";
+            }
             if (Math.abs(farther) > EPS) {
-              if (away > EPS) inN++;
-              else { outN++; outBranch = side > 0 ? "l" : "r"; }
+              if (away > EPS) {
+                inN++; inDir = side > 0 ? "r" : "l";
+              } else { outN++; outBranch = side > 0 ? "l" : "r"; }
             }
           });
           var dev = { split: 0, merge: 0, junction: 0 }, cls = null;
+          /* the split triangle's back is the IN side: its
+             tip follows the incoming flow's travel
+             direction; the merge tip follows the outgoing */
+          var splitCls = "split-" + (inDir === "up" ? "v-up"
+            : inDir === "r" ? "r" : inDir === "l" ? "l" : "v");
+          var mergeCls = outBranch === "up" ? "merge-v-up"
+            : outBranch === "r" ? "merge-r"
+            : outBranch === "l" ? "merge-l" : "merge-v";
           if (L.fluid) {
-            if (inN + outN >= 3) { dev.junction = 1; cls = "split"; }
+            if (inN + outN >= 3) {
+              dev.junction = 1;
+              cls = outN > 1 ? splitCls : mergeCls;
+            }
           } else {
             if (outN > 1) dev.split = Math.ceil((outN - 1) / 2);
             if (inN > 1) dev.merge = Math.ceil((inN - 1) / 2);
-            if (dev.split && dev.merge) cls = "both";
-            else if (dev.split) cls = "split";
-            else if (dev.merge) {
-              cls = outBranch === "down" ? "merge-v"
-                : outBranch === "up" ? "merge-v-up"
-                : outBranch === "r" ? "merge-r" : "merge-l";
-            }
+            if (dev.split && dev.merge) {
+              cls = "both:" + splitCls + ":" + mergeCls;
+            } else if (dev.split) cls = splitCls;
+            else if (dev.merge) cls = mergeCls;
           }
           return { v: v, inN: inN, outN: outN, cls: cls, dev: dev };
         }
@@ -16347,6 +16453,7 @@
                   return { x: bx,
                     y: pl.top + br.dy, plug: br.plug, rate: br.rate,
                     marker: br.marker, splitMark: !!br.splitMark,
+                    markerFlip: !!br.markerFlip,
                     markerY: br.markerDy != null ? pl.top + br.markerDy : null,
                     markerX: br.markerAtPort
                       ? bx + (br.markerOff
@@ -17285,6 +17392,7 @@
                     x: bx,
                     y: pl.top + br.dy, plug: br.plug, rate: br.rate,
                     marker: br.marker, splitMark: !!br.splitMark,
+                    markerFlip: !!br.markerFlip,
                     markerY: br.markerDy != null ? pl.top + br.markerDy : null,
                     markerX: br.markerAtPort
                       ? bx + (br.markerOff
@@ -18297,7 +18405,9 @@
                  points down the drop, not out of the plate */
               var cls = br.marker === "merge-exit"
                 ? (bar.term ? "merge-v" : bar.side > 0 ? "merge-l" : "merge-r")
-                : br.marker;
+                : br.markerFlip && bar.side < 0
+                  ? (br.marker === "split-r" ? "split-l" : "split-r")
+                  : br.marker;
               html += '<span class="nd ' + cls + (bar.fluid ? " pipe" : "")
                 + '" style="left:' + (br.markerX != null ? br.markerX : bar.x)
                 + 'px;top:' + (br.markerY != null ? br.markerY : br.y)
@@ -18310,7 +18420,11 @@
                segment's channel, splitting off one part at
                each junction but the run's end) */
             if (br.splitMark) {
-              html += '<span class="nd split' + (bar.fluid ? " pipe" : "")
+              /* the pool line's flow travels from its drop
+                 toward the segment channel: tip that way */
+              html += '<span class="nd split-'
+                + (bar.x > br.x ? "r" : "l")
+                + (bar.fluid ? " pipe" : "")
                 + '" style="left:' + (br.plug ? br.x : bar.x)
                 + 'px;top:' + br.y
                 + 'px" aria-hidden="true"></span>';
@@ -18449,11 +18563,14 @@
             g.junctions.forEach(function (j) {
               if (!j.cls) return;
               var vx = laneVerticalX(cx, L, j.v);
-              if (j.cls === "both") {
-                html += '<span class="nd split' + (L.fluid ? " pipe" : "")
+              if (j.cls.indexOf("both:") === 0) {
+                var bothCls = j.cls.split(":");
+                html += '<span class="nd ' + bothCls[1]
+                  + (L.fluid ? " pipe" : "")
                   + '" style="left:' + vx + 'px;top:' + (g.y - 8)
                   + 'px" aria-hidden="true"></span>'
-                  + '<span class="nd merge-v' + (L.fluid ? " pipe" : "")
+                  + '<span class="nd ' + bothCls[2]
+                  + (L.fluid ? " pipe" : "")
                   + '" style="left:' + vx + 'px;top:' + (g.y + 8)
                   + 'px" aria-hidden="true"></span>';
                 return;
@@ -18470,7 +18587,7 @@
           geo.verticals.forEach(function (vt) {
             var vx = laneVerticalX(cx, L, vt.v);
             if (vt.tailSplit) {
-              html += '<span class="nd split' + (L.fluid ? " pipe" : "")
+              html += '<span class="nd split-v' + (L.fluid ? " pipe" : "")
                 + '" style="left:' + vx + 'px;top:' + (botY + 40)
                 + 'px" aria-hidden="true"></span>';
             }
@@ -18876,14 +18993,14 @@
 
         html += '<div class="legend-panel"><button class="legend-head" id="legend-toggle" type="button" aria-expanded="' + (legendOpen ? "true" : "false") + '"><span class="tick" aria-hidden="true"></span>凡例<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button><div class="legend-body" id="legend-body"' + (legendOpen ? "" : " hidden") + '><div class="legend">'
           + '<div class="lg-row"><span class="li"><span class="line-sample">' + chevHtml() + '</span><b>ベルト</b></span>'
-          + '<span class="li"><span class="lg-node">' + chevHtml() + '<span class="nd split"></span></span>分岐</span>'
+          + '<span class="li"><span class="lg-node">' + chevHtml() + '<span class="nd split-r"></span></span>分岐</span>'
           + '<span class="li"><span class="lg-node">' + chevHtml() + '<span class="nd merge"></span></span>合流</span>'
           + '</div>'
           + '<div class="lg-row">'
           + BELTS.map(function (b) { return '<span class="mk-chip"><span class="lg-mk-swatch' + beltBgClass(b.mk, false) + '">' + chevHtml(b.mk) + '</span><b>Mk.' + b.mk + '</b> ' + b.cap + '/分</span>'; }).join("")
           + '</div>'
           + '<div class="lg-row"><span class="li"><span class="line-sample pipe">' + chevHtml() + '</span><b>パイプ</b>＝液体・気体</span>'
-          + '<span class="li"><span class="lg-node pipe">' + chevHtml() + '<span class="nd split"></span></span>パイプ分岐</span>'
+          + '<span class="li"><span class="lg-node pipe">' + chevHtml() + '<span class="nd split-r pipe"></span></span>パイプ分岐</span>'
           + '</div>'
           + '<div class="lg-row">'
           + PIPES.map(function (p) { return '<span class="mk-chip pipe"><span class="lg-mk-swatch' + beltBgClass(p.mk, true) + '">' + chevHtml(p.mk, true) + '</span><b>Mk.' + p.mk + '</b> ' + p.cap + ' m³/分</span>'; }).join("")
@@ -21131,7 +21248,7 @@
                where the drop from the level above lands (on the
                spine column, where the spine itself arrives) */
             bars += balBarHtml(lg.segs, { cls: "in", top: level.trackY, overStart: true, overEnd: true });
-            marks += '<span class="nd split" style="left:' + colX(lg.feedX) + ';top:' + (level.trackY + 4) + 'px" aria-hidden="true"></span>';
+            marks += '<span class="nd split-v" style="left:' + colX(lg.feedX) + ';top:' + (level.trackY + 4) + 'px" aria-hidden="true"></span>';
             lg.drops.forEach(function (d) {
               /* the last leaf's drop is the one the extended bar
                  replaces: when it is a return port it rides the
