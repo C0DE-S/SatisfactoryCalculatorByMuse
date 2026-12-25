@@ -1068,6 +1068,15 @@
       .exit-term.surplus .et-rate { color: var(--good); }
       .exit-term .et-sub { font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 10px; font-weight: 600; color: var(--muted); line-height: 1.2; }
       .bus-overlay .exit-term { position: absolute; z-index: 4; }
+      /* the underpass gap where a belt run passes behind an
+         overlay label (head chip, exit tag, line tag): the
+         run breaks 3px around the label, the same bridge
+         reading as a crossing, instead of piercing it.
+         Laid by applyCrossGaps from the rendered boxes; a
+         run that CONNECTS to the label (its elbow, leader
+         or tail) ends at it and gets no gap */
+      .bus-overlay .label-gap { position: absolute; z-index: 3;
+        background: #101114; pointer-events: none; }
 
       /* ---------- coordinate diagram (layout plan) ----------
          The plan is drawn in ONE coordinate space, the balancer's
@@ -9936,7 +9945,7 @@
       function applyCrossGaps() {
         var plan = document.getElementById("bus-plan");
         if (!plan || !plan.offsetWidth) return;
-        plan.querySelectorAll(".cross-gap").forEach(function (m) {
+        plan.querySelectorAll(".cross-gap,.label-gap").forEach(function (m) {
           m.remove();
         });
         plan.classList.add("measuring");
@@ -9959,6 +9968,25 @@
           var verts = Array.prototype.map.call(
             stage.querySelectorAll(".snake-run,.mani-thru"), box)
             .filter(function (v) { return v.h > 3 && v.w < 34; });
+          /* an input chip sits on its manifold bar as an
+             annotation: gap the bar 3px around the chip so it
+             reads as passing under the label, not through it */
+          var chips = Array.prototype.map.call(
+            stage.querySelectorAll(".in-chip"), box);
+          chips.forEach(function (c) {
+            bars.forEach(function (b) {
+              if (!(b.l < c.l - 4 && b.r > c.r + 4)) return;
+              if (!(b.t < c.b + 3 && b.b > c.t - 3)) return;
+              var m = document.createElement("span");
+              m.className = "cross-gap";
+              m.setAttribute("aria-hidden", "true");
+              m.style.left = (c.l - 3) + "px";
+              m.style.top = (b.t - 1) + "px";
+              m.style.width = (c.w + 6) + "px";
+              m.style.height = (b.h + 2) + "px";
+              stage.appendChild(m);
+            });
+          });
           var seen = {};
           bars.forEach(function (b) {
             verts.forEach(function (v) {
@@ -9980,6 +10008,53 @@
             });
           });
         });
+        /* overlay labels over the spines: a run that passes
+           THROUGH a label (extends beyond it on both sides
+           along its axis) breaks 3px around it; a run that
+           ends at the label — the exit elbow, the head
+           leader, the tail dropping into its tag — stays
+           continuous, so the connection still reads */
+        var overlay = plan.querySelector(".bus-overlay");
+        if (overlay) {
+          var pr = plan.getBoundingClientRect();
+          var pscale = pr.width / plan.offsetWidth;
+          function pbox(el) {
+            var r = el.getBoundingClientRect();
+            return {
+              l: (r.left - pr.left) / pscale,
+              t: (r.top - pr.top) / pscale,
+              r: (r.right - pr.left) / pscale,
+              b: (r.bottom - pr.top) / pscale,
+              w: r.width / pscale, h: r.height / pscale
+            };
+          }
+          var labs = Array.prototype.map.call(
+            overlay.querySelectorAll(
+              ".bus-head,.bus-line-lab,.bus-lab,.exit-term"), pbox);
+          var runs = Array.prototype.map.call(
+            overlay.querySelectorAll(".bus-hbar,.bus-vpart"), pbox)
+            .filter(function (v) { return v.w > 2 && v.h > 2; });
+          labs.forEach(function (c) {
+            runs.forEach(function (v) {
+              var vert = v.h >= v.w;
+              var through = vert
+                ? (v.t < c.t - 4 && v.b > c.b + 4)
+                : (v.l < c.l - 4 && v.r > c.r + 4);
+              if (!through) return;
+              var l = Math.max(v.l, c.l - 3), r = Math.min(v.r, c.r + 3);
+              var t = Math.max(v.t, c.t - 3), b = Math.min(v.b, c.b + 3);
+              if (r - l < 1 || b - t < 1) return;
+              var m = document.createElement("span");
+              m.className = "label-gap";
+              m.setAttribute("aria-hidden", "true");
+              m.style.left = l + "px";
+              m.style.top = t + "px";
+              m.style.width = (r - l) + "px";
+              m.style.height = (b - t) + "px";
+              overlay.appendChild(m);
+            });
+          });
+        }
         plan.classList.remove("measuring");
       }
       function relayoutDiagram() {
@@ -17629,7 +17704,7 @@
           lineRects.push({ x: sb2.x - 6, y: sb2.y0, w: 12,
             h: sb2.y1 - sb2.y0, lane: -1 });
         });
-        function pickRect(cands, w, h, softRects) {
+        function pickRect(cands, w, h, softRects, coverWeight) {
           var soft = softRects || [];
           if (soft.length && cands.length) {
             var x0 = Infinity, x1 = -Infinity;
@@ -17644,22 +17719,36 @@
             });
           }
           var best = null, bestBad = null;
+          cands.sort(function (a, b) { return a.score - b.score; });
           cands.forEach(function (c) {
+            /* covering a belt run is charged hard below, so a
+               candidate already dearer than the best clear one
+               can never win; the least-bad fallback only needs
+               the cheapest few hundred either way */
+            if (best && c.score >= best.score) return;
             var r = { x: c.x, y: c.y, w: w, h: h }, bad = 0, i;
             for (i = 0; i < placedRects.length; i++) bad += overlapArea(r, placedRects[i], 2);
             for (i = 0; i < plateRects.length; i++) bad += overlapArea(r, plateRects[i], 2);
             var out = Math.max(0, 2 - r.x) + Math.max(0, r.x + w - (layout.W - 2))
               + Math.max(0, 2 - r.y) + Math.max(0, r.y + h - (layout.H - 2));
             if (out > 0) bad += 500 + out * 60;
+            /* the label rect grown by 3px: a run that merely
+               touches the label's edge reads as running along
+               it, the same defect as passing behind it */
+            var grown = { x: r.x - 3, y: r.y - 3, w: w + 6, h: h + 6 };
             var cover = 0;
             for (i = 0; i < soft.length; i++) {
-              cover += overlapArea(r, soft[i], 0);
+              cover += overlapArea(grown, soft[i], 0);
             }
-            /* covering one spine for a chip's height costs
-               about two stagger rows: enough to step aside
-               when a clear spot is near, never enough to send
-               the annotation far from its line */
-            var score = c.score + cover * 0.15;
+            /* covering a belt run is a visual defect, not a
+               mild preference: a spine hidden behind a label
+               emerges above and below it and reads as piercing
+               the label, its connection unreadable. The charge
+               is set so stepping many rows or far sideways to
+               a clear spot always beats covering one run; only
+               a gutter with no clear candidate at all falls
+               back to the least-covering spot */
+            var score = c.score + cover * (coverWeight == null ? 3 : coverWeight);
             if (bad === 0 && (!best || score < best.score)) {
               best = { rect: r, score: score };
             }
@@ -17693,7 +17782,7 @@
            own rate, so no breakdown rides under it */
         function termLabBox(L, rate, kindWord, kind) {
           var rateText = fmt(rate) + (L.fluid ? " m³/分" : " 個/分");
-          var w = 58 + estTextW(kindWord, 6, 11)
+          var w = 66 + estTextW(kindWord, 6, 11)
             + estTextW(ITEMS[L.id].ja, 6, 11.5)
             + estTextW(rateText, 6, 11.5);
           return { term: exitTermHtml(L.id, kindWord, ITEMS[L.id].ja,
@@ -17771,9 +17860,21 @@
             var text = fmt(vt.maxFlow)
               + (L.fluid ? " m³/分" : "/分");
             var w = estTextW(text, 5.4, 10) + 10;
-            placedRects.push({ x: vx - w / 2, y: cy - 8, w: w, h: 16 });
+            /* the tag names its line from beside the spine end,
+               stepping sideways / along the stagger rows until
+               no belt run passes behind it — the same solver
+               every other annotation uses */
+            var cands = [];
+            [0, 1, 2, 3, 4, 5, 6].forEach(function (row) {
+              [0, 14, -14, 28, -28, 44, -44, 64, -64].forEach(function (dx) {
+                cands.push({ x: vx + dx - w / 2,
+                  y: cy - 8 + (bottom ? row * 18 : -row * 18),
+                  score: row * 18 + Math.abs(dx) * 1.6 });
+              });
+            });
+            var rect = pickRect(cands, w, 16, lineRects);
             headLabHtmls.push('<span class="bus-line-lab" style="left:'
-              + vx + 'px;top:' + (cy - 8) + 'px">'
+              + (rect.x + w / 2) + 'px;top:' + rect.y + 'px">'
               + esc(text) + '</span>');
           });
         });
@@ -17789,7 +17890,7 @@
           .forEach(function (li) {
             var cx = layout.laneCx[li], L = lanes[li];
             /* icon + gaps + padding + border, name, rate */
-            var w = 37 + estTextW(ITEMS[L.id].ja, 6, 11)
+            var w = 45 + estTextW(ITEMS[L.id].ja, 6, 11)
               + estTextW(headRateText(L), 6, 11);
             var bottom = headAtBottom[li];
             /* a parallel spine's chip clears its per-line tag
@@ -17802,8 +17903,8 @@
                     + 14) /* leader */
               : laneGeo[li].topY - (L.nLines > 1 ? 96 : 38);
             var cands = [], row, d;
-            var dxMax = Math.max(168, L.width / 2 + 80);
-            for (row = -14; row <= 14; row++) {
+            var dxMax = Math.max(368, L.width / 2 + 280);
+            for (row = -24; row <= 24; row++) {
               var dxs = [0];
               for (d = 4; d <= dxMax; d += 4) { dxs.push(d); dxs.push(-d); }
               dxs.forEach(function (dx) {
@@ -17816,10 +17917,10 @@
                     + Math.abs(dx) * 1.6 + (dx ? 6 : 0) });
               });
             }
-            headRects[li] = pickRect(cands, w, 24,
-              lineRects.filter(function (r) {
-                return r.lane !== li;
-              }));
+            /* its own spine counts too: the chip belongs
+               beyond the spine end, and a spot over the spine
+               itself hides the very line it names */
+            headRects[li] = pickRect(cands, w, 24, lineRects);
           });
 
         var html = "";
@@ -18353,19 +18454,37 @@
              output tag steps beside the split point instead of
              covering it (the surplus belt runs on past it), and
              a short belt connects the split into the tag */
+          /* the tag centred on the tail's own x, straight
+             below it, is the plain reading — the belt runs
+             straight down into the plate. Stepping aside to
+             dodge the neighbouring spines turns the tail into
+             a long elbow that folds back toward the tag, so
+             the centred spot wins unless it clashes outright;
+             spines behind it break around it (label-gap) and
+             read as passing under. Beside spots stay within
+             a short elbow of the tail end */
           cands.push({ x: el.cx - box.w / 2, y: el.cy - box.h / 2,
-            score: el.split ? 100 : 0 });
+            score: el.split ? 100 : -400 });
+          [22, 44].forEach(function (dy) {
+            cands.push({ x: el.cx - box.w / 2,
+              y: el.cy - box.h / 2 + dy,
+              score: (el.split ? 100 : -400) + Math.abs(dy) });
+          });
           [0, 1].forEach(function (flip) {
-            [0, 18].forEach(function (away) {
-              [0, 22, -22, 44, -44].forEach(function (dy) {
+            [0, 18, 36].forEach(function (away) {
+              [0, 22, -22, 44, -44, 66, -66]
+              .forEach(function (dy) {
                 var x = flip ? el.cx - 9 - away - box.w : el.cx + 9 + away;
                 cands.push({ x: x, y: el.cy - box.h / 2 + dy,
                   score: 30 + Math.abs(dy) + flip * 25 + away * 1.2 });
               });
             });
           });
-          var rect = pickRect(cands, box.w, box.h,
-            lineRects.filter(function (r) { return r.lane !== el.lane; }));
+          /* its own lane's runs count too — the tail itself
+             ends above the tag, so a clear spot never needs to
+             hide a parallel vertical or a connector of its
+             own lane either */
+          var rect = pickRect(cands, box.w, box.h, lineRects, 0.1);
           renderLab(box, rect);
           /* a tag the solver stepped aside from its tail still
              connects to it: an elbow belt from the tail's end
