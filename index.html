@@ -2336,6 +2336,19 @@
             <button type="button" role="menuitem" class="danger" data-fp-ctx="delete"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>削除<span class="fp-key" aria-hidden="true">Del</span></button>
           </div>
           <div class="fp-stats" id="fp-stats"></div>
+          <span class="gh-label">メモ</span>
+          <textarea class="gh-input" id="fp-memo" rows="3" placeholder="自由記述のメモ" autocomplete="off" aria-label="配置レイアウトのメモ"></textarea>
+          <span class="gh-label">保存済み配置レイアウト</span>
+          <input class="gh-input" id="fp-save-name" type="text" placeholder="" autocomplete="off" aria-label="配置レイアウト名" />
+          <div class="dest-row" role="group" aria-label="保存先">
+            <button class="alt-filter dest-btn" id="fp-dest-local" type="button" aria-pressed="true">この端末</button>
+            <button class="alt-filter dest-btn" id="fp-dest-gh" type="button" aria-pressed="false">GitHub</button>
+            <button class="alt-action" id="fp-save-go" type="button">この配置を保存</button>
+            <button class="alt-action" id="fp-save-refresh" type="button">一覧を更新</button>
+          </div>
+          <p class="gh-status" id="fp-save-gh-note" hidden>GitHubは未接続です。保存先に使うには、倉庫タブのGitHub接続設定で接続情報を入力してください。</p>
+          <p class="gh-status" id="fp-save-status" aria-live="polite"></p>
+          <div id="fp-save-list"></div>
         </div>
       </section>
       <div class="legend-panel">
@@ -2354,6 +2367,7 @@
               <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
               <li>複数選択もできます。ShiftまたはCtrlを押しながらクリックで追加選択、Shiftを押しながら空きをドラッグで範囲選択です。「複数選択」ボタンを入れると、タップで追加・解除、空きドラッグで範囲選択になります（スマホはこちら）。選択したままドラッグでまとめて移動、回転・削除・コピー・切り取りもまとめて効きます。回転は各機械の中心で回り、全部収まる時だけ回ります。</li>
               <li>Ctrlを押しながらドラッグすると複製できます。ドラッグの途中でCtrlを押す・離すと複製と移動が切り替わります。</li>
+              <li>配置は名前を付けて保存できます。保存先はこの端末とGitHub（倉庫タブの接続設定をそのまま使います。リポジトリの floorplans フォルダに1件1ファイルで保存されます）から選べます。読み込むと今の配置が置き換わります。今の作業状態の自動保存は今までどおりです。</li>
               <li>キーボードでも操作できます。選択中はQで左回転、Eで右回転、Deleteで削除、矢印キーで0.5mずつ移動（Shift併用で2m）、Escで選択解除です。Ctrl+Aで全選択、Ctrl+Dで複製、Ctrl+Cでコピー、Ctrl+Xで切り取り、Ctrl+Vで貼り付け（置く位置をタップして確定します。複数コピーは相対位置のまま貼れます）。Ctrl+Zで戻る、Ctrl+Yでやり直しです。</li>
             </ul>
           </div>
@@ -8265,7 +8279,7 @@
       var POW_MAX_ROWS = 10, POW_MAX_PER = 30;
       function balNormalize(t) {
         var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powMk: 1,
-          floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {}, rot45: true, snap1m: true } };
+          floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {}, rot45: true, snap1m: true, memo: "" } };
         if (!t || typeof t !== "object") return d;
         if (t.tool === "power" || t.tool === "floor") d.tool = t.tool;
         var n = Math.floor(Number(t.inCount));
@@ -8322,6 +8336,7 @@
           }
           var cur = Math.floor(Number(t.floor.cur));
           if (isFinite(cur)) d.floor.cur = Math.min(d.floor.floors.length - 1, Math.max(0, cur));
+          if (typeof t.floor.memo === "string") d.floor.memo = t.floor.memo.slice(0, 4000);
           d.floor.rot45 = t.floor.rot45 === true;
           d.floor.snap1m = t.floor.snap1m === true;
           if (t.floor.need && typeof t.floor.need === "object") {
@@ -20289,6 +20304,7 @@
           }
         }).catch(function () { /* offline etc: stay silent, browser copy stands */ });
         ghLoadTreeList();
+        if (typeof ghLoadFloorList === "function") ghLoadFloorList();
       }
 
       /* ---- saved trees （倉庫 DEPOT） ----
@@ -23491,6 +23507,7 @@
         renderPowSettings();
         renderPowOutput();
         renderFloor();
+        renderFpSaveList();
       }
       /* the label stagger is estimated from the plate width, so a
          resize re-renders the diagram (debounced) — its geometry
@@ -23501,6 +23518,350 @@
         if (balResizeTimer) clearTimeout(balResizeTimer);
         balResizeTimer = setTimeout(renderBalOutput, 150);
       });
+
+
+      /* ================= floor plan named saves =================
+         The depot trees' treatment, applied to the floor plan:
+         one payload for both destinations ({version, kind:
+         "floorplan", name, savedAt, floor} where floor is the
+         balState.floor object as saved in the tools settings),
+         local saves in their own localStorage object keyed by
+         the safe file base name, GitHub saves as
+         floorplans/<name>.json in the same data repository with
+         the same connection info. Same-name checks are per
+         destination. The working floor plan keeps auto-saving
+         in the tools settings exactly as before; loading a
+         named save replaces it (through balNormalize +
+         fpSanitize, so old shapes read the same way). */
+      var LOCAL_FLOORPLANS_KEY = "satisfactory-calculator-floorplans-v1";
+      var localFloorPlans = {};
+      try {
+        var lfSaved = JSON.parse(localStorage.getItem(LOCAL_FLOORPLANS_KEY) || "null");
+        if (lfSaved && typeof lfSaved === "object") localFloorPlans = lfSaved;
+      } catch (e) { /* storage unavailable: local floor plan saves stay empty */ }
+      function persistLocalFloorPlans() {
+        try {
+          localStorage.setItem(LOCAL_FLOORPLANS_KEY, JSON.stringify(localFloorPlans));
+          return true;
+        } catch (e) { return false; }
+      }
+      var ghFloorIndex = null; /* null until first fetch */
+      var ghFloorSha = {};
+      var ghFloorLoading = false;
+      var ghFloorLoadQueued = false;
+      var fpSaveDest = "local";
+      function fpSaveStatus(msg) {
+        var el = document.getElementById("fp-save-status");
+        if (el) el.textContent = msg;
+      }
+      function fpPlanMeta(floor) {
+        if (!floor || typeof floor !== "object") return "";
+        var floors = Array.isArray(floor.floors) ? floor.floors.length : 1;
+        var count = 0;
+        if (Array.isArray(floor.floors)) floor.floors.forEach(function (fl) {
+          if (fl && Array.isArray(fl.items)) count += fl.items.length;
+        });
+        else if (Array.isArray(floor.items)) count = floor.items.length;
+        return (floor.cols || "?") + "×" + (floor.rows || "?") + "マス ・ "
+          + floors + "階 ・ 機械" + count + "台";
+      }
+      function fpPlanPayload(name) {
+        return {
+          version: 1, kind: "floorplan", name: name,
+          savedAt: new Date().toISOString(),
+          floor: JSON.parse(JSON.stringify(balState.floor))
+        };
+      }
+      function renderFpSaveList() {
+        var listEl = document.getElementById("fp-save-list");
+        if (!listEl) return;
+        var configured = ghConfigured();
+        var ghBtn = document.getElementById("fp-dest-gh");
+        if (ghBtn) ghBtn.disabled = !configured;
+        var note = document.getElementById("fp-save-gh-note");
+        if (note) note.hidden = configured;
+        if (!configured && fpSaveDest === "github") fpSaveDest = "local";
+        var l = document.getElementById("fp-dest-local");
+        if (l) l.setAttribute("aria-pressed", fpSaveDest === "local" ? "true" : "false");
+        if (ghBtn) ghBtn.setAttribute("aria-pressed", fpSaveDest === "github" ? "true" : "false");
+        var memoEl = document.getElementById("fp-memo");
+        if (memoEl && document.activeElement !== memoEl
+            && memoEl.value !== (balState.floor.memo || "")) {
+          memoEl.value = balState.floor.memo || "";
+        }
+        var nameEl = document.getElementById("fp-save-name");
+        if (nameEl && !nameEl.placeholder) {
+          nameEl.placeholder = "配置レイアウト_" + saveStamp();
+        }
+        var entries = [];
+        Object.keys(localFloorPlans).forEach(function (key) {
+          var p = localFloorPlans[key];
+          if (!p || typeof p !== "object") return;
+          entries.push({ src: "local", key: key, name: p.name || key,
+            savedAt: p.savedAt || "", meta: fpPlanMeta(p.floor) });
+        });
+        if (ghFloorIndex) ghFloorIndex.forEach(function (f) {
+          entries.push({ src: "github", key: f.file, name: f.name,
+            savedAt: f.savedAt || "", meta: f.meta || "" });
+        });
+        entries.sort(function (a, b) { return (b.savedAt || "").localeCompare(a.savedAt || ""); });
+        listEl.innerHTML = "";
+        if (!entries.length) {
+          listEl.innerHTML = '<p class="gh-status">保存済みの配置レイアウトはまだありません。「この配置を保存」から保存できます。</p>';
+          return;
+        }
+        entries.forEach(function (en) {
+          var row = document.createElement("div");
+          row.className = "gh-tree-row";
+          var info = document.createElement("div");
+          info.className = "gh-tree-info";
+          var dateTxt = "";
+          if (en.savedAt) { var d = new Date(en.savedAt); if (!isNaN(d.getTime())) dateTxt = d.toLocaleString("ja-JP"); }
+          info.innerHTML = '<span class="gh-tree-name">' + esc(en.name) + "</span> "
+            + '<span class="src-badge' + (en.src === "github" ? " gh" : "") + '">'
+            + (en.src === "github" ? "GitHub" : "端末") + "</span>"
+            + (dateTxt ? ' <span class="gh-tree-date">' + esc(dateTxt) + "</span>" : "")
+            + (en.meta ? '<span class="gh-tree-meta">' + esc(en.meta) + "</span>" : "");
+          var acts = document.createElement("span");
+          acts.className = "gh-tree-actions";
+          var loadBtn = document.createElement("button");
+          loadBtn.type = "button"; loadBtn.className = "alt-action"; loadBtn.textContent = "読み込み";
+          loadBtn.addEventListener("click", function () { confirmLoadFpPlan(en); });
+          var delBtn = document.createElement("button");
+          delBtn.type = "button"; delBtn.className = "alt-action"; delBtn.textContent = "削除";
+          delBtn.addEventListener("click", function () { confirmDeleteFpPlan(en); });
+          acts.appendChild(loadBtn);
+          acts.appendChild(delBtn);
+          row.appendChild(info);
+          row.appendChild(acts);
+          listEl.appendChild(row);
+        });
+      }
+      function ghLoadFloorList() {
+        if (!ghConfigured()) { ghFloorIndex = []; renderFpSaveList(); return; }
+        if (ghFloorLoading) { ghFloorLoadQueued = true; return; }
+        ghFloorLoading = true;
+        ghGet("floorplans").then(function (items) {
+          if (!items || !Array.isArray(items)) { ghFloorIndex = []; return; }
+          var files = items.filter(function (it) { return it.type === "file" && /\.json$/i.test(it.name); });
+          files.forEach(function (f) { ghFloorSha[f.name] = f.sha; });
+          return Promise.all(files.map(function (f) {
+            return ghGet("floorplans/" + f.name).then(function (cur) {
+              var entry = { file: f.name, name: f.name.replace(/\.json$/i, ""), savedAt: "", meta: "" };
+              if (cur && cur.content) {
+                try {
+                  var j = JSON.parse(ghB64Decode(cur.content));
+                  if (j.name) entry.name = j.name;
+                  if (j.savedAt) entry.savedAt = j.savedAt;
+                  entry.meta = fpPlanMeta(j.floor);
+                } catch (e) { /* fall back to the file name */ }
+              }
+              return entry;
+            }).catch(function () {
+              return { file: f.name, name: f.name.replace(/\.json$/i, ""), savedAt: "", meta: "" };
+            });
+          })).then(function (plans) { ghFloorIndex = plans || []; });
+        }).catch(function () {
+          if (ghFloorIndex === null) ghFloorIndex = [];
+        }).then(function () {
+          ghFloorLoading = false;
+          renderFpSaveList();
+          if (ghFloorLoadQueued) { ghFloorLoadQueued = false; ghLoadFloorList(); }
+        });
+      }
+      function applyFpPlan(data, name) {
+        if (!data || typeof data !== "object" || !data.floor
+            || typeof data.floor !== "object") {
+          fpSaveStatus("配置レイアウトの形式が正しくありません。");
+          return;
+        }
+        balState.floor = balNormalize({ floor: data.floor }).floor;
+        fpPick = null;
+        fpClearSel();
+        fpPasteGroup = null;
+        saveState();
+        renderFloor();
+        renderFpSaveList();
+        fpSaveStatus("配置レイアウト「" + name + "」を読み込みました。");
+      }
+      function confirmLoadFpPlan(en) {
+        showConfirm({
+          title: "配置レイアウトの読み込み",
+          bodyHtml: "配置レイアウト「" + esc(en.name) + "」を読み込みます。<br>今の配置は、この内容に置き換わります。",
+          yesLabel: "読み込む",
+          onYes: function () { loadFpPlan(en); }
+        });
+      }
+      function loadFpPlan(en) {
+        if (en.src === "local") {
+          applyFpPlan(localFloorPlans[en.key], en.name);
+          return;
+        }
+        if (!ghConfigured()) return;
+        fpSaveStatus("配置レイアウトを読み込んでいます…");
+        ghGet("floorplans/" + en.key).then(function (cur) {
+          if (!cur || !cur.content) { fpSaveStatus("配置レイアウトが見つかりませんでした。"); return; }
+          var data = JSON.parse(ghB64Decode(cur.content));
+          applyFpPlan(data, data.name || en.name);
+        }).catch(function () { fpSaveStatus("配置レイアウトの読み込みに失敗しました。"); });
+      }
+      function confirmDeleteFpPlan(en) {
+        showConfirm({
+          title: "配置レイアウトの削除",
+          bodyHtml: "配置レイアウト「" + esc(en.name) + "」を削除しますか。<br>保存先："
+            + (en.src === "github" ? "GitHub" : "この端末"),
+          yesLabel: "削除する",
+          onYes: function () { deleteFpPlan(en); }
+        });
+      }
+      function deleteFpPlan(en) {
+        if (en.src === "local") {
+          var backup = localFloorPlans[en.key];
+          delete localFloorPlans[en.key];
+          if (!persistLocalFloorPlans()) {
+            if (backup !== undefined) localFloorPlans[en.key] = backup;
+            fpSaveStatus("配置レイアウトの削除に失敗しました。端末の保存容量を確認してください。");
+            renderFpSaveList();
+            return;
+          }
+          fpSaveStatus("配置レイアウト「" + en.name + "」を削除しました。");
+          renderFpSaveList();
+          return;
+        }
+        if (!ghConfigured()) return;
+        var file = en.key;
+        var shaP = ghFloorSha[file]
+          ? Promise.resolve(ghFloorSha[file])
+          : ghGet("floorplans/" + file).then(function (cur) { return cur ? cur.sha : null; })
+              .catch(function () { return null; });
+        shaP.then(function (sha) {
+          if (!sha) { fpSaveStatus("配置レイアウトが見つかりませんでした。"); return null; }
+          return fetch(ghUrl("floorplans/" + file), {
+            method: "DELETE", headers: ghHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ message: "satisfactory-calculator: delete floorplan " + file, sha: sha })
+          }).then(function (res) {
+            if (!res.ok) { var err = new Error("gh"); err.status = res.status; throw err; }
+            return res;
+          });
+        }).then(function (r) {
+          if (r) {
+            delete ghFloorSha[file];
+            if (ghFloorIndex) ghFloorIndex = ghFloorIndex.filter(function (f) { return f.file !== file; });
+            fpSaveStatus("配置レイアウト「" + en.name + "」を削除しました。");
+            renderFpSaveList();
+            ghLoadFloorList();
+          }
+        }).catch(function () { fpSaveStatus("配置レイアウトの削除に失敗しました。"); });
+      }
+      function requestSaveFpPlan() {
+        var nameEl = document.getElementById("fp-save-name");
+        var name = nameEl ? nameEl.value.trim() : "";
+        if (!name) name = (nameEl && nameEl.placeholder) || ("配置レイアウト_" + saveStamp());
+        var safe = ghSafeName(name);
+        if (fpSaveDest === "local") {
+          showFpSaveConfirm(name, safe, !!localFloorPlans[safe], null);
+          return;
+        }
+        if (!ghConfigured()) return;
+        var go = document.getElementById("fp-save-go");
+        if (go) go.disabled = true;
+        fpSaveStatus("同名の配置レイアウトがあるか確認しています…");
+        ghGet("floorplans/" + safe + ".json").then(function (cur) {
+          if (go) go.disabled = false;
+          fpSaveStatus("");
+          if (cur && cur.sha) ghFloorSha[safe + ".json"] = cur.sha;
+          showFpSaveConfirm(name, safe, !!cur, cur ? cur.sha : null);
+        }).catch(function () {
+          if (go) go.disabled = false;
+          fpSaveStatus("確認できませんでした。通信環境を確認してください。");
+        });
+      }
+      function showFpSaveConfirm(name, safe, exists, sha) {
+        showConfirm({
+          title: "保存の確認",
+          bodyHtml: "ファイル名：floorplans/" + esc(safe + ".json") + "<br>" + (exists
+            ? "同じ名前の配置レイアウトがすでに保存されています。<br>上書きして保存しますか。"
+            : "この名前で保存しますか。"),
+          yesLabel: "はい",
+          noLabel: exists ? "いいえ" : null,
+          onYes: function () { doSaveFpPlan(name, safe, sha); }
+        });
+      }
+      function doSaveFpPlan(name, safe, sha) {
+        var payload = fpPlanPayload(name);
+        if (fpSaveDest === "local") {
+          var prev = localFloorPlans[safe];
+          localFloorPlans[safe] = payload;
+          if (!persistLocalFloorPlans()) {
+            if (prev === undefined) delete localFloorPlans[safe];
+            else localFloorPlans[safe] = prev;
+            renderFpSaveList();
+            fpSaveStatus("この端末への保存に失敗しました。保存容量を確認してください。");
+            return;
+          }
+          renderFpSaveList();
+          fpSaveStatus("配置レイアウト「" + name + "」をこの端末に保存しました。");
+          return;
+        }
+        var file = safe + ".json";
+        var path = "floorplans/" + file;
+        var done = function (res) {
+          if (res && res.content && res.content.sha) ghFloorSha[file] = res.content.sha;
+          var entry = { file: file, name: name, savedAt: payload.savedAt,
+            meta: fpPlanMeta(payload.floor) };
+          if (ghFloorIndex) {
+            var replaced = false;
+            ghFloorIndex = ghFloorIndex.map(function (f) {
+              if (f.file === file) { replaced = true; return entry; }
+              return f;
+            });
+            if (!replaced) ghFloorIndex.push(entry);
+          }
+          renderFpSaveList();
+          ghLoadFloorList();
+          fpSaveStatus("配置レイアウト「" + name + "」をGitHubに保存しました。");
+        };
+        ghPut(path, payload, sha, false).then(done).catch(function (err) {
+          if (err && (err.status === 409 || err.status === 422)) {
+            ghGet(path).then(function (cur) {
+              return ghPut(path, payload, cur ? cur.sha : null, false);
+            }).then(done).catch(function () {
+              fpSaveStatus("配置レイアウトの保存に失敗しました。");
+            });
+          } else {
+            fpSaveStatus("配置レイアウトの保存に失敗しました。");
+          }
+        });
+      }
+      (function initFpSave() {
+        var dl = document.getElementById("fp-dest-local");
+        if (dl) dl.addEventListener("click", function () { fpSaveDest = "local"; renderFpSaveList(); });
+        var dg = document.getElementById("fp-dest-gh");
+        if (dg) dg.addEventListener("click", function () {
+          if (ghConfigured()) {
+            fpSaveDest = "github";
+            renderFpSaveList();
+            if (ghFloorIndex === null) ghLoadFloorList();
+          }
+        });
+        var go = document.getElementById("fp-save-go");
+        if (go) go.addEventListener("click", requestSaveFpPlan);
+        var nameEl = document.getElementById("fp-save-name");
+        if (nameEl) nameEl.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") requestSaveFpPlan();
+        });
+        var memoEl = document.getElementById("fp-memo");
+        if (memoEl) memoEl.addEventListener("input", function () {
+          balState.floor.memo = memoEl.value.slice(0, 4000);
+          saveState();
+        });
+        var refresh = document.getElementById("fp-save-refresh");
+        if (refresh) refresh.addEventListener("click", function () {
+          renderFpSaveList();
+          if (ghConfigured()) ghLoadFloorList();
+        });
+        renderFpSaveList();
+      })();
 
       render();
       /* restore a layout generated before the page was closed / reloaded:
