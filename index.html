@@ -1445,11 +1445,10 @@
          Below 1024px the one phone column is untouched, so an
          iPad in portrait (768-834px) reads like a phone. From
          1024px (iPad landscape and PC) the page stops pretending
-         to be a phone: .wrap takes the whole window width, so
-         the layout tab can spend every side margin on the
-         diagram, while every other tab's blocks cap at 1180px
-         centred, so they widen moderately instead of stretching
-         across a desktop monitor. The tab bar's background runs
+         to be a phone: .wrap takes the whole window width and
+         every tab spends every side margin on its content, the
+         layout diagram's manner across the board. The tab
+         bar's background runs
          the full window width with the tab buttons centred on
          the screen (their 1180px measure where the window allows
          it), the column-swap button in the space at the left and
@@ -1472,8 +1471,8 @@
          surplus / guide notes take the whole width, the guide
          set in balanced text columns so its height is the
          smallest the width allows. Before a tree exists there
-         is no diagram, so the plan panel spans the centred
-         1180px measure like the other tabs. */
+         is no diagram, so the plan panel spans the whole width
+         like every other tab's blocks. */
       @media (min-width: 1024px) {
         .wrap { max-width: none; padding-left: 16px; padding-right: 16px; }
         /* the tab bar breaks out of .wrap's side padding so its
@@ -1506,9 +1505,12 @@
         }
         #layout-swap[hidden] { display: flex; visibility: hidden; }
         .tabs { flex: 0 1 1180px; min-width: 0; max-width: 100%; }
-        #tab-calc > *, #tab-alt > *, #tab-depot > *, #tab-tools > * {
-          max-width: 1180px; margin-left: auto; margin-right: auto;
-        }
+        /* every tab spends the whole width below the tab bar,
+           the layout diagram's manner: no 1180px measure cap
+           on the other tabs' blocks either, so the side
+           margins are working room on a desktop monitor.
+           Children keep min-width:0 / max-width:100% inside
+           the .wrap column, so nothing stretches sideways */
         /* the diagram takes the whole width below the tab bar;
            the plan window overlays it (see the base rules), and
            the tab bar's left button mirrors the window to the
@@ -1533,7 +1535,7 @@
         #layout-notes .guide-h { break-after: avoid; }
         #layout-notes .guide li, #layout-notes .guide p { orphans: 2; widows: 2; }
         #tab-layout:has(> #layout-stages:empty) .layout-plan-panel {
-          max-width: 1180px; margin-left: auto; margin-right: auto;
+          max-width: none;
         }
         /* the side column is narrower than a phone, so the plan
            panel's parts take the phone's compact forms: the step
@@ -1585,6 +1587,46 @@
           white-space: nowrap; box-shadow: none;
         }
         body.save-bar-on #tab-layout { padding-bottom: 0; }
+        /* spend the width on more elements per screen, not on
+           stretching rows: lists that were one column of wide
+           rows become multi-column grids (the auto-fill card
+           grids — items, raw resources, alt recipes — and the
+           wrapping palette already gain columns from the full
+           width on their own). The calc tab's process list
+           halves its height in two columns, saved-tree lists
+           tile, the progress search shares its row with the
+           filter chips, and the tools' per-input setting rows
+           tile instead of stacking. Setting rows whose control
+           gains nothing from width (foundation size, balancer /
+           power-map counts) keep a working measure so the eye
+           does not cross the whole monitor for one select */
+        #process-fold-body {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
+        }
+        #process-fold-body[hidden] { display: none; }
+        #process-fold-body .toc-row {
+          min-width: 0; border-right: 1px solid var(--line-soft);
+        }
+        #depot-list, #fp-save-list {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+          column-gap: 18px;
+        }
+        #depot-list .gh-tree-row, #fp-save-list .gh-tree-row { min-width: 0; }
+        .alt-controls {
+          flex-direction: row; align-items: center; flex-wrap: wrap;
+        }
+        .alt-search { flex: 1 1 420px; width: auto; min-width: 0; }
+        #bal-inputs, #pow-rows {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+          column-gap: 18px;
+        }
+        #bal-inputs .bal-set-row, #pow-rows .bal-set-row { min-width: 0; }
+        .fp-size-row { max-width: 780px; }
+        #tool-balancer .panel-body > .bal-set-row,
+        #tool-power .panel-body > .bal-set-row { max-width: 780px; }
       }
       /* wide enough that the centred 1180px tab grid leaves the
          save column room for the button at its full size */
