@@ -1111,7 +1111,11 @@
          vertical instead of merging into it. Above the
          horizontals (z 1), below the verticals (z 2) */
       .bus-overlay .cross-mask { position: absolute; z-index: 1;
-        background: #101114; pointer-events: none; }
+        background: #14161a; pointer-events: none; }
+      /* a plate vertical redrawn over its crossing mask (see
+         applyCrossGaps): same belt classes, no centring shift */
+      .bus-overlay .cross-mask-v { position: absolute; z-index: 2;
+        transform: none; pointer-events: none; }
 
       /* ---------- coordinate diagram (layout plan) ----------
          The plan is drawn in ONE coordinate space, the balancer's
@@ -1353,6 +1357,65 @@
       }
       #layout-save .gen-btn { margin-top: 0; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
       body.save-bar-on #tab-layout { padding-bottom: 117px; }
+      /* ---------- layout tab: big diagram + plan window ----------
+         The diagram takes the whole width below the tab bar and
+         most of the viewport height; the plan (targets, step
+         index, stats, legend, required actions) rides over it as
+         a movable, minimisable window (drag its head, the − / ＋
+         button folds it to the head alone). The window is an
+         overlay, so opening, minimising or moving it never moves
+         the diagram or anything under it. Before a tree exists
+         there is no diagram, so the plan stands in the page flow
+         as a plain panel instead. */
+      #tab-layout { position: relative; }
+      #layout-stages { min-width: 0; max-width: 100%; box-sizing: border-box; }
+      #layout-stages .layout-view-card { margin-top: 14px; }
+      #layout-stages #layout-view {
+        height: calc(100dvh - 268px); min-height: 340px;
+        min-width: 0; max-width: 100%; box-sizing: border-box;
+      }
+      .layout-plan-panel {
+        position: absolute; z-index: 20; top: 66px; left: 8px;
+        width: min(380px, calc(100% - 16px));
+        max-height: calc(100dvh - 292px);
+        margin-top: 0; display: flex; flex-direction: column;
+        box-shadow: 0 12px 36px rgba(0,0,0,.55);
+      }
+      #tab-layout.swapped .layout-plan-panel { left: auto; right: 8px; }
+      .layout-plan-panel .panel-head {
+        flex: none; cursor: grab; touch-action: none;
+        user-select: none; -webkit-user-select: none;
+      }
+      .layout-plan-panel.dragging .panel-head { cursor: grabbing; }
+      .plan-modal-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+      .layout-plan-panel.minimized .plan-modal-body { display: none; }
+      .plan-min-btn {
+        appearance: none; cursor: pointer; flex: none;
+        width: 40px; height: 40px; min-width: 0; padding: 0; margin: -6px -8px -6px 0;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--panel-3); color: var(--ink);
+        border: 1px solid var(--line); border-radius: 4px;
+        font-family: "Rajdhani", "Noto Sans JP", sans-serif;
+        font-weight: 700; font-size: 18px; line-height: 1;
+      }
+      .plan-min-btn:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+      /* the required-actions panel lives inside the plan window:
+         no second card frame inside the window */
+      #layout-actions .panel {
+        margin-top: 0; border: 0; border-top: 1px solid var(--line);
+        border-radius: 0; background: none;
+      }
+      #layout-actions .panel-head { cursor: default; touch-action: auto; }
+      #tab-layout:has(> #layout-stages:empty) .layout-plan-panel {
+        position: static; width: auto; max-height: none; box-shadow: none;
+        margin-top: 14px;
+      }
+      #tab-layout:has(> #layout-stages:empty) .layout-plan-panel .panel-head {
+        cursor: default; touch-action: auto;
+      }
+      #tab-layout:has(> #layout-stages:empty) .plan-min-btn { display: none; }
+      #tab-layout:has(> #layout-stages:empty) .layout-plan-panel.minimized .plan-modal-body { display: block; }
+      #layout-notes { min-width: 0; max-width: 100%; box-sizing: border-box; }
       /* ---------- column swap button (layout tab, wide only) ----------
          The two-column layout tab can swap its side column and
          diagram (see the wide-screen block); the button that does
@@ -1446,58 +1509,12 @@
         #tab-calc > *, #tab-alt > *, #tab-depot > *, #tab-tools > * {
           max-width: 1180px; margin-left: auto; margin-right: auto;
         }
-        #tab-layout {
-          display: grid;
-          grid-template-columns: clamp(300px, 26%, 360px) minmax(0, 1fr);
-          grid-template-rows: minmax(0, 1fr) auto auto;
-          grid-template-areas: "plan diagram" "actions diagram" "notes notes";
-          column-gap: 14px;
-        }
-        /* display:grid above would override the hidden attribute's
-           display:none, so the hidden tab needs it spelled out */
-        #tab-layout[hidden] { display: none; }
-        /* swapped (the tab bar's left button): the same two
-           columns mirrored — the diagram takes the left, the side
-           column the right, and the notes stay in the full-width
-           row below either way. Both column widths are unchanged,
-           so the diagram keeps its size and its pan / zoom; only
-           the areas move. The tab bar is outside this grid, so
-           the tabs, the swap button and the save button stay put */
-        #tab-layout.swapped {
-          grid-template-columns: minmax(0, 1fr) clamp(300px, 26%, 360px);
-          grid-template-areas: "diagram plan" "diagram actions" "notes notes";
-        }
-        .layout-plan-panel { grid-area: plan; min-width: 0; max-width: 100%; box-sizing: border-box; }
-        #layout-actions { grid-area: actions; min-width: 0; max-width: 100%; box-sizing: border-box; }
-        #layout-notes { grid-area: notes; min-width: 0; max-width: 100%; box-sizing: border-box; }
-        /* the diagram card fills its area's height (the taller of
-           the side column and the fitted diagram): the container,
-           the card, the plate and the viewport are one flex
-           column each taking the height their parent gives them,
-           so slack from a taller side column lands inside the
-           viewport as pan / zoom room */
-        #layout-stages {
-          grid-area: diagram; min-width: 0; max-width: 100%; box-sizing: border-box;
-          display: flex; flex-direction: column;
-        }
-        #layout-stages .layout-view-card {
-          flex: 1 1 auto; min-height: 0; min-width: 0; max-width: 100%; box-sizing: border-box;
-          display: flex; flex-direction: column;
-        }
-        #layout-stages .layout-plate {
-          flex: 1 1 auto; min-height: 0; min-width: 0; max-width: 100%; box-sizing: border-box;
-          display: flex; flex-direction: column;
-        }
-        /* the viewport itself takes the plate's whole height:
-           when the side column stands taller than the fitted
-           diagram, the slack is pan / zoom room inside the
-           viewport, not empty card below a clipped canvas.
-           Its fitted height is the floor (setupDiagramView sets
-           it as min-height), so a taller diagram still drives
-           the row height exactly as before */
-        #layout-stages #layout-view {
-          flex: 1 1 auto; min-height: 0; min-width: 0; max-width: 100%; box-sizing: border-box;
-        }
+        /* the diagram takes the whole width below the tab bar;
+           the plan window overlays it (see the base rules), and
+           the tab bar's left button mirrors the window to the
+           other side instead of swapping columns */
+        #layout-stages #layout-view { height: calc(100dvh - 188px); min-height: 420px; }
+        .layout-plan-panel { max-height: calc(100dvh - 212px); }
         /* the guide under the two columns: the title spans the
            whole width and the headed sections flow down balanced
            text columns. Which of 3 or 4 columns stands shorter
@@ -1515,11 +1532,8 @@
         #layout-notes .guide-title { column-span: all; }
         #layout-notes .guide-h { break-after: avoid; }
         #layout-notes .guide li, #layout-notes .guide p { orphans: 2; widows: 2; }
-        #tab-layout:has(> #layout-stages:empty) {
-          grid-template-columns: minmax(0, 1180px);
-          grid-template-rows: auto auto auto;
-          grid-template-areas: "plan" "actions" "notes";
-          justify-content: center;
+        #tab-layout:has(> #layout-stages:empty) .layout-plan-panel {
+          max-width: 1180px; margin-left: auto; margin-right: auto;
         }
         /* the side column is narrower than a phone, so the plan
            panel's parts take the phone's compact forms: the step
@@ -1896,7 +1910,7 @@
              shown only on that tab (see syncSwapBar), its space in
              the bar kept either way so the tabs stay centred -->
         <div id="layout-swap" hidden>
-          <button class="swap-btn" id="btn-swap-columns" type="button" aria-pressed="false" aria-label="目次と配置図の左右を入れ替える" title="目次と配置図の左右を入れ替える"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 7.5h13.5M13.5 3.5l4 4-4 4M20 16.5H6.5M10.5 12.5l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button class="swap-btn" id="btn-swap-columns" type="button" aria-pressed="false" aria-label="配置プランの窓を左右へ移す" title="配置プランの窓を左右へ移す"><svg viewBox="0 0 24 24" focusable="false" aria-hidden="true"><path d="M4 7.5h13.5M13.5 3.5l4 4-4 4M20 16.5H6.5M10.5 12.5l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
         <div class="tabs" role="tablist" aria-label="画面切り替え">
           <button class="tab-btn" id="tabbtn-calc" type="button" role="tab" aria-selected="true" aria-controls="tab-calc"><span class="ja">計算</span><span class="en">Calc</span></button>
@@ -2033,15 +2047,19 @@
 
       <div id="tab-layout" role="tabpanel" hidden>
       <!-- 04 LAYOUT -->
-      <section class="panel layout-plan-panel" aria-labelledby="h-layout">
-        <div class="panel-head">
+      <section class="panel layout-plan-panel" id="layout-plan-window" aria-labelledby="h-layout">
+        <div class="panel-head" id="layout-plan-head">
           <span class="no">04</span>
           <h2 id="h-layout">配置プラン</h2>
           <span class="en">Factory Layout</span>
+          <button class="plan-min-btn" id="btn-plan-min" type="button" aria-expanded="true" aria-label="配置プランを最小化">−</button>
         </div>
+        <div class="plan-modal-body">
         <div class="panel-body" id="layout">
           <p class="empty-note">まだ生産ツリーを生成していません。計算タブでアイテムとレートを決めて、計算結果の下にある「生産ツリーを生成」を押すと、ここに採掘から最終工程までの土台レイアウトが表示されます。</p>
           <p style="text-align:center;margin:0 0 6px"><button class="default-rate-btn" id="btn-goto-calc" type="button" style="margin-top:0">計算タブへ</button></p>
+        </div>
+        <div id="layout-actions"></div>
         </div>
       </section>
       <!-- the diagram card, the required-actions panel and the
@@ -2054,7 +2072,6 @@
            actions stack in the side column at the diagram's height,
            the diagram takes the wide column, and the notes run the
            whole width below them (see the wide-screen CSS) -->
-      <div id="layout-actions"></div>
       <div id="layout-stages"></div>
       <div id="layout-notes"></div>
       </div><!-- /tab-layout -->
@@ -9983,6 +10000,10 @@
             document.getElementById("layout-zout"),
             document.getElementById("layout-zfit"),
             { natWidth: function () { return layoutNeedW(); },
+              /* the viewport height is the CSS height (most of
+                 the screen): a fitted diagram taller than that
+                 pans inside it instead of stretching the page */
+              maxFitHeight: function () { return view.clientHeight; },
               /* with a wide bus gutter the fitted scale shrinks, so
                  the zoom ceiling is raised enough to always reach
                  past natural size and read the bus labels */
@@ -10036,9 +10057,7 @@
         if (view && view.clientWidth) return view.clientWidth;
         var w = document.documentElement.clientWidth || window.innerWidth;
         if (w < 1024) return Math.min(w, 920) - 20;
-        var content = w - 32;
-        var side = Math.max(300, Math.min(360, content * 0.26));
-        return content - side - 16;
+        return w - 34; /* full width: wrap padding + card borders */
       }
       /* the last generated plan's models and bus, kept so a
          width change that would pick a different column set can
@@ -10061,7 +10080,7 @@
       function applyCrossGaps() {
         var plan = document.getElementById("bus-plan");
         if (!plan || !plan.offsetWidth) return;
-        plan.querySelectorAll(".cross-gap,.label-gap,.cross-mask").forEach(function (m) {
+        plan.querySelectorAll(".cross-gap,.label-gap,.cross-mask,.cross-mask-v").forEach(function (m) {
           m.remove();
         });
         plan.classList.add("measuring");
@@ -10141,7 +10160,8 @@
               t: (r.top - pr.top) / pscale,
               r: (r.right - pr.left) / pscale,
               b: (r.bottom - pr.top) / pscale,
-              w: r.width / pscale, h: r.height / pscale
+              w: r.width / pscale, h: r.height / pscale,
+              overlay: !!el.closest(".bus-overlay"), el: el
             };
           }
           /* every horizontal x vertical crossing in the
@@ -10179,8 +10199,10 @@
                   cur.r = Math.max(cur.r, b.r);
                   cur.t = Math.min(cur.t, b.t);
                   cur.b = Math.max(cur.b, b.b);
+                  cur.overlay = cur.overlay || b.overlay;
                 } else {
-                  cur = { l: b.l, r: b.r, t: b.t, b: b.b };
+                  cur = { l: b.l, r: b.r, t: b.t, b: b.b,
+                          overlay: b.overlay, el: b.el };
                   out.push(cur);
                 }
               });
@@ -10213,6 +10235,13 @@
                   && Math.abs(n.t + n.h / 2 - cy) < 12;
               });
               if (junction) return;
+              /* a plate-internal crossing (manifold bar x through
+                 run) already got its underpass gap inside the
+                 plate, under the bar: an overlay mask here would
+                 paint a black block OVER the bar and break the
+                 wrong run. Only crossings involving an overlay
+                 run take this mask */
+              if (!h.overlay && !v.overlay) return;
               var key = Math.round(cx) + ":" + Math.round(cy);
               if (maskSeen[key]) return;
               maskSeen[key] = true;
@@ -10224,6 +10253,22 @@
               m.style.width = "14px";
               m.style.height = h.h + "px";
               overlay.appendChild(m);
+              /* an overlay connector crossing a PLATE vertical:
+                 the mask sits above the plate, so it would cover
+                 the vertical too and break both runs. Redraw the
+                 vertical's own belt strip over the mask, so only
+                 the connector breaks under it */
+              if (h.overlay && !v.overlay && v.el) {
+                var strip = document.createElement("span");
+                strip.className = v.el.className + " cross-mask-v";
+                strip.setAttribute("aria-hidden", "true");
+                strip.innerHTML = v.el.innerHTML;
+                strip.style.left = (cx - 4) + "px";
+                strip.style.top = h.t + "px";
+                strip.style.width = "8px";
+                strip.style.height = h.h + "px";
+                overlay.appendChild(strip);
+              }
             });
           });
           var labs = Array.prototype.map.call(
@@ -10358,9 +10403,79 @@
       document.getElementById("btn-swap-columns").addEventListener("click", function () {
         layoutSwapped = !layoutSwapped;
         saveState();
+        /* the button mirrors the plan window to the other side:
+           a dragged position is dropped so the window lands on
+           the mirrored side's default spot */
+        var win = document.getElementById("layout-plan-window");
+        if (win) { win.style.left = ""; win.style.top = ""; win.style.right = ""; }
         syncSwapBar();
       });
       syncSwapBar();
+
+      /* the plan window: drag its head to move it over the
+         diagram, the − / ＋ button folds it to the head alone.
+         Position and folded state are this session's only (the
+         saved format does not change); the window is an overlay,
+         so neither moving nor folding shifts the diagram */
+      (function () {
+        var win = document.getElementById("layout-plan-window");
+        var head = document.getElementById("layout-plan-head");
+        var minBtn = document.getElementById("btn-plan-min");
+        if (!win || !head || !minBtn) return;
+        function setMinimized(min) {
+          win.classList.toggle("minimized", min);
+          minBtn.textContent = min ? "＋" : "−";
+          minBtn.setAttribute("aria-expanded", min ? "false" : "true");
+          minBtn.setAttribute("aria-label", min ? "配置プランを元に戻す" : "配置プランを最小化");
+        }
+        /* on a phone the window would cover the diagram, so it
+           starts folded to its head; the head stays tappable */
+        if (window.matchMedia("(max-width: 1023px)").matches) setMinimized(true);
+        minBtn.addEventListener("click", function () {
+          var min = !win.classList.contains("minimized");
+          setMinimized(min);
+        });
+        var drag = null;
+        head.addEventListener("pointerdown", function (e) {
+          if (e.target.closest("button")) return;
+          var stages = document.getElementById("layout-stages");
+          if (!stages || !stages.children.length) return; /* plain panel */
+          var tab = document.getElementById("tab-layout");
+          var wr = win.getBoundingClientRect(), tr = tab.getBoundingClientRect();
+          drag = { id: e.pointerId, dx: e.clientX - wr.left, dy: e.clientY - wr.top,
+                   tab: tab, tr: tr };
+          try { head.setPointerCapture(e.pointerId); } catch (err) {}
+          win.classList.add("dragging");
+          e.preventDefault();
+        });
+        head.addEventListener("pointermove", function (e) {
+          if (!drag || e.pointerId !== drag.id) return;
+          var tab = drag.tab;
+          var maxL = Math.max(0, tab.clientWidth - win.offsetWidth);
+          var maxT = Math.max(0, tab.clientHeight - win.offsetHeight);
+          var l = Math.min(maxL, Math.max(0, e.clientX - drag.tr.left - drag.dx));
+          var tp = Math.min(maxT, Math.max(0, e.clientY - drag.tr.top - drag.dy));
+          win.style.left = l + "px"; win.style.top = tp + "px"; win.style.right = "auto";
+        });
+        function endDrag(e) {
+          if (!drag || e.pointerId !== drag.id) return;
+          drag = null;
+          win.classList.remove("dragging");
+        }
+        head.addEventListener("pointerup", endDrag);
+        head.addEventListener("pointercancel", endDrag);
+        /* a narrower window must not strand the window outside
+           the tab: pull a dragged position back inside */
+        window.addEventListener("resize", function () {
+          if (!win.style.left) return;
+          var tab = document.getElementById("tab-layout");
+          var l = parseFloat(win.style.left), tp = parseFloat(win.style.top);
+          var maxL = Math.max(0, tab.clientWidth - win.offsetWidth);
+          var maxT = Math.max(0, tab.clientHeight - win.offsetHeight);
+          win.style.left = Math.min(maxL, Math.max(0, l)) + "px";
+          win.style.top = Math.min(maxT, Math.max(0, tp)) + "px";
+        });
+      })();
 
       function switchTab(name) {
         currentTab = name;
@@ -19262,7 +19377,12 @@
           + '<p id="guide-junction-p"' + (totals.junction > 0 ? '' : ' hidden')
           + '>ジャンクションは延べ <span id="guide-junction">' + totals.junction + '</span> か所です。</p>';
         guideHtml += '</div>';
-        notesHtml += guideHtml;
+        /* the closing guide is standing explanation: it lives
+           below the diagram behind one fold (the calc / alt tabs'
+           legend manner), not resident on the page. The surplus
+           and the plan's own notes above stay visible */
+        notesHtml += '<div class="legend-panel"><button class="legend-head fold-head" id="layout-guide-toggle" type="button" aria-expanded="false"><span class="tick" aria-hidden="true"></span>読み方・補足<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button><div class="legend-body" id="layout-guide-body" hidden>'
+          + guideHtml + '</div></div>';
         transportCapTier = 9; /* the cap was for this plan's HTML only */
 
         layoutEl.innerHTML = html;
@@ -19288,6 +19408,14 @@
               el.scrollIntoView({ behavior: "smooth", block: "start" });
             }
           });
+        });
+        var guideBtn = document.getElementById("layout-guide-toggle");
+        if (guideBtn) guideBtn.addEventListener("click", function () {
+          var open = guideBtn.getAttribute("aria-expanded") === "true";
+          guideBtn.setAttribute("aria-expanded", open ? "false" : "true");
+          var gb = document.getElementById("layout-guide-body");
+          if (gb) gb.hidden = open;
+          if (!open) fitGuideColumns();
         });
         var legendBtn = document.getElementById("legend-toggle");
         if (legendBtn) legendBtn.addEventListener("click", function () {
