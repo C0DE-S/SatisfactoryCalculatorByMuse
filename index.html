@@ -239,6 +239,7 @@
         font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 600; font-size: 15px;
       }
       .chip:active { border-color: var(--orange); color: var(--orange); }
+      .chip:disabled, .default-rate-btn:disabled { opacity: .35; cursor: default; }
       .default-rate-btn {
         appearance: none; cursor: pointer; margin-top: 10px;
         min-height: 44px; padding: 7px 14px;
@@ -345,11 +346,12 @@
       .target-move button:active { color: var(--orange); }
       .target-move button:disabled { opacity: .25; cursor: default; }
       .target-move svg { display: block; }
-      /* the priority check and the no-number ("設定なし") check
-         share one construction: a boxed check over its label.
-         They are mutually exclusive — priority secures a typed
-         number, a no-number target has no number to secure */
-      .target-priority, .target-noset {
+      /* the priority check: a boxed check over its label. In
+         node-limit mode it alone decides whether the row's
+         number can be typed at all — checked secures the typed
+         number, unchecked locks the rate cell and the row joins
+         the ratio search over the remaining supply */
+      .target-priority {
         flex: none; width: 44px; cursor: pointer;
         display: flex; flex-direction: column; align-items: center;
         justify-content: center; gap: 2px; padding: 4px 0;
@@ -357,35 +359,31 @@
         font-size: 11px; font-weight: 700; color: var(--muted);
         line-height: 1.1; user-select: none;
       }
-      .target-noset { width: 52px; }
-      .target-priority input, .target-noset input {
+      .target-priority input {
         appearance: none; -webkit-appearance: none; cursor: pointer;
         width: 24px; height: 24px; margin: 0; flex: none;
         background: #101114; border: 1px solid var(--line); border-radius: 3px;
         display: grid; place-content: center;
       }
-      .target-priority input:checked, .target-noset input:checked {
+      .target-priority input:checked {
         background: var(--orange); border-color: var(--orange);
       }
-      .target-priority input:checked::after,
-      .target-noset input:checked::after {
+      .target-priority input:checked::after {
         content: ""; width: 11px; height: 6px;
         border-left: 3px solid var(--orange-ink);
         border-bottom: 3px solid var(--orange-ink);
         transform: rotate(-45deg) translate(1px, -1px);
       }
-      .target-priority.on, .target-noset.on { color: var(--orange); background: rgba(250,149,73,.10); }
-      .target-priority.off, .target-noset.off { opacity: .35; cursor: default; }
-      .target-priority.off input, .target-noset.off input { cursor: default; }
-      /* a no-number target's rate cell keeps its exact place and
-         size; the input reads 設定なし, the steppers and the unit
-         keep their space, so toggling never shifts the row */
-      .target-rate.noset input {
-        font-family: inherit; font-size: 15px; font-weight: 700;
-        color: var(--muted); text-align: center; padding: 4px 2px;
-      }
-      .target-rate.noset .step-btn { opacity: .3; cursor: default; }
-      .target-rate.noset .rate-unit { visibility: hidden; }
+      .target-priority.on { color: var(--orange); background: rgba(250,149,73,.10); }
+      .target-priority.off { opacity: .35; cursor: default; }
+      .target-priority.off input { cursor: default; }
+      /* an unchecked row's rate cell in node-limit mode keeps its
+         exact place and size; the number shown is the ratio
+         search's weight, greyed and locked, so toggling the
+         priority check never shifts the row */
+      .target-rate.locked input { color: var(--muted); }
+      .target-rate.locked .step-btn { opacity: .3; cursor: default; }
+      .target-rate.locked .rate-unit { opacity: .55; }
       .add-target-btn {
         appearance: none; cursor: pointer; width: 100%; min-height: 44px;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -409,7 +407,6 @@
         .target-del { width: 40px; }
         .target-move { width: 34px; }
         .target-priority { width: 40px; font-size: 10.5px; }
-        .target-noset { width: 46px; font-size: 10.5px; }
         /* several targets on a phone: one row cannot hold move +
            priority + name + rate + delete without crushing the
            name into a vertical sliver, so the rate controls drop
@@ -418,14 +415,13 @@
            child stays min-width:0 inside its cell */
         .target-row.multi {
           display: grid;
-          grid-template-columns: 34px 40px 46px minmax(0, 1fr) 40px;
+          grid-template-columns: 34px 40px minmax(0, 1fr) 40px;
           grid-template-areas:
-            "move prio noset pick del"
-            "move prio noset rate rate";
+            "move prio pick del"
+            "move prio rate rate";
         }
         .target-row.multi .target-move { grid-area: move; width: auto; }
         .target-row.multi .target-priority { grid-area: prio; width: auto; }
-        .target-row.multi .target-noset { grid-area: noset; width: auto; }
         .target-row.multi .target-pick { grid-area: pick; min-height: 52px; }
         .target-row.multi .target-del { grid-area: del; width: auto; }
         .target-row.multi .target-rate {
@@ -434,7 +430,7 @@
         }
         .target-row.multi .target-rate input { flex: 1 1 auto; width: auto; }
         .target-row.multi .target-rate .step-btn { width: 48px; }
-        .target-priority input, .target-noset input { width: 22px; height: 22px; }
+        .target-priority input { width: 22px; height: 22px; }
       }
 
       /* ---------- summary ---------- */
@@ -2187,16 +2183,16 @@
               <li>構成は、マニホールドを基本とし、並行ラインの残量へタップを割り当てられない所だけ専用ライン（消費先プレートごとのグループ）にします。その上で、選んだクロック上限以下の各上限で組む構成（上限より低いクロックで台数を増やす組み方）と、グループ分けが変わる開始レートを探索し、見つかった中で条件に合う一番高いレートを選びます。クロック上限を上げてもレートが下がることはありません（低い上限の構成も候補に入ります）。ただし、台数をさらに増やす組み方、並行ラインを上限本数より増やす組み方、消費先を専用ラインと幹線で分け合う組み方までは探索していないため、全体の最大である保証はありません。低下率が大きい場合は計算結果にもその旨を表示します。</li>
               <li>合計クロックが0.0001%刻みに乗っていれば、同一工程・同一グループ内では最大0.0001%差の配分を許します（例：合計114.8849%を2台で57.4424%＋57.4425%）。均等に割れる場合は均等にします。</li>
               <li>オーバークロックはMAM研究「生産のオーバークロック」で解放されます。未完了の間は、「未研究のレシピを含める」がOFFなら上限100%で計算し、ONなら上限を使った上で配置の前提条件に研究が表示されます。</li>
-              <li>計算モードは2つあります。「目標生産数」は指定した流量を上限に計算します。ノードを指定した資源はその供給量の合計も上限になり、目標を達成できるかどうかを計算結果に表示します。達成できない場合は、不足する資源と到達できる上限を表示し、生産ツリーは到達上限の範囲で生成します。目標は複数指定でき、共通の中間素材は合流して計算します。達成できない場合は、目標同士の比率を保ったまま全体を下げた到達上限を表示します。「設定なし」にチェックした目標は、目標生産数モードではチェック前に設定していたレート（重み）で計算します。未指定の資源は自動でまかないます。指定したノードは全部使うのではなく、必要量を満たせる一番少ない個数だけを使います（同じ個数なら高純度を優先します）。</li>
-              <li>「ノード限界」は、指定した資源だけで作るモードです。計算タブ一番上のノード指定で供給を指定した資源だけが使え、その供給量が上限になります。限界の生産率と、ボトルネックの資源を表示します。目標が複数ある場合は、指定したレートの比率を保ったまま全体を最大化します。目標の「優先」にチェックすると、その目標を設定レートで上から順に先に確保し、残った資源でチェックなしの目標を比率のまま最大化します。優先目標同士で資源が足りない場合は、上から確保して、足りない目標は到達できる分まで下げ、それより下は0になります。目標の「設定なし」にチェックすると、その目標は数を設定せず上限なしになります。チェック前に設定していたレートが重みになり、優先目標を確保した後の残り資源を、重みに対する割合が小さい目標から同じ幅ずつ上げて使い切る割合を探します。数を設定したチェックなし目標は、その数を上限として同じ割合探索の中で上限まで伸ばします。「設定なし」が1件もない場合は、従来どおり比率のまま最大化します。「優先」と「設定なし」は同時には選べません（優先は数を設定して先に確保するためです）。未指定の資源が必要な目標や、供給が0の資源を使う目標は、その目標だけ0になり理由を表示し、他の目標は続けます。目標の並びは各行の左端の上下ボタンで変えられます。上にある目標ほど優先されます。</li>
+              <li>計算モードは2つあります。「目標生産数」は指定した流量を上限に計算します。ノードを指定した資源はその供給量の合計も上限になり、目標を達成できるかどうかを計算結果に表示します。達成できない場合は、不足する資源と到達できる上限を表示し、生産ツリーは到達上限の範囲で生成します。目標は複数指定でき、共通の中間素材は合流して計算します。達成できない場合は、目標同士の比率を保ったまま全体を下げた到達上限を表示します。優先チェックはノード限界モードだけのもので、目標生産数モードでは全ての目標に数を設定します。未指定の資源は自動でまかないます。指定したノードは全部使うのではなく、必要量を満たせる一番少ない個数だけを使います（同じ個数なら高純度を優先します）。</li>
+              <li>「ノード限界」は、指定した資源だけで作るモードです。計算タブ一番上のノード指定で供給を指定した資源だけが使え、その供給量が上限になります。限界の生産率と、ボトルネックの資源を表示します。目標の「優先」にチェックすると、その目標だけ数を設定でき、設定した数を上から順に先に確保します。優先目標同士で資源が足りない場合は、上から確保して、足りない目標は到達できる分まで下げ、それより下は0になります。チェックをはずした目標は数を設定できず（入力欄は無効になります）、優先目標を確保した後の残り資源を使い切る割合を探します。その割合の重みは入力欄に表示されている数で（優先にチェックを付けると変更できます）、重みに対する割合が小さい目標から同じ幅ずつ上げて再配分します。未指定の資源が必要なチェックなし目標や、供給が0の資源を使うチェックなし目標は、その目標だけ0になり理由を表示し、他の目標は続けます。目標の並びは各行の左端の上下ボタンで変えられます。上にある目標ほど優先されます。</li>
               <li>採鉱機・抽出機は、自動指定でも指定したノードでも、クロックを0.0001%刻みにそろえるために容量未満へアンダークロックしてよいものとして計算します。誤差が1ppm以内なら指定レート・限界率のまま採用し、超える場合だけ全体を下げて厳密に釣り合わせるため、実レートが少し下がることがあります。何％低いかを表示します。自動指定は通常、高純度で足りる個数のまま変えません。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ、容量の小さい純度構成を選ぶことがあり、その構成はノード指定とSTEP 0に表示します（実ノードの純度に合わせたい場合はノードを指定してください）。</li>
               <li>資源が1つも指定されていない場合は生産不可として、「使う資源を指定してください」と表示します。指定した資源だけでは作れない場合も、必要な資源を表示します。手動供給の素材は指定できないため、ノード限界モードでは使えません。</li>
-              <li>指定したノードの供給が0の資源を使う目標は0になります（「設定なし」目標がある場合は、その資源を使わない目標は続けます）。ノード指定は計算タブの一番上にあり、全資源が固定の並びで表示され、使っていない資源は折りたたみの中から指定できます。</li>
+              <li>指定したノードの供給が0の資源を使う目標は0になります（チェックなし目標では、その資源を使わない目標は続けます）。ノード指定は計算タブの一番上にあり、全資源が固定の並びで表示され、使っていない資源は折りたたみの中から指定できます。</li>
             </ul>
             <h4 class="guide-h">代替レシピの探索</h4>
             <ul>
               <li>代替レシピは「進捗」タブで登録します。対象は、現在のティア以下で獲得済み、かつ前提のMAM研究が完了しているものです。探索の深度の下にある「未解放ティアを含める」「未獲得の代替レシピを含める」「未研究のレシピを含める」をONにすると、それぞれの条件を外して対象にできます。ティアは同じ場所の「現在のティア」の −／＋ で選びます。</li>
-              <li>探索では、どちらのモードでも、名目レートが最も高い組み合わせを先に選び（「設定なし」目標がある場合は、優先目標の確保量、設定なし目標の割合の小さい順、その合計の順に比べます）、次に厳密に釣り合う組み合わせ、最大誤差が小さい組み合わせ、工程数・機械台数・土台枚数が少ない組み合わせの順に選びます。目標生産数モードでノードを指定した場合は、指定した供給で目標を達成できる組み合わせを、達成できない組み合わせより優先します（達成できない組み合わせ同士では、到達できる実レートが高い方を優先します）。ノード限界モードでは、指定した資源だけで作れる組み合わせの中から選びます。使った代替は、工程ごとにレシピ名のタグで表示します。</li>
+              <li>探索では、どちらのモードでも、名目レートが最も高い組み合わせを先に選び（ノード限界モードでは、優先目標の確保量、チェックなし目標の割合の小さい順、その合計の順に比べます）、次に厳密に釣り合う組み合わせ、最大誤差が小さい組み合わせ、工程数・機械台数・土台枚数が少ない組み合わせの順に選びます。目標生産数モードでノードを指定した場合は、指定した供給で目標を達成できる組み合わせを、達成できない組み合わせより優先します（達成できない組み合わせ同士では、到達できる実レートが高い方を優先します）。ノード限界モードでは、指定した資源だけで作れる組み合わせの中から選びます。使った代替は、工程ごとにレシピ名のタグで表示します。</li>
               <li>候補は、現在のチェーンに出る品目だけでなく、代替レシピの入力品目まで広げます。広げる範囲は、通常は獲得済みの代替レシピだけです。「未獲得の代替レシピを含める」がONの間は、未獲得を含む全範囲へ広げます。ティアとMAM研究の条件は、別に効きます。</li>
               <li>深度は「生産ツリーを生成」ボタンの近くで選べます。設定は保存されず、開くたびに「オフ」に戻ります。</li>
               <li><b>オフ</b>：代替レシピを使わず、標準レシピで計算します。</li>
@@ -2949,6 +2945,16 @@
          nodes' limit rate, even above the typed target. Fresh
          plans never set it, so the typed target always caps them */
       var layoutLegacyTargetPin = false;
+      /* while a layout snapshot generated before the priority
+         check came to decide number-setting (no allocation
+         marker: unchecked rows scaled at their typed ratio, or
+         capped inside the ratio search when a v1.9.43 no-number
+         row was present) regenerates, this pin keeps that
+         allocation rule for the regeneration only, so the
+         restored layout is the one that was generated. Fresh
+         plans never set it; new snapshots record
+         allocation:"waterfill" */
+      var layoutAllocPin = null;
       /* a rescue automatic composition chosen by applyCleanFlows
          when the pure-node automatic specification cannot put
          every extractor clock on the 0.0001% grid (or only at a
@@ -4693,57 +4699,83 @@
         return d[id] || 0;
       }
       /* ================= node-limit priority targets =================
-         A checked ("priority") target row in node-limit mode is
-         secured at its typed rate first, top row first; whatever
-         specified supply remains scales the unchecked targets at
-         their typed ratio. When the priority rows alone exceed
-         the supply, they are secured top-down: the first one that
-         does not fit is cut to what remains and every row below
-         it (priority or not) runs at 0. The whole thing is still
-         one demands map through solveMulti, so shared steps merge
-         and byproducts net across priority and unchecked alike —
-         a priority byproduct can feed the unchecked side.
-         In target mode the check is inert (every target is a cap)
-         and the state is simply kept. */
+         The priority check alone decides whether a row's number
+         can be typed in node-limit mode. A checked row is
+         secured at its typed rate first, top row first; an
+         unchecked row's rate cell is locked and the row joins
+         the ratio search (waterfillUnchecked below) over
+         whatever specified supply remains, weighted by the
+         number shown in its locked cell. When the priority rows
+         alone exceed the supply, they are secured top-down: the
+         first one that does not fit is cut to what remains and
+         every row below it (priority or not) runs at 0. The
+         whole thing is still one demands map through
+         solveMulti, so shared steps merge and byproducts net
+         across priority and unchecked alike — a priority
+         byproduct can feed the unchecked side.
+         In target mode the check is inert (every target's
+         number is typed and caps the plan) and the state is
+         simply kept.
+         Saves from v1.9.43 and earlier read across: a row
+         carrying the old no-number flag (noSet) is an unchecked
+         row with its rate as the weight, and an unchecked row
+         with a typed cap loses the cap and joins the ratio
+         search. Only a layout snapshot regenerating under
+         layoutAllocPin "legacy" still reads noSet the old way
+         (that row uncapped, the other unchecked rows capped
+         inside the search, and no ratio search at all without
+         a no-number row), so a restored layout is the one that
+         was generated. */
+      function isPriorityRow(t) {
+        return !!t.priority
+          && !(layoutAllocPin === "legacy" && t.noSet);
+      }
       function priorityActive() {
         return state.mode === "limit" && !layoutLegacyTargetPin
           && targetList().some(function (t) {
-            return t.priority && !t.noSet && t.rate > 0;
+            return isPriorityRow(t) && t.rate > 0;
           });
       }
-      /* a no-number ("設定なし") target row carries no cap: the
-         rate typed before the check was turned on stays as its
-         weight, and node-limit mode searches the ratio that uses
-         the specified nodes up (waterfillUnchecked below). A
-         weight of 0 (a hand-edited save) reads as one machine's
-         rate, so the row still takes part. Priority and
-         no-number never combine: priority secures a typed
-         number, so a row carrying both (a hand-edited save)
-         reads as no-number. In target mode a no-number row
-         simply runs at its weight. With no no-number row at
-         all, every path below is the old ratio / priority
-         behaviour unchanged */
+      /* an unchecked row's weight is the number in its locked
+         cell; a weight of 0 (a hand-edited save, or a row zeroed
+         in target mode) reads as one machine's rate, so the row
+         still takes part in the ratio search */
       function targetWeight(t) {
         if (t.rate > 0) return t.rate;
         var it = ITEMS[t.id];
         return it && it.recipe ? it.recipe.out : 0;
       }
-      function noSetActive() {
-        return state.mode === "limit" && !layoutLegacyTargetPin
-          && targetList().some(function (t) {
+      /* the ratio-searched side exists when at least two
+         unchecked rows share the remaining supply, or one
+         unchecked row stands after secured priority rows. A
+         single unchecked target alone keeps the plain limit
+         path (its limit rate is the same, and the forbidden /
+         no-spec diagnosis stays the established one). Under the
+         legacy pin the search exists only with a no-number row,
+         as generated */
+      function uncheckedActive() {
+        if (state.mode !== "limit" || layoutLegacyTargetPin)
+          return false;
+        if (layoutAllocPin === "legacy")
+          return targetList().some(function (t) {
             return t.noSet && targetWeight(t) > 0;
           });
+        var un = targetList().filter(function (t) {
+          return !isPriorityRow(t) && targetWeight(t) > 0;
+        });
+        return un.length >= 2
+          || (un.length === 1 && priorityActive());
       }
       /* the allocation solve (prioritySolve) owns the nominal
-         demands whenever priority rows are secured or a
-         no-number row is ratio-searched */
+         demands whenever priority rows are secured or the
+         unchecked side is ratio-searched */
       function allocationActive() {
-        return priorityActive() || noSetActive();
+        return priorityActive() || uncheckedActive();
       }
       function typedDemands() {
         var demands = {};
         targetList().forEach(function (t) {
-          var w = t.noSet ? targetWeight(t) : t.rate;
+          var w = isPriorityRow(t) ? t.rate : targetWeight(t);
           if (w > 0) demands[t.id] = (demands[t.id] || 0) + w;
         });
         return demands;
@@ -4890,8 +4922,8 @@
               : null),
           unbounded: false };
       }
-      /* the ratio search for the unchecked side when a no-number
-         row is present: the residual specified supply (after the
+      /* the ratio search for the unchecked side: the residual
+         specified supply (after the
          priority rows are secured) is apportioned among the
          unchecked targets by material consumption, then whatever
          is left over is redistributed to the targets that can
@@ -4905,8 +4937,9 @@
          a(i,r) ratio and every target maximises inside its
          allotment (its scale x, against its weight, is the
          smallest residual/denominator over the resources it
-         uses, capped at 1 for a typed-number row and uncapped
-         for a no-number row); supply left over because another
+         uses, uncapped — under the legacy pin a typed-number
+         row still caps at 1, as generated); supply left over
+         because another
          resource bound a target is then redistributed, every
          still-growing target rising by the same scale width
          until a resource it uses runs out or its cap is reached
@@ -4966,7 +4999,7 @@
           });
           return { t: t, w: w, a: a, forbidden: forbidden,
             zeroSupply: zeroSupply,
-            cap: t.noSet ? Infinity : 1,
+            cap: layoutAllocPin === "legacy" && !t.noSet ? 1 : Infinity,
             consumes: Object.keys(a).length > 0, x: 0 };
         });
         var denom = {};
@@ -5091,7 +5124,6 @@
           scales[row.t.id] = row.x;
           actual[row.t.id] = row.w * row.x;
           if (!(row.x > 0)) zero.push({ id: row.t.id,
-            noSet: !!row.t.noSet,
             forbidden: row.forbidden.slice(),
             zeroSupply: row.zeroSupply.slice() });
           if (!row.consumes && !row.forbidden.length)
@@ -5111,12 +5143,13 @@
       function prioritySolve(ovr) {
         if (!allocationActive() || !specifiedNodeSupply()) return null;
         var list = targetList().filter(function (t) {
-          return t.rate > 0 || (t.noSet && targetWeight(t) > 0);
+          return isPriorityRow(t) ? t.rate >= 0
+            : targetWeight(t) > 0;
         });
         var secured = {}, actual = {}, short = [];
         var blocked = false, bottleneck = null;
         var priorityForbidden = [];
-        list.filter(function (t) { return t.priority && !t.noSet; })
+        list.filter(function (t) { return isPriorityRow(t); })
           .forEach(function (t) {
             if (blocked) {
               actual[t.id] = 0;
@@ -5144,7 +5177,7 @@
             }
           });
         var unchecked = list.filter(function (t) {
-          return !(t.priority && !t.noSet);
+          return !isPriorityRow(t);
         });
         var q = null, demands = secured, nonForbidden = [],
           unbounded = false, apportion = null;
@@ -5152,10 +5185,12 @@
           if (blocked) {
             q = 0;
             unchecked.forEach(function (t) { actual[t.id] = 0; });
-          } else if (unchecked.some(function (t) { return t.noSet; })) {
-            /* a no-number row is present: the unchecked side is
-               ratio-searched into the residual supply instead of
-               scaled at the typed ratio */
+          } else if (layoutAllocPin !== "legacy"
+              || unchecked.some(function (t) { return t.noSet; })) {
+            /* the unchecked side is ratio-searched into the
+               residual supply (under the legacy pin only when a
+               no-number row was present, as generated; without
+               one the typed ratio scales, below) */
             apportion = waterfillUnchecked(secured, unchecked, ovr);
             demands = apportion.demands;
             nonForbidden = apportion.nonForbidden;
@@ -6671,18 +6706,23 @@
             res.rows.length, cnt, found, usedNodes];
           var v = [tier];
           targetList().forEach(function (t) {
-            if (t.priority && !t.noSet && t.rate > 0)
+            if (isPriorityRow(t) && t.rate > 0)
               v.push(-(prio.actual[t.id] || 0));
           });
           if (prio.apportion) {
-            /* max-min fairness over the no-number scales: the
-               worst-off no-number target first, then their scale
+            /* max-min fairness over the unchecked scales: the
+               worst-off unchecked target first, then their scale
                sum, so an assignment never wins by starving one
-               no-number target to feed a cheaper one. Nominal
+               unchecked target to feed a cheaper one. Nominal
                scales, like the priority rows above, so a clock
-               grid scale-down cannot outweigh the ratio search */
+               grid scale-down cannot outweigh the ratio search.
+               Under the legacy pin only the no-number rows carry
+               scales in the objective, as generated */
             var xs = targetList()
-              .filter(function (t) { return t.noSet; })
+              .filter(function (t) {
+                return layoutAllocPin === "legacy"
+                  ? !!t.noSet : !isPriorityRow(t);
+              })
               .map(function (t) {
                 return prio.apportion.scales[t.id] || 0;
               })
@@ -7929,6 +7969,7 @@
               state = m.state; altAcquired = m.altAcquired; researchDone = m.researchDone;
               nodeSpec = m.nodeSpec; layoutNodePin = m.layoutNodePin;
               layoutLegacyTargetPin = !!m.layoutLegacyTargetPin;
+              layoutAllocPin = m.layoutAllocPin || null;
               layoutNodeEditedPin = m.layoutNodeEditedPin; layoutTransportPin = m.layoutTransportPin;
               layoutClockPin = m.layoutClockPin; layoutCapPin = m.layoutCapPin;
               ctx = m; sharedBest = m.best;
@@ -7974,8 +8015,8 @@
           clockRational, gcdBig, clockGridScale, flowScaleFor, extractorClock,
           extractorGridClock, groupingModeForPlan, displayCapBinGrouping,
           solveMulti, targetList, primaryTarget, syncTargetMirror, isTargetDemand,
-          targetDemandsAt, targetRateAt, priorityActive, typedDemands,
-          targetWeight, noSetActive, allocationActive,
+          targetDemandsAt, targetRateAt, isPriorityRow, priorityActive,
+          typedDemands, targetWeight, uncheckedActive, allocationActive,
           scaleDemands, representativeRate, priorityScaleLimit,
           waterfillUnchecked, prioritySolve, targetIdsOf,
           tierCap, researchNameDone, altResearchOk, altUsable, searchScaleRate,
@@ -7986,7 +8027,7 @@
           + "BASE_RESEARCH={},SEED_MAPS={},MINERS=[],PURITIES=[],OC_RESEARCH=\"\",MAM_BY_NAME={},"
           + "ALT_BY_ID={},ALT_BY_OUT={};\n"
           + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,layoutLegacyTargetPin=false,"
-          + "layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
+          + "layoutAllocPin=null,layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
           + "var clockCapPin=null,transportCapTier=9,tapsFitCache={},autoSpecOverride=null,usedSpecOverride=null;\n"
           + "var BELTS=" + JSON.stringify(BELTS) + ",PIPES=" + JSON.stringify(PIPES) + ";\n"
           + "var CLOCK_UNIT=" + CLOCK_UNIT
@@ -8213,6 +8254,7 @@
             researchDone: cloneForWorker(researchDone), nodeSpec: cloneForWorker(nodeSpec),
             layoutNodePin: cloneForWorker(layoutNodePin),
             layoutLegacyTargetPin: layoutLegacyTargetPin,
+            layoutAllocPin: layoutAllocPin,
             layoutNodeEditedPin: cloneForWorker(layoutNodeEditedPin),
             layoutTransportPin: cloneForWorker(layoutTransportPin),
             layoutClockPin: layoutClockPin, layoutCapPin: layoutCapPin,
@@ -8300,7 +8342,7 @@
       }
       function optimizedOverrides() {
         if (layoutOvrPin) return layoutOvrPin;
-        var key = [JSON.stringify(targetList()), state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", layoutLegacyTargetPin ? "legacyTarget" : "", JSON.stringify(nodeSpec),
+        var key = [JSON.stringify(targetList()), state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", layoutLegacyTargetPin ? "legacyTarget" : "", layoutAllocPin || "", JSON.stringify(nodeSpec),
           state.useUnacquiredAlt ? "1" : "0", searchDepth === "off" ? "off" : "small",
           state.tier, state.useTierAlt ? "1" : "0", state.useUnresearchedAlt ? "1" : "0",
           Object.keys(researchDone).filter(function (id) { return researchDone[id]; }).sort().join("+"),
@@ -8357,6 +8399,7 @@
           state.useUnresearchedAlt ? "1" : "0",
           layoutClockPin || "", layoutCapPin || "",
           layoutLegacyTargetPin ? "legacyTarget" : "",
+          layoutAllocPin || "",
           JSON.stringify(nodeSpec),
           JSON.stringify(layoutNodePin), JSON.stringify(layoutNodeEditedPin),
           JSON.stringify(layoutTransportPin),
@@ -8545,10 +8588,13 @@
           }
           var row = { id: t.id, rate: rate,
             rateText: rate === t.rate ? validRateText(t.rateText, t.rate) : null };
-          /* priority and no-number never combine; a save carrying
-             both reads as no-number. A no-number row's rate is
-             its weight, so a 0 weight reads as one machine's
-             rate instead of dropping the row out */
+          /* a v1.9.43 no-number row reads across as an unchecked
+             row with its rate as the weight (the flag itself is
+             kept only so a legacy snapshot regeneration can
+             still tell it apart; fresh saves never write it).
+             A save carrying both flags reads as unchecked. A
+             0 weight reads as one machine's rate instead of
+             dropping the row out */
           if (t.noSet === true) {
             row.noSet = true;
             if (!(row.rate > 0) && ITEMS[t.id] && ITEMS[t.id].recipe)
@@ -8564,7 +8610,13 @@
           return { id: t.id, rate: t.rate,
             rateText: t.rateText || undefined,
             priority: t.priority && !t.noSet ? true : undefined,
-            noSet: t.noSet ? true : undefined };
+            /* the old no-number flag is written back only into a
+               legacy snapshot being regenerated, so its next
+               restore still allocates as generated; every fresh
+               save, share code and settings sync omits it and
+               the row simply reads as unchecked */
+            noSet: layoutAllocPin === "legacy" && t.noSet
+              ? true : undefined };
         });
       }
       /* ================= UI ================= */
@@ -8689,6 +8741,8 @@
                  older snapshots, which restore at the rate they
                  were generated at (layoutLegacyTargetPin) */
               targetCap: saved.layout.targetCap === true ? true : undefined,
+              allocation: saved.layout.allocation === "waterfill"
+                ? "waterfill" : undefined,
               ocCap: [1, 1.5, 2, 2.5].indexOf(saved.layout.ocCap) !== -1 ? saved.layout.ocCap : 1,
               flowUnit: FLOW_UNIT,
               useUnresearchedAlt: saved.layout.useUnresearchedAlt === true,
@@ -9035,6 +9089,18 @@
             !pendingAddTarget && !!act && x.dataset.item === act.id);
         });
       }
+      /* the rate chips and the 1-machine button type a number
+         into the active row, so they lock with it: in node-limit
+         mode an unchecked active row cannot take a number */
+      function syncRateTools() {
+        var act = activeTarget();
+        var locked = state.mode === "limit"
+          && !(act.priority && !act.noSet);
+        document.querySelectorAll("#chips .chip").forEach(function (c) {
+          c.disabled = locked;
+        });
+        if (defaultRateBtn) defaultRateBtn.disabled = locked;
+      }
       function syncAddTargetBtn() {
         if (!addTargetBtn) return;
         var full = targetList().length >= TARGET_MAX;
@@ -9083,6 +9149,8 @@
         activeTarget();
         targetRowsEl.innerHTML = list.map(function (t, i) {
           var it = ITEMS[t.id];
+          var prio = !!(t.priority && !t.noSet);
+          var locked = state.mode === "limit" && !prio;
           return '<div class="target-row' + (list.length > 1 ? " multi" : "") + (i === activeTargetIdx && !pendingAddTarget ? " active" : "") + '" data-idx="' + i + '">'
             + (list.length > 1
               ? '<span class="target-move">'
@@ -9096,37 +9164,32 @@
                 + '<svg viewBox="0 0 20 20" width="15" height="15" focusable="false" aria-hidden="true"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></button>'
                 + "</span>"
               : "")
-            + '<label class="target-priority' + (t.priority && !t.noSet ? " on" : "")
-            + (state.mode !== "limit" || t.noSet ? " off" : "") + '">'
+            + '<label class="target-priority' + (prio ? " on" : "")
+            + (state.mode !== "limit" ? " off" : "") + '">'
             + '<input type="checkbox" data-act="priority"'
-            + (t.priority && !t.noSet ? " checked" : "")
-            + (state.mode !== "limit" || t.noSet ? " disabled" : "")
+            + (prio ? " checked" : "")
+            + (state.mode !== "limit" ? " disabled" : "")
             + ' aria-label="' + esc(it.ja)
-            + 'を優先目標にする（ノード限界モードで先に確保）" />'
+            + 'を優先目標にする（チェックを付けると数を設定でき、ノード限界モードで先に確保します。はずすと数は設定できず、残り資源を使い切る割合を探します）" />'
             + "<span>優先</span></label>"
-            + '<label class="target-noset' + (t.noSet ? " on" : "") + '">'
-            + '<input type="checkbox" data-act="noset"'
-            + (t.noSet ? " checked" : "")
-            + ' aria-label="' + esc(it.ja)
-            + 'の数を設定しない（ノード限界モードで残り資源を使い切る割合を探す）" />'
-            + "<span>設定なし</span></label>"
             + '<button class="target-pick" type="button" data-act="pick" aria-label="目標' + (i + 1) + '：' + esc(it.ja) + '（選択）">'
             + iconImg(t.id, it.ja) + '<span class="txt"><span>' + esc(it.ja) + '</span>'
             + '<span class="target-result num" hidden></span></span></button>'
-            + '<div class="target-rate' + (t.noSet ? " noset" : "") + '">'
+            + '<div class="target-rate' + (locked ? " locked" : "") + '">'
             + '<button class="step-btn" type="button" data-act="minus"'
-            + (t.noSet ? " disabled" : "")
+            + (locked ? " disabled" : "")
             + ' aria-label="レートを下げる">−</button>'
             + '<input type="text" data-act="rate" value="'
-            + (t.noSet ? "設定なし" : esc(t.rateText || String(t.rate)))
+            + esc(t.rateText || String(locked && !(t.rate > 0)
+                ? targetWeight(t) : t.rate))
             + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"'
-            + (t.noSet ? " disabled" : "")
+            + (locked ? " disabled" : "")
             + ' aria-label="' + esc(it.ja)
-            + (t.noSet ? 'は数を設定しない（重み ' + fmt(t.rate) + " " + unit(t.id) + '）'
-                       : 'の目標レート（毎分）') + '" />'
+            + (locked ? 'は優先チェックなしのため数を設定できません（重み ' + fmt(targetWeight(t)) + " " + unit(t.id) + '、残り資源を使い切る割合探索の対象）'
+                      : 'の目標レート（毎分）') + '" />'
             + '<span class="rate-unit">' + unit(t.id) + "</span>"
             + '<button class="step-btn" type="button" data-act="plus"'
-            + (t.noSet ? " disabled" : "")
+            + (locked ? " disabled" : "")
             + ' aria-label="レートを上げる">＋</button>'
             + "</div>"
             + (list.length > 1
@@ -9150,36 +9213,27 @@
             if (prioBox.checked) {
               t.priority = true;
               delete t.noSet;
-            } else delete t.priority;
-            /* the row is rebuilt so the rate cell and the
-               no-number check follow the mutual exclusion, and
-               focus returns to the same check */
+            } else {
+              delete t.priority;
+              delete t.noSet;
+              /* the number shown stays as the ratio search's
+                 weight; a 0 weight would take the row out of
+                 the search, so it reads as one machine's rate */
+              if (!(t.rate > 0) && ITEMS[t.id] && ITEMS[t.id].recipe) {
+                t.rate = ITEMS[t.id].recipe.out;
+                t.rateText = null;
+              }
+            }
+            syncTargetMirror();
+            /* the row is rebuilt so the rate cell locks or
+               unlocks with the check, and focus returns to the
+               same check */
             renderTargetRows();
             syncPickerPressed();
             render();
             var rows = targetRowsEl.querySelectorAll(".target-row");
             var box = rows[idx]
               && rows[idx].querySelector('[data-act="priority"]');
-            if (box) box.focus({ preventScroll: true });
-          });
-          var nosetBox = rowEl.querySelector('[data-act="noset"]');
-          if (nosetBox) nosetBox.addEventListener("change", function () {
-            var t = targetList()[idx];
-            if (nosetBox.checked) {
-              t.noSet = true;
-              delete t.priority;
-              /* the typed rate stays as the weight; a 0 weight
-                 would take the row out of the ratio search */
-              if (!(t.rate > 0) && ITEMS[t.id] && ITEMS[t.id].recipe)
-                t.rate = ITEMS[t.id].recipe.out;
-            } else delete t.noSet;
-            syncTargetMirror();
-            renderTargetRows();
-            syncPickerPressed();
-            render();
-            var rows = targetRowsEl.querySelectorAll(".target-row");
-            var box = rows[idx]
-              && rows[idx].querySelector('[data-act="noset"]');
             if (box) box.focus({ preventScroll: true });
           });
           var input = rowEl.querySelector('[data-act="rate"]');
@@ -9266,6 +9320,7 @@
           });
         });
         syncAddTargetBtn();
+        syncRateTools();
         if (lastTargetResults)
           updateTargetResults(lastTargetResults.demands, lastTargetResults.rate);
       }
@@ -9428,6 +9483,8 @@
         c.textContent = fmt(v) + " /分";
         c.addEventListener("click", function () {
           var t = activeTarget();
+          if (state.mode === "limit" && !(t.priority && !t.noSet))
+            return;
           delete t.noSet;
           setTargetRate(activeTargetIdx, v); t.rateText = null;
           syncTargetMirror();
@@ -9439,6 +9496,8 @@
       if (defaultRateBtn) {
         defaultRateBtn.addEventListener("click", function () {
           var t = activeTarget();
+          if (state.mode === "limit" && !(t.priority && !t.noSet))
+            return;
           delete t.noSet;
           setTargetRate(activeTargetIdx,
             ITEMS[t.id] && ITEMS[t.id].recipe ? ITEMS[t.id].recipe.out : 0);
@@ -9481,26 +9540,24 @@
         document.querySelectorAll("#oc-chips .chip").forEach(function (b) {
           b.setAttribute("aria-pressed", parseFloat(b.getAttribute("data-oc")) === state.ocCap ? "true" : "false");
         });
-        /* target rates stay editable in node-limit mode: with
-           several targets they set the ratio the limit scales.
-           The priority check only means anything in node-limit
+        /* the priority check only means anything in node-limit
            mode, so it dims and disables outside it; the checked
-           state itself is kept */
+           state itself is kept. Rate cells lock or unlock with
+           the mode when the rows are rebuilt (the mode chips
+           rebuild them; a render alone never does, so typing
+           keeps focus) */
         document.querySelectorAll(".target-priority").forEach(function (lab) {
           var box = lab.querySelector('input[data-act="priority"]');
-          var row = lab.closest(".target-row");
-          var noset = row
-            && row.querySelector('input[data-act="noset"]');
-          var off = state.mode !== "limit"
-            || !!(noset && noset.checked);
+          var off = state.mode !== "limit";
           if (box) box.disabled = off;
           lab.classList.toggle("off", off);
         });
+        syncRateTools();
       }
       document.querySelectorAll("#mode-chips .chip").forEach(function (b) {
         b.addEventListener("click", function () {
           state.mode = b.getAttribute("data-mode") === "limit" ? "limit" : "target";
-          saveState(); syncModeUI(); render();
+          saveState(); syncModeUI(); renderTargetRows(); render();
         });
       });
       document.querySelectorAll("#oc-chips .chip").forEach(function (b) {
@@ -10159,7 +10216,10 @@
          panel below the echo carries the per-resource figures */
       /* "ローター 5 個/分・モーター 2 個/分" at a plan rate */
       function targetsRateText(rate, demands) {
-        return targetList().filter(function (t) { return t.rate > 0; })
+        return targetList().filter(function (t) {
+            return t.rate > 0
+              || (state.mode === "limit" && !isPriorityRow(t));
+          })
           .map(function (t) {
             return ITEMS[t.id].ja + " " + fmtFine(demands
                 ? (demands[t.id] || 0) : targetRateAt(t.id, rate))
@@ -10167,14 +10227,15 @@
           }).join("・");
       }
       function targetsEchoHtml(rate, demands) {
-        return targetList().filter(function (t) { return t.rate > 0; })
+        return targetList().filter(function (t) {
+            return t.rate > 0
+              || (state.mode === "limit" && !isPriorityRow(t));
+          })
           .map(function (t) {
             return '<span class="lt-row">' + iconImg(t.id, ITEMS[t.id].ja)
               + '<strong class="lt-name">' + esc(ITEMS[t.id].ja) + "</strong>"
-              + (t.priority && !t.noSet && state.mode === "limit"
-                ? '<span class="src-tag">優先</span>'
-                : t.noSet && state.mode === "limit"
-                  ? '<span class="src-tag">設定なし</span>' : "")
+              + (isPriorityRow(t) && state.mode === "limit"
+                ? '<span class="src-tag">優先</span>' : "")
               + '<strong class="lt-rate num">' + fmtFine(demands
                   ? (demands[t.id] || 0) : targetRateAt(t.id, rate))
               + " " + unit(t.id) + "</strong></span>";
@@ -10192,15 +10253,18 @@
           var span = rowEl.querySelector(".target-result");
           if (!span) return;
           var t = list[idx];
-          if (!t || !(t.rate > 0)) {
+          if (!t || !(t.rate > 0
+              || (state.mode === "limit" && !isPriorityRow(t)))) {
             span.hidden = true; span.textContent = ""; return;
           }
           var v = demands ? (demands[t.id] || 0) : targetRateAt(t.id, rate);
           span.hidden = false;
           span.textContent = "→ " + fmtFine(v) + " " + unit(t.id);
           span.classList.toggle("zero", !(v > 1e-9));
+          var base = isPriorityRow(t) || state.mode !== "limit"
+            ? t.rate : targetWeight(t);
           span.classList.toggle("diff",
-            v > 1e-9 && Math.abs(v - t.rate) > 1e-9 * Math.max(1, t.rate));
+            v > 1e-9 && Math.abs(v - base) > 1e-9 * Math.max(1, base));
         });
       }
       /* the priority diagnosis panel: which priority target fell
@@ -10212,7 +10276,7 @@
          what was searched, and which specified resources bind */
       function apportionSummaryText(prio) {
         var binding = prio.apportion.binding;
-        return "設定なし目標は残り資源で最大化"
+        return "チェックなし目標は残り資源で最大化"
           + (binding.length
             ? "・ボトルネック：" + binding.map(function (b) {
                 return ITEMS[b.id].ja + " 容量 " + fmt(b.supply)
@@ -10243,7 +10307,7 @@
         });
         if (prio.apportion) {
           prio.apportion.zero.forEach(function (z) {
-            lines.push((z.noSet ? "設定なし目標『" : "目標『")
+            lines.push("チェックなし目標『"
               + ITEMS[z.id].ja + "』：生産できません。");
             (z.forbidden || []).forEach(function (id) {
               forbiddenReasonLines([id]).forEach(function (l) {
@@ -10258,7 +10322,7 @@
           });
         }
         var unchecked = targetList().filter(function (t) {
-          return t.rate > 0 && !t.priority;
+          return !isPriorityRow(t) && targetWeight(t) > 0;
         });
         if (!prio.apportion && unchecked.length && prio.q === 0) {
           unchecked.forEach(function (t) {
@@ -10277,11 +10341,8 @@
               + unit(prio.bottleneck.id) + "。");
         }
         if (prio.unbounded)
-          lines.push(prio.apportion
-            ? "設定なし目標は指定した資源を消費しないため、"
-              + "重みのレートで計算しています。"
-            : "チェックなし目標は指定した資源を消費しないため、"
-              + "設定レートで計算しています。");
+          lines.push("チェックなし目標は指定した資源を消費しないため、"
+            + "重みのレートで計算しています。");
         zeroSupplyLines(refRes || plan.compositionRes || plan.res)
           .forEach(function (l) {
             if (lines.indexOf(l) === -1) lines.push(l);
@@ -20204,7 +20265,7 @@
           || Object.keys(groupsMap).some(function (k) {
             return groupsMap[k].groups.some(function (g) { return g.clock > 1 + 1e-9; });
           });
-        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()) };
+        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, allocation: layoutAllocPin === "legacy" ? undefined : "waterfill", ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()) };
         saveState();
         syncSaveBar();
         renderLayoutActions();
@@ -20551,7 +20612,7 @@
         var best = ctrl.bestObj();
         var bestTxt = !best ? "現在の最良：―"
           : allocationActive() && !priorityActive()
-            ? "現在の最良：設定なし目標の割合 ×" + fmt(-best[1])
+            ? "現在の最良：チェックなし目標の割合 ×" + fmt(-best[1])
           : priorityActive()
             ? "現在の最良：優先確保 " + fmt(-best[1]) + " "
               + unit((targetList().filter(function (t) {
@@ -20662,7 +20723,7 @@
           var body = document.getElementById("cancel-body");
           if (body) body.textContent = best
             ? (allocationActive() && !priorityActive()
-                ? "ここまでの最良は設定なし目標の割合 ×" + fmt(-best[1])
+                ? "ここまでの最良はチェックなし目標の割合 ×" + fmt(-best[1])
                   + "です。探索を中止しますか？"
               : priorityActive()
                 ? "ここまでの最良は優先確保 " + fmt(-best[1]) + " "
@@ -21084,7 +21145,7 @@
       function ghCurrentSnapshot() {
         if (layoutSnapshot) return JSON.parse(JSON.stringify(layoutSnapshot));
         return {
-          target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: true, ocCap: state.ocCap, flowUnit: state.flowUnit,
+          target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: true, allocation: "waterfill", ocCap: state.ocCap, flowUnit: state.flowUnit,
           useUnresearchedAlt: state.useUnresearchedAlt,
           nodeSpecEdited: JSON.parse(JSON.stringify(nodeSpec)),
           useUnacquiredAlt: state.useUnacquiredAlt,
@@ -21107,6 +21168,11 @@
           /* absent in trees saved before the target-rate cap;
              those restore at their generated rate */
           targetCap: snap.targetCap === true ? true : undefined,
+          /* absent in trees saved before the priority check came
+             to decide number-setting; those restore under the
+             allocation they were generated with */
+          allocation: snap.allocation === "waterfill"
+            ? "waterfill" : undefined,
           ocCap: [1.5, 2, 2.5].indexOf(snap.ocCap) !== -1 ? snap.ocCap : undefined,
           flowUnit: snap.flowUnit === FLOW_UNIT ? FLOW_UNIT : undefined,
           useUnresearchedAlt: snap.useUnresearchedAlt === true ? true : undefined,
@@ -21196,8 +21262,11 @@
           ? snap.clockCap : null;
         render();
         layoutLegacyTargetPin = snap.targetCap !== true;
+        layoutAllocPin = snap.allocation === "waterfill"
+          ? null : "legacy";
         generateLayout();
         layoutLegacyTargetPin = false;
+        layoutAllocPin = null;
         layoutOvrPin = null;
         layoutTransportPin = null;
         layoutNodePin = null;
@@ -23091,6 +23160,8 @@
           layoutCapPin = [1, 1.5, 2, 2.5].indexOf(snap.clockCap) !== -1
             ? snap.clockCap : null;
           layoutLegacyTargetPin = snap.targetCap !== true;
+          layoutAllocPin = snap.allocation === "waterfill"
+            ? null : "legacy";
           planCache = { key: "", plan: null };
         }
         var plan = computePlan();
@@ -23101,6 +23172,7 @@
         var groups = planGroups(plan, units, cond).map;
         if (snap) {
           layoutLegacyTargetPin = false;
+          layoutAllocPin = null;
           layoutOvrPin = null;
           layoutTransportPin = null;
           layoutNodePin = null;
@@ -24896,8 +24968,11 @@
         layoutCapPin = [1, 1.5, 2, 2.5].indexOf(layoutSnapshot.clockCap) !== -1
           ? layoutSnapshot.clockCap : null;
         layoutLegacyTargetPin = layoutSnapshot.targetCap !== true;
+        layoutAllocPin = layoutSnapshot.allocation === "waterfill"
+          ? null : "legacy";
         generateLayout();
         layoutLegacyTargetPin = false;
+        layoutAllocPin = null;
         layoutOvrPin = null;
         layoutTransportPin = null;
         layoutNodePin = null;
@@ -24930,8 +25005,7 @@
         return {
           targets: targetList().map(function (t) {
             var o = { id: t.id, rate: t.rate };
-            if (t.noSet) o.noSet = true;
-            else if (t.priority) o.priority = true;
+            if (t.priority && !t.noSet) o.priority = true;
             return o;
           }),
           mode: state.mode, tier: state.tier, ocCap: state.ocCap,
