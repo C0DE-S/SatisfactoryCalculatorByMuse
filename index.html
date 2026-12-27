@@ -1919,7 +1919,12 @@
          rectangle's fitted height; the rest is pan room */
       .fp-grid-wrap { margin-top: 0; border: 0; border-radius: 0;
         max-height: calc(100dvh - 368px);
-        background: #101114; }
+        background: #101114; cursor: default; }
+      /* space held: the hand tool — grab anywhere on the grid
+         (machines included) and pan; without space an empty
+         drag is a rubber-band range selection instead */
+      .fp-grid-wrap.space-pan, .fp-grid-wrap.space-pan .fp-mach { cursor: grab; }
+      .fp-grid-wrap.space-pan.drag, .fp-grid-wrap.space-pan.drag .fp-mach { cursor: grabbing; }
       /* grid lines, darkest first: every 10 foundations
          (80m, top layer, its own 80m tile), then the 8m
          foundation boundary,
@@ -2192,7 +2197,7 @@
             <h4 class="guide-h">代替レシピの探索</h4>
             <ul>
               <li>代替レシピは「進捗」タブで登録します。対象は、現在のティア以下で獲得済み、かつ前提のMAM研究が完了しているものです。探索の深度の下にある「未解放ティアを含める」「未獲得の代替レシピを含める」「未研究のレシピを含める」をONにすると、それぞれの条件を外して対象にできます。ティアは同じ場所の「現在のティア」の −／＋ で選びます。</li>
-              <li>探索では、どちらのモードでも、名目レートが最も高い組み合わせを先に選び（ノード限界モードでは、優先目標の確保量、チェックなし目標の割合の小さい順、その合計の順に比べます）、次に厳密に釣り合う組み合わせ、最大誤差が小さい組み合わせ、工程数・機械台数・土台枚数が少ない組み合わせの順に選びます。目標生産数モードでノードを指定した場合は、指定した供給で目標を達成できる組み合わせを、達成できない組み合わせより優先します（達成できない組み合わせ同士では、到達できる実レートが高い方を優先します）。ノード限界モードでは、指定した資源だけで作れる組み合わせの中から選びます。使った代替は、工程ごとにレシピ名のタグで表示します。</li>
+              <li>探索では、どちらのモードでも、名目レートが最も高い組み合わせを先に選び（ノード限界モードでは、優先目標の確保量、チェックなし目標の割合の小さい順、その合計の順に比べます）、次に厳密に釣り合う組み合わせ、最大誤差が小さい組み合わせ、工程数・機械台数・土台枚数が少ない組み合わせの順に選びます。工程数が最小の組み合わせを探しているわけではなく、工程数はレートの後の評価です。「ノード最大化」をONにすると、優先目標の確保量の次に、指定したノードのうち実際に使う資源の種類数、各資源の使用率（使用量÷指定供給量、上限100%）の合計、一番使えていない資源の使用率の順に多い組み合わせを優先し、そのうえで目標レート、工程数・機械台数・土台枚数の順に比べます。ノードを多く使う組み合わせは、目標レートが少し下がったり工程数が増えたりしても選ばれることがあります。目標生産数モードでノードを指定した場合は、指定した供給で目標を達成できる組み合わせを、達成できない組み合わせより優先します（達成できない組み合わせ同士では、到達できる実レートが高い方を優先します）。ノード限界モードでは、指定した資源だけで作れる組み合わせの中から選びます。使った代替は、工程ごとにレシピ名のタグで表示します。</li>
               <li>候補は、現在のチェーンに出る品目だけでなく、代替レシピの入力品目まで広げます。広げる範囲は、通常は獲得済みの代替レシピだけです。「未獲得の代替レシピを含める」がONの間は、未獲得を含む全範囲へ広げます。ティアとMAM研究の条件は、別に効きます。</li>
               <li>深度は「生産ツリーを生成」ボタンの近くで選べます。設定は保存されず、開くたびに「オフ」に戻ります。</li>
               <li><b>オフ</b>：代替レシピを使わず、標準レシピで計算します。</li>
@@ -2549,7 +2554,7 @@
               <li>回転は選択中の機械、または置く前の向きに効きます。置いた機械は右クリック（スマホでは長押し）でも左回転・右回転・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（Ctrl+Zで戻せます）。</li>
               <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
               <li>配置不可エリアは横×縦のメートルを指定して置けます。エリアと重なる機械は置けず、機械と重なるエリアも置けません。移動・回転・削除・保存は機械と同じです。小さい機械は色と1文字の印で見分けられます（パレットの色付き印と同じ色・文字です）。</li>
-              <li>複数選択もできます。ShiftまたはCtrlを押しながらクリックで追加選択、Shiftを押しながら空きをドラッグで範囲選択です。「複数選択」ボタンを入れると、タップで追加・解除、空きドラッグで範囲選択になります（スマホはこちら）。選択したままドラッグでまとめて移動、回転・削除・コピー・切り取りもまとめて効きます。回転は各機械の中心で回り、全部収まる時だけ回ります。</li>
+              <li>複数選択もできます。空きをドラッグすると範囲選択です（Shift併用で今の選択に追加）。ShiftまたはCtrlを押しながらクリックでも追加選択できます。「複数選択」ボタンを入れると、タップで追加・解除、空きドラッグで範囲選択になります（スマホはこちら）。選択したままドラッグでまとめて移動、回転・削除・コピー・切り取りもまとめて効きます。回転は選択全体の中心を中心にまとめて回り（機械の向きも一緒に回ります）、全部収まる時だけ回ります。図の移動はスペースキーを押しながらドラッグです（スマホではそのままドラッグで移動できます）。</li>
               <li>Ctrlを押しながらドラッグすると複製でき、Shiftを押しながらドラッグすると水平・垂直のどちらか大きい方向への直線移動になります。どちらもドラッグの途中で押す・離すと切り替わります。</li>
               <li>配置は名前を付けて保存できます。保存先はこの端末とGitHub（倉庫タブの接続設定をそのまま使います。リポジトリの floorplans フォルダに1件1ファイルで保存されます）から選べます。読み込むと今の配置が置き換わります。今の作業状態の自動保存は今までどおりです。</li>
               <li>キーボードでも操作できます。選択中はQで左回転、Eで右回転、Deleteで削除、矢印キーで0.5mずつ移動（Shift併用で2m）、Escで選択解除です。Ctrl+Aで全選択、Ctrl+Dで複製、Ctrl+Cでコピー、Ctrl+Xで切り取り、Ctrl+Vで貼り付け（置く位置をタップして確定します。複数コピーは相対位置のまま貼れます）。Ctrl+Zで戻る、Ctrl+Yでやり直しです。</li>
@@ -6701,14 +6706,51 @@
         });
         var pureFactor = pureRate / scaleRate;
         var prioErrO = null;
+        /* node maximization (the ノード最大化 switch): how much of
+           the specified nodes this assignment runs at a given
+           factor — the number of specified resource types it
+           actually consumes, the sum of the per-type utilisation
+           (used / specified supply, capped at 1 per type, every
+           type weighted alike), and the least-used type's
+           utilisation. Only specified supplies count; with
+           nothing specified every metric is 0 and the switch
+           changes nothing. The metrics lead the objective (after
+           the reachability tier and, in a priority plan, the
+           secured priority rates, which are never traded away),
+           ahead of the target rate and the step / machine /
+           foundation counts, so an ON search prefers a
+           combination that runs more of the specified nodes even
+           at a lower target rate or with more steps. OFF, the
+           vector is exactly the one it has always been. */
+        var nodeMaxSupply = state.nodeMaximize ? specifiedNodeSupply() : null;
+        function nodeMaxMetrics(factor) {
+          if (!nodeMaxSupply) return [0, 0, 0];
+          var rawById = {};
+          res.raws.forEach(function (r) { rawById[r.id] = r.rate; });
+          var types = 0, total = 0, least = null;
+          Object.keys(nodeMaxSupply).forEach(function (id) {
+            var cap = nodeMaxSupply[id];
+            if (!(cap > 0)) return;
+            var util = Math.min(1, (rawById[id] || 0) * factor / cap);
+            if (util > 1e-9) types++;
+            total += util;
+            if (least === null || util < least) least = util;
+          });
+          return [-types, -total, -(least || 0)];
+        }
         function objVector(factor, exactFlag, ppm, cnt, found) {
-          if (!prio) return [tier, -scaleRate * factor, exactFlag, ppm,
-            res.rows.length, cnt, found, usedNodes];
+          if (!prio) {
+            var head = [tier];
+            if (state.nodeMaximize) head = head.concat(nodeMaxMetrics(factor));
+            return head.concat([-scaleRate * factor, exactFlag, ppm,
+              res.rows.length, cnt, found, usedNodes]);
+          }
           var v = [tier];
           targetList().forEach(function (t) {
             if (isPriorityRow(t) && t.rate > 0)
               v.push(-(prio.actual[t.id] || 0));
           });
+          if (state.nodeMaximize) v = v.concat(nodeMaxMetrics(factor));
           if (prio.apportion) {
             /* max-min fairness over the unchecked scales: the
                worst-off unchecked target first, then their scale
@@ -6798,7 +6840,11 @@
           var lcap = layoutCapPin != null ? layoutCapPin : effectiveOcCap();
           var lsr = scaledRes(lf, lcap);
           var lc = countsFor(lsr, "bundle", lcap);
-          return [tier, -scaleRate * lf, 0, 0, res.rows.length, lc.cnt, lc.found, usedNodes];
+          var legacyHead = [tier];
+          if (state.nodeMaximize)
+            legacyHead = legacyHead.concat(nodeMaxMetrics(lf));
+          return legacyHead.concat([-scaleRate * lf, 0, 0,
+            res.rows.length, lc.cnt, lc.found, usedNodes]);
         }
         /* the nominal rate first: a configuration at the pure
            rate that is exact or within the 1ppm tolerance
@@ -7493,6 +7539,7 @@
              node-limit mode the pure rate is not bounded by the
              demand, so the walk enumerates with only the
              validity prunes and the depth budget */
+          if (state.nodeMaximize) return false;
           if (allocationActive()) return false;
           if (state.mode === "limit" && (specifiedNodeSupply() || !layoutNodePin)) return false;
           if (limit[0] > 0) return false;
@@ -8345,6 +8392,7 @@
         var key = [JSON.stringify(targetList()), state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", layoutLegacyTargetPin ? "legacyTarget" : "", layoutAllocPin || "", JSON.stringify(nodeSpec),
           state.useUnacquiredAlt ? "1" : "0", searchDepth === "off" ? "off" : "small",
           state.tier, state.useTierAlt ? "1" : "0", state.useUnresearchedAlt ? "1" : "0",
+          state.nodeMaximize ? "1" : "0",
           Object.keys(researchDone).filter(function (id) { return researchDone[id]; }).sort().join("+"),
           Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }).sort().join("+")].join("|");
         if (optCache.key === key && optCache.ovr) return optCache.ovr;
@@ -8397,6 +8445,7 @@
           state.tier, state.useTierAlt ? "1" : "0",
           state.useUnacquiredAlt ? "1" : "0",
           state.useUnresearchedAlt ? "1" : "0",
+          state.nodeMaximize ? "1" : "0",
           layoutClockPin || "", layoutCapPin || "",
           layoutLegacyTargetPin ? "legacyTarget" : "",
           layoutAllocPin || "",
@@ -8667,7 +8716,7 @@
          the unit was selectable is ignored on load */
       var state = { target: "reinforced_iron_plate", rate: 5, rateText: null,
         targets: [{ id: "reinforced_iron_plate", rate: 5, rateText: null }],
-        mode: "limit", ocCap: 1, flowUnit: FLOW_UNIT, useUnacquiredAlt: false, tier: 1, useTierAlt: false, useUnresearchedAlt: false };
+        mode: "limit", ocCap: 1, flowUnit: FLOW_UNIT, useUnacquiredAlt: false, tier: 1, useTierAlt: false, useUnresearchedAlt: false, nodeMaximize: false };
       var activeTargetIdx = 0;
       var pendingAddTarget = false;
       /* while true, saveState does not treat the current conditions
@@ -8712,6 +8761,7 @@
           if (typeof saved.tier === "number" && isFinite(saved.tier)) state.tier = Math.min(9, Math.max(1, Math.floor(saved.tier)));
           if (typeof saved.useTierAlt === "boolean") state.useTierAlt = saved.useTierAlt;
           if (typeof saved.useUnresearchedAlt === "boolean") state.useUnresearchedAlt = saved.useUnresearchedAlt;
+          if (typeof saved.nodeMaximize === "boolean") state.nodeMaximize = saved.nodeMaximize;
           if (saved.progressView === "mam") progressView = "mam";
           if (saved.folds && typeof saved.folds === "object") {
             /* v1.9.0 saved the whole-panel fold as folds.target;
@@ -8746,6 +8796,7 @@
               ocCap: [1, 1.5, 2, 2.5].indexOf(saved.layout.ocCap) !== -1 ? saved.layout.ocCap : 1,
               flowUnit: FLOW_UNIT,
               useUnresearchedAlt: saved.layout.useUnresearchedAlt === true,
+              nodeMaximize: saved.layout.nodeMaximize === true,
               nodeSpecEdited: saved.layout.nodeSpecEdited ? normNodeSpec(saved.layout.nodeSpecEdited) : null,
               useUnacquiredAlt: saved.layout.useUnacquiredAlt === true,
               /* the generation tier / include toggle the belt and pipe
@@ -8783,6 +8834,7 @@
             mode: state.mode, ocCap: state.ocCap, flowUnit: state.flowUnit,
             useUnacquiredAlt: state.useUnacquiredAlt,
             tier: state.tier, useTierAlt: state.useTierAlt, useUnresearchedAlt: state.useUnresearchedAlt,
+            nodeMaximize: state.nodeMaximize,
             progressView: progressView,
             folds: { picker: foldOpen.picker, process: foldOpen.process,
               processTouched: processFoldTouched },
@@ -8917,6 +8969,7 @@
           useTierAlt: state.useTierAlt,
           useUnacquiredAlt: state.useUnacquiredAlt,
           useUnresearchedAlt: state.useUnresearchedAlt,
+          nodeMaximize: state.nodeMaximize,
           depth: searchDepth, nodeSpec: sorted,
           alt: Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }).sort(),
           research: Object.keys(researchDone).filter(function (id) { return researchDone[id]; }).sort(),
@@ -8979,7 +9032,7 @@
         if ([1, 1.5, 2, 2.5].indexOf(s.ocCap) !== -1) state.ocCap = s.ocCap;
         if (typeof s.tier === "number" && isFinite(s.tier))
           state.tier = Math.min(9, Math.max(1, Math.floor(s.tier)));
-        ["useTierAlt", "useUnacquiredAlt", "useUnresearchedAlt"].forEach(function (k) {
+        ["useTierAlt", "useUnacquiredAlt", "useUnresearchedAlt", "nodeMaximize"].forEach(function (k) {
           if (typeof s[k] === "boolean") state[k] = s[k];
         });
         if (typeof s.depth === "string"
@@ -9602,6 +9655,8 @@
           + '<button class="switch" id="alt-use-unacquired" type="button" role="switch" aria-checked="' + (state.useUnacquiredAlt ? "true" : "false") + '" aria-label="未獲得の代替レシピを含める"><span class="knob" aria-hidden="true"></span></button></div>'
           + '<div class="depth-setting"><div class="alt-setting-txt"><span class="alt-setting-name">未研究のレシピを含める</span><span class="alt-setting-desc">ONの間は、前提のMAM研究が未完了の代替レシピや素材も計算で使えます。</span></div>'
           + '<button class="switch" id="alt-use-unresearched" type="button" role="switch" aria-checked="' + (state.useUnresearchedAlt ? "true" : "false") + '" aria-label="未研究のレシピを含める"><span class="knob" aria-hidden="true"></span></button></div>'
+          + '<div class="depth-setting"><div class="alt-setting-txt"><span class="alt-setting-name">ノード最大化</span><span class="alt-setting-desc">ONの間は、指定したノードの種類と供給量をできるだけ多く使う代替レシピの組み合わせを優先し、そのうえで目標をできるだけ多く作ります（優先目標の確保はそのままです）。</span></div>'
+          + '<button class="switch" id="alt-node-maximize" type="button" role="switch" aria-checked="' + (state.nodeMaximize ? "true" : "false") + '" aria-label="ノード最大化"><span class="knob" aria-hidden="true"></span></button></div>'
           + "</div>";
       }
       /* both tier steppers (this box and the progress tab's copy)
@@ -9710,6 +9765,21 @@
           useUnresEl.addEventListener("click", function () {
             state.useUnresearchedAlt = !state.useUnresearchedAlt;
             useUnresEl.setAttribute("aria-checked", state.useUnresearchedAlt ? "true" : "false");
+            saveState();
+            render();
+          });
+        }
+        /* setting: node maximization — the alternate search then
+           leads with how much of the specified nodes a combination
+           runs (types, then utilisation), ahead of the target
+           rate and the step count (persisted, and carried in the
+           share code / tree / settings sync like the other
+           calculation conditions) */
+        var nodeMaxEl = document.getElementById("alt-node-maximize");
+        if (nodeMaxEl) {
+          nodeMaxEl.addEventListener("click", function () {
+            state.nodeMaximize = !state.nodeMaximize;
+            nodeMaxEl.setAttribute("aria-checked", state.nodeMaximize ? "true" : "false");
             saveState();
             render();
           });
@@ -20265,7 +20335,7 @@
           || Object.keys(groupsMap).some(function (k) {
             return groupsMap[k].groups.some(function (g) { return g.clock > 1 + 1e-9; });
           });
-        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, allocation: layoutAllocPin === "legacy" ? undefined : "waterfill", ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()) };
+        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, allocation: layoutAllocPin === "legacy" ? undefined : "waterfill", ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, nodeMaximize: state.nodeMaximize, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()) };
         saveState();
         syncSaveBar();
         renderLayoutActions();
@@ -20945,7 +21015,8 @@
         return {
           target: state.target, rate: state.rate, rateText: state.rateText || undefined,
           targets: targetsPayload(), mode: state.mode,
-          ocCap: state.ocCap, flowUnit: state.flowUnit, tier: state.tier, nodeSpec: sorted
+          ocCap: state.ocCap, flowUnit: state.flowUnit, tier: state.tier,
+          nodeMaximize: state.nodeMaximize, nodeSpec: sorted
         };
       }
       function settingsKey() { return JSON.stringify(settingsPayload()); }
@@ -21024,6 +21095,7 @@
         if (remote.mode === "target" || remote.mode === "limit") state.mode = remote.mode;
         if ([1, 1.5, 2, 2.5].indexOf(remote.ocCap) !== -1) state.ocCap = remote.ocCap;
         if (typeof remote.tier === "number" && isFinite(remote.tier)) state.tier = Math.min(9, Math.max(1, Math.floor(remote.tier)));
+        if (typeof remote.nodeMaximize === "boolean") state.nodeMaximize = remote.nodeMaximize;
         if (remote.nodeSpec && typeof remote.nodeSpec === "object") nodeSpec = normNodeSpec(remote.nodeSpec);
         renderTargetRows();
         syncPickerPressed();
@@ -21147,6 +21219,7 @@
         return {
           target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: true, allocation: "waterfill", ocCap: state.ocCap, flowUnit: state.flowUnit,
           useUnresearchedAlt: state.useUnresearchedAlt,
+          nodeMaximize: state.nodeMaximize,
           nodeSpecEdited: JSON.parse(JSON.stringify(nodeSpec)),
           useUnacquiredAlt: state.useUnacquiredAlt,
           tier: state.tier, useTierAlt: state.useTierAlt,
@@ -21176,6 +21249,7 @@
           ocCap: [1.5, 2, 2.5].indexOf(snap.ocCap) !== -1 ? snap.ocCap : undefined,
           flowUnit: snap.flowUnit === FLOW_UNIT ? FLOW_UNIT : undefined,
           useUnresearchedAlt: snap.useUnresearchedAlt === true ? true : undefined,
+          nodeMaximize: snap.nodeMaximize === true ? true : undefined,
           nodeSpecEdited: snap.nodeSpecEdited || undefined,
           useUnacquiredAlt: snap.useUnacquiredAlt,
           /* the belt / pipe cap condition; a snapshot from before it
@@ -21229,6 +21303,7 @@
         state.ocCap = [1, 1.5, 2, 2.5].indexOf(snap.ocCap) !== -1 ? snap.ocCap : 1;
         state.flowUnit = FLOW_UNIT;
         state.useUnresearchedAlt = snap.useUnresearchedAlt === true;
+        state.nodeMaximize = snap.nodeMaximize === true;
         state.useUnacquiredAlt = !!snap.useUnacquiredAlt;
         /* power-generation fields in old tree files (gen / fuel /
            fuelRecipe / coalSupply / biomassSrcs / powerOn) are
@@ -22643,8 +22718,14 @@
                own drag: the pointer is tracked so a second finger
                can still pinch, but it neither pans nor captures —
                capture would retarget the machine's click */
+            /* a pan gate (the floor plan's space key) can refuse
+               the one-pointer pan outright: the pointer is still
+               tracked for a pinch, but the gesture belongs to
+               the canvas's own handling (range selection) */
+            var gated = pointerIds.length === 1
+              && opts && opts.panGate && !opts.panGate(e);
             var interactive = pointerIds.length === 1
-              && opts && opts.interactive && opts.interactive(e);
+              && (gated || (opts && opts.interactive && opts.interactive(e)));
             if (!interactive) {
               try { view.setPointerCapture(e.pointerId); } catch (err) {}
               view.classList.add("drag");
@@ -23132,6 +23213,7 @@
             ocCap: state.ocCap, flowUnit: state.flowUnit, tier: state.tier,
             useTierAlt: state.useTierAlt,
             useUnresearchedAlt: state.useUnresearchedAlt,
+            nodeMaximize: state.nodeMaximize,
             useUnacquiredAlt: state.useUnacquiredAlt };
           state.target = snap.target; state.rate = snap.rate;
           state.rateText = snap.rateText || null;
@@ -23144,6 +23226,7 @@
           if (typeof snap.tier === "number") state.tier = snap.tier;
           state.useTierAlt = snap.useTierAlt === true;
           state.useUnresearchedAlt = snap.useUnresearchedAlt === true;
+          state.nodeMaximize = snap.nodeMaximize === true;
           state.useUnacquiredAlt = !!snap.useUnacquiredAlt;
           if (snap.altMap) {
             var pin = {};
@@ -23186,6 +23269,7 @@
           state.flowUnit = keep.flowUnit; state.tier = keep.tier;
           state.useTierAlt = keep.useTierAlt;
           state.useUnresearchedAlt = keep.useUnresearchedAlt;
+          state.nodeMaximize = keep.nodeMaximize;
           state.useUnacquiredAlt = keep.useUnacquiredAlt;
           /* the snapshot's plan must not stay cached for the
              calc tab's own conditions */
@@ -23294,6 +23378,29 @@
           placed.push({ r: p.r, poly: poly, box: box });
         }
         return true;
+      }
+      /* rotate a proposed set around ONE centre: the centre of
+         the whole set's bounding box (every machine's rotated
+         footprint), not each machine's own centre — a range
+         selection turns as one rigid group, orientations
+         following. New centres snap to the 0.5m grid, the same
+         snap every placement uses. A single machine's group
+         centre is its own centre, so it turns in place */
+      function fpGroupRotateProposed(entries, dir) {
+        var loX = Infinity, hiX = -Infinity, loY = Infinity, hiY = -Infinity;
+        entries.forEach(function (e) {
+          var box = fpPolyBox(fpPoly(e.t, e.x, e.y, e.r, e));
+          loX = Math.min(loX, 8 * box.l); hiX = Math.max(hiX, 8 * box.r);
+          loY = Math.min(loY, 8 * box.t); hiY = Math.max(hiY, 8 * box.b);
+        });
+        var cx = (loX + hiX) / 2, cy = (loY + hiY) / 2;
+        var a = dir * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+        return entries.map(function (e) {
+          var dx = e.x - cx, dy = e.y - cy;
+          return { t: e.t, w: e.w, h: e.h, r: (e.r + dir + 8) % 8,
+            x: Math.round((cx + dx * c - dy * s) * 2) / 2,
+            y: Math.round((cy + dx * s + dy * c) * 2) / 2 };
+        });
       }
       /* clamp a group translation delta (metres, 0.5 grid) so
          every machine's bounding box stays on the grid */
@@ -23701,6 +23808,38 @@
            a second finger turns it into a pinch and cancels the
            machine drag. Nothing is persisted */
         var fpDragRef = { cancel: null };
+        /* the hand tool: with a mouse or pen the grid pans only
+           while space is held (grab anywhere, machines included);
+           without space an empty drag is a range selection and a
+           machine drag moves the machine. Touch keeps its
+           one-finger pan and pinch — a phone has no space key */
+        var fpSpaceDown = false;
+        function fpSpacePan(e) {
+          return e.pointerType === "touch" || fpSpaceDown;
+        }
+        document.addEventListener("keydown", function (ev) {
+          if (ev.key !== " " && ev.code !== "Space") return;
+          if (currentTab !== "tools" || balState.tool !== "floor") return;
+          var t = ev.target;
+          if (t && (t.isContentEditable || t.tagName === "TEXTAREA"
+              || t.tagName === "SELECT" || t.tagName === "BUTTON"
+              || t.tagName === "INPUT")) return;
+          ev.preventDefault(); /* no page scroll while panning */
+          if (ev.repeat) return;
+          fpSpaceDown = true;
+          document.getElementById("fp-grid-wrap").classList.add("space-pan");
+        });
+        document.addEventListener("keyup", function (ev) {
+          if (ev.key !== " " && ev.code !== "Space") return;
+          fpSpaceDown = false;
+          var w = document.getElementById("fp-grid-wrap");
+          if (w) w.classList.remove("space-pan");
+        });
+        window.addEventListener("blur", function () {
+          fpSpaceDown = false;
+          var w = document.getElementById("fp-grid-wrap");
+          if (w) w.classList.remove("space-pan");
+        });
         fpViewCtrl = setupDiagramView(
           document.getElementById("fp-grid-wrap"), grid,
           document.getElementById("fp-zin"),
@@ -23712,13 +23851,17 @@
               return Math.max(340, window.innerHeight
                 - (window.matchMedia("(min-width: 1024px)").matches ? 286 : 368));
             },
+            panGate: fpSpacePan,
             interactive: function (e) {
               if (!e.target.closest) return false;
+              /* space held: grab anywhere and pan, machines
+                 included — nothing here is interactive then */
+              if (e.pointerType !== "touch" && fpSpaceDown) return false;
               if (e.target.closest("[data-fp-i]")) return true;
-              /* a rubber-band drag (multi mode, or shift held)
-                 on empty grid is the floor plan's own gesture,
-                 not a pan */
-              return (fpMultiMode || e.shiftKey)
+              /* an empty-grid drag without space is a rubber-band
+                 range selection (mouse/pen always; touch only in
+                 multi mode, its plain drag stays the pan) */
+              return (e.pointerType !== "touch" || fpMultiMode || e.shiftKey)
                 && !!e.target.closest("#fp-grid");
             },
             onPinchStart: function () { if (fpDragRef.cancel) fpDragRef.cancel(); },
@@ -23750,9 +23893,29 @@
                preview) turns, not the placed machines — their
                orientation only changes when the drop lands, and
                a refused or cancelled drag keeps the old one */
-            drag.entries.forEach(function (e) {
-              e.r = (e.r + dir + 8) % 8;
+            /* the whole ghost turns around the selection's one
+               centre; the grab offset follows the grabbed
+               machine's new centre so the next pointer move does
+               not snap it back to the cursor */
+            var cur = drag.entries.map(function (e) {
+              return { t: e.t, w: e.w, h: e.h, r: e.r,
+                x: e.ox + (e.gx || 0) + drag.delta.x,
+                y: e.oy + (e.gy || 0) + drag.delta.y };
             });
+            var turned = fpGroupRotateProposed(cur, dir);
+            drag.entries.forEach(function (e, k) {
+              e.r = turned[k].r;
+              e.gx = turned[k].x - e.ox - drag.delta.x;
+              e.gy = turned[k].y - e.oy - drag.delta.y;
+            });
+            var gcell = fpCellAt({ clientX: drag.lastX, clientY: drag.lastY });
+            var grabbed2 = drag.entries.filter(function (e) {
+              return e.idx === drag.idx;
+            })[0];
+            drag.grabX = 8 * gcell.x
+              - (grabbed2.ox + (grabbed2.gx || 0) + drag.delta.x);
+            drag.grabY = 8 * gcell.y
+              - (grabbed2.oy + (grabbed2.gy || 0) + drag.delta.y);
             updateDrag(drag.lastX, drag.lastY, drag.copy, drag.shift);
           } else if (fpPasteGroup) {
             /* ghost state: the whole paste ghost turns around
@@ -23776,14 +23939,18 @@
             renderFloor();
             if (cell2) fpHoverGhost(cell2);
           } else if (fpSelList.length) {
-            /* every selected machine turns around its own centre;
-               the turn lands only if the whole set still fits */
-            var proposed = fpSelList.map(function (i) {
+            /* the selection turns as one group around its whole
+               bounding box's centre (a single machine: its own
+               centre); the turn lands only if the whole set
+               still fits — overlap or off-grid refuses it whole */
+            var proposed = fpGroupRotateProposed(fpSelList.map(function (i) {
               var it = fpItems()[i];
-              return { t: it.t, x: it.x, y: it.y, r: (it.r + dir + 8) % 8, w: it.w, h: it.h };
-            });
+              return { t: it.t, x: it.x, y: it.y, r: it.r, w: it.w, h: it.h };
+            }), dir);
             if (fpGroupFits(proposed, fpSelList)) {
               fpSelList.forEach(function (idx, k) {
+                fpItems()[idx].x = proposed[k].x;
+                fpItems()[idx].y = proposed[k].y;
                 fpItems()[idx].r = proposed[k].r;
               });
               saveState(); renderFloor();
@@ -24060,8 +24227,8 @@
            horizontal / vertical travel — pressing or releasing
            either mid-drag switches, as in Excel. A press that
            does not move is a tap (click below). An empty-grid
-           drag in multi mode (or with Shift) is a rubber-band
-           range selection instead of a pan */
+           drag without space is a rubber-band range selection;
+           panning is space+drag (touch: plain drag) */
         var drag = null;
         var band = null;
         var lp = null; /* pending / fired long-press on a machine */
@@ -24090,15 +24257,26 @@
           setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 400);
         };
         grid.addEventListener("pointerdown", function (ev) {
+          /* space held with a mouse/pen: the press grabs the
+             view and pans (setupDiagramView), even on a machine;
+             it must not start a machine drag or a band, and the
+             click after it must not select or place */
+          if (ev.pointerType !== "touch" && fpSpaceDown) {
+            grid.dataset.fpSuppressClick = "1";
+            setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 600);
+            return;
+          }
           var el = ev.target.closest ? ev.target.closest("[data-fp-i]") : null;
           if (!el) {
-            if ((fpMultiMode || ev.shiftKey) && ev.button === 0
+            if ((ev.pointerType !== "touch" || fpMultiMode || ev.shiftKey)
+                && ev.button === 0
                 && !fpPick && !fpPasteGroup) {
               var bcell = fpCellAt(ev);
               var bel = document.createElement("div");
               bel.className = "fp-band";
               grid.appendChild(bel);
-              band = { sx: ev.clientX, sy: ev.clientY,
+              band = { add: !!(fpMultiMode || ev.shiftKey || ev.ctrlKey || ev.metaKey),
+                sx: ev.clientX, sy: ev.clientY,
                 x0: 8 * bcell.x, y0: 8 * bcell.y,
                 x1: 8 * bcell.x, y1: 8 * bcell.y,
                 el: bel, moved: false, id: ev.pointerId };
@@ -24219,10 +24397,12 @@
           var snapped = fpClampCenter(it.t, 8 * cell.x - drag.grabX,
                                       8 * cell.y - drag.grabY, grabbed.r, it);
           var entryDims = drag.entries.map(function (e) {
-            return { t: e.t, r: e.r, x: e.ox, y: e.oy, w: e.w, h: e.h };
+            return { t: e.t, r: e.r, x: e.ox + (e.gx || 0),
+                     y: e.oy + (e.gy || 0), w: e.w, h: e.h };
           });
           drag.delta = fpClampDelta(entryDims,
-            snapped.x - grabbed.ox, snapped.y - grabbed.oy);
+            snapped.x - (grabbed.ox + (grabbed.gx || 0)),
+            snapped.y - (grabbed.oy + (grabbed.gy || 0)));
           /* Shift: straight-line move along whichever of the
              horizontal / vertical travel is larger, fixed for
              as long as Shift stays down */
@@ -24237,7 +24417,8 @@
           }
           var proposed = drag.entries.map(function (e) {
             return { t: e.t, r: e.r, w: e.w, h: e.h,
-                     x: e.ox + drag.delta.x, y: e.oy + drag.delta.y };
+                     x: e.ox + (e.gx || 0) + drag.delta.x,
+                     y: e.oy + (e.gy || 0) + drag.delta.y };
           });
           drag.bad = !fpGroupFits(proposed,
             drag.copy ? [] : drag.entries.map(function (e) { return e.idx; }));
@@ -24248,8 +24429,8 @@
             target.classList.add("drag");
             target.classList.toggle("bad", drag.bad);
             target.style.transform = "translate("
-              + drag.delta.x * pxPerM + "px,"
-              + drag.delta.y * pxPerM + "px) rotate(" + (e.r * 45) + "deg)";
+              + ((e.gx || 0) + drag.delta.x) * pxPerM + "px,"
+              + ((e.gy || 0) + drag.delta.y) * pxPerM + "px) rotate(" + (e.r * 45) + "deg)";
             /* the name/glyph counter-rotation and the glyph
                fit follow the proposal's orientation, so a
                Q/E turn mid-drag reads correctly at once */
@@ -24290,7 +24471,9 @@
                     && it.y + 4 * dm.d >= y0 && it.y - 4 * dm.d <= y1)
                   hit.push(i);
               });
-              fpSetSel(fpSelList.concat(hit));
+              /* a plain band replaces the selection (Excel);
+                 shift / multi mode adds to it */
+              fpSetSel((b.add ? fpSelList : []).concat(hit));
               fpPick = null; fpPasteGroup = null; fpNotice = "";
               renderFloor();
               grid.dataset.fpSuppressClick = "1";
@@ -24305,7 +24488,8 @@
           dragCleanup(d);
           var proposed = d.entries.map(function (e) {
             return { t: e.t, r: e.r, w: e.w, h: e.h,
-                     x: e.ox + d.delta.x, y: e.oy + d.delta.y };
+                     x: e.ox + (e.gx || 0) + d.delta.x,
+                     y: e.oy + (e.gy || 0) + d.delta.y };
           });
           if (!d.bad) {
             if (d.copy) {
@@ -24934,7 +25118,7 @@
            regeneration; they are not a user change, so the
            repository sync must not pick them up */
         settingsSyncGuard = true;
-        var keep = { target: state.target, rate: state.rate, rateText: state.rateText, targets: JSON.parse(JSON.stringify(state.targets)), mode: state.mode, ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, useUnacquiredAlt: state.useUnacquiredAlt };
+        var keep = { target: state.target, rate: state.rate, rateText: state.rateText, targets: JSON.parse(JSON.stringify(state.targets)), mode: state.mode, ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, nodeMaximize: state.nodeMaximize, useUnacquiredAlt: state.useUnacquiredAlt };
         state.target = layoutSnapshot.target; state.rate = layoutSnapshot.rate; state.rateText = layoutSnapshot.rateText || null;
         state.targets = normTargets(layoutSnapshot.targets)
           || [{ id: state.target, rate: state.rate, rateText: state.rateText }];
@@ -24943,6 +25127,7 @@
         state.ocCap = layoutSnapshot.ocCap || 1;
         state.flowUnit = FLOW_UNIT;
         state.useUnresearchedAlt = layoutSnapshot.useUnresearchedAlt === true;
+        state.nodeMaximize = layoutSnapshot.nodeMaximize === true;
         state.useUnacquiredAlt = !!layoutSnapshot.useUnacquiredAlt;
         /* power-generation fields in old snapshots are ignored */
         if (layoutSnapshot.altMap) {
@@ -24980,6 +25165,7 @@
         layoutClockPin = null;
         layoutCapPin = null;
         state.target = keep.target; state.rate = keep.rate; state.rateText = keep.rateText; state.targets = keep.targets; state.mode = keep.mode; state.ocCap = keep.ocCap; state.flowUnit = keep.flowUnit; state.useUnresearchedAlt = keep.useUnresearchedAlt;
+        state.nodeMaximize = keep.nodeMaximize;
         state.useUnacquiredAlt = keep.useUnacquiredAlt;
         render();
         settingsSyncGuard = false;
@@ -25012,6 +25198,7 @@
           useTierAlt: state.useTierAlt,
           useUnacquiredAlt: state.useUnacquiredAlt,
           useUnresearchedAlt: state.useUnresearchedAlt,
+          nodeMaximize: state.nodeMaximize,
           depth: searchDepth,
           nodeSpec: JSON.parse(JSON.stringify(nodeSpec))
         };
@@ -25034,7 +25221,7 @@
           state.tier = Math.min(9, Math.max(1, Math.floor(c.tier))); changed = true;
         }
         if ([1, 1.5, 2, 2.5].indexOf(c.ocCap) !== -1) { state.ocCap = c.ocCap; changed = true; }
-        ["useTierAlt", "useUnacquiredAlt", "useUnresearchedAlt"].forEach(function (k) {
+        ["useTierAlt", "useUnacquiredAlt", "useUnresearchedAlt", "nodeMaximize"].forEach(function (k) {
           if (typeof c[k] === "boolean") { state[k] = c[k]; changed = true; }
         });
         if (c.nodeSpec && typeof c.nodeSpec === "object") {
