@@ -325,6 +325,26 @@
         font-family: inherit; font-size: 18px; font-weight: 700;
       }
       .target-del:active { color: var(--orange); }
+      /* reorder: up/down buttons at the row's left edge. The
+         order itself is the priority order (checked rows are
+         secured top-first), so the buttons sit before the
+         priority check. End buttons stay in place, disabled,
+         so nothing shifts */
+      .target-move {
+        flex: none; width: 38px;
+        display: flex; flex-direction: column;
+        border-right: 1px solid var(--line);
+      }
+      .target-move button {
+        appearance: none; cursor: pointer; flex: 1 1 0; min-height: 0;
+        background: transparent; color: var(--muted); border: 0;
+        display: grid; place-content: center; padding: 0;
+        font-family: inherit;
+      }
+      .target-move button + button { border-top: 1px solid var(--line); }
+      .target-move button:active { color: var(--orange); }
+      .target-move button:disabled { opacity: .25; cursor: default; }
+      .target-move svg { display: block; }
       .target-priority {
         flex: none; width: 44px; cursor: pointer;
         display: flex; flex-direction: column; align-items: center;
@@ -372,7 +392,31 @@
         .target-rate input { width: 72px; font-size: 19px; }
         .target-rate .rate-unit { padding: 0 6px 0 1px; font-size: 11px; }
         .target-del { width: 40px; }
+        .target-move { width: 34px; }
         .target-priority { width: 40px; font-size: 10.5px; }
+        /* several targets on a phone: one row cannot hold move +
+           priority + name + rate + delete without crushing the
+           name into a vertical sliver, so the rate controls drop
+           to a second row under the name (move / priority span
+           both rows). The parent grid owns the widths; every
+           child stays min-width:0 inside its cell */
+        .target-row.multi {
+          display: grid;
+          grid-template-columns: 34px 40px minmax(0, 1fr) 40px;
+          grid-template-areas:
+            "move prio pick del"
+            "move prio rate rate";
+        }
+        .target-row.multi .target-move { grid-area: move; width: auto; }
+        .target-row.multi .target-priority { grid-area: prio; width: auto; }
+        .target-row.multi .target-pick { grid-area: pick; min-height: 52px; }
+        .target-row.multi .target-del { grid-area: del; width: auto; }
+        .target-row.multi .target-rate {
+          grid-area: rate; min-width: 0;
+          border-left: 0; border-top: 1px solid var(--line);
+        }
+        .target-row.multi .target-rate input { flex: 1 1 auto; width: auto; }
+        .target-row.multi .target-rate .step-btn { width: 48px; }
         .target-priority input { width: 22px; height: 22px; }
       }
 
@@ -2110,7 +2154,7 @@
               <li>合計クロックが0.0001%刻みに乗っていれば、同一工程・同一グループ内では最大0.0001%差の配分を許します（例：合計114.8849%を2台で57.4424%＋57.4425%）。均等に割れる場合は均等にします。</li>
               <li>オーバークロックはMAM研究「生産のオーバークロック」で解放されます。未完了の間は、「未研究のレシピを含める」がOFFなら上限100%で計算し、ONなら上限を使った上で配置の前提条件に研究が表示されます。</li>
               <li>計算モードは2つあります。「目標生産数」は指定した流量を上限に計算します。ノードを指定した資源はその供給量の合計も上限になり、目標を達成できるかどうかを計算結果に表示します。達成できない場合は、不足する資源と到達できる上限を表示し、生産ツリーは到達上限の範囲で生成します。目標は複数指定でき、共通の中間素材は合流して計算します。達成できない場合は、目標同士の比率を保ったまま全体を下げた到達上限を表示します。未指定の資源は自動でまかないます。指定したノードは全部使うのではなく、必要量を満たせる一番少ない個数だけを使います（同じ個数なら高純度を優先します）。</li>
-              <li>「ノード限界」は、指定した資源だけで作るモードです。原材料でノード個数を指定した資源だけが使え、その供給量が上限になります。限界の生産率と、ボトルネックの資源を表示します。目標が複数ある場合は、指定したレートの比率を保ったまま全体を最大化します。目標の「優先」にチェックすると、その目標を設定レートで上から順に先に確保し、残った資源でチェックなしの目標を比率のまま最大化します。優先目標同士で資源が足りない場合は、上から確保して、足りない目標は到達できる分まで下げ、それより下は0になります。</li>
+              <li>「ノード限界」は、指定した資源だけで作るモードです。原材料でノード個数を指定した資源だけが使え、その供給量が上限になります。限界の生産率と、ボトルネックの資源を表示します。目標が複数ある場合は、指定したレートの比率を保ったまま全体を最大化します。目標の「優先」にチェックすると、その目標を設定レートで上から順に先に確保し、残った資源でチェックなしの目標を比率のまま最大化します。優先目標同士で資源が足りない場合は、上から確保して、足りない目標は到達できる分まで下げ、それより下は0になります。目標の並びは各行の左端の上下ボタンで変えられます。上にある目標ほど優先されます。</li>
               <li>採鉱機・抽出機は、自動指定でも指定したノードでも、クロックを0.0001%刻みにそろえるために容量未満へアンダークロックしてよいものとして計算します。誤差が1ppm以内なら指定レート・限界率のまま採用し、超える場合だけ全体を下げて厳密に釣り合わせるため、実レートが少し下がることがあります。何％低いかを表示します。自動指定は通常、高純度で足りる個数のまま変えません。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ、容量の小さい純度構成を選ぶことがあり、その構成は原材料とSTEP 0に表示します（実ノードの純度に合わせたい場合はノードを指定してください）。</li>
               <li>資源が1つも指定されていない場合は生産不可として、「使う資源を指定してください」と表示します。指定した資源だけでは作れない場合も、必要な資源を表示します。手動供給の素材は指定できないため、ノード限界モードでは使えません。</li>
               <li>指定したノードの供給が0の資源があると限界率は0になります（その資源がボトルネックです）。原材料は全資源が固定表示され、使っていない資源は折りたたみの中から指定できます。</li>
@@ -8715,7 +8759,19 @@
         activeTarget();
         targetRowsEl.innerHTML = list.map(function (t, i) {
           var it = ITEMS[t.id];
-          return '<div class="target-row' + (i === activeTargetIdx && !pendingAddTarget ? " active" : "") + '" data-idx="' + i + '">'
+          return '<div class="target-row' + (list.length > 1 ? " multi" : "") + (i === activeTargetIdx && !pendingAddTarget ? " active" : "") + '" data-idx="' + i + '">'
+            + (list.length > 1
+              ? '<span class="target-move">'
+                + '<button type="button" data-act="up"'
+                + (i === 0 ? " disabled" : "")
+                + ' aria-label="' + esc(it.ja) + 'を上へ（優先順を上げる）">'
+                + '<svg viewBox="0 0 20 20" width="15" height="15" focusable="false" aria-hidden="true"><path d="M4 13.5 L16 13.5 L10 5 Z" fill="currentColor"/></svg></button>'
+                + '<button type="button" data-act="down"'
+                + (i === list.length - 1 ? " disabled" : "")
+                + ' aria-label="' + esc(it.ja) + 'を下へ（優先順を下げる）">'
+                + '<svg viewBox="0 0 20 20" width="15" height="15" focusable="false" aria-hidden="true"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></button>'
+                + "</span>"
+              : "")
             + '<label class="target-priority' + (t.priority ? " on" : "")
             + (state.mode !== "limit" ? " off" : "") + '">'
             + '<input type="checkbox" data-act="priority"'
@@ -8798,6 +8854,36 @@
           }
           rowEl.querySelector('[data-act="minus"]').addEventListener("click", function () { stepRow(-1); });
           rowEl.querySelector('[data-act="plus"]').addEventListener("click", function () { stepRow(1); });
+          ["up", "down"].forEach(function (dir) {
+            var mv = rowEl.querySelector('[data-act="' + dir + '"]');
+            if (!mv) return;
+            mv.addEventListener("click", function () {
+              var to = idx + (dir === "up" ? -1 : 1);
+              if (to < 0 || to >= state.targets.length) return;
+              var tmp = state.targets[idx];
+              state.targets[idx] = state.targets[to];
+              state.targets[to] = tmp;
+              /* the active row keeps its identity across the
+                 swap; reordering another row does not steal it */
+              if (activeTargetIdx === idx) activeTargetIdx = to;
+              else if (activeTargetIdx === to) activeTargetIdx = idx;
+              syncTargetMirror();
+              syncAddTargetBtn();
+              renderTargetRows();
+              syncPickerPressed();
+              render();
+              /* keep focus on the moved row's button so repeated
+                 presses (tap or keyboard) keep moving the same
+                 row; at the end, focus the opposite button */
+              var rows = targetRowsEl.querySelectorAll(".target-row");
+              var btn = rows[to]
+                && rows[to].querySelector('[data-act="' + dir + '"]');
+              if (btn && btn.disabled)
+                btn = rows[to].querySelector(
+                  '[data-act="' + (dir === "up" ? "down" : "up") + '"]');
+              if (btn) btn.focus({ preventScroll: true });
+            });
+          });
           var del = rowEl.querySelector('[data-act="del"]');
           if (del) del.addEventListener("click", function () {
             state.targets.splice(idx, 1);
