@@ -21640,7 +21640,7 @@
          and scale() so measured geometry can be unscaled. */
       function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
         var ready = false;
-        var natW = 0, natH = 0, fit = 1, max = 1, s = 1, tx = 0, ty = 0;
+        var natW = 0, natH = 0, fit = 1, min = 1, max = 1, s = 1, tx = 0, ty = 0;
         var lastTransform = "";
         function panRoom() {
           return natW * s > view.clientWidth + 1
@@ -21656,8 +21656,12 @@
              and the 初期位置 button brings it back */
           var mx = Math.round(view.clientWidth / 2);
           var my = Math.round(view.clientHeight / 2);
-          tx = Math.min(mx, Math.max(view.clientWidth - natW * s - mx, tx));
-          ty = Math.min(my, Math.max(view.clientHeight - natH * s - my, ty));
+          /* zoomed out below fit the canvas is smaller than the
+             viewport and the lower bound above would pass 0,
+             pushing the diagram away from the origin even at the
+             home position: the clamp range always includes 0 */
+          tx = Math.min(mx, Math.max(Math.min(0, view.clientWidth - natW * s - mx), tx));
+          ty = Math.min(my, Math.max(Math.min(0, view.clientHeight - natH * s - my), ty));
           /* never rewrite the same transform: a same-value write
              still invalidates the canvas's rendering, and a drag
              held against the canvas edge would repaint (and
@@ -21667,7 +21671,7 @@
             lastTransform = tf;
             canvas.style.transform = tf;
           }
-          if (zout && zout.disabled !== (s <= fit * 1.001)) zout.disabled = s <= fit * 1.001;
+          if (zout && zout.disabled !== (s <= min * 1.001)) zout.disabled = s <= min * 1.001;
           if (zin && zin.disabled !== (s >= max * 0.999)) zin.disabled = s >= max * 0.999;
           /* with no pan room the browser scrolls the page itself
              (pan-y); with pan room (zoomed in, or a canvas taller
@@ -21680,6 +21684,10 @@
           if (opts && opts.natWidth) canvas.style.width = opts.natWidth(view.clientWidth) + "px";
           natW = canvas.offsetWidth; natH = canvas.offsetHeight;
           fit = view.clientWidth / natW;
+          /* the fitted whole view is 100%: zooming out below it is
+             allowed down to 50% of fit, on every path (buttons,
+             ctrl+wheel, pinch) */
+          min = fit * 0.5;
           max = Math.max(fit * 3, (opts && opts.minMaxScale) || 0);
           /* the fitted height is a floor, not the height: a
              viewport stretched taller by its card (the wide
@@ -21698,7 +21706,7 @@
           /* zoom to ns keeping the canvas point under (cx, cy) —
              viewport coordinates — under that same point */
           function zoomAt(ns, cx, cy) {
-            ns = Math.min(max, Math.max(fit, ns));
+            ns = Math.min(max, Math.max(min, ns));
             if (ns === s) { apply(); return; }
             tx = cx - (cx - tx) * ns / s;
             ty = cy - (cy - ty) * ns / s;
@@ -21742,7 +21750,7 @@
           /* one pointer pans (the drag below); two pointers pinch:
              the scale follows the finger distance from where the
              pinch started, anchored on the pinch centre, inside
-             the same fit..3x range as the buttons, so buttons,
+             the same 50%..3x range as the buttons, so buttons,
              fit and pan all keep reading the one s/tx/ty state.
              The page-level pinch stays suppressed (see the top of
              the script) — only this viewport's own scale moves.
@@ -21819,10 +21827,10 @@
               var a = pointers[pinch.idA], b = pointers[pinch.idB];
               if (!a || !b) return;
               var c = viewPoint((a.x + b.x) / 2, (a.y + b.y) / 2);
-              var ns = Math.min(max, Math.max(fit,
+              var ns = Math.min(max, Math.max(min,
                 pinch.s0 * Math.hypot(b.x - a.x, b.y - a.y) / pinch.dist));
               /* from the pinch's starting state, not incrementally,
-                 so hitting the fit/3x clamp mid-pinch and coming
+                 so hitting the 50%/3x clamp mid-pinch and coming
                  back does not drift */
               tx = c.x - (pinch.cx0 - pinch.tx0) * ns / pinch.s0;
               ty = c.y - (pinch.cy0 - pinch.ty0) * ns / pinch.s0;
@@ -21906,12 +21914,12 @@
           },
           /* remeasure without touching the reader's zoom or pan
              (late webfonts can change the canvas height): the
-             scale is only clamped back inside the fit..3x range */
+             scale is only clamped back inside the 50%..3x range */
           remeasure: function () {
             if (!ready) { init(); return; }
             if (!view.clientWidth) return;
             measure();
-            s = Math.min(max, Math.max(fit, s));
+            s = Math.min(max, Math.max(min, s));
             apply();
           },
           /* bring the canvas y to the viewport's top. From the
@@ -22255,15 +22263,81 @@
         var need = Object.prototype.hasOwnProperty.call(balState.floor.need, t) ? balState.floor.need[t] : 0;
         return Math.max(0, need - (placed[t] || 0));
       }
-      /* read the machine counts of the current plan — the same
-         count the layout tab builds (dedicated-line groups
-         included, as in planTotals) — as the needed counts */
+      /* read the machine counts of the generated layout — the
+         same count the layout tab builds (dedicated-line groups
+         included, as in planTotals) — as the needed counts.
+         Counted under the layout snapshot's own conditions and
+         pins (alt map / transport / node / clock), swapped in
+         exactly as the startup restore does: counting under the
+         current conditions instead recounts a different plan
+         whenever the acquired alts or settings have moved since
+         generation (the smelter read 7 against the layout's 2).
+         With no generated layout yet, the current conditions
+         are counted, as before */
       function fpImport() {
+        var snap = layoutSnapshot, keep = null;
+        if (snap) {
+          keep = { target: state.target, rate: state.rate, rateText: state.rateText,
+            targets: JSON.parse(JSON.stringify(state.targets)), mode: state.mode,
+            ocCap: state.ocCap, flowUnit: state.flowUnit, tier: state.tier,
+            useTierAlt: state.useTierAlt,
+            useUnresearchedAlt: state.useUnresearchedAlt,
+            useUnacquiredAlt: state.useUnacquiredAlt };
+          state.target = snap.target; state.rate = snap.rate;
+          state.rateText = snap.rateText || null;
+          state.targets = normTargets(snap.targets)
+            || [{ id: state.target, rate: state.rate, rateText: state.rateText }];
+          syncTargetMirror();
+          state.mode = snap.mode || "target";
+          state.ocCap = snap.ocCap || 1;
+          state.flowUnit = FLOW_UNIT;
+          if (typeof snap.tier === "number") state.tier = snap.tier;
+          state.useTierAlt = snap.useTierAlt === true;
+          state.useUnresearchedAlt = snap.useUnresearchedAlt === true;
+          state.useUnacquiredAlt = !!snap.useUnacquiredAlt;
+          if (snap.altMap) {
+            var pin = {};
+            Object.keys(snap.altMap).forEach(function (id) {
+              var a = ALT_BY_ID[snap.altMap[id]];
+              if (a && a.out === id && ITEMS[id]) pin[id] = altAsOvr(a);
+            });
+            layoutOvrPin = pin;
+          }
+          layoutTransportPin = transportCondFrom(snap);
+          layoutNodePin = snap.nodeSpec ? normNodeSpec(snap.nodeSpec) : {};
+          layoutNodeEditedPin = snap.nodeSpecEdited ? normNodeSpec(snap.nodeSpecEdited) : {};
+          layoutClockPin = clockPinForMarker(snap.clockGrid);
+          layoutCapPin = [1, 1.5, 2, 2.5].indexOf(snap.clockCap) !== -1
+            ? snap.clockCap : null;
+          layoutLegacyTargetPin = snap.targetCap !== true;
+          planCache = { key: "", plan: null };
+        }
         var plan = computePlan();
-        var cond = { tier: state.tier, useTierAlt: state.useTierAlt,
-          orderManifold: true, capBin: displayCapBinGrouping() };
+        var cond = Object.assign({},
+          layoutTransportPin || { tier: state.tier, useTierAlt: state.useTierAlt },
+          { orderManifold: true, capBin: displayCapBinGrouping() });
         var units = planUnits(plan, cond);
         var groups = planGroups(plan, units, cond).map;
+        if (snap) {
+          layoutLegacyTargetPin = false;
+          layoutOvrPin = null;
+          layoutTransportPin = null;
+          layoutNodePin = null;
+          layoutNodeEditedPin = null;
+          layoutClockPin = null;
+          layoutCapPin = null;
+          state.target = keep.target; state.rate = keep.rate;
+          state.rateText = keep.rateText; state.targets = keep.targets;
+          syncTargetMirror();
+          state.mode = keep.mode; state.ocCap = keep.ocCap;
+          state.flowUnit = keep.flowUnit; state.tier = keep.tier;
+          state.useTierAlt = keep.useTierAlt;
+          state.useUnresearchedAlt = keep.useUnresearchedAlt;
+          state.useUnacquiredAlt = keep.useUnacquiredAlt;
+          /* the snapshot's plan must not stay cached for the
+             calc tab's own conditions */
+          planCache = { key: "", plan: null };
+        }
         var need = Object.create(null);
         var idMap = Object.create(null);
         idMap.particle_accelerator = "accelerator";
