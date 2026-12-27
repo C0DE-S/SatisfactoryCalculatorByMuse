@@ -15057,6 +15057,49 @@
         var items = L.events.map(function (ev, i) {
           return { ev: ev, pt: pts[i] };
         }).sort(function (a, b) { return a.pt.y - b.pt.y; });
+        /* the exit / surplus tail stands downstream of every
+           consumer tap on the same line. When the supply merges
+           below the taps (the wide layout's producer under its
+           consumer), the leftover must not split off at the
+           merge junction before the manifold: it rides past the
+           taps and leaves at the spine's top end, modelled as
+           tap events beyond the topmost junction so segment
+           flows, junction markers and device counts all read
+           off this one assignment. Supply above the taps keeps
+           the bottom tail, which is already downstream */
+        var mergeYW = 0, mergeW2 = 0, tapYW = 0, tapW2 = 0;
+        items.forEach(function (it) {
+          if (it.ev.kind === "merge") {
+            mergeYW += it.pt.y * it.ev.rate; mergeW2 += it.ev.rate;
+          } else {
+            tapYW += it.pt.y * it.ev.rate; tapW2 += it.ev.rate;
+          }
+        });
+        var tailTop = (L.exit > EPS || L.surplus > EPS)
+          && tapW2 > EPS && mergeW2 > EPS
+          && mergeYW / mergeW2 > tapYW / tapW2 + 1;
+        var tailExitY = null, tailSurplusY = null;
+        if (tailTop) {
+          var topJ = items[0].pt.y, tailSide = 1;
+          for (var ti = 0; ti < items.length; ti++) {
+            if (items[ti].ev.kind === "tap") {
+              tailSide = items[ti].pt.side; break;
+            }
+          }
+          if (L.exit > EPS) {
+            tailExitY = topJ - 40;
+            items.push({ ev: { kind: "tap", rate: L.exit,
+                anchor: "__tail_exit__", tail: true },
+              pt: { y: tailExitY, side: tailSide } });
+          }
+          if (L.surplus > EPS) {
+            tailSurplusY = topJ - (L.exit > EPS ? 64 : 40);
+            items.push({ ev: { kind: "tap", rate: L.surplus,
+                anchor: "__tail_surplus__", tail: true },
+              pt: { y: tailSurplusY, side: tailSide } });
+          }
+          items.sort(function (a, b) { return a.pt.y - b.pt.y; });
+        }
         var rawGroups = [];
         items.forEach(function (it) {
           var g = rawGroups[rawGroups.length - 1];
@@ -15673,18 +15716,40 @@
              the exit and the surplus tag */
           var leftover = flows.slice();
           var exitParts = leftover.map(function () { return 0; });
-          var exitRest = L.exit;
-          leftover.map(function (f, v) { return v; })
-            .sort(function (a, b) { return leftover[b] - leftover[a]; })
-            .forEach(function (v) {
-              if (exitRest <= EPS) return;
-              var take = Math.min(exitRest, Math.max(0, leftover[v]));
-              exitParts[v] = take; exitRest -= take;
+          var surplusParts = leftover.map(function () { return 0; });
+          if (tailTop) {
+            /* the leftover left through the synthetic top taps;
+               each vertical's share is that tap's dealt parts.
+               The split between exit and surplus is a real
+               junction in the assignment, so no extra tail
+               device is counted here */
+            [["__tail_exit__", exitParts],
+             ["__tail_surplus__", surplusParts]].forEach(function (pair) {
+              var br = branches[pair[0]];
+              if (!br) return;
+              br.parts.forEach(function (p) { pair[1][p.v] += p.amt; });
             });
+            leftover = leftover.map(function (f, v) {
+              return exitParts[v] + surplusParts[v];
+            });
+          } else {
+            var exitRest = L.exit;
+            leftover.map(function (f, v) { return v; })
+              .sort(function (a, b) { return leftover[b] - leftover[a]; })
+              .forEach(function (v) {
+                if (exitRest <= EPS) return;
+                var take = Math.min(exitRest, Math.max(0, leftover[v]));
+                exitParts[v] = take; exitRest -= take;
+              });
+            surplusParts = leftover.map(function (f, v) {
+              return Math.max(0, f - exitParts[v]);
+            });
+          }
           var verticals = [];
           for (var v3 = 0; v3 < n; v3++) {
-            var surplusPart = Math.max(0, leftover[v3] - exitParts[v3]);
-            var tailSplit = exitParts[v3] > EPS && surplusPart > EPS;
+            var surplusPart = surplusParts[v3];
+            var tailSplit = !tailTop
+              && exitParts[v3] > EPS && surplusPart > EPS;
             if (tailSplit) {
               if (L.fluid) devices.junction++;
               else devices.split++;
@@ -15692,7 +15757,7 @@
             var segments = [];
             groups.forEach(function (g, gi) {
               var y1 = gi + 1 < groups.length ? groups[gi + 1].y
-                : g.y + (leftover[v3] > EPS ? 40 : 0);
+                : g.y + (!tailTop && leftover[v3] > EPS ? 40 : 0);
               if (y1 <= g.y) return;
               segments.push({ y0: g.y, y1: y1, flow: g.flowBelow[v3],
                 live: Math.abs(g.flowBelow[v3]) > EPS });
@@ -15740,7 +15805,8 @@
           });
           return { groups: groups, verticals: verticals,
             branches: branches, topY: topY, botY: botY,
-            mergeY: mergeY, devices: devices };
+            mergeY: mergeY, devices: devices, tailTop: tailTop,
+            tailExitY: tailExitY, tailSurplusY: tailSurplusY };
         }
         /* the exact score of a finished deal, read off the
            drawn geometry: connector crossings over the lane's
@@ -16630,7 +16696,7 @@
            the supply enters nearer the bottom end */
         function laneBottomReserve(L, assign, wide) {
           var tail = 0;
-          assign.verticals.forEach(function (vt) {
+          if (!assign.tailTop) assign.verticals.forEach(function (vt) {
             if (vt.exit > 1e-9) tail = Math.max(tail, 40 + 16);
             if (vt.surplus > 1e-9) {
               tail = Math.max(tail,
@@ -16642,8 +16708,9 @@
               < Math.abs(assign.mergeY - assign.topY)) {
             reserve = Math.max(reserve, assign.botY
               + (L.nLines > 1 ? 110
-                : (L.exit > 1e-9 && L.surplus > 1e-9 ? 64
-                  : L.exit > 1e-9 || L.surplus > 1e-9 ? 40 : 0) + 42));
+                : (!assign.tailTop && L.exit > 1e-9 && L.surplus > 1e-9 ? 64
+                  : !assign.tailTop
+                    && (L.exit > 1e-9 || L.surplus > 1e-9) ? 40 : 0) + 42));
           }
           return reserve;
         }
@@ -18194,7 +18261,8 @@
                belt run too: horizontals crossing it bridge under
                it and labels are charged for covering it, exactly
                like the spine it extends */
-            if (vt.exit > 1e-9 || vt.surplus > 1e-9) {
+            if (!laneGeo[li].tailTop
+                && (vt.exit > 1e-9 || vt.surplus > 1e-9)) {
               segs.push({ x: laneVerticalX(cx, L, vt.v),
                 y0: laneGeo[li].botY,
                 y1: laneGeo[li].botY
@@ -18522,8 +18590,10 @@
             var baseTop = bottom
               ? laneGeo[li].botY
                 + (L.nLines > 1 ? 72
-                  : (L.exit > 1e-9 && L.surplus > 1e-9 ? 64
-                    : L.exit > 1e-9 || L.surplus > 1e-9 ? 40 : 0)
+                  : (!laneGeo[li].tailTop
+                      && L.exit > 1e-9 && L.surplus > 1e-9 ? 64
+                    : !laneGeo[li].tailTop
+                      && (L.exit > 1e-9 || L.surplus > 1e-9) ? 40 : 0)
                     + 14) /* leader */
               : laneGeo[li].topY - (L.nLines > 1 ? 96 : 38);
             var cands = [], row, d;
@@ -19023,13 +19093,18 @@
             }
             if (vt.exit > 1e-9) {
               exitLabs.push({ box: termLabBox(L, vt.exit, "出力", "final"),
-                cx: vx, cy: botY + 40, tailY: botY, lane: li,
+                cx: vx, cy: geo.tailTop ? geo.tailExitY : botY + 40,
+                tailY: geo.tailTop ? geo.tailExitY : botY, lane: li,
+                top: !!geo.tailTop,
                 rate: vt.exit, fluid: L.fluid, split: !!vt.tailSplit });
             }
             if (vt.surplus > 1e-9) {
               exitLabs.push({ box: termLabBox(L, vt.surplus, "余剰", "surplus"),
-                cx: vx, cy: botY + (vt.exit > 1e-9 ? 64 : 40),
-                tailY: botY, lane: li,
+                cx: vx,
+                cy: geo.tailTop ? geo.tailSurplusY
+                  : botY + (vt.exit > 1e-9 ? 64 : 40),
+                tailY: geo.tailTop ? geo.tailSurplusY : botY, lane: li,
+                top: !!geo.tailTop,
                 rate: vt.surplus, fluid: L.fluid, split: false });
             }
           });
@@ -19045,7 +19120,7 @@
           var bottom = headAtBottom[li];
           var endY = bottom
             ? laneGeo[li].botY
-              + (L.nLines > 1 ? 0
+              + (L.nLines > 1 || laneGeo[li].tailTop ? 0
                 : L.exit > 1e-9 && L.surplus > 1e-9 ? 64
                 : L.exit > 1e-9 || L.surplus > 1e-9 ? 40 : 0)
             : laneGeo[li].topY;
@@ -19108,14 +19183,14 @@
              a short elbow of the tail end */
           cands.push({ x: el.cx - box.w / 2, y: el.cy - box.h / 2,
             score: el.split ? 100 : -400 });
-          [22, 44].forEach(function (dy) {
+          (el.top ? [-22, -44] : [22, 44]).forEach(function (dy) {
             cands.push({ x: el.cx - box.w / 2,
               y: el.cy - box.h / 2 + dy,
               score: (el.split ? 100 : -400) + Math.abs(dy) });
           });
           [0, 1].forEach(function (flip) {
             [64, 96, 128].forEach(function (away) {
-              [0, 22, 44, 66]
+              (el.top ? [0, -22, -44, -66] : [0, 22, 44, 66])
               .forEach(function (dy) {
                 var x = flip ? el.cx - 9 - away - box.w : el.cx + 9 + away;
                 cands.push({ x: x, y: el.cy - box.h / 2 + dy,
@@ -19146,20 +19221,23 @@
              edge it enters could not be read */
           var bb = beltFor(el.rate, el.fluid);
           var half = 4;
-          var bendY = centred ? rectCy : rectCy;
-          var vTop = el.tailY - half;
-          var vH = bendY - el.tailY + half * 2;
+          var bendY = rectCy;
+          var vTop = Math.min(el.tailY, bendY) - half;
+          var vH = Math.abs(bendY - el.tailY) + half * 2;
           html += '<span class="bus-vrun" style="left:' + el.cx
             + 'px;top:' + vTop + 'px;width:12px;height:' + vH + 'px">'
             + '<span class="bus-vpart' + (el.fluid ? " pipe" : "")
             + overClass(el.rate, el.fluid)
-            + beltBgClass(bb.mk, el.fluid) + '" data-flow="d"'
+            + beltBgClass(bb.mk, el.fluid)
+            + '" data-flow="' + (el.top ? "u" : "d") + '"'
             + ' style="top:0px;width:8px;height:' + vH
             + 'px;background:'
             + (BELT_STYLE.enabled
                 ? (el.fluid ? PIPE_STYLE.bg[bb.mk] : BELT_STYLE.bg[bb.mk])
                 : (el.fluid ? "var(--fluid)" : "#d7dbe0")) + '">'
-            + chevHtmlV(bb.mk, el.fluid, "background-position:50% 2px")
+            + (el.top
+              ? chevHtmlU(bb.mk, el.fluid, "background-position:50% 2px")
+              : chevHtmlV(bb.mk, el.fluid, "background-position:50% 2px"))
             + '</span></span>';
           if (!centred) {
             var edgeX = rectCx > el.cx ? rect.x : rect.x + box.w;
