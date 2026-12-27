@@ -2189,7 +2189,7 @@
               <li>合計クロックが0.0001%刻みに乗っていれば、同一工程・同一グループ内では最大0.0001%差の配分を許します（例：合計114.8849%を2台で57.4424%＋57.4425%）。均等に割れる場合は均等にします。</li>
               <li>オーバークロックはMAM研究「生産のオーバークロック」で解放されます。未完了の間は、「未研究のレシピを含める」がOFFなら上限100%で計算し、ONなら上限を使った上で配置の前提条件に研究が表示されます。</li>
               <li>計算モードは2つあります。「目標生産数」は指定した流量を上限に計算します。ノードを指定した資源はその供給量の合計も上限になり、目標を達成できるかどうかを計算結果に表示します。達成できない場合は、不足する資源と到達できる上限を表示し、生産ツリーは到達上限の範囲で生成します。目標は複数指定でき、共通の中間素材は合流して計算します。達成できない場合は、目標同士の比率を保ったまま全体を下げた到達上限を表示します。優先チェックはノード限界モードだけのもので、目標生産数モードでは全ての目標に数を設定します。未指定の資源は自動でまかないます。指定したノードは全部使うのではなく、必要量を満たせる一番少ない個数だけを使います（同じ個数なら高純度を優先します）。</li>
-              <li>「ノード限界」は、指定した資源だけで作るモードです。計算タブ一番上のノード指定で供給を指定した資源だけが使え、その供給量が上限になります。限界の生産率と、ボトルネックの資源を表示します。目標の「優先」にチェックすると、その目標だけ数を設定でき、設定した数を上から順に先に確保します。優先目標同士で資源が足りない場合は、上から確保して、足りない目標は到達できる分まで下げ、それより下は0になります。チェックをはずした目標は数を設定できず（入力欄は無効になります）、優先目標を確保した後の残り資源を使い切る割合を探します。その割合の重みは入力欄に表示されている数で（優先にチェックを付けると変更できます）、重みに対する割合が小さい目標から同じ幅ずつ上げて再配分します。未指定の資源が必要なチェックなし目標や、供給が0の資源を使うチェックなし目標は、その目標だけ0になり理由を表示し、他の目標は続けます。目標の並びは各行の左端の上下ボタンで変えられます。上にある目標ほど優先されます。</li>
+              <li>「ノード限界」は、指定した資源だけで作るモードです。計算タブ一番上のノード指定で供給を指定した資源だけが使え、その供給量が上限になります。限界の生産率と、ボトルネックの資源を表示します。目標の「優先」にチェックすると、その目標だけ数を設定でき、設定した数を上から順に先に確保します。優先目標同士で資源が足りない場合は、上から確保して、足りない目標は到達できる分まで下げ、それより下は0になります。チェックをはずした目標は数を設定できず（入力欄は無効になります）、優先目標を確保した後の残り資源を使い切る割合を探します。その割合は目標の難度（標準レシピのティア＋工程の種類数）で決まり、難しい目標ほど多く配分されます。余った資源は難度の高い順に割り振り、同じ難度の目標同士は均等に上げます。入力欄に表示されている数は参照しません。未指定の資源が必要なチェックなし目標や、供給が0の資源を使うチェックなし目標は、その目標だけ0になり理由を表示し、他の目標は続けます。目標の並びは各行の左端の上下ボタンで変えられます。上にある目標ほど優先されます。</li>
               <li>採鉱機・抽出機は、自動指定でも指定したノードでも、クロックを0.0001%刻みにそろえるために容量未満へアンダークロックしてよいものとして計算します。誤差が1ppm以内なら指定レート・限界率のまま採用し、超える場合だけ全体を下げて厳密に釣り合わせるため、実レートが少し下がることがあります。何％低いかを表示します。自動指定は通常、高純度で足りる個数のまま変えません。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ、容量の小さい純度構成を選ぶことがあり、その構成はノード指定とSTEP 0に表示します（実ノードの純度に合わせたい場合はノードを指定してください）。</li>
               <li>資源が1つも指定されていない場合は生産不可として、「使う資源を指定してください」と表示します。指定した資源だけでは作れない場合も、必要な資源を表示します。手動供給の素材は指定できないため、ノード限界モードでは使えません。</li>
               <li>指定したノードの供給が0の資源を使う目標は0になります（チェックなし目標では、その資源を使わない目標は続けます）。ノード指定は計算タブの一番上にあり、全資源が固定の並びで表示され、使っていない資源は折りたたみの中から指定できます。</li>
@@ -2957,8 +2957,9 @@
          row was present) regenerates, this pin keeps that
          allocation rule for the regeneration only, so the
          restored layout is the one that was generated. Fresh
-         plans never set it; new snapshots record
-         allocation:"waterfill" */
+         plans never set it; snapshots from the grey-number
+         weight era record allocation:"waterfill" and pin that
+         rule, new snapshots record allocation:"difficulty" */
       var layoutAllocPin = null;
       /* a rescue automatic composition chosen by applyCleanFlows
          when the pure-node automatic specification cannot put
@@ -4709,7 +4710,8 @@
          secured at its typed rate first, top row first; an
          unchecked row's rate cell is locked and the row joins
          the ratio search (waterfillUnchecked below) over
-         whatever specified supply remains, weighted by the
+         whatever specified supply remains, weighted by its
+         difficulty (targetDifficulty below), never by the
          number shown in its locked cell. When the priority rows
          alone exceed the supply, they are secured top-down: the
          first one that does not fit is cut to what remains and
@@ -4741,14 +4743,47 @@
             return isPriorityRow(t) && t.rate > 0;
           });
       }
-      /* an unchecked row's weight is the number in its locked
-         cell; a weight of 0 (a hand-edited save, or a row zeroed
-         in target mode) reads as one machine's rate, so the row
-         still takes part in the ratio search */
+      /* an unchecked row's difficulty: the standard recipe's
+         unlock tier (RECIPE_TIER, items it does not name are
+         tier 0 / MAM and read as 1) plus the number of distinct
+         production steps in the standard recipe tree, itself
+         included. Standard recipes only, so the difficulty is
+         a property of the item and never moves with the
+         alternate assignment being scored; tier alone cannot
+         tell a steel pipe from a versatile framework, and the
+         step count alone cannot tell a late item from an early
+         one of the same shape, so the two add. Memoised. */
+      var difficultyCache = {};
+      function targetDifficulty(id) {
+        if (difficultyCache[id] != null) return difficultyCache[id];
+        var seen = {}, stack = [id];
+        while (stack.length) {
+          var cur = stack.pop(), it = ITEMS[cur];
+          if (!it || !it.recipe || seen[cur]) continue;
+          seen[cur] = true;
+          Object.keys(it.recipe.in || {}).forEach(function (k) {
+            stack.push(k);
+          });
+        }
+        var d = (RECIPE_TIER[id] || 1) + Object.keys(seen).length;
+        difficultyCache[id] = d;
+        return d;
+      }
+      /* an unchecked row's weight in the ratio search is its
+         difficulty. A snapshot regenerating under the
+         "waterfill" pin (generated while the locked cell's
+         number was the weight) or the legacy pin keeps that
+         number, so the restored layout is the one that was
+         generated; a weight of 0 there reads as one machine's
+         rate, so the row still takes part */
       function targetWeight(t) {
-        if (t.rate > 0) return t.rate;
-        var it = ITEMS[t.id];
-        return it && it.recipe ? it.recipe.out : 0;
+        if (layoutAllocPin === "waterfill"
+            || layoutAllocPin === "legacy") {
+          if (t.rate > 0) return t.rate;
+          var it = ITEMS[t.id];
+          return it && it.recipe ? it.recipe.out : 0;
+        }
+        return targetDifficulty(t.id);
       }
       /* the ratio-searched side exists when at least two
          unchecked rows share the remaining supply, or one
@@ -4945,10 +4980,13 @@
          uses, uncapped — under the legacy pin a typed-number
          row still caps at 1, as generated); supply left over
          because another
-         resource bound a target is then redistributed, every
-         still-growing target rising by the same scale width
-         until a resource it uses runs out or its cap is reached
-         (water-filling, so the smallest scale rises first).
+         resource bound a target is then redistributed to the
+         still-growing targets of the highest difficulty first,
+         targets of equal difficulty rising by the same scale
+         width until a resource they use runs out or a cap is
+         reached, then the next difficulty down (under the
+         waterfill / legacy pins every still-growing target
+         rises together, as generated).
          A target that net-needs a resource outside the specified
          ones — or one whose specified supply is 0 — stands at 0
          with its reason named while the others continue, unless
@@ -5002,7 +5040,8 @@
             } else if (r.rate > 1e-9 && !limitAllowedRaw(r.id)
                 && jointForbidden[r.id]) forbidden.push(r.id);
           });
-          return { t: t, w: w, a: a, forbidden: forbidden,
+          return { t: t, w: w, diff: targetDifficulty(t.id),
+            a: a, forbidden: forbidden,
             zeroSupply: zeroSupply,
             cap: layoutAllocPin === "legacy" && !t.noSet ? 1 : Infinity,
             consumes: Object.keys(a).length > 0, x: 0 };
@@ -5046,6 +5085,13 @@
               });
           });
           if (!growing.length) break;
+          if (!layoutAllocPin) {
+            var topDiff = Math.max.apply(null,
+              growing.map(function (row) { return row.diff; }));
+            growing = growing.filter(function (row) {
+              return row.diff === topDiff;
+            });
+          }
           var delta = Infinity;
           growing.forEach(function (row) {
             delta = Math.min(delta, row.cap - row.x);
@@ -5078,7 +5124,7 @@
              same scale width into what remains, caps respected;
              a capped row reaching its cap leaves the round and
              the rest keep rising */
-          for (var upRound = 0; upRound < 16; upRound++) {
+          for (var upRound = 0; upRound < 64; upRound++) {
             var jointNow = solveMulti(demandsAt(),
               { targetId: state.target,
                 targetIds: targetIdsOf(demandsAt()), ovr: ovr });
@@ -5090,16 +5136,24 @@
               });
               slack[id] = supply[id] - used;
             });
+            var growRows = rows.filter(function (row) {
+              return row.consumes && !row.forbidden.length
+                && row.x < row.cap - 1e-12
+                && Object.keys(row.a).every(function (id) {
+                  return slack[id] > 1e-9 * Math.max(1, supply[id]);
+                });
+            });
+            if (!layoutAllocPin && growRows.length) {
+              var topDiff2 = Math.max.apply(null,
+                growRows.map(function (row) { return row.diff; }));
+              growRows = growRows.filter(function (row) {
+                return row.diff === topDiff2;
+              });
+            }
             var growInc = {}, headroom = Infinity;
-            rows.forEach(function (row) {
-              if (row.consumes && !row.forbidden.length
-                  && row.x < row.cap - 1e-12
-                  && Object.keys(row.a).every(function (id) {
-                    return slack[id] > 1e-9 * Math.max(1, supply[id]);
-                  })) {
-                growInc[row.t.id] = row.w;
-                headroom = Math.min(headroom, row.cap - row.x);
-              }
+            growRows.forEach(function (row) {
+              growInc[row.t.id] = row.w;
+              headroom = Math.min(headroom, row.cap - row.x);
             });
             if (!Object.keys(growInc).length) break;
             var up = priorityScaleLimit(demandsAt(), growInc, ovr,
@@ -5109,7 +5163,10 @@
             rows.forEach(function (row) {
               if (growInc[row.t.id]) row.x += up.scale;
             });
-            if (up.scale < headroom - 1e-12) break;
+            /* a resource-bound round drops this difficulty
+               group out of the next round's candidates (its
+               slack is spent), so the next difficulty down
+               gets its turn instead of the search ending */
           }
         }
         rows.forEach(function (row) { if (row.x < 1e-9) row.x = 0; });
@@ -6333,12 +6390,89 @@
           best = { ok: false, total: 1, plan: plan, mode: groupModeForPlan(plan),
             capVariant: effectiveOcCap() };
         }
+        /* a secured priority target is never scaled down by
+           the clock grid: whole-line scaling would cut the
+           priority rate the user typed (concrete 50 standing
+           at 41.84 in one difficulty trial), which breaks the
+           priority contract. When the grid would cut the
+           line, only the unchecked side scales: scan its
+           factor down for a plan whose rounded clocks stay
+           within the 1ppm tolerance with the priority demands
+           untouched, and when no such factor stands, keep the
+           nominal demands (priority exact, clocks rounded,
+           the note says so) rather than cut the priority */
+        var prioInfo = plan.priorityInfo;
+        var prioSecured = prioInfo && !layoutAllocPin
+          && targetList().some(function (t) {
+            return isPriorityRow(t) && t.rate > 0
+              && (prioInfo.actual[t.id] || 0) >= t.rate - 1e-9;
+          });
+        if (prioSecured && best.ok && best.total < 1 - 1e-12) {
+          var pureDem = plan.pureDemands || plan.demands || {};
+          var prioDem = {}, unDem = {};
+          targetList().forEach(function (t) {
+            if (isPriorityRow(t))
+              prioDem[t.id] = prioInfo.actual[t.id] || 0;
+          });
+          Object.keys(pureDem).forEach(function (id) {
+            var rest = pureDem[id] - (prioDem[id] || 0);
+            if (rest > 1e-12) unDem[id] = rest;
+            if (!(id in prioDem)) prioDem[id] = 0;
+          });
+          var kept = null;
+          if (Object.keys(unDem).length) {
+            var capsTry = [best.capVariant, effectiveOcCap()]
+              .filter(function (c, i, a) { return a.indexOf(c) === i; });
+            for (var fk = 1; fk <= 60 && !kept; fk++) {
+              var ff = 1 - fk * 0.002;
+              var demF = {};
+              Object.keys(prioDem).forEach(function (id) {
+                demF[id] = prioDem[id] + (unDem[id] || 0) * ff;
+              });
+              var resF = solveMulti(demF, { targetId: state.target,
+                targetIds: targetIdsOf(demF), ovr: ovr });
+              for (var ciF = 0; ciF < capsTry.length && !kept; ciF++) {
+                var errF = clockErrorFor(resF, pureRate, "plate8",
+                  capsTry[ciF], demF);
+                if (errF && errF.ppm <= CLOCK_ERROR_LIMIT_PPM + 1e-9)
+                  kept = { factor: ff, demands: demF,
+                    capVariant: capsTry[ciF], ppm: errF.ppm,
+                    exact: errF.exact };
+              }
+            }
+          }
+          if (kept) {
+            var keptPlan = runPlanAt(ovr, pureRate, kept.demands);
+            keptPlan.modeEff = plan.modeEff;
+            keptPlan.limit = plan.limit;
+            keptPlan.limitFallback = plan.limitFallback;
+            keptPlan.targetCheck = plan.targetCheck;
+            keptPlan.priorityInfo = prioInfo;
+            keptPlan.pureDemands = plan.pureDemands || null;
+            keptPlan.groupMode = "plate8";
+            keptPlan.clockCap = kept.capVariant;
+            best = { ok: true, total: 1, plan: keptPlan,
+              mode: "plate8", capVariant: kept.capVariant,
+              priorityKeptPpm: kept.ppm,
+              priorityKeptExact: kept.exact,
+              uncheckedFactor: kept.factor };
+          } else {
+            best = { ok: false, total: 1, plan: plan,
+              mode: groupModeForPlan(plan),
+              capVariant: effectiveOcCap(), priorityKept: true };
+          }
+        }
         plan = best.plan;
         plan.cleanScale = best.total;
         plan.pureRate = pureRate;
         plan.clockGridOk = best.ok;
-        plan.clockErrorPpm = best.ok ? 0 : null;
-        plan.clockExact = best.ok;
+        plan.clockErrorPpm = best.priorityKeptPpm != null
+          ? best.priorityKeptPpm : best.ok ? 0 : null;
+        plan.clockExact = best.priorityKeptExact != null
+          ? best.priorityKeptExact : best.ok;
+        if (best.priorityKept) plan.priorityKept = true;
+        if (best.uncheckedFactor != null)
+          plan.uncheckedFactor = best.uncheckedFactor;
         plan.groupMode = best.mode;
         plan.clockCap = best.capVariant;
         plan.clockModesTried = modesTried;
@@ -8795,8 +8929,10 @@
                  older snapshots, which restore at the rate they
                  were generated at (layoutLegacyTargetPin) */
               targetCap: saved.layout.targetCap === true ? true : undefined,
-              allocation: saved.layout.allocation === "waterfill"
-                ? "waterfill" : undefined,
+              allocation: saved.layout.allocation === "difficulty"
+                ? "difficulty"
+                : saved.layout.allocation === "waterfill"
+                  ? "waterfill" : undefined,
               ocCap: [1, 1.5, 2, 2.5].indexOf(saved.layout.ocCap) !== -1 ? saved.layout.ocCap : 1,
               flowUnit: FLOW_UNIT,
               useUnresearchedAlt: saved.layout.useUnresearchedAlt === true,
@@ -9242,7 +9378,7 @@
             + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"'
             + (locked ? " disabled" : "")
             + ' aria-label="' + esc(it.ja)
-            + (locked ? 'は優先チェックなしのため数を設定できません（重み ' + fmt(targetWeight(t)) + " " + unit(t.id) + '、残り資源を使い切る割合探索の対象）'
+            + (locked ? 'は優先チェックなしのため数を設定できません（難度 ' + fmt(targetDifficulty(t.id)) + '、残り資源を難度順に割り振る割合探索の対象。表示されている数は参照しません）'
                       : 'の目標レート（毎分）') + '" />'
             + '<span class="rate-unit">' + unit(t.id) + "</span>"
             + '<button class="step-btn" type="button" data-act="plus"'
@@ -10416,7 +10552,7 @@
         }
         if (prio.unbounded)
           lines.push("チェックなし目標は指定した資源を消費しないため、"
-            + "重みのレートで計算しています。");
+            + "難度の数だけ生産するものとして計算しています。");
         zeroSupplyLines(refRes || plan.compositionRes || plan.res)
           .forEach(function (l) {
             if (lines.indexOf(l) === -1) lines.push(l);
@@ -10681,7 +10817,9 @@
            all (then it says so instead of claiming the grid) */
         if (plan.rate > 0 && layoutClockPin !== "legacy") {
           if (plan.clockGridOk === false) {
-            notes.push("全機械のクロックを0.0001%刻みにそろえられる生産率が見つかりませんでした。表示のクロックは0.0001%刻みに丸めています。レートを下げるか、ティアを上げてベルト／パイプ上限を広げてください。");
+            notes.push(plan.priorityKept
+              ? "優先目標を設定した数で確保するため、ライン全体は下げていません。全機械のクロックを0.0001%刻みにそろえられる組み合わせが見つからなかったため、表示のクロックは0.0001%刻みに丸めています。"
+              : "全機械のクロックを0.0001%刻みにそろえられる生産率が見つかりませんでした。表示のクロックは0.0001%刻みに丸めています。レートを下げるか、ティアを上げてベルト／パイプ上限を広げてください。");
           } else if (planErrorText(plan)) {
             notes.push("全機械・抽出機のクロックは0.0001%刻みの最近値に丸めています（目標レート・供給量・ベルト／パイプ上限に触れる場合は切り下げ）。名目レートとの流量のずれは" + planErrorText(plan) + "です。");
           } else if (planScaled(plan)) {
@@ -20192,7 +20330,9 @@
 
         var notesHtml = "";
         if (plan.rate > 0 && plan.clockGridOk === false && layoutClockPin !== "legacy") {
-          notesHtml += '<div class="calc-notes"><p>全機械のクロックを0.0001%刻みにそろえられる生産率が見つかりませんでした。表示のクロックは0.0001%刻みに丸めています。レートを下げるか、ティアを上げてベルト／パイプ上限を広げてください。</p></div>';
+          notesHtml += '<div class="calc-notes"><p>' + (plan.priorityKept
+            ? "優先目標を設定した数で確保するため、ライン全体は下げていません。全機械のクロックを0.0001%刻みにそろえられる組み合わせが見つからなかったため、表示のクロックは0.0001%刻みに丸めています。"
+            : "全機械のクロックを0.0001%刻みにそろえられる生産率が見つかりませんでした。表示のクロックは0.0001%刻みに丸めています。レートを下げるか、ティアを上げてベルト／パイプ上限を広げてください。") + '</p></div>';
         }
         if (plan.rate > 0 && planErrorText(plan)) {
           notesHtml += '<div class="calc-notes"><p>全機械・抽出機のクロックは0.0001%刻みの最近値に丸めています（目標レート・供給量・ベルト／パイプ上限に触れる場合は切り下げ）。名目レートとの流量のずれは' + esc(planErrorText(plan)) + 'です。</p></div>';
@@ -20339,7 +20479,8 @@
           || Object.keys(groupsMap).some(function (k) {
             return groupsMap[k].groups.some(function (g) { return g.clock > 1 + 1e-9; });
           });
-        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, allocation: layoutAllocPin === "legacy" ? undefined : "waterfill", ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, nodeMaximize: state.nodeMaximize, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()) };
+        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, allocation: layoutAllocPin === "legacy" ? undefined
+            : layoutAllocPin === "waterfill" ? "waterfill" : "difficulty", ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, nodeMaximize: state.nodeMaximize, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()) };
         saveState();
         syncSaveBar();
         renderLayoutActions();
@@ -21221,7 +21362,7 @@
       function ghCurrentSnapshot() {
         if (layoutSnapshot) return JSON.parse(JSON.stringify(layoutSnapshot));
         return {
-          target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: true, allocation: "waterfill", ocCap: state.ocCap, flowUnit: state.flowUnit,
+          target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: true, allocation: "difficulty", ocCap: state.ocCap, flowUnit: state.flowUnit,
           useUnresearchedAlt: state.useUnresearchedAlt,
           nodeMaximize: state.nodeMaximize,
           nodeSpecEdited: JSON.parse(JSON.stringify(nodeSpec)),
@@ -21248,8 +21389,10 @@
           /* absent in trees saved before the priority check came
              to decide number-setting; those restore under the
              allocation they were generated with */
-          allocation: snap.allocation === "waterfill"
-            ? "waterfill" : undefined,
+          allocation: snap.allocation === "difficulty"
+            ? "difficulty"
+            : snap.allocation === "waterfill"
+              ? "waterfill" : undefined,
           ocCap: [1.5, 2, 2.5].indexOf(snap.ocCap) !== -1 ? snap.ocCap : undefined,
           flowUnit: snap.flowUnit === FLOW_UNIT ? FLOW_UNIT : undefined,
           useUnresearchedAlt: snap.useUnresearchedAlt === true ? true : undefined,
@@ -21341,8 +21484,8 @@
           ? snap.clockCap : null;
         render();
         layoutLegacyTargetPin = snap.targetCap !== true;
-        layoutAllocPin = snap.allocation === "waterfill"
-          ? null : "legacy";
+        layoutAllocPin = snap.allocation === "difficulty" ? null
+          : snap.allocation === "waterfill" ? "waterfill" : "legacy";
         generateLayout();
         layoutLegacyTargetPin = false;
         layoutAllocPin = null;
@@ -23247,8 +23390,8 @@
           layoutCapPin = [1, 1.5, 2, 2.5].indexOf(snap.clockCap) !== -1
             ? snap.clockCap : null;
           layoutLegacyTargetPin = snap.targetCap !== true;
-          layoutAllocPin = snap.allocation === "waterfill"
-            ? null : "legacy";
+          layoutAllocPin = snap.allocation === "difficulty" ? null
+            : snap.allocation === "waterfill" ? "waterfill" : "legacy";
           planCache = { key: "", plan: null };
         }
         var plan = computePlan();
@@ -25157,8 +25300,8 @@
         layoutCapPin = [1, 1.5, 2, 2.5].indexOf(layoutSnapshot.clockCap) !== -1
           ? layoutSnapshot.clockCap : null;
         layoutLegacyTargetPin = layoutSnapshot.targetCap !== true;
-        layoutAllocPin = layoutSnapshot.allocation === "waterfill"
-          ? null : "legacy";
+        layoutAllocPin = layoutSnapshot.allocation === "difficulty" ? null
+          : layoutSnapshot.allocation === "waterfill" ? "waterfill" : "legacy";
         generateLayout();
         layoutLegacyTargetPin = false;
         layoutAllocPin = null;
