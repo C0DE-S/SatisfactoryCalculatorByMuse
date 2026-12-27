@@ -1374,22 +1374,29 @@
         height: calc(100dvh - 268px); min-height: 340px;
         min-width: 0; max-width: 100%; box-sizing: border-box;
       }
-      .layout-plan-panel {
-        position: absolute; z-index: 20; top: 66px; left: 8px;
-        width: min(380px, calc(100% - 16px));
-        max-height: calc(100dvh - 292px);
+      /* the movable, minimisable window, one treatment for both
+         the layout plan and the floor plan controls: an overlay
+         over the diagram / grid, so opening, minimising or
+         moving it never moves what is under it */
+      .modal-window {
+        position: absolute; z-index: 20;
         margin-top: 0; display: flex; flex-direction: column;
         box-shadow: 0 12px 36px rgba(0,0,0,.55);
       }
-      #tab-layout.swapped .layout-plan-panel { left: auto; right: 8px; }
-      .layout-plan-panel .panel-head {
+      .modal-window .panel-head {
         flex: none; cursor: grab; touch-action: none;
         user-select: none; -webkit-user-select: none;
       }
-      .layout-plan-panel.dragging .panel-head { cursor: grabbing; }
-      .plan-modal-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
-      .layout-plan-panel.minimized .plan-modal-body { display: none; }
-      .plan-min-btn {
+      .modal-window.dragging .panel-head { cursor: grabbing; }
+      .modal-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+      .modal-window.minimized .modal-body { display: none; }
+      .layout-plan-panel {
+        top: 66px; left: 8px;
+        width: min(380px, calc(100% - 16px));
+        max-height: calc(100dvh - 292px);
+      }
+      #tab-layout.swapped .layout-plan-panel { left: auto; right: 8px; }
+      .plan-min-btn, .modal-min-btn {
         appearance: none; cursor: pointer; flex: none;
         width: 40px; height: 40px; min-width: 0; padding: 0; margin: -6px -8px -6px 0;
         display: flex; align-items: center; justify-content: center;
@@ -1398,7 +1405,7 @@
         font-family: "Rajdhani", "Noto Sans JP", sans-serif;
         font-weight: 700; font-size: 18px; line-height: 1;
       }
-      .plan-min-btn:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+      .plan-min-btn:focus-visible, .modal-min-btn:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
       /* the required-actions panel lives inside the plan window:
          no second card frame inside the window */
       #layout-actions .panel {
@@ -1414,7 +1421,7 @@
         cursor: default; touch-action: auto;
       }
       #tab-layout:has(> #layout-stages:empty) .plan-min-btn { display: none; }
-      #tab-layout:has(> #layout-stages:empty) .layout-plan-panel.minimized .plan-modal-body { display: block; }
+      #tab-layout:has(> #layout-stages:empty) .layout-plan-panel.minimized .modal-body { display: block; }
       #layout-notes { min-width: 0; max-width: 100%; box-sizing: border-box; }
       /* ---------- column swap button (layout tab, wide only) ----------
          The two-column layout tab can swap its side column and
@@ -1517,6 +1524,8 @@
            other side instead of swapping columns */
         #layout-stages #layout-view { height: calc(100dvh - 188px); min-height: 420px; }
         .layout-plan-panel { max-height: calc(100dvh - 212px); }
+        .floor-window { max-height: calc(100dvh - 212px); }
+        .fp-grid-wrap { max-height: calc(100dvh - 286px); }
         /* the guide under the two columns: the title spans the
            whole width and the headed sections flow down balanced
            text columns. Which of 3 or 4 columns stands shorter
@@ -1608,12 +1617,12 @@
         #process-fold-body .toc-row {
           min-width: 0; border-right: 1px solid var(--line-soft);
         }
-        #depot-list, #fp-save-list {
+        #depot-list {
           display: grid;
           grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
           column-gap: 18px;
         }
-        #depot-list .gh-tree-row, #fp-save-list .gh-tree-row { min-width: 0; }
+        #depot-list .gh-tree-row { min-width: 0; }
         .alt-controls {
           flex-direction: row; align-items: center; flex-wrap: wrap;
         }
@@ -1624,7 +1633,6 @@
           column-gap: 18px;
         }
         #bal-inputs .bal-set-row, #pow-rows .bal-set-row { min-width: 0; }
-        .fp-size-row { max-width: 780px; }
         #tool-balancer .panel-body > .bal-set-row,
         #tool-power .panel-body > .bal-set-row { max-width: 780px; }
       }
@@ -1812,6 +1820,22 @@
          side), rotating with it. Everything else — palette chips,
          setting rows, buttons — is the existing alt-filter /
          bal-set-row / bal-zbtn treatment as it stands */
+      /* the floor plan controls ride over the grid as the same
+         movable, minimisable window as the layout plan (see
+         .modal-window); the grid card below takes the whole
+         width and most of the viewport height, the layout
+         diagram's manner. The window is an overlay, so its
+         opening, minimising or moving never shifts the grid */
+      #tool-floor { position: relative; min-width: 0; max-width: 100%; box-sizing: border-box; }
+      .floor-window {
+        top: 71px; left: 8px;
+        width: min(420px, calc(100% - 16px));
+        max-height: calc(100dvh - 292px);
+      }
+      .fp-grid-card .bal-zoom { margin-left: auto; }
+      /* phone: the grid head wraps the zoom buttons to a second
+         row, so the window starts below that taller head */
+      @media (max-width: 1023px) { .floor-window { top: 92px; } }
       .fp-size-row { display: flex; gap: 10px; }
       @media (max-width: 560px) {
         .fp-size-row { gap: 6px; }
@@ -1836,8 +1860,9 @@
          − / ＋ / 全体表示 buttons, ctrl+wheel and pinch zoom and
          drag pan as the layout plan. max-height caps a tall
          rectangle's fitted height; the rest is pan room */
-      .fp-grid-wrap { margin-top: 12px; max-height: 70vh;
-        border: 1px solid var(--line); border-radius: 4px; background: #101114; }
+      .fp-grid-wrap { margin-top: 0; border: 0; border-radius: 0;
+        max-height: calc(100dvh - 368px);
+        background: #101114; }
       /* grid lines, darkest first: every 10 foundations
          (80m, top layer, its own 80m tile), then the 8m
          foundation boundary,
@@ -2125,14 +2150,14 @@
 
       <div id="tab-layout" role="tabpanel" hidden>
       <!-- 04 LAYOUT -->
-      <section class="panel layout-plan-panel" id="layout-plan-window" aria-labelledby="h-layout">
+      <section class="panel layout-plan-panel modal-window" id="layout-plan-window" aria-labelledby="h-layout">
         <div class="panel-head" id="layout-plan-head">
           <span class="no">04</span>
           <h2 id="h-layout">配置プラン</h2>
           <span class="en">Factory Layout</span>
           <button class="plan-min-btn" id="btn-plan-min" type="button" aria-expanded="true" aria-label="配置プランを最小化">−</button>
         </div>
-        <div class="plan-modal-body">
+        <div class="modal-body">
         <div class="panel-body" id="layout">
           <p class="empty-note">まだ生産ツリーを生成していません。計算タブでアイテムとレートを決めて、計算結果の下にある「生産ツリーを生成」を押すと、ここに採掘から最終工程までの土台レイアウトが表示されます。</p>
           <p style="text-align:center;margin:0 0 6px"><button class="default-rate-btn" id="btn-goto-calc" type="button" style="margin-top:0">計算タブへ</button></p>
@@ -2368,12 +2393,14 @@
       <!-- 07 FLOOR PLAN: one cell = one foundation; machines are
            placed on the grid by tap or drag (see the floor plan
            section of the script) -->
-      <section class="panel" aria-labelledby="h-floor">
-        <div class="panel-head">
+      <section class="panel modal-window floor-window" id="floor-window" aria-labelledby="h-floor">
+        <div class="panel-head" id="floor-window-head">
           <span class="no">07</span>
           <h2 id="h-floor">配置レイアウト</h2>
           <span class="en">Floor Plan</span>
+          <button class="modal-min-btn" id="btn-floor-min" type="button" aria-expanded="true" aria-label="配置レイアウトの操作を最小化">−</button>
         </div>
+        <div class="modal-body">
         <div class="panel-body">
           <div class="fp-size-row">
             <div class="bal-set-row"><span class="bal-set-label">横</span><select class="bal-select" id="fp-cols" aria-label="土台の横マス数"></select></div>
@@ -2401,12 +2428,7 @@
             <button class="bal-zbtn" id="fp-delete" type="button" aria-label="削除（Deleteキー）" title="削除（Del）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>削除<span class="fp-key" aria-hidden="true">Del</span></button>
             <button class="bal-zbtn" id="fp-clear" type="button">この階を消去</button>
             <button class="bal-zbtn" id="fp-multi" type="button" aria-pressed="false" title="タップで追加選択、空きドラッグで範囲選択">複数選択</button>
-            <button class="bal-zbtn" id="fp-zout" type="button" aria-label="縮小">−</button>
-            <button class="bal-zbtn" id="fp-zin" type="button" aria-label="拡大">+</button>
-            <button class="bal-zbtn fit" id="fp-zhome" type="button">初期位置</button>
-            <button class="bal-zbtn fit" id="fp-zfit" type="button">全体表示</button>
           </div>
-          <div class="fp-grid-wrap bal-view" id="fp-grid-wrap" role="group" aria-label="土台グリッドの表示"><div class="fp-grid bal-canvas" id="fp-grid" aria-label="土台グリッド"></div></div>
           <div class="fp-ctx" id="fp-ctx" role="menu" aria-label="配置した機械の操作" hidden>
             <button type="button" role="menuitem" data-fp-ctx="left"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>左回転<span class="fp-key" aria-hidden="true">Q</span></button>
             <button type="button" role="menuitem" data-fp-ctx="right"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>右回転<span class="fp-key" aria-hidden="true">E</span></button>
@@ -2427,7 +2449,16 @@
           <p class="gh-status" id="fp-save-status" aria-live="polite"></p>
           <div id="fp-save-list"></div>
         </div>
+        </div>
       </section>
+      <!-- the grid card, outside the controls window like the
+           layout diagram: whole width, most of the viewport
+           height, zoom in its head so it stays reachable while
+           the window is minimised -->
+      <div class="stage fp-grid-card" id="fp-grid-card">
+        <div class="stage-head"><span class="step">図</span><span class="st-name">土台グリッド</span><span class="bal-zoom" role="group" aria-label="土台グリッドの表示倍率"><button class="bal-zbtn" id="fp-zout" type="button" aria-label="縮小">−</button><button class="bal-zbtn" id="fp-zin" type="button" aria-label="拡大">+</button><button class="bal-zbtn fit" id="fp-zhome" type="button">初期位置</button><button class="bal-zbtn fit" id="fp-zfit" type="button">全体表示</button></span></div>
+        <div class="fp-grid-wrap bal-view" id="fp-grid-wrap" role="group" aria-label="土台グリッドの表示"><div class="fp-grid bal-canvas" id="fp-grid" aria-label="土台グリッド"></div></div>
+      </div>
       <div class="legend-panel">
         <button class="legend-head fold-head" type="button" aria-expanded="false"><span class="tick" aria-hidden="true"></span>補足<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>
         <div class="legend-body" hidden>
@@ -2439,6 +2470,7 @@
             </ul>
             <h4 class="guide-h">操作</h4>
             <ul>
+              <li>操作類はグリッドの上に重なる窓に入っています。見出しをドラッグで移動、−／＋で最小化・復元できます（スマホでは最初は最小化され、機械を選ぶと自動で最小化されます）。拡縮はグリッド見出しのボタンです。</li>
               <li>機械を選んでマスをタップすると置けます。置く位置は機械の中心が50cm刻みにスナップし、カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択できます（選択しただけでは薄い表示は出ません）。ドラッグで動かすと着地位置が薄く表示され、重なる位置では赤くなります。選択して別のマスをタップして移すこともできます。他の配置物と重なっていなければ置けます（土台からはみ出す位置は不可です）。機械名は回転しても水平に表示されます。</li>
               <li>回転は選択中の機械、または置く前の向きに効きます。置いた機械は右クリック（スマホでは長押し）でも左回転・右回転・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（Ctrl+Zで戻せます）。</li>
               <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
@@ -10548,49 +10580,50 @@
       });
       syncSwapBar();
 
-      /* the plan window: drag its head to move it over the
-         diagram, the − / ＋ button folds it to the head alone.
-         Position and folded state are this session's only (the
-         saved format does not change); the window is an overlay,
-         so neither moving nor folding shifts the diagram */
-      (function () {
-        var win = document.getElementById("layout-plan-window");
-        var head = document.getElementById("layout-plan-head");
-        var minBtn = document.getElementById("btn-plan-min");
-        if (!win || !head || !minBtn) return;
+      /* the movable, minimisable windows — the layout plan over
+         the diagram and the floor plan controls over the grid,
+         one shared treatment: drag the head to move, the − / ＋
+         button folds to the head alone. Position and folded
+         state are this session's only (the saved format does
+         not change); the window is an overlay, so neither
+         moving nor folding shifts what is under it */
+      function setupModalWindow(winId, headId, minBtnId, boxId, label, canDrag) {
+        var win = document.getElementById(winId);
+        var head = document.getElementById(headId);
+        var minBtn = document.getElementById(minBtnId);
+        if (!win || !head || !minBtn) return null;
         function setMinimized(min) {
           win.classList.toggle("minimized", min);
           minBtn.textContent = min ? "＋" : "−";
           minBtn.setAttribute("aria-expanded", min ? "false" : "true");
-          minBtn.setAttribute("aria-label", min ? "配置プランを元に戻す" : "配置プランを最小化");
+          minBtn.setAttribute("aria-label", min ? label + "を元に戻す" : label + "を最小化");
         }
-        /* on a phone the window would cover the diagram, so it
-           starts folded to its head; the head stays tappable */
+        /* on a phone the window would cover the diagram / grid,
+           so it starts folded to its head; the head stays
+           tappable */
         if (window.matchMedia("(max-width: 1023px)").matches) setMinimized(true);
         minBtn.addEventListener("click", function () {
-          var min = !win.classList.contains("minimized");
-          setMinimized(min);
+          setMinimized(!win.classList.contains("minimized"));
         });
         var drag = null;
         head.addEventListener("pointerdown", function (e) {
           if (e.target.closest("button")) return;
-          var stages = document.getElementById("layout-stages");
-          if (!stages || !stages.children.length) return; /* plain panel */
-          var tab = document.getElementById("tab-layout");
-          var wr = win.getBoundingClientRect(), tr = tab.getBoundingClientRect();
+          if (canDrag && !canDrag()) return; /* plain panel */
+          var box = document.getElementById(boxId);
+          var wr = win.getBoundingClientRect(), br = box.getBoundingClientRect();
           drag = { id: e.pointerId, dx: e.clientX - wr.left, dy: e.clientY - wr.top,
-                   tab: tab, tr: tr };
+                   box: box, br: br };
           try { head.setPointerCapture(e.pointerId); } catch (err) {}
           win.classList.add("dragging");
           e.preventDefault();
         });
         head.addEventListener("pointermove", function (e) {
           if (!drag || e.pointerId !== drag.id) return;
-          var tab = drag.tab;
-          var maxL = Math.max(0, tab.clientWidth - win.offsetWidth);
-          var maxT = Math.max(0, tab.clientHeight - win.offsetHeight);
-          var l = Math.min(maxL, Math.max(0, e.clientX - drag.tr.left - drag.dx));
-          var tp = Math.min(maxT, Math.max(0, e.clientY - drag.tr.top - drag.dy));
+          var box = drag.box;
+          var maxL = Math.max(0, box.clientWidth - win.offsetWidth);
+          var maxT = Math.max(0, box.clientHeight - win.offsetHeight);
+          var l = Math.min(maxL, Math.max(0, e.clientX - drag.br.left - drag.dx));
+          var tp = Math.min(maxT, Math.max(0, e.clientY - drag.br.top - drag.dy));
           win.style.left = l + "px"; win.style.top = tp + "px"; win.style.right = "auto";
         });
         function endDrag(e) {
@@ -10600,18 +10633,34 @@
         }
         head.addEventListener("pointerup", endDrag);
         head.addEventListener("pointercancel", endDrag);
-        /* a narrower window must not strand the window outside
-           the tab: pull a dragged position back inside */
+        /* a narrower viewport must not strand the window
+           outside its box: pull a dragged position back inside */
         window.addEventListener("resize", function () {
           if (!win.style.left) return;
-          var tab = document.getElementById("tab-layout");
+          var box = document.getElementById(boxId);
           var l = parseFloat(win.style.left), tp = parseFloat(win.style.top);
-          var maxL = Math.max(0, tab.clientWidth - win.offsetWidth);
-          var maxT = Math.max(0, tab.clientHeight - win.offsetHeight);
+          var maxL = Math.max(0, box.clientWidth - win.offsetWidth);
+          var maxT = Math.max(0, box.clientHeight - win.offsetHeight);
           win.style.left = Math.min(maxL, Math.max(0, l)) + "px";
           win.style.top = Math.min(maxT, Math.max(0, tp)) + "px";
         });
-      })();
+        return { setMinimized: setMinimized };
+      }
+      setupModalWindow("layout-plan-window", "layout-plan-head", "btn-plan-min",
+        "tab-layout", "配置プラン", function () {
+          var stages = document.getElementById("layout-stages");
+          return !!(stages && stages.children.length);
+        });
+      var floorWinCtrl = setupModalWindow("floor-window", "floor-window-head",
+        "btn-floor-min", "tool-floor", "配置レイアウトの操作", null);
+      /* picking a machine (or a no-place area) on a phone folds
+         the controls window away so the grid is tappable at
+         once; on a wide screen the window stays where it is */
+      function fpFoldWindowForPick() {
+        if (floorWinCtrl && window.matchMedia("(max-width: 1023px)").matches) {
+          floorWinCtrl.setMinimized(true);
+        }
+      }
 
       function switchTab(name) {
         currentTab = name;
@@ -22818,6 +22867,7 @@
               var id = btn.getAttribute("data-fp-pick");
               fpPick = (fpPick === id) ? null : id;
               fpClearSel(); fpPasteGroup = null; fpNotice = "";
+              if (fpPick) fpFoldWindowForPick();
               renderFloor();
             });
           });
@@ -22991,7 +23041,10 @@
           document.getElementById("fp-zfit"),
           document.getElementById("fp-zhome"),
           { natWidth: function (viewW) { return viewW; },
-            maxFitHeight: function () { return Math.round(window.innerHeight * 0.7); },
+            maxFitHeight: function () {
+              return Math.max(340, window.innerHeight
+                - (window.matchMedia("(min-width: 1024px)").matches ? 286 : 368));
+            },
             interactive: function (e) {
               if (!e.target.closest) return false;
               if (e.target.closest("[data-fp-i]")) return true;
@@ -23013,6 +23066,7 @@
           document.getElementById("fp-block-h").value = fpBlockH;
           fpPick = (fpPick === "blocked") ? null : "blocked";
           fpClearSel(); fpPasteGroup = null; fpNotice = "";
+          if (fpPick) fpFoldWindowForPick();
           renderFloor();
         });
         document.getElementById("fp-need-clear").addEventListener("click", function () {
