@@ -1844,15 +1844,20 @@
       .fp-glyph { position: relative; z-index: 0; display: none;
         font-size: clamp(6px, 85cqw, 13px); font-weight: 900; line-height: 1; }
       .fp-dot { display: inline-flex; align-items: center; justify-content: center;
-        width: 16px; height: 16px; border-radius: 4px; margin-right: 5px;
-        font-size: 10px; font-weight: 900; color: #101114; vertical-align: -3px; }
-      /* on a machine too narrow to read (30x30 on a phone) the
-         name only clips into noise; the glyph takes its place
-         and the port marks stay */
-      @container (max-width: 42px) {
-        .fp-name { display: none; }
-        .fp-glyph { display: inline-block; }
-      }
+        flex: none; width: 16px; height: 16px; border-radius: 4px; margin-right: 5px;
+        font-size: 10px; font-weight: 900; color: #101114; }
+      /* palette chip: the glyph dot and the name share one flex
+         row, so their vertical centres agree mechanically at
+         any font size — no hand-tuned vertical-align offset */
+      .fp-palette .alt-filter { display: inline-flex; align-items: center; }
+      /* a machine whose name does not fit its rectangle (the
+         measured name box, counter-rotated, against the
+         footprint — fpFitLabel) shows the glyph instead of a
+         clipped name; the port marks stay either way. The old
+         fixed 42px container threshold let long names clip on
+         medium machines and hid short names that fit */
+      .fp-mach.glyph .fp-name, .fp-ghost.glyph .fp-name { display: none; }
+      .fp-mach.glyph .fp-glyph, .fp-ghost.glyph .fp-glyph { display: inline-block; }
       .fp-mach.sel { border-color: var(--ink);
         box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 1px var(--ink); }
       .fp-mach.drag { z-index: 3; cursor: grabbing; opacity: .85; }
@@ -2392,12 +2397,12 @@
             </ul>
             <h4 class="guide-h">操作</h4>
             <ul>
-              <li>機械を選んでマスをタップすると置けます。置く位置は機械の中心が50cm刻みにスナップし、カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択して別のマスへ移すか、ドラッグで動かせます。ドラッグ中も重なる位置では赤くなります。機械名は回転しても水平に表示されます。</li>
+              <li>機械を選んでマスをタップすると置けます。置く位置は機械の中心が50cm刻みにスナップし、カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択できます（選択しただけでは薄い表示は出ません）。ドラッグで動かすと着地位置が薄く表示され、重なる位置では赤くなります。選択して別のマスをタップして移すこともできます。他の配置物と重なっていなければ置けます（土台からはみ出す位置は不可です）。機械名は回転しても水平に表示されます。</li>
               <li>回転は選択中の機械、または置く前の向きに効きます。置いた機械は右クリック（スマホでは長押し）でも左回転・右回転・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（Ctrl+Zで戻せます）。</li>
               <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
               <li>配置不可エリアは横×縦のメートルを指定して置けます。エリアと重なる機械は置けず、機械と重なるエリアも置けません。移動・回転・削除・保存は機械と同じです。小さい機械は色と1文字の印で見分けられます（パレットの色付き印と同じ色・文字です）。</li>
               <li>複数選択もできます。ShiftまたはCtrlを押しながらクリックで追加選択、Shiftを押しながら空きをドラッグで範囲選択です。「複数選択」ボタンを入れると、タップで追加・解除、空きドラッグで範囲選択になります（スマホはこちら）。選択したままドラッグでまとめて移動、回転・削除・コピー・切り取りもまとめて効きます。回転は各機械の中心で回り、全部収まる時だけ回ります。</li>
-              <li>Ctrlを押しながらドラッグすると複製できます。ドラッグの途中でCtrlを押す・離すと複製と移動が切り替わります。</li>
+              <li>Ctrlを押しながらドラッグすると複製でき、Shiftを押しながらドラッグすると水平・垂直のどちらか大きい方向への直線移動になります。どちらもドラッグの途中で押す・離すと切り替わります。</li>
               <li>配置は名前を付けて保存できます。保存先はこの端末とGitHub（倉庫タブの接続設定をそのまま使います。リポジトリの floorplans フォルダに1件1ファイルで保存されます）から選べます。読み込むと今の配置が置き換わります。今の作業状態の自動保存は今までどおりです。</li>
               <li>キーボードでも操作できます。選択中はQで左回転、Eで右回転、Deleteで削除、矢印キーで0.5mずつ移動（Shift併用で2m）、Escで選択解除です。Ctrl+Aで全選択、Ctrl+Dで複製、Ctrl+Cでコピー、Ctrl+Xで切り取り、Ctrl+Vで貼り付け（置く位置をタップして確定します。複数コピーは相対位置のまま貼れます）。Ctrl+Zで戻る、Ctrl+Yでやり直しです。</li>
             </ul>
@@ -22489,14 +22494,45 @@
          multi-selection) fits only if every machine is in bounds
          and clear of the unselected machines and of each other —
          all-or-nothing, never a partial landing */
+      function fpPolyBox(poly) {
+        var xs = poly.map(function (p) { return p[0]; });
+        var ys = poly.map(function (p) { return p[1]; });
+        return { l: Math.min.apply(null, xs), r: Math.max.apply(null, xs),
+                 t: Math.min.apply(null, ys), b: Math.max.apply(null, ys) };
+      }
       function fpGroupFits(proposed, skipList) {
-        var base = fpItems().filter(function (it, i) {
+        /* the same test fpFitsItems makes per machine (in
+           bounds, and no overlap with anything but the skipped
+           selection itself), with the base polygons and their
+           bounding boxes computed once: the bounding-box
+           separation check only skips the exact SAT test for
+           pairs that cannot overlap, so the verdict is
+           unchanged — it is what lets Ctrl+D search the whole
+           grid for a fitting spot */
+        var f = balState.floor;
+        var placed = fpItems().filter(function (it, i) {
           return !skipList || skipList.indexOf(i) === -1;
+        }).map(function (it) {
+          var poly = fpPoly(it.t, it.x, it.y, it.r, it);
+          return { r: it.r, poly: poly, box: fpPolyBox(poly) };
         });
         for (var k = 0; k < proposed.length; k++) {
           var p = proposed[k];
-          if (!fpFitsItems(base.concat(proposed.slice(0, k)),
-                           p.t, p.x, p.y, p.r, -1, p)) return false;
+          var poly = fpPoly(p.t, p.x, p.y, p.r, p);
+          for (var i = 0; i < poly.length; i++) {
+            if (poly[i][0] < -1e-9 || poly[i][1] < -1e-9
+                || poly[i][0] > f.cols + 1e-9
+                || poly[i][1] > f.rows + 1e-9) return false;
+          }
+          var box = fpPolyBox(poly);
+          for (var j = 0; j < placed.length; j++) {
+            var q = placed[j];
+            if (box.r <= q.box.l + 1e-9 || q.box.r <= box.l + 1e-9
+                || box.b <= q.box.t + 1e-9 || q.box.b <= box.t + 1e-9)
+              continue;
+            if (fpOverlap(poly, q.poly, p.r, q.r)) return false;
+          }
+          placed.push({ r: p.r, poly: poly, box: box });
         }
         return true;
       }
@@ -22512,10 +22548,19 @@
           loY = Math.max(loY, 4 * dm.d - e.y);
           hiY = Math.min(hiY, 8 * f.rows - 4 * dm.d - e.y);
         });
-        return {
-          x: Math.round(Math.min(Math.max(dx, loX), hiX) * 2) / 2,
-          y: Math.round(Math.min(Math.max(dy, loY), hiY) * 2) / 2
-        };
+        /* snap the clamped delta to the 0.5m grid inward:
+           rounding to nearest could step back outside the
+           bounds the clamp just enforced (a rotated machine's
+           half-extent is not a 0.5 multiple), refusing a drop
+           that overlaps nothing */
+        function snapIn(v, lo, hi) {
+          var c = Math.min(Math.max(v, lo), hi);
+          var r = Math.round(c * 2) / 2;
+          if (r > hi) r = Math.floor(hi * 2) / 2;
+          if (r < lo) r = Math.ceil(lo * 2) / 2;
+          return (r >= lo - 1e-9 && r <= hi + 1e-9) ? r : c;
+        }
+        return { x: snapIn(dx, loX, hiX), y: snapIn(dy, loY, hiY) };
       }
       /* drop unknown / out-of-bounds / overlapping items from a
          loaded save, keeping the first of any overlapping set */
@@ -22659,6 +22704,24 @@
                       hi(8 * f.rows, 4 * dm.d))
         };
       }
+      /* name or glyph, by measurement: the name stays
+         horizontal (counter-rotated) inside the rotated
+         footprint, so its measured box fits only if both
+         projections of that box fit the footprint's width and
+         depth. Layout pixels are the right unit — the zoom
+         transform scales name and machine together */
+      function fpFitLabel(el) {
+        var name = el.querySelector(".fp-name");
+        if (!name) return;
+        el.classList.remove("glyph");
+        var nw = name.offsetWidth, nh = name.offsetHeight;
+        if (!nw || !el.clientWidth) return;
+        var a = Number(el.getAttribute("data-r") || 0) * Math.PI / 4;
+        var c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+        if (nw * c + nh * s > el.clientWidth - 4
+            || nw * s + nh * c > el.clientHeight - 4)
+          el.classList.add("glyph");
+      }
       function renderFloor() {
         var grid = document.getElementById("fp-grid");
         if (!grid) return;
@@ -22739,6 +22802,7 @@
             + '<span class="fp-glyph" style="transform:rotate('
             + (-it.r * 45) + 'deg)">' + m.g + "</span></div>";
         }).join("");
+        grid.querySelectorAll(".fp-mach").forEach(fpFitLabel);
         /* selection label + action buttons */
         var lab = document.getElementById("fp-sel-lab");
         if (lab) {
@@ -22968,11 +23032,40 @@
         }
         /* Ctrl+D: duplicate the selection beside itself (first
            of right / down / left / up by one foundation that
-           fits); the copies become the selection when several */
+           fits); when all four sides are blocked, the nearest
+           fitting offset on the 0.5m grid anywhere on the
+           foundations, so a copy is refused only when no
+           non-overlapping in-bounds spot exists at all. The
+           copies become the selection when several */
         function fpDuplicateSel() {
           if (!fpSelList.length) return false;
           var src = fpSelList.map(function (i) { return fpItems()[i]; });
           var offs = [[8, 0], [0, 8], [-8, 0], [0, -8]];
+          var f = balState.floor;
+          var minX = Infinity, maxX = -Infinity;
+          var minY = Infinity, maxY = -Infinity;
+          src.forEach(function (it) {
+            var dm = fpDims(it.t, it.r, it);
+            minX = Math.min(minX, it.x - 4 * dm.w);
+            maxX = Math.max(maxX, it.x + 4 * dm.w);
+            minY = Math.min(minY, it.y - 4 * dm.d);
+            maxY = Math.max(maxY, it.y + 4 * dm.d);
+          });
+          var rest = [];
+          for (var dx = Math.ceil(-minX * 2) / 2;
+               dx <= Math.floor((8 * f.cols - maxX) * 2) / 2; dx += 0.5)
+            for (var dy = Math.ceil(-minY * 2) / 2;
+                 dy <= Math.floor((8 * f.rows - maxY) * 2) / 2; dy += 0.5) {
+              if ((!dx && !dy)
+                  || offs.some(function (o) { return o[0] === dx && o[1] === dy; }))
+                continue;
+              rest.push([dx, dy]);
+            }
+          rest.sort(function (a, b) {
+            return (a[0] * a[0] + a[1] * a[1]) - (b[0] * b[0] + b[1] * b[1])
+              || a[1] - b[1] || a[0] - b[0];
+          });
+          offs = offs.concat(rest);
           for (var o = 0; o < offs.length; o++) {
             var proposed = src.map(function (it) {
               return { t: it.t, x: it.x + offs[o][0],
@@ -23166,12 +23259,15 @@
         });
         /* drag placed machines: the whole selection when the
            grabbed machine belongs to it, else that machine alone.
-           Ctrl held during the drag duplicates instead of moving
-           (pressing or releasing Ctrl mid-drag switches the
-           preview between copies and the originals, as in Excel).
-           A press that does not move is a tap (click below).
-           An empty-grid drag in multi mode (or with Shift) is a
-           rubber-band range selection instead of a pan */
+           Selecting alone shows no ghost (Excel's shape manner);
+           the landing ghost appears once the drag moves. Ctrl
+           held during the drag duplicates instead of moving and
+           Shift held locks the move to the larger of the
+           horizontal / vertical travel — pressing or releasing
+           either mid-drag switches, as in Excel. A press that
+           does not move is a tap (click below). An empty-grid
+           drag in multi mode (or with Shift) is a rubber-band
+           range selection instead of a pan */
         var drag = null;
         var band = null;
         var lp = null; /* pending / fired long-press on a machine */
@@ -23180,6 +23276,7 @@
           lp = null;
         }
         function dragCleanup(d) {
+          fpGhostHide();
           d.entries.forEach(function (e) {
             e.el.classList.remove("drag");
             e.el.classList.remove("bad");
@@ -23221,7 +23318,8 @@
             ? fpSelList.slice() : [idx];
           drag = { idx: idx, sx: ev.clientX, sy: ev.clientY,
             grabX: 8 * cell.x - it.x, grabY: 8 * cell.y - it.y,
-            delta: { x: 0, y: 0 }, moved: false, copy: false,
+            delta: { x: 0, y: 0 }, moved: false, copy: false, axis: null,
+            lastX: ev.clientX, lastY: ev.clientY,
             clones: null, bad: false,
             entries: members.map(function (i) {
               var mi = fpItems()[i];
@@ -23267,15 +23365,31 @@
             return;
           }
           if (!drag) return;
-          var dx = ev.clientX - drag.sx, dy = ev.clientY - drag.sy;
+          updateDrag(ev.clientX, ev.clientY,
+                     !!(ev.ctrlKey || ev.metaKey), !!ev.shiftKey);
+        });
+        /* pressing or releasing Ctrl / Shift mid-drag switches
+           copy / straight-line at once, at the same pointer
+           position — the same timing for both */
+        ["keydown", "keyup"].forEach(function (type) {
+          document.addEventListener(type, function (ev) {
+            if (!drag || !drag.moved) return;
+            if (["Control", "Shift", "Meta"].indexOf(ev.key) === -1) return;
+            updateDrag(drag.lastX, drag.lastY,
+                       !!(ev.ctrlKey || ev.metaKey), !!ev.shiftKey);
+          });
+        });
+        function updateDrag(clientX, clientY, ctrl, shift) {
+          var dx = clientX - drag.sx, dy = clientY - drag.sy;
           if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
           drag.moved = true;
+          drag.lastX = clientX; drag.lastY = clientY;
           var it = fpItems()[drag.idx];
           if (!it) return;
           /* Ctrl during the drag duplicates; the preview swaps
              between clones (originals stay put) and the
              originals themselves as Ctrl goes down and up */
-          var wantCopy = !!(ev.ctrlKey || ev.metaKey);
+          var wantCopy = ctrl;
           if (wantCopy !== drag.copy) {
             drag.copy = wantCopy;
             if (wantCopy) {
@@ -23299,17 +23413,29 @@
              the 0.5m grid (grab offset kept), the whole set
              follows by that delta, clamped so every machine
              stays on the grid */
-          var cell = fpCellAt(ev);
+          var cell = fpCellAt({ clientX: clientX, clientY: clientY });
           var snapped = fpClampCenter(it.t, 8 * cell.x - drag.grabX,
                                       8 * cell.y - drag.grabY, it.r, it);
           var grabbed = drag.entries.filter(function (e) {
             return e.idx === drag.idx;
           })[0];
-          drag.delta = fpClampDelta(
-            drag.entries.map(function (e) {
-              return { t: e.t, r: e.r, x: e.ox, y: e.oy, w: e.w, h: e.h };
-            }),
+          var entryDims = drag.entries.map(function (e) {
+            return { t: e.t, r: e.r, x: e.ox, y: e.oy, w: e.w, h: e.h };
+          });
+          drag.delta = fpClampDelta(entryDims,
             snapped.x - grabbed.ox, snapped.y - grabbed.oy);
+          /* Shift: straight-line move along whichever of the
+             horizontal / vertical travel is larger, fixed for
+             as long as Shift stays down */
+          if (shift) {
+            if (!drag.axis)
+              drag.axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
+            if (drag.axis === "x") drag.delta.y = 0;
+            else drag.delta.x = 0;
+            drag.delta = fpClampDelta(entryDims, drag.delta.x, drag.delta.y);
+          } else {
+            drag.axis = null;
+          }
           var proposed = drag.entries.map(function (e) {
             return { t: e.t, r: e.r, w: e.w, h: e.h,
                      x: e.ox + drag.delta.x, y: e.oy + drag.delta.y };
@@ -23326,7 +23452,10 @@
               + drag.delta.x * pxPerM + "px,"
               + drag.delta.y * pxPerM + "px) rotate(" + (e.r * 45) + "deg)";
           });
-        });
+          /* the landing ghost: only while dragging, never for
+             a mere selection */
+          fpGhostShow(proposed, drag.bad);
+        }
         window.addEventListener("pointerup", function (ev) {
           if (lp && ev.pointerId === lp.id) {
             var fired = lp.fired;
@@ -23410,16 +23539,37 @@
           }
           if (drag) { dragCleanup(drag); drag = null; }
         });
-        /* placement ghost: while a pick is armed (or a machine
-           is selected for tap-move, or a multi paste is armed),
-           hovering the grid shows the snapped footprint(s) that
-           a tap would place, green when they fit and red when
-           they do not — the same clamp and fit test the tap
-           itself uses */
+        /* placement ghost: while a palette pick (or a multi
+           paste) is armed, hovering the grid shows the snapped
+           footprint(s) that a tap would place, green when they
+           fit and red when they do not — the same clamp and fit
+           test the tap itself uses. A placed machine merely
+           selected shows no ghost; its ghost is the drag's
+           landing preview (fpGhostShow from updateDrag) */
         var fpGhosts = [];
         function fpGhostHide() {
           fpGhosts.forEach(function (g) { g.remove(); });
           fpGhosts = [];
+        }
+        function fpGhostShow(proposed, bad) {
+          while (fpGhosts.length > proposed.length)
+            fpGhosts.pop().remove();
+          proposed.forEach(function (p, k) {
+            var m = fpMach(p.t, p);
+            if (!fpGhosts[k]) {
+              fpGhosts[k] = document.createElement("div");
+              grid.appendChild(fpGhosts[k]);
+            }
+            fpGhosts[k].className = "fp-ghost" + (bad ? " bad" : "");
+            fpGhosts[k].setAttribute("data-r", p.r);
+            fpGhosts[k].setAttribute("style", fpBoxStyle(m, p.x, p.y, p.r));
+            fpGhosts[k].innerHTML = fpPortMarks(m)
+              + '<span class="fp-name" style="transform:rotate('
+              + (-p.r * 45) + 'deg)">' + m.ja + "</span>"
+              + '<span class="fp-glyph" style="transform:rotate('
+              + (-p.r * 45) + 'deg)">' + m.g + "</span>";
+            fpFitLabel(fpGhosts[k]);
+          });
         }
         function fpPasteProposed(cell) {
           var entries = fpPasteGroup.map(function (p) {
@@ -23432,7 +23582,8 @@
           });
         }
         grid.addEventListener("pointermove", function (ev) {
-          if (drag || band
+          if (drag) return; /* the drag owns the ghost */
+          if (band
               || (ev.pointerType !== "mouse" && ev.pointerType !== "pen")) {
             fpGhostHide(); return;
           }
@@ -23440,44 +23591,30 @@
           if (cell.x < 0 || cell.y < 0 || cell.x >= f2.cols || cell.y >= f2.rows) {
             fpGhostHide(); return;
           }
-          var proposed = null, skip = -1;
+          var proposed = null;
           if (fpPasteGroup) {
             proposed = fpPasteProposed(cell);
           } else {
-            var t2 = null, r = fpRot, one = fpSelOne();
-            if (fpPick) t2 = fpPick;
-            else if (one >= 0 && fpItems()[one]) {
-              t2 = fpItems()[one].t; r = fpItems()[one].r; skip = one;
-            }
-            if (!t2) { fpGhostHide(); return; }
-            var srcIt = (!fpPick && one >= 0 && fpItems()[one]) || null;
-            var pos = fpClampCenter(t2, 8 * cell.x, 8 * cell.y, r, srcIt);
-            proposed = [{ t: t2, x: pos.x, y: pos.y, r: r,
-              w: srcIt ? srcIt.w : (t2 === "blocked" ? fpBlockW : undefined),
-              h: srcIt ? srcIt.h : (t2 === "blocked" ? fpBlockH : undefined) }];
+            if (!fpPick) { fpGhostHide(); return; }
+            var pos = fpClampCenter(fpPick, 8 * cell.x, 8 * cell.y, fpRot);
+            proposed = [{ t: fpPick, x: pos.x, y: pos.y, r: fpRot,
+              w: fpPick === "blocked" ? fpBlockW : undefined,
+              h: fpPick === "blocked" ? fpBlockH : undefined }];
           }
           var bad = fpPasteGroup
             ? !fpGroupFits(proposed, [])
               : !fpFits(proposed[0].t, proposed[0].x, proposed[0].y,
-                      proposed[0].r, skip, proposed[0]);
-          while (fpGhosts.length > proposed.length)
-            fpGhosts.pop().remove();
-          proposed.forEach(function (p, k) {
-            var m = fpMach(p.t, p);
-            if (!fpGhosts[k]) {
-              fpGhosts[k] = document.createElement("div");
-              grid.appendChild(fpGhosts[k]);
-            }
-            fpGhosts[k].className = "fp-ghost" + (bad ? " bad" : "");
-            fpGhosts[k].setAttribute("style", fpBoxStyle(m, p.x, p.y, p.r));
-            fpGhosts[k].innerHTML = fpPortMarks(m)
-              + '<span class="fp-name" style="transform:rotate('
-              + (-p.r * 45) + 'deg)">' + m.ja + "</span>"
-              + '<span class="fp-glyph" style="transform:rotate('
-              + (-p.r * 45) + 'deg)">' + m.g + "</span>";
-          });
+                      proposed[0].r, -1, proposed[0]);
+          fpGhostShow(proposed, bad);
         });
         grid.addEventListener("pointerleave", fpGhostHide);
+        window.addEventListener("resize", function () {
+          grid.querySelectorAll(".fp-mach").forEach(fpFitLabel);
+        });
+        if (document.fonts && document.fonts.ready)
+          document.fonts.ready.then(function () {
+            grid.querySelectorAll(".fp-mach").forEach(fpFitLabel);
+          });
         document.getElementById("fp-grid-wrap").addEventListener("click", function (ev) {
           fpGhostHide(); fpNotice = "";
           if (grid.dataset.fpSuppressClick) return;
