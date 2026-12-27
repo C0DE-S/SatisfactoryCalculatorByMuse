@@ -22294,6 +22294,7 @@
       var fpMultiMode = false; /* tap toggles selection, empty drag bands */
       var fpClip = null;   /* copied / cut machines {items:[{t,r,dx,dy}]} */
       var fpPasteGroup = null; /* armed multi paste (clip items) or null */
+      var fpGhostCell = null; /* grid cell the hover ghost is drawn at, or null */
       var fpViewCtrl = null; /* grid viewport (setupDiagramView) */
       var fpViewKey = "";    /* cols x rows the view last fitted */
       var fpViewW = 0;       /* viewport width last measured */
@@ -22725,6 +22726,7 @@
       function renderFloor() {
         var grid = document.getElementById("fp-grid");
         if (!grid) return;
+        fpGhostCell = null; /* the rebuild below wipes the ghost DOM */
         var ctxEl = document.getElementById("fp-ctx");
         if (ctxEl) ctxEl.hidden = true;
         fpSanitize();
@@ -22980,7 +22982,37 @@
            machine off the grid or into a neighbour at the same
            centre is refused, not shifted to fit */
         function fpRotate(dir) {
-          if (fpSelList.length) {
+          if (drag && drag.moved) {
+            /* ghost state: the drag's landing ghost (and its
+               preview) turns, not the placed machines — their
+               orientation only changes when the drop lands, and
+               a refused or cancelled drag keeps the old one */
+            drag.entries.forEach(function (e) {
+              e.r = (e.r + dir + 8) % 8;
+            });
+            updateDrag(drag.lastX, drag.lastY, drag.copy, drag.shift);
+          } else if (fpPasteGroup) {
+            /* ghost state: the whole paste ghost turns around
+               its centre — each machine and its offset alike —
+               and is redrawn where it stands */
+            var cell = fpGhostCell;
+            var a = dir * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+            fpPasteGroup.forEach(function (p) {
+              var dx = p.dx * c - p.dy * s, dy = p.dx * s + p.dy * c;
+              p.dx = dx; p.dy = dy;
+              p.r = (p.r + dir + 8) % 8;
+            });
+            renderFloor();
+            if (cell) fpHoverGhost(cell);
+          } else if (fpPick) {
+            /* ghost state: the armed placement ghost turns and
+               is redrawn where it stands, even if a placed
+               machine also happens to be selected */
+            var cell2 = fpGhostCell;
+            fpRot = (fpRot + dir + 8) % 8;
+            renderFloor();
+            if (cell2) fpHoverGhost(cell2);
+          } else if (fpSelList.length) {
             /* every selected machine turns around its own centre;
                the turn lands only if the whole set still fits */
             var proposed = fpSelList.map(function (i) {
@@ -22995,9 +23027,6 @@
             } else {
               proposed.forEach(function (p) { fpFlash(p.t, p.x, p.y, p.r, p); });
             }
-          } else if (fpPasteGroup) {
-            fpPasteGroup.forEach(function (p) { p.r = (p.r + dir + 8) % 8; });
-            renderFloor();
           } else {
             fpRot = (fpRot + dir + 8) % 8;
             renderFloor();
@@ -23189,9 +23218,11 @@
             return;
           }
           if (ev.altKey) return;
-          if (key === "q" && (fpSelList.length || fpPick || fpPasteGroup)) {
+          if (key === "q" && (fpSelList.length || fpPick || fpPasteGroup
+              || (drag && drag.moved))) {
             ev.preventDefault(); fpRotate(-1);
-          } else if (key === "e" && (fpSelList.length || fpPick || fpPasteGroup)) {
+          } else if (key === "e" && (fpSelList.length || fpPick || fpPasteGroup
+              || (drag && drag.moved))) {
             ev.preventDefault(); fpRotate(1);
           } else if ((key === "delete" || key === "backspace") && fpSelList.length) {
             ev.preventDefault(); fpDeleteSel();
@@ -23291,6 +23322,7 @@
           if (!drag) return;
           dragCleanup(drag);
           drag = null;
+          renderFloor(); /* restore preview-mutated labels */
           grid.dataset.fpSuppressClick = "1";
           setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 400);
         };
@@ -23384,6 +23416,7 @@
           if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
           drag.moved = true;
           drag.lastX = clientX; drag.lastY = clientY;
+          drag.shift = shift;
           var it = fpItems()[drag.idx];
           if (!it) return;
           /* Ctrl during the drag duplicates; the preview swaps
@@ -23414,11 +23447,14 @@
              follows by that delta, clamped so every machine
              stays on the grid */
           var cell = fpCellAt({ clientX: clientX, clientY: clientY });
-          var snapped = fpClampCenter(it.t, 8 * cell.x - drag.grabX,
-                                      8 * cell.y - drag.grabY, it.r, it);
           var grabbed = drag.entries.filter(function (e) {
             return e.idx === drag.idx;
           })[0];
+          /* clamp with the proposal's orientation: Q/E during
+             the drag turns the ghost, so the placed machine's
+             own r no longer describes the preview */
+          var snapped = fpClampCenter(it.t, 8 * cell.x - drag.grabX,
+                                      8 * cell.y - drag.grabY, grabbed.r, it);
           var entryDims = drag.entries.map(function (e) {
             return { t: e.t, r: e.r, x: e.ox, y: e.oy, w: e.w, h: e.h };
           });
@@ -23451,6 +23487,14 @@
             target.style.transform = "translate("
               + drag.delta.x * pxPerM + "px,"
               + drag.delta.y * pxPerM + "px) rotate(" + (e.r * 45) + "deg)";
+            /* the name/glyph counter-rotation and the glyph
+               fit follow the proposal's orientation, so a
+               Q/E turn mid-drag reads correctly at once */
+            target.setAttribute("data-r", e.r);
+            target.querySelectorAll(".fp-name, .fp-glyph").forEach(function (n) {
+              n.style.transform = "rotate(" + (-e.r * 45) + "deg)";
+            });
+            fpFitLabel(target);
           });
           /* the landing ghost: only while dragging, never for
              a mere selection */
@@ -23513,6 +23557,7 @@
               d.entries.forEach(function (e, k) {
                 fpItems()[e.idx].x = proposed[k].x;
                 fpItems()[e.idx].y = proposed[k].y;
+                fpItems()[e.idx].r = proposed[k].r;
               });
               /* a group move keeps its selection; a single move
                  disarms, as before (no lingering ghost) */
@@ -23537,7 +23582,7 @@
           if (band && ev.pointerId === band.id) {
             band.el.remove(); band = null;
           }
-          if (drag) { dragCleanup(drag); drag = null; }
+          if (drag) { dragCleanup(drag); drag = null; renderFloor(); }
         });
         /* placement ghost: while a palette pick (or a multi
            paste) is armed, hovering the grid shows the snapped
@@ -23556,10 +23601,8 @@
             fpGhosts.pop().remove();
           proposed.forEach(function (p, k) {
             var m = fpMach(p.t, p);
-            if (!fpGhosts[k]) {
-              fpGhosts[k] = document.createElement("div");
-              grid.appendChild(fpGhosts[k]);
-            }
+            if (!fpGhosts[k]) fpGhosts[k] = document.createElement("div");
+            if (!fpGhosts[k].isConnected) grid.appendChild(fpGhosts[k]);
             fpGhosts[k].className = "fp-ghost" + (bad ? " bad" : "");
             fpGhosts[k].setAttribute("data-r", p.r);
             fpGhosts[k].setAttribute("style", fpBoxStyle(m, p.x, p.y, p.r));
@@ -23581,21 +23624,17 @@
             return { t: p.t, r: p.r, x: p.dx + delta.x, y: p.dy + delta.y, w: p.w, h: p.h };
           });
         }
-        grid.addEventListener("pointermove", function (ev) {
-          if (drag) return; /* the drag owns the ghost */
-          if (band
-              || (ev.pointerType !== "mouse" && ev.pointerType !== "pen")) {
-            fpGhostHide(); return;
-          }
-          var cell = fpCellAt(ev), f2 = balState.floor;
-          if (cell.x < 0 || cell.y < 0 || cell.x >= f2.cols || cell.y >= f2.rows) {
-            fpGhostHide(); return;
+        function fpHoverGhost(cell) {
+          var f2 = balState.floor;
+          if (!cell || cell.x < 0 || cell.y < 0
+              || cell.x >= f2.cols || cell.y >= f2.rows) {
+            fpGhostCell = null; fpGhostHide(); return;
           }
           var proposed = null;
           if (fpPasteGroup) {
             proposed = fpPasteProposed(cell);
           } else {
-            if (!fpPick) { fpGhostHide(); return; }
+            if (!fpPick) { fpGhostCell = null; fpGhostHide(); return; }
             var pos = fpClampCenter(fpPick, 8 * cell.x, 8 * cell.y, fpRot);
             proposed = [{ t: fpPick, x: pos.x, y: pos.y, r: fpRot,
               w: fpPick === "blocked" ? fpBlockW : undefined,
@@ -23605,9 +23644,20 @@
             ? !fpGroupFits(proposed, [])
               : !fpFits(proposed[0].t, proposed[0].x, proposed[0].y,
                       proposed[0].r, -1, proposed[0]);
+          fpGhostCell = { x: cell.x, y: cell.y };
           fpGhostShow(proposed, bad);
+        }
+        grid.addEventListener("pointermove", function (ev) {
+          if (drag) return; /* the drag owns the ghost */
+          if (band
+              || (ev.pointerType !== "mouse" && ev.pointerType !== "pen")) {
+            fpGhostCell = null; fpGhostHide(); return;
+          }
+          fpHoverGhost(fpCellAt(ev));
         });
-        grid.addEventListener("pointerleave", fpGhostHide);
+        grid.addEventListener("pointerleave", function () {
+          fpGhostCell = null; fpGhostHide();
+        });
         window.addEventListener("resize", function () {
           grid.querySelectorAll(".fp-mach").forEach(fpFitLabel);
         });
