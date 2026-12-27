@@ -109,7 +109,7 @@
         font-size: 12px; font-weight: 700; color: var(--muted); }
       button.sub-head { appearance: none; cursor: pointer; width: 100%;
         background: none; border: 0; padding: 6px 0; font-family: inherit;
-        text-align: left; min-height: 36px; }
+        text-align: left; min-height: 44px; }
       button.sub-head .chev { flex: none; width: 18px; height: 18px;
         display: inline-flex; align-items: center; justify-content: center;
         color: var(--orange); transition: transform .15s; }
@@ -186,6 +186,9 @@
       .item-btn img { width: 40px; height: 40px; object-fit: contain; flex: none; }
       .item-btn .txt { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
       .item-btn .sub { font-size: 11px; font-weight: 500; color: var(--muted); font-family: "Rajdhani", "Noto Sans JP", sans-serif; letter-spacing: .03em; }
+      /* the per-machine rate is one unit: a narrow card breaks
+         before it, never inside "20 個/分/台" */
+      .item-btn .sub-rate { white-space: nowrap; }
       .item-btn:hover { border-color: #4a505a; }
       .item-btn[aria-pressed="true"] {
         background: linear-gradient(180deg, #2b2119, #241a10);
@@ -230,7 +233,7 @@
       .rate-unit { align-self: center; padding: 0 12px 0 2px; color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
       .chips { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; flex: 1 1 220px; }
       .chip {
-        appearance: none; cursor: pointer; min-height: 40px; padding: 6px 14px;
+        appearance: none; cursor: pointer; min-height: 44px; padding: 6px 14px;
         background: var(--panel-3); color: var(--ink);
         border: 1px solid var(--line); border-radius: 4px;
         font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 600; font-size: 15px;
@@ -238,7 +241,7 @@
       .chip:active { border-color: var(--orange); color: var(--orange); }
       .default-rate-btn {
         appearance: none; cursor: pointer; margin-top: 10px;
-        min-height: 40px; padding: 7px 14px;
+        min-height: 44px; padding: 7px 14px;
         background: rgba(250,149,73,.10); color: var(--orange);
         border: 1px solid rgba(250,149,73,.55); border-radius: 4px;
         font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 14.5px; letter-spacing: .02em;
@@ -302,23 +305,28 @@
       .target-summary { margin: 0 0 10px; min-height: calc(14.5px * 1.55);
         font-size: 13px; color: var(--muted); line-height: 1.55; }
       .target-summary strong { color: var(--orange); font-size: 14.5px; }
+      /* the rate-cap message: its height is reserved whether or
+         not a message stands, so clamping never moves the rows
+         below it (messages are kept to that one line at 390px) */
+      .rate-cap-note { margin: 0 0 10px; min-height: calc(12.5px * 1.5);
+        font-size: 12.5px; font-weight: 700; color: var(--orange); line-height: 1.5; }
       .target-rate { display: flex; align-items: stretch; flex: none; border-left: 1px solid var(--line); background: #101114; }
-      .target-rate .step-btn { width: 36px; min-height: 48px; font-size: 20px; }
+      .target-rate .step-btn { width: 44px; min-height: 48px; font-size: 20px; }
       .target-rate input {
-        width: 64px; min-width: 0; background: transparent; border: 0; outline: none;
+        width: 84px; min-width: 0; background: transparent; border: 0; outline: none;
         color: var(--ink); text-align: right;
         font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 22px;
         padding: 4px 2px 4px 6px;
       }
       .target-rate .rate-unit { padding: 0 8px 0 2px; font-size: 12px; }
       .target-del {
-        appearance: none; cursor: pointer; flex: none; width: 36px;
+        appearance: none; cursor: pointer; flex: none; width: 44px;
         background: transparent; color: var(--muted); border: 0; border-left: 1px solid var(--line);
         font-family: inherit; font-size: 18px; font-weight: 700;
       }
       .target-del:active { color: var(--orange); }
       .target-priority {
-        flex: none; width: 40px; cursor: pointer;
+        flex: none; width: 44px; cursor: pointer;
         display: flex; flex-direction: column; align-items: center;
         justify-content: center; gap: 2px; padding: 4px 0;
         border-right: 1px solid var(--line);
@@ -327,7 +335,7 @@
       }
       .target-priority input {
         appearance: none; -webkit-appearance: none; cursor: pointer;
-        width: 20px; height: 20px; margin: 0; flex: none;
+        width: 24px; height: 24px; margin: 0; flex: none;
         background: #101114; border: 1px solid var(--line); border-radius: 3px;
         display: grid; place-content: center;
       }
@@ -344,7 +352,7 @@
       .target-priority.off { opacity: .35; cursor: default; }
       .target-priority.off input { cursor: default; }
       .add-target-btn {
-        appearance: none; cursor: pointer; width: 100%; min-height: 42px;
+        appearance: none; cursor: pointer; width: 100%; min-height: 44px;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         margin-bottom: 12px; padding: 7px 14px;
         background: rgba(250,149,73,.10); color: var(--orange);
@@ -360,12 +368,12 @@
       @media (max-width: 560px) {
         .target-pick { padding: 6px 6px; gap: 6px; font-size: 12.5px; }
         .target-pick img { width: 28px; height: 28px; }
-        .target-rate .step-btn { width: 30px; font-size: 18px; }
-        .target-rate input { width: 52px; font-size: 19px; }
+        .target-rate .step-btn { width: 40px; font-size: 18px; }
+        .target-rate input { width: 72px; font-size: 19px; }
         .target-rate .rate-unit { padding: 0 6px 0 1px; font-size: 11px; }
-        .target-del { width: 30px; }
-        .target-priority { width: 34px; font-size: 10.5px; }
-        .target-priority input { width: 18px; height: 18px; }
+        .target-del { width: 40px; }
+        .target-priority { width: 40px; font-size: 10.5px; }
+        .target-priority input { width: 22px; height: 22px; }
       }
 
       /* ---------- summary ---------- */
@@ -387,7 +395,7 @@
       .supply-row[hidden] { display: none; }
       .supply-label { flex: none; width: 78px; padding-top: 9px; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
       .supply-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-      .supply-chips .chip { min-height: 36px; padding: 5px 12px; font-size: 14px; }
+      .supply-chips .chip { min-height: 44px; padding: 5px 12px; font-size: 14px; }
       .chip[aria-pressed="true"] { background: var(--orange); color: var(--orange-ink); border-color: var(--orange); }
       /* ---------- modal dialogs ---------- */
       /* built from the same parts as every other surface, with no style
@@ -483,10 +491,10 @@
       .node-reset { appearance: none; cursor: pointer; margin-left: auto; flex: none; font-family: inherit; font-size: 10.5px; font-weight: 700; color: var(--orange); background: transparent; border: 1px solid rgba(250,149,73,.5); border-radius: 99px; padding: 1px 8px; line-height: 1.7; }
       .node-reset:active { background: var(--orange); color: var(--orange-ink); }
       .flow-btns { display: flex; gap: 6px; margin-top: auto; padding-top: 6px; }
-      .flow-btn { appearance: none; cursor: pointer; flex: 1 1 0; min-width: 0; min-height: 36px; padding: 4px 2px; background: var(--panel-3); color: var(--orange); border: 1px solid var(--line); border-radius: 4px; font-family: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; }
+      .flow-btn { appearance: none; cursor: pointer; flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px 2px; background: var(--panel-3); color: var(--orange); border: 1px solid var(--line); border-radius: 4px; font-family: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; }
       .flow-btn:active { background: var(--orange-deep); color: var(--orange-ink); }
       .flow-row { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
-      .flow-in { flex: 1 1 auto; min-width: 0; width: 100%; box-sizing: border-box; min-height: 36px; padding: 4px 8px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 16px; font-weight: 700; outline: none; }
+      .flow-in { flex: 1 1 auto; min-width: 0; width: 100%; box-sizing: border-box; min-height: 44px; padding: 4px 8px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 16px; font-weight: 700; outline: none; }
       .flow-in:focus { border-color: var(--orange-deep); }
       .flow-unit { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
 
@@ -494,10 +502,10 @@
       .alt-setting-txt { flex: 1; min-width: 0; }
       .alt-setting-name { display: block; font-size: 13.5px; font-weight: 900; }
       .alt-setting-desc { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
-      .switch { appearance: none; cursor: pointer; flex: none; width: 52px; height: 30px; border-radius: 99px; background: var(--panel-3); border: 1px solid var(--line); position: relative; padding: 0; }
-      .switch .knob { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--muted); transition: left .15s, background .15s; }
+      .switch { appearance: none; cursor: pointer; flex: none; width: 56px; height: 36px; border-radius: 99px; background: var(--panel-3); border: 1px solid var(--line); position: relative; padding: 0; }
+      .switch .knob { position: absolute; top: 4px; left: 3px; width: 28px; height: 28px; border-radius: 50%; background: var(--muted); transition: left .15s, background .15s; }
       .switch[aria-checked="true"] { background: rgba(250,149,73,.25); border-color: var(--orange-deep); }
-      .switch[aria-checked="true"] .knob { left: 25px; background: var(--orange); }
+      .switch[aria-checked="true"] .knob { left: 25px; background: var(--orange); } /* 56-28-3 */
       .alt-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
       .alt-progress { margin: 2px 0 14px; background: #101114; border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; }
       .alt-progress-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 12.5px; color: var(--muted); font-weight: 700; }
@@ -508,7 +516,7 @@
       .alt-search { width: 100%; min-height: 44px; padding: 9px 12px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: inherit; font-size: 14.5px; outline: none; }
       .alt-search:focus { border-color: var(--orange-deep); }
       .alt-filters { display: flex; flex-wrap: wrap; gap: 6px; }
-      .alt-filter { appearance: none; cursor: pointer; min-height: 36px; padding: 6px 12px; background: var(--panel-3); color: var(--muted); border: 1px solid var(--line); border-radius: 99px; font-family: inherit; font-size: 13px; font-weight: 700; }
+      .alt-filter { appearance: none; cursor: pointer; min-height: 40px; padding: 6px 12px; background: var(--panel-3); color: var(--muted); border: 1px solid var(--line); border-radius: 99px; font-family: inherit; font-size: 13px; font-weight: 700; }
       .alt-filter[aria-pressed="true"] { background: var(--orange); color: var(--orange-ink); border-color: var(--orange); }
       .alt-actions { display: flex; gap: 6px; margin-left: auto; }
       .alt-action { appearance: none; cursor: pointer; min-height: 36px; padding: 6px 10px; background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; font-family: inherit; font-size: 12.5px; font-weight: 700; }
@@ -551,12 +559,6 @@
          the second. The column layout is structural, so the Japanese
          label never wraps or crushes into a vertical strip on narrow
          screens; on those screens only the sizes tighten slightly */
-      @media (max-width: 560px) {
-        .tabs { gap: 6px; }
-        .tab-btn { padding: 8px 4px; }
-        .tab-btn .ja { font-size: 14px; }
-        .tab-btn .en { font-size: 9.5px; letter-spacing: .12em; }
-      }
       .tab-btn {
         appearance: none; cursor: pointer; min-height: 56px; padding: 8px 10px;
         background: var(--panel-2); color: var(--muted);
@@ -572,6 +574,18 @@
         border-color: var(--orange-deep); box-shadow: inset 0 0 0 1px rgba(250,149,73,.35);
       }
       .tab-btn[aria-selected="true"] .en { color: var(--orange); }
+      /* narrow screens: the five tabs tighten. This block must
+         stay after the base .tab-btn rules above — it used to sit
+         before them, so the base sizes won and PROGRESS (78px)
+         spilled out of its ~70px tab at 390px. The English line
+         also drops its wide tracking there so the longest label
+         fits inside the button. */
+      @media (max-width: 560px) {
+        .tabs { gap: 6px; }
+        .tab-btn { padding: 8px 2px; }
+        .tab-btn .ja { font-size: 14px; }
+        .tab-btn .en { font-size: 9px; letter-spacing: .03em; }
+      }
 
       /* ---------- generate button ---------- */
       .gen-btn {
@@ -610,8 +624,8 @@
          in from the right edge, so the labels are placed by that same
          formula (--p = the step's fraction along the travel) instead of
          an equal grid, whose cell centres never match the snap points */
-      .depth-scale { position: relative; height: 28px; margin-top: 1px; }
-      .depth-scale-btn { position: absolute; top: 0; left: calc(var(--thumb-d) / 2 + (100% - var(--thumb-d)) * var(--p, 0)); transform: translateX(-50%); appearance: none; cursor: pointer; background: transparent; border: 0; padding: 3px 10px 4px; margin: 0; font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--faint); text-align: center; white-space: nowrap; min-height: 28px; }
+      .depth-scale { position: relative; height: 40px; margin-top: 1px; }
+      .depth-scale-btn { position: absolute; top: 0; left: calc(var(--thumb-d) / 2 + (100% - var(--thumb-d)) * var(--p, 0)); transform: translateX(-50%); appearance: none; cursor: pointer; background: transparent; border: 0; padding: 3px 14px 4px; margin: 0; font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--faint); text-align: center; white-space: nowrap; min-height: 40px; }
       .depth-scale-btn.active { color: var(--orange); }
       .depth-hint { margin: 6px 0 2px; font-size: 12px; color: var(--muted); line-height: 1.6; }
       /* the unacquired-alternates setting lives directly under the
@@ -634,7 +648,7 @@
       /* ---------- layout tab ---------- */
       /* ---------- legend panel ---------- */
       .legend-panel { border: 1px solid var(--line); border-radius: 4px; overflow: hidden; margin-top: 12px; background: var(--panel); }
-      .legend-head { appearance: none; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: #101114; border: 0; border-bottom: 1px solid var(--line); font-family: inherit; font-size: 12px; font-weight: 900; letter-spacing: .14em; color: var(--ink); text-align: left; }
+      .legend-head { appearance: none; cursor: pointer; width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: #101114; border: 0; border-bottom: 1px solid var(--line); font-family: inherit; font-size: 12px; font-weight: 900; letter-spacing: .14em; color: var(--ink); text-align: left; }
       .legend-head .chev { margin-left: auto; flex: none; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; color: var(--orange); transition: transform .15s; }
       .legend-head .chev svg { width: 18px; height: 18px; display: block; flex: none; }
       .legend-head[aria-expanded="false"] .chev { transform: rotate(-90deg); }
@@ -1285,7 +1299,9 @@
         .row .rate .u { display: block; font-size: 10px; }
         .row .count .big { font-size: 18px; }
         .items { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); }
-        .item-btn img { width: 34px; height: 34px; }
+        .item-btn { gap: 7px; padding: 7px 8px; }
+        .item-btn img { width: 30px; height: 30px; }
+        .item-btn .sub { font-size: 10.5px; letter-spacing: 0; }
         .row .name img { width: 28px; height: 28px; }
       }
       /* ---------- GitHub save (folded settings panel) ---------- */
@@ -1910,6 +1926,7 @@
         </div>
         <div class="panel-body">
           <div class="target-rows" id="target-rows"></div>
+          <p class="rate-cap-note" id="rate-cap-note" role="status"></p>
           <p class="target-summary" id="target-summary"></p>
           <button class="add-target-btn" id="btn-add-target" type="button" aria-pressed="false">＋ 目標を追加</button>
           <div class="target-tools">
@@ -7970,21 +7987,52 @@
          most TARGET_MAX rows. Returns null when nothing usable
          remains, so callers fall back to the single target. */
       var TARGET_MAX = 10;
-      function normTargets(list) {
+      /* the target-rate ceiling, on the SUM over all targets:
+         a single 100,000/min plan computes fine, but ~500,000/min
+         (or ten targets at 100,000) overflows the call stack in
+         the grouping search and the page died silently with the
+         value saved, so every entry path — typing, steppers,
+         chips, adding a target, and every load (browser save,
+         synced settings, depot trees, share codes, the API) —
+         clamps to this total and says so in the reserved note
+         line under the target rows. 100,000/min is far past any
+         buildable line (a Mk.6 belt carries 1,200/min), so the
+         ceiling only ever catches values that cannot be built
+         or computed. Calculation itself is unchanged. */
+      var RATE_CAP_TOTAL = 100000;
+      var rateCapNotice = null;
+      function rateCapLoadNotice() {
+        rateCapNotice = "保存値が上限を超えたため、合計"
+          + RATE_CAP_TOTAL.toLocaleString("ja-JP") + "/分で読み込みました。";
+      }
+      /* clamp one rate value to the ceiling (single-rate fields:
+         the saved primary rate, a layout snapshot's rate) */
+      function clampRateValue(v, notify) {
+        if (typeof v !== "number" || !isFinite(v) || v <= RATE_CAP_TOTAL) return v;
+        if (notify) rateCapLoadNotice();
+        return RATE_CAP_TOTAL;
+      }
+      function normTargets(list, notify) {
         if (!Array.isArray(list)) return null;
-        var out = [], byId = {};
+        var out = [], byId = {}, total = 0;
         list.forEach(function (t) {
           if (!t || !isTargetId(t.id)) return;
           if (typeof t.rate !== "number" || !isFinite(t.rate) || t.rate < 0) return;
+          if (!byId[t.id] && out.length >= TARGET_MAX) return;
+          var rate = t.rate;
+          if (total + rate > RATE_CAP_TOTAL) {
+            rate = Math.max(0, RATE_CAP_TOTAL - total);
+            if (notify) rateCapLoadNotice();
+          }
+          total += rate;
           if (byId[t.id]) {
-            byId[t.id].rate += t.rate;
+            byId[t.id].rate += rate;
             byId[t.id].rateText = null;
             if (t.priority === true) byId[t.id].priority = true;
             return;
           }
-          if (out.length >= TARGET_MAX) return;
-          var row = { id: t.id, rate: t.rate,
-            rateText: validRateText(t.rateText, t.rate) };
+          var row = { id: t.id, rate: rate,
+            rateText: rate === t.rate ? validRateText(t.rateText, t.rate) : null };
           if (t.priority === true) row.priority = true;
           byId[t.id] = row;
           out.push(row);
@@ -8078,10 +8126,11 @@
         if (saved) {
           if (isTargetId(saved.target)) state.target = saved.target;
           if (typeof saved.rate === "number" && isFinite(saved.rate) && saved.rate >= 0) {
-            state.rate = saved.rate;
-            state.rateText = validRateText(saved.rateText, saved.rate);
+            state.rate = clampRateValue(saved.rate, true);
+            state.rateText = state.rate === saved.rate
+              ? validRateText(saved.rateText, saved.rate) : null;
           }
-          state.targets = normTargets(saved.targets)
+          state.targets = normTargets(saved.targets, true)
             || [{ id: state.target, rate: state.rate, rateText: state.rateText }];
           syncTargetMirror();
           if (saved.mode === "target" || saved.mode === "limit") state.mode = saved.mode;
@@ -8110,7 +8159,7 @@
           if (saved.layout && isTargetId(saved.layout.target)
               && typeof saved.layout.rate === "number" && isFinite(saved.layout.rate)
               && (saved.layout.rate > 0 || saved.layout.mode === "limit")) {
-            layoutSnapshot = { target: saved.layout.target, rate: saved.layout.rate, rateText: validRateText(saved.layout.rateText, saved.layout.rate),
+            layoutSnapshot = { target: saved.layout.target, rate: clampRateValue(saved.layout.rate), rateText: validRateText(saved.layout.rateText, saved.layout.rate),
               targets: normTargets(saved.layout.targets) || undefined,
               /* snapshots from before the mode / clock cap were
                  recorded read as target mode at 100% */
@@ -8336,7 +8385,7 @@
         var altBefore = Object.keys(altAcquired)
           .filter(function (id) { return altAcquired[id]; }).sort().join(",");
         historyApplying = true;
-        var list = normTargets(s.targets);
+        var list = normTargets(s.targets, true);
         if (list) state.targets = list;
         activeTargetIdx = Math.min(Math.max(0, Math.floor(s.active) || 0),
           targetList().length - 1);
@@ -8468,8 +8517,37 @@
          (add / remove / item swap / settings applied), never on
          a rate keystroke, so typing keeps focus. Rate inputs
          show the fraction text when the rate was given as one. */
+      function syncRateCapNote() {
+        var el = document.getElementById("rate-cap-note");
+        if (el) el.textContent = rateCapNotice || "";
+      }
+      /* set one target's rate under the total ceiling: the other
+         targets keep theirs, this row takes at most what is left.
+         Returns true when the value was clamped (and the note
+         says so); a value that fits clears any standing note. */
+      function setTargetRate(idx, value) {
+        var list = targetList(), t = list[idx];
+        var others = 0;
+        list.forEach(function (o, i) { if (i !== idx && o.rate > 0) others += o.rate; });
+        var allowed = Math.max(0, RATE_CAP_TOTAL - others);
+        if (value > allowed) {
+          t.rate = allowed;
+          t.rateText = null;
+          rateCapNotice = "合計"
+            + RATE_CAP_TOTAL.toLocaleString("ja-JP") + "/分が上限です。"
+            + (others > 0
+              ? "残りの" + fmt(allowed) + "/分に合わせました。"
+              : "上限に合わせました。");
+          syncRateCapNote();
+          return true;
+        }
+        t.rate = value;
+        if (rateCapNotice) { rateCapNotice = null; syncRateCapNote(); }
+        return false;
+      }
       function renderTargetRows() {
         if (!targetRowsEl) return;
+        syncRateCapNote();
         var list = targetList();
         activeTarget();
         targetRowsEl.innerHTML = list.map(function (t, i) {
@@ -8531,15 +8609,22 @@
           input.addEventListener("input", function () {
             var p = parseRateText(input.value);
             var t = targetList()[idx];
-            t.rate = p ? p.value : 0;
-            t.rateText = p && p.fraction ? input.value.trim() : null;
+            if (p && setTargetRate(idx, p.value)) {
+              /* clamped: show the value actually in force */
+              input.value = String(t.rate);
+            } else {
+              t.rate = p ? p.value : 0;
+              t.rateText = p && p.fraction ? input.value.trim() : null;
+              if (p && rateCapNotice) { rateCapNotice = null; syncRateCapNote(); }
+            }
             syncTargetMirror();
             render();
           });
           function stepRow(dir) {
             var t = targetList()[idx];
             var size = t.rate >= 60 ? 10 : (t.rate >= 10 ? 5 : 1);
-            t.rate = Math.max(0, Math.round((t.rate + dir * size) * 100) / 100);
+            setTargetRate(idx,
+              Math.max(0, Math.round((t.rate + dir * size) * 100) / 100));
             t.rateText = null;
             input.value = t.rate;
             activeTargetIdx = idx;
@@ -8592,6 +8677,7 @@
           if (list.length >= TARGET_MAX) return;
           list.push({ id: id, rate: ITEMS[id].recipe.out, rateText: null });
           activeTargetIdx = list.length - 1;
+          setTargetRate(activeTargetIdx, ITEMS[id].recipe.out);
         } else {
           activeTarget().id = id;
         }
@@ -8639,7 +8725,7 @@
           b.className = "item-btn";
           b.dataset.item = id;
           b.setAttribute("aria-pressed", "false");
-          b.innerHTML = iconImg(id, it.ja) + '<span class="txt">' + esc(it.ja) + '<span class="sub">' + esc(mc.ja) + " ・ " + fmt(r.out) + " " + unit(id) + "/台</span></span>";
+          b.innerHTML = iconImg(id, it.ja) + '<span class="txt">' + esc(it.ja) + '<span class="sub">' + esc(mc.ja) + ' ・ <span class="sub-rate">' + fmt(r.out) + " " + unit(id) + "/台</span></span></span>";
           b.addEventListener("click", function () { pickPickerItem(id, rec); });
           grid.appendChild(b);
         });
@@ -8679,8 +8765,8 @@
               + '" data-item="' + id + '" aria-pressed="'
               + (ids[id] ? "true" : "false") + '">'
               + iconImg(id, it.ja) + '<span class="txt">' + esc(it.ja)
-              + '<span class="sub">' + esc(mc.ja) + " ・ " + fmt(r.out)
-              + " " + unit(id) + "/台</span></span></button>";
+              + '<span class="sub">' + esc(mc.ja) + ' ・ <span class="sub-rate">' + fmt(r.out)
+              + " " + unit(id) + "/台</span></span></span></button>";
           });
         });
         pickerSuggestEl.innerHTML = html
@@ -8724,7 +8810,7 @@
         c.textContent = fmt(v) + " /分";
         c.addEventListener("click", function () {
           var t = activeTarget();
-          t.rate = v; t.rateText = null;
+          setTargetRate(activeTargetIdx, v); t.rateText = null;
           syncTargetMirror();
           renderTargetRows();
           render();
@@ -8734,7 +8820,8 @@
       if (defaultRateBtn) {
         defaultRateBtn.addEventListener("click", function () {
           var t = activeTarget();
-          t.rate = ITEMS[t.id] && ITEMS[t.id].recipe ? ITEMS[t.id].recipe.out : 0;
+          setTargetRate(activeTargetIdx,
+            ITEMS[t.id] && ITEMS[t.id].recipe ? ITEMS[t.id].recipe.out : 0);
           t.rateText = null;
           syncTargetMirror();
           renderTargetRows();
@@ -13581,28 +13668,62 @@
         var rem = [], bins = [], j;
         for (j = 0; j < nLines; j++) { rem.push(lineFlow); bins.push([]); }
         var nodes = 0;
-        function dfs(i) {
-          if (i >= eff.length) return true;
-          if (++nodes > 50000) return false;
+        /* the exact search, on an explicit stack instead of
+           recursion: the depth is the tap count, so a huge rate
+           (tens of thousands of taps) overflowed the call stack
+           and the whole render died silently — even inside the
+           rate ceiling, e.g. turbo motors at 5,000/min under the
+           default conditions. Search order, candidate order, the
+           seen-key pruning and the 50,000-node budget are exactly
+           the recursive version's, so every assignment it found
+           is the same; only the crash is gone. */
+        /* past this many taps the exact proof is not attempted:
+           measured on v1.9.29, the largest succeeding search had
+           4,267 taps (turbo motors 2,000/min, ~5.7s) while the
+           crashing ones had ~10,000+ (turbo 5,000/min, rotor
+           60,000/min) and an unbounded explicit stack only turns
+           the crash into a minutes-long hang. Returning null
+           groups the item onto dedicated lines, which the node
+           budget comment above already defines as the always-
+           buildable fallback; production and alternates do not
+           change. */
+        if (eff.length > 4500) return null;
+        var found = false, stack = [];
+        function pushFrame(i) {
+          if (i >= eff.length) { found = true; return; }
+          if (++nodes > 50000) return;
           var tap = eff[i];
           var cand = rem.map(function (r, jj) { return jj; })
             .filter(function (jj) { return rem[jj] + 1e-9 >= tap; })
             .sort(function (a, b) { return rem[a] - rem[b]; });
-          var seen = {};
-          for (var oi = 0; oi < cand.length; oi++) {
-            var jj = cand[oi], key = Math.round(rem[jj] * 1e6);
-            if (seen[key]) continue;
-            seen[key] = true;
-            rem[jj] -= tap;
-            bins[jj].push(i);
-            if (dfs(i + 1)) return true;
-            bins[jj].pop();
-            rem[jj] += tap;
-            if (nodes > 50000) return false;
-          }
-          return false;
+          stack.push({ i: i, tap: tap, cand: cand, oi: 0, seen: {}, jj: -1 });
         }
-        return dfs(0) ? bins : null;
+        pushFrame(0);
+        while (stack.length && !found) {
+          var f = stack[stack.length - 1];
+          if (f.jj >= 0) {
+            /* the child frame failed: undo this tap, as the
+               recursive return did */
+            bins[f.jj].pop();
+            rem[f.jj] += f.tap;
+            f.jj = -1;
+            if (nodes > 50000) break;
+          }
+          var advanced = false;
+          while (f.oi < f.cand.length) {
+            var jj = f.cand[f.oi++], key = Math.round(rem[jj] * 1e6);
+            if (f.seen[key]) continue;
+            f.seen[key] = true;
+            rem[jj] -= f.tap;
+            bins[jj].push(f.i);
+            f.jj = jj;
+            pushFrame(f.i + 1);
+            advanced = true;
+            break;
+          }
+          if (!advanced && !found) stack.pop();
+        }
+        return found ? bins : null;
       }
       /* one plate's per-line demand for an input / per-line
          output, from the same line split the plate draws.
@@ -19921,10 +20042,11 @@
         settingsSyncGuard = true;
         if (isTargetId(remote.target)) state.target = remote.target;
         if (typeof remote.rate === "number" && isFinite(remote.rate) && remote.rate >= 0) {
-          state.rate = remote.rate;
-          state.rateText = validRateText(remote.rateText, remote.rate);
+          state.rate = clampRateValue(remote.rate, true);
+          state.rateText = state.rate === remote.rate
+            ? validRateText(remote.rateText, remote.rate) : null;
         }
-        state.targets = normTargets(remote.targets)
+        state.targets = normTargets(remote.targets, true)
           || [{ id: state.target, rate: state.rate, rateText: state.rateText }];
         syncTargetMirror();
         activeTargetIdx = 0;
@@ -20119,9 +20241,10 @@
       }
       function applyTreeSnapshot(snap) {
         state.target = snap.target;
-        state.rate = snap.rate;
-        state.rateText = validRateText(snap.rateText, snap.rate);
-        state.targets = normTargets(snap.targets)
+        state.rate = clampRateValue(snap.rate, true);
+        state.rateText = state.rate === snap.rate
+          ? validRateText(snap.rateText, snap.rate) : null;
+        state.targets = normTargets(snap.targets, true)
           || [{ id: state.target, rate: state.rate, rateText: state.rateText }];
         syncTargetMirror();
         activeTargetIdx = 0;
@@ -22878,7 +23001,7 @@
         if (!c || typeof c !== "object") return false;
         var changed = false;
         if (Array.isArray(c.targets)) {
-          var list = normTargets(c.targets);
+          var list = normTargets(c.targets, true);
           if (list) {
             state.targets = list;
             activeTargetIdx = 0;
