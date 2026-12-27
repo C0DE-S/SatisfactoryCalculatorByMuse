@@ -1114,8 +1114,8 @@
         background: #14161a; pointer-events: none; }
       /* a plate vertical redrawn over its crossing mask (see
          applyCrossGaps): same belt classes, no centring shift */
-      .bus-overlay .cross-mask-v { position: absolute; z-index: 2;
-        transform: none; pointer-events: none; }
+      .bus-plan .bus-overlay .cross-mask-v { position: absolute;
+        z-index: 2; transform: none; pointer-events: none; }
 
       /* ---------- coordinate diagram (layout plan) ----------
          The plan is drawn in ONE coordinate space, the balancer's
@@ -1836,9 +1836,23 @@
       .fp-portmark.right { right: 1px; transform: translateY(-50%); }
       .fp-portmark svg { display: block; width: 100%; height: 100%; }
       .fp-name { position: relative; z-index: 0; display: inline-block; }
+      /* each machine type carries its own colour (background
+         tint here, a dot on its palette button) and a one-
+         character glyph, so a machine too narrow for its name
+         is still identifiable by colour + glyph */
+      .fp-mach { background: color-mix(in srgb, var(--fp-c, transparent) 30%, var(--panel-3)); }
+      .fp-glyph { position: relative; z-index: 0; display: none;
+        font-size: clamp(6px, 85cqw, 13px); font-weight: 900; line-height: 1; }
+      .fp-dot { display: inline-flex; align-items: center; justify-content: center;
+        width: 16px; height: 16px; border-radius: 4px; margin-right: 5px;
+        font-size: 10px; font-weight: 900; color: #101114; vertical-align: -3px; }
       /* on a machine too narrow to read (30x30 on a phone) the
-         name only clips into noise; the port marks stay */
-      @container (max-width: 42px) { .fp-name { display: none; } }
+         name only clips into noise; the glyph takes its place
+         and the port marks stay */
+      @container (max-width: 42px) {
+        .fp-name { display: none; }
+        .fp-glyph { display: inline-block; }
+      }
       .fp-mach.sel { border-color: var(--ink);
         box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 1px var(--ink); }
       .fp-mach.drag { z-index: 3; cursor: grabbing; opacity: .85; }
@@ -1868,6 +1882,14 @@
       .fp-flash { position: absolute; box-sizing: border-box; z-index: 2;
         border: 2px solid var(--bad, #e5534b); border-radius: 4px;
         background: rgba(229,83,75,.18); pointer-events: none; }
+      /* no-place area: hatched red, identifiable at any size */
+      .fp-mach.blocked { border-color: var(--bad);
+        background: repeating-linear-gradient(45deg,
+          rgba(229,83,75,.35) 0 6px, rgba(229,83,75,.12) 6px 12px);
+        color: #ffb3ad; }
+      .fp-block-row { display: flex; align-items: center; gap: 6px;
+        margin-top: 10px; flex-wrap: wrap; font-size: 12.5px; }
+      .fp-block-row input { width: 64px; min-height: 36px; }
       .fp-stats { margin-top: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.7;
         min-height: calc(1.7em * 2); }
       .fp-stats b { color: var(--ink); font-family: "Rajdhani", "Noto Sans JP", sans-serif; }
@@ -2317,6 +2339,14 @@
           </div>
           <div class="fp-floors" id="fp-floors" role="group" aria-label="階の切り替え"></div>
           <div class="fp-palette" id="fp-palette" role="group" aria-label="置く機械"></div>
+          <div class="fp-block-row">
+            <span class="fp-dot" style="background:#e5534b">×</span><span>配置不可エリア</span>
+            <label>横<input class="gh-input" id="fp-block-w" type="number" min="0.5" max="240" step="0.5" value="8" inputmode="decimal" aria-label="配置不可エリアの横（メートル）" /></label>
+            <span>×</span>
+            <label>縦<input class="gh-input" id="fp-block-h" type="number" min="0.5" max="240" step="0.5" value="8" inputmode="decimal" aria-label="配置不可エリアの縦（メートル）" /></label>
+            <span>m</span>
+            <button class="bal-zbtn" id="fp-block-pick" type="button" aria-pressed="false">エリアを置く</button>
+          </div>
           <div class="fp-actions">
             <span class="fp-sel-lab" id="fp-sel-lab"></span>
             <button class="bal-zbtn" id="fp-rotate-left" type="button" aria-label="左回転（45°、Qキー）" title="左回転（Q）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>左回転<span class="fp-key" aria-hidden="true">Q</span></button>
@@ -2365,6 +2395,7 @@
               <li>機械を選んでマスをタップすると置けます。置く位置は機械の中心が50cm刻みにスナップし、カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択して別のマスへ移すか、ドラッグで動かせます。ドラッグ中も重なる位置では赤くなります。機械名は回転しても水平に表示されます。</li>
               <li>回転は選択中の機械、または置く前の向きに効きます。置いた機械は右クリック（スマホでは長押し）でも左回転・右回転・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（Ctrl+Zで戻せます）。</li>
               <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
+              <li>配置不可エリアは横×縦のメートルを指定して置けます。エリアと重なる機械は置けず、機械と重なるエリアも置けません。移動・回転・削除・保存は機械と同じです。小さい機械は色と1文字の印で見分けられます（パレットの色付き印と同じ色・文字です）。</li>
               <li>複数選択もできます。ShiftまたはCtrlを押しながらクリックで追加選択、Shiftを押しながら空きをドラッグで範囲選択です。「複数選択」ボタンを入れると、タップで追加・解除、空きドラッグで範囲選択になります（スマホはこちら）。選択したままドラッグでまとめて移動、回転・削除・コピー・切り取りもまとめて効きます。回転は各機械の中心で回り、全部収まる時だけ回ります。</li>
               <li>Ctrlを押しながらドラッグすると複製できます。ドラッグの途中でCtrlを押す・離すと複製と移動が切り替わります。</li>
               <li>配置は名前を付けて保存できます。保存先はこの端末とGitHub（倉庫タブの接続設定をそのまま使います。リポジトリの floorplans フォルダに1件1ファイルで保存されます）から選べます。読み込むと今の配置が置き換わります。今の作業状態の自動保存は今までどおりです。</li>
@@ -8322,8 +8353,16 @@
               /* centres snap to 0.5m; keep the half metre
                  through save/load (older 1m centres are
                  integers and pass through unchanged) */
-              return { t: it.t, x: Math.round(Number(it.x) * 2) / 2,
+              var out = { t: it.t, x: Math.round(Number(it.x) * 2) / 2,
                 y: Math.round(Number(it.y) * 2) / 2, r: ((r % 8) + 8) % 8 };
+              if (it.t === "blocked") {
+                var bw = Number(it.w), bh = Number(it.h);
+                out.w = isFinite(bw) ? Math.min(240, Math.max(0.5,
+                  Math.round(bw * 2) / 2)) : 8;
+                out.h = isFinite(bh) ? Math.min(240, Math.max(0.5,
+                  Math.round(bh * 2) / 2)) : 8;
+              }
+              return out;
             });
           };
           if (Array.isArray(t.floor.floors) && t.floor.floors.length) {
@@ -10228,10 +10267,10 @@
                   cur.r = Math.max(cur.r, b.r);
                   cur.t = Math.min(cur.t, b.t);
                   cur.b = Math.max(cur.b, b.b);
-                  cur.overlay = cur.overlay || b.overlay;
+                  cur.segs.push(b);
                 } else {
                   cur = { l: b.l, r: b.r, t: b.t, b: b.b,
-                          overlay: b.overlay, el: b.el };
+                          segs: [b], el: b.el };
                   out.push(cur);
                 }
               });
@@ -10247,7 +10286,7 @@
             .filter(function (v) { return v.w > 12; });
           var vparts = mergeRuns(Array.prototype.map.call(
             plan.querySelectorAll(
-              ".bus-vpart,.snake-run,.mani-thru"), pbox)
+              ".bus-vpart,.snake-run,.mani-thru,.mani-drop"), pbox)
             .filter(function (v) { return v.h > 4 && v.w < 34; }), false)
             .filter(function (v) { return v.h > 12 && v.w < 20; });
           var marks = Array.prototype.map.call(
@@ -10264,13 +10303,34 @@
                   && Math.abs(n.t + n.h / 2 - cy) < 12;
               });
               if (junction) return;
-              /* a plate-internal crossing (manifold bar x through
-                 run) already got its underpass gap inside the
-                 plate, under the bar: an overlay mask here would
-                 paint a black block OVER the bar and break the
-                 wrong run. Only crossings involving an overlay
-                 run take this mask */
-              if (!h.overlay && !v.overlay) return;
+              /* provenance is the SEGMENT at the crossing, not
+                 the merged run: a plate manifold bar collinear
+                 with an overlay feed stub at its end is still a
+                 plate bar where a through drop crosses it, and
+                 that plate-internal crossing already got its
+                 underpass gap inside the plate, under the bar.
+                 An overlay mask there paints a black block OVER
+                 the bar and breaks both runs. Only crossings
+                 where the segment at the point is an overlay
+                 segment take this mask */
+              /* at a seam (feed stub ending where the bar
+                 begins) both segments contain the point: the
+                 one whose interior the crossing sits in is the
+                 provenance, plate winning ties so a mask never
+                 paints over a plate bar */
+              function segAt(segs, pos, horiz) {
+                var best = segs[0], bestScore = -1e9;
+                segs.forEach(function (s) {
+                  var a = horiz ? s.l : s.t, b = horiz ? s.r : s.b;
+                  var score = Math.min(pos - a, b - pos)
+                    + (s.overlay ? 0 : 1);
+                  if (score > bestScore) { bestScore = score; best = s; }
+                });
+                return best;
+              }
+              var hSeg = segAt(h.segs, cx, true);
+              var vSeg = segAt(v.segs, cy, false);
+              if (!hSeg.overlay && !vSeg.overlay) return;
               var key = Math.round(cx) + ":" + Math.round(cy);
               if (maskSeen[key]) return;
               maskSeen[key] = true;
@@ -10287,11 +10347,11 @@
                  the vertical too and break both runs. Redraw the
                  vertical's own belt strip over the mask, so only
                  the connector breaks under it */
-              if (h.overlay && !v.overlay && v.el) {
+              if (!vSeg.overlay && vSeg.el) {
                 var strip = document.createElement("span");
-                strip.className = v.el.className + " cross-mask-v";
+                strip.className = vSeg.el.className + " cross-mask-v";
                 strip.setAttribute("aria-hidden", "true");
-                strip.innerHTML = v.el.innerHTML;
+                strip.innerHTML = vSeg.el.innerHTML;
                 strip.style.left = (cx - 4) + "px";
                 strip.style.top = h.t + "px";
                 strip.style.width = "8px";
@@ -22170,30 +22230,30 @@
          history (which snapshots the whole tools object) covers
          it like every other tools setting */
       var FP_MACHINES = [
-        { id: "smelter",     ja: "製錬炉",           mw: 5,  md: 10, io: { ib: 1, ob: 1 } },
-        { id: "constructor", ja: "製作機",           mw: 8,  md: 10, io: { ib: 1, ob: 1 } },
-        { id: "foundry",     ja: "鋳造炉",           mw: 10, md: 10, io: { ib: 2, ob: 1 } },
-        { id: "assembler",   ja: "組立機",           mw: 9,  md: 16, io: { ib: 2, ob: 1 } },
-        { id: "manufacturer",ja: "製造機",           mw: 18, md: 20, io: { ib: 4, ob: 1 } },
-        { id: "refinery",    ja: "精製機",           mw: 10, md: 22, io: { ib: 1, ip: 1, ob: 1, op: 1 } },
-        { id: "blender",     ja: "混合機",           mw: 18, md: 16, io: { ib: 2, ip: 2, ob: 1, op: 1 } },
-        { id: "packager",    ja: "充填機",           mw: 8,  md: 8, io: { front: true, ib: 1, ob: 1, pipe: 1 } },
-        { id: "converter",   ja: "変換機",           mw: 16, md: 16, io: { ib: 2, ob: 1, op: 1 } },
-        { id: "accelerator", ja: "粒子加速器",       mw: 24, md: 38, io: { ib: 2, ip: 1, ob: 1 } },
-        { id: "quantum",     ja: "量子エンコーダー", mw: 22, md: 50, io: { ib: 3, ip: 1, ob: 1, op: 1 } },
+        { id: "smelter",     ja: "製錬炉",           mw: 5,  md: 10, io: { ib: 1, ob: 1 }, g: "錬", c: "#e07a3f" },
+        { id: "constructor", ja: "製作機",           mw: 8,  md: 10, io: { ib: 1, ob: 1 }, g: "作", c: "#d9b23c" },
+        { id: "foundry",     ja: "鋳造炉",           mw: 10, md: 10, io: { ib: 2, ob: 1 }, g: "鋳", c: "#c75b39" },
+        { id: "assembler",   ja: "組立機",           mw: 9,  md: 16, io: { ib: 2, ob: 1 }, g: "組", c: "#7fae4c" },
+        { id: "manufacturer",ja: "製造機",           mw: 18, md: 20, io: { ib: 4, ob: 1 }, g: "製", c: "#4c9a8a" },
+        { id: "refinery",    ja: "精製機",           mw: 10, md: 22, io: { ib: 1, ip: 1, ob: 1, op: 1 }, g: "精", c: "#4c86c7" },
+        { id: "blender",     ja: "混合機",           mw: 18, md: 16, io: { ib: 2, ip: 2, ob: 1, op: 1 }, g: "混", c: "#7a6fd0" },
+        { id: "packager",    ja: "充填機",           mw: 8,  md: 8, io: { front: true, ib: 1, ob: 1, pipe: 1 }, g: "充", c: "#c76fae" },
+        { id: "converter",   ja: "変換機",           mw: 16, md: 16, io: { ib: 2, ob: 1, op: 1 }, g: "変", c: "#a05fd0" },
+        { id: "accelerator", ja: "粒子加速器",       mw: 24, md: 38, io: { ib: 2, ip: 1, ob: 1 }, g: "粒", c: "#5fb0d0" },
+        { id: "quantum",     ja: "量子エンコーダー", mw: 22, md: 50, io: { ib: 3, ip: 1, ob: 1, op: 1 }, g: "量", c: "#8a5fd0" },
         /* space elevator: 50m wide (the long edge is the
            front) x 47m deep, three belt inputs on the rear
            half of each side edge — measured in game by the
            user 2026-12-25, superseding the 48x54 of the
            building databases */
-        { id: "space_elevator", ja: "軌道エレベーター", mw: 50, md: 47, io: { sides: true, ib: 3 } },
-        { id: "storage",     ja: "貯蔵コンテナ",     mw: 5,  md: 11, io: { ib: 1, ob: 1 } },
-        { id: "industrial_storage", ja: "産業用貯蔵コンテナ", mw: 5, md: 11, io: { ib: 2, ob: 2 } },
-        { id: "mam",         ja: "MAM",              mw: 5,  md: 9, io: {} },
-        { id: "hub",         ja: "HUB",              mw: 14, md: 26, io: {} },
-        { id: "equipment_workshop", ja: "装備作業場", mw: 10, md: 7, io: {} },
-        { id: "awesome_sink", ja: "AWESOMEシンク",   mw: 16, md: 13, io: { front: true, ib: 1 } },
-        { id: "awesome_shop", ja: "AWESOMEショップ", mw: 4,  md: 6, io: {} }
+        { id: "space_elevator", ja: "軌道エレベーター", mw: 50, md: 47, io: { sides: true, ib: 3 }, g: "軌", c: "#d05f6f" },
+        { id: "storage",     ja: "貯蔵コンテナ",     mw: 5,  md: 11, io: { ib: 1, ob: 1 }, g: "貯", c: "#9a8a6f" },
+        { id: "industrial_storage", ja: "産業用貯蔵コンテナ", mw: 5, md: 11, io: { ib: 2, ob: 2 }, g: "産", c: "#b08a4f" },
+        { id: "mam",         ja: "MAM",              mw: 5,  md: 9, io: {}, g: "M", c: "#6f9ab0" },
+        { id: "hub",         ja: "HUB",              mw: 14, md: 26, io: {}, g: "H", c: "#b06f6f" },
+        { id: "equipment_workshop", ja: "装備作業場", mw: 10, md: 7, io: {}, g: "装", c: "#8ab06f" },
+        { id: "awesome_sink", ja: "AWESOMEシンク",   mw: 16, md: 13, io: { front: true, ib: 1 }, g: "吸", c: "#d08a3f" },
+        { id: "awesome_shop", ja: "AWESOMEショップ", mw: 4,  md: 6, io: {}, g: "店", c: "#3fb08a" }
       ];
       var FP_BY_ID = {};
       FP_MACHINES.forEach(function (m) {
@@ -22210,6 +22270,19 @@
         FP_BY_ID[m.id] = m;
       });
       var fpPick = null;   /* palette machine id armed for placement */
+      var fpBlockW = 8, fpBlockH = 8; /* no-place area size (m) */
+      /* the machine record for an item: a no-place area is a
+         pseudo-machine whose size rides on the item itself
+         (w/h in metres), so every common path — overlap,
+         drag, rotate, copy, save — treats it alike */
+      function fpMach(t, it) {
+        if (t === "blocked") {
+          var mw = (it && it.w) || fpBlockW, md = (it && it.h) || fpBlockH;
+          return { id: "blocked", ja: "配置不可エリア", g: "×",
+            c: "#e5534b", io: {}, mw: mw, md: md, w: mw / 8, d: md / 8 };
+        }
+        return FP_BY_ID[t];
+      }
       var fpNotice = "";   /* one-line notice (machines dropped etc.) */
       var fpRot = 0;       /* orientation for the next placement */
       var fpSelList = [];  /* selected placed machine indices (this floor) */
@@ -22224,13 +22297,13 @@
          cell), so diagonal
          orientations keep the same centre. fpDims is the
          axis-aligned bounding box of the rotated rectangle. */
-      function fpDims(t, r) {
-        var m = FP_BY_ID[t], a = r * Math.PI / 4;
+      function fpDims(t, r, it) {
+        var m = fpMach(t, it), a = r * Math.PI / 4;
         var c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
         return { w: m.w * c + m.d * s, d: m.w * s + m.d * c };
       }
-      function fpPoly(t, cx2, cy2, r) {
-        var m = FP_BY_ID[t], a = r * Math.PI / 4;
+      function fpPoly(t, cx2, cy2, r, it) {
+        var m = fpMach(t, it), a = r * Math.PI / 4;
         var c = Math.cos(a), s = Math.sin(a), cx = cx2 / 8, cy = cy2 / 8;
         return [[-m.w / 2, -m.d / 2], [m.w / 2, -m.d / 2],
                 [m.w / 2, m.d / 2], [-m.w / 2, m.d / 2]].map(function (p) {
@@ -22250,8 +22323,8 @@
           return Math.min(A[1], B[1]) - Math.max(A[0], B[0]) > 1e-9;
         });
       }
-      function fpFitsItems(items, t, x, y, r, skip) {
-        var f = balState.floor, poly = fpPoly(t, x, y, r);
+      function fpFitsItems(items, t, x, y, r, skip, src) {
+        var f = balState.floor, poly = fpPoly(t, x, y, r, src);
         for (var i = 0; i < poly.length; i++) {
           if (poly[i][0] < -1e-9 || poly[i][1] < -1e-9
               || poly[i][0] > f.cols + 1e-9 || poly[i][1] > f.rows + 1e-9) return false;
@@ -22259,7 +22332,7 @@
         for (var j = 0; j < items.length; j++) {
           if (j === skip || (Array.isArray(skip) && skip.indexOf(j) !== -1)) continue;
           var it = items[j];
-          if (fpOverlap(poly, fpPoly(it.t, it.x, it.y, it.r), r, it.r)) return false;
+          if (fpOverlap(poly, fpPoly(it.t, it.x, it.y, it.r, it), r, it.r)) return false;
         }
         return true;
       }
@@ -22399,8 +22472,8 @@
         if (fin) return "front-in";
         return "";
       }
-      function fpFits(t, x, y, r, skip) {
-        return fpFitsItems(fpItems(), t, x, y, r, skip);
+      function fpFits(t, x, y, r, skip, src) {
+        return fpFitsItems(fpItems(), t, x, y, r, skip, src);
       }
       function fpSelHas(i) { return fpSelList.indexOf(i) !== -1; }
       function fpSetSel(list) {
@@ -22423,7 +22496,7 @@
         for (var k = 0; k < proposed.length; k++) {
           var p = proposed[k];
           if (!fpFitsItems(base.concat(proposed.slice(0, k)),
-                           p.t, p.x, p.y, p.r, -1)) return false;
+                           p.t, p.x, p.y, p.r, -1, p)) return false;
         }
         return true;
       }
@@ -22433,7 +22506,7 @@
         var f = balState.floor;
         var loX = -Infinity, hiX = Infinity, loY = -Infinity, hiY = Infinity;
         entries.forEach(function (e) {
-          var dm = fpDims(e.t, e.r);
+          var dm = fpDims(e.t, e.r, e);
           loX = Math.max(loX, 4 * dm.w - e.x);
           hiX = Math.min(hiX, 8 * f.cols - 4 * dm.w - e.x);
           loY = Math.max(loY, 4 * dm.d - e.y);
@@ -22472,22 +22545,22 @@
         f.floors.forEach(function (fl) {
         var kept = [];
         fl.items.forEach(function (it) {
-          if (!FP_BY_ID[it.t]) return;
-          if (fpFitsItems(kept, it.t, it.x, it.y, it.r, -1)) kept.push(it);
+          if (!fpMach(it.t, it)) return;
+          if (fpFitsItems(kept, it.t, it.x, it.y, it.r, -1, it)) kept.push(it);
         });
         fl.items = kept;
         });
         if (f.cur >= f.floors.length) f.cur = f.floors.length - 1;
         fpSelList = fpSelList.filter(function (i) { return i < fpItems().length; });
       }
-      function fpFlash(t, cx2, cy2, r) {
+      function fpFlash(t, cx2, cy2, r, it) {
         var grid = document.getElementById("fp-grid");
         if (!grid) return;
         var el = document.createElement("div");
         el.className = "fp-flash";
         /* the refused footprint itself, rotated — not its
            axis-aligned bounding box */
-        el.setAttribute("style", fpBoxStyle(FP_BY_ID[t], cx2, cy2, r));
+        el.setAttribute("style", fpBoxStyle(fpMach(t, it), cx2, cy2, r));
         grid.appendChild(el);
         setTimeout(function () { el.remove(); }, 350);
       }
@@ -22573,8 +22646,8 @@
          and the hover ghost — so the 50cm snap is uniform.
          Rotation never moves the centre. Centres saved on
          the old 1m grid are already on the 0.5m grid. */
-      function fpClampCenter(t, cx8, cy8, r) {
-        var f = balState.floor, dm = fpDims(t, r);
+      function fpClampCenter(t, cx8, cy8, r, it) {
+        var f = balState.floor, dm = fpDims(t, r, it);
         var lo = function (half) { return Math.ceil(half * 2) / 2; };
         var hi = function (span, half) {
           return Math.max(lo(half), Math.floor((span - half) * 2) / 2);
@@ -22626,6 +22699,8 @@
             return '<button class="alt-filter' + (remain === 0 ? " done" : "")
               + '" type="button" data-fp-pick="' + m.id
               + '" aria-pressed="' + (fpPick === m.id ? "true" : "false") + '">'
+              + '<span class="fp-dot" style="background:' + m.c + '">'
+              + m.g + "</span>"
               + m.ja + '<span class="fp-dim">' + m.mw + "×" + m.md + "m</span>"
               + (remain !== null
                 ? '<span class="fp-remain">残り' + remain + "</span>" : "")
@@ -22649,16 +22724,20 @@
           "calc(1000% / " + f.cols + ") calc(1000% / " + f.rows + "), "
           + "calc(100% / " + f.cols + ") calc(100% / " + f.rows + ")";
         grid.innerHTML = fpItems().map(function (it, i) {
-          var m = FP_BY_ID[it.t];
-          return '<div class="fp-mach' + (fpSelHas(i) ? " sel" : "")
+          var m = fpMach(it.t, it);
+          return '<div class="fp-mach' + (it.t === "blocked" ? " blocked" : "")
+            + (fpSelHas(i) ? " sel" : "")
             + " " + fpFrontClass(m)
             + '" data-fp-i="' + i + '" data-r="' + it.r
             + '" data-cx="' + it.x + '" data-cy="' + it.y + '" role="button"'
-            + ' aria-label="' + m.ja + '" style="'
+            + ' aria-label="' + m.ja + '" title="' + m.ja + '" style="--fp-c:'
+            + m.c + ";"
             + fpBoxStyle(m, it.x, it.y, it.r) + '">'
             + fpPortMarks(m)
             + '<span class="fp-name" style="transform:rotate('
-            + (-it.r * 45) + 'deg)">' + m.ja + "</span></div>";
+            + (-it.r * 45) + 'deg)">' + m.ja + "</span>"
+            + '<span class="fp-glyph" style="transform:rotate('
+            + (-it.r * 45) + 'deg)">' + m.g + "</span></div>";
         }).join("");
         /* selection label + action buttons */
         var lab = document.getElementById("fp-sel-lab");
@@ -22668,10 +22747,10 @@
             || (fpSelList.length > 1
               ? fpSelList.length + "台を選択中"
               : (one >= 0 && fpItems()[one]
-              ? FP_BY_ID[fpItems()[one].t].ja + "を選択中（正面："
+              ? fpMach(fpItems()[one].t, fpItems()[one]).ja + "を選択中（正面："
                 + fpFrontDir(fpItems()[one].r) + "）"
               : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置をタップ"
-              : (fpPick ? FP_BY_ID[fpPick].ja + "の中心を置く位置をタップ（正面："
+              : (fpPick ? fpMach(fpPick).ja + "の中心を置く位置をタップ（正面："
                   + fpFrontDir(fpRot) + "）" : ""))));
         }
         var del = document.getElementById("fp-delete");
@@ -22682,6 +22761,9 @@
         /* in multi mode an empty drag is a rubber band, not a
            page scroll, even at the fitted scale */
         grid.style.touchAction = fpMultiMode ? "none" : "";
+        var blockBtn = document.getElementById("fp-block-pick");
+        if (blockBtn) blockBtn.setAttribute("aria-pressed",
+          fpPick === "blocked" ? "true" : "false");
         var clr = document.getElementById("fp-clear");
         if (clr) clr.disabled = !fpItems().length;
         /* stats */
@@ -22689,7 +22771,12 @@
         if (st) {
           var counts = placed;
           var total = 0;
-          Object.keys(counts).forEach(function (k) { total += counts[k]; });
+          Object.keys(counts).forEach(function (k) {
+            if (k !== "blocked") total += counts[k];
+          });
+          var floorMach = fpItems().filter(function (it) {
+            return it.t !== "blocked";
+          }).length;
           var parts = FP_MACHINES.filter(function (m) { return counts[m.id] || Object.prototype.hasOwnProperty.call(f.need, m.id); })
             .map(function (m) {
               return m.ja + " <b>" + (counts[m.id] || 0) + "</b>台"
@@ -22700,7 +22787,7 @@
           st.innerHTML = "土台 <b>" + f.cols + "×" + f.rows + " = "
             + (f.cols * f.rows) + "</b>枚"
             + (f.floors.length > 1 ? " × <b>" + f.floors.length + "</b>階" : "")
-            + " ・ 機械 <b>" + total + "</b>台（この階 " + fpItems().length + "台）"
+            + " ・ 機械 <b>" + total + "</b>台（この階 " + floorMach + "台）"
             + (hasNeed ? " ・ 残り <b>" + remainTotal + "</b>台" : "")
             if (parts.length ? "<br>" + parts.join(" ・ ") : "");
         }
@@ -22809,6 +22896,17 @@
             onPinchStart: function () { if (fpDragRef.cancel) fpDragRef.cancel(); },
             suppressClickAfterDrag: true });
         document.getElementById("fp-import").addEventListener("click", fpImport);
+        document.getElementById("fp-block-pick").addEventListener("click", function () {
+          var bw = Number(document.getElementById("fp-block-w").value);
+          var bh = Number(document.getElementById("fp-block-h").value);
+          fpBlockW = isFinite(bw) ? Math.min(240, Math.max(0.5, Math.round(bw * 2) / 2)) : 8;
+          fpBlockH = isFinite(bh) ? Math.min(240, Math.max(0.5, Math.round(bh * 2) / 2)) : 8;
+          document.getElementById("fp-block-w").value = fpBlockW;
+          document.getElementById("fp-block-h").value = fpBlockH;
+          fpPick = (fpPick === "blocked") ? null : "blocked";
+          fpClearSel(); fpPasteGroup = null; fpNotice = "";
+          renderFloor();
+        });
         document.getElementById("fp-need-clear").addEventListener("click", function () {
           balState.floor.need = {};
           saveState(); renderFloor();
@@ -22823,7 +22921,7 @@
                the turn lands only if the whole set still fits */
             var proposed = fpSelList.map(function (i) {
               var it = fpItems()[i];
-              return { t: it.t, x: it.x, y: it.y, r: (it.r + dir + 8) % 8 };
+              return { t: it.t, x: it.x, y: it.y, r: (it.r + dir + 8) % 8, w: it.w, h: it.h };
             });
             if (fpGroupFits(proposed, fpSelList)) {
               fpSelList.forEach(function (idx, k) {
@@ -22831,7 +22929,7 @@
               });
               saveState(); renderFloor();
             } else {
-              proposed.forEach(function (p) { fpFlash(p.t, p.x, p.y, p.r); });
+              proposed.forEach(function (p) { fpFlash(p.t, p.x, p.y, p.r, p); });
             }
           } else if (fpPasteGroup) {
             fpPasteGroup.forEach(function (p) { p.r = (p.r + dir + 8) % 8; });
@@ -22856,7 +22954,7 @@
           if (!fpSelList.length) return;
           var proposed = fpSelList.map(function (i) {
             var it = fpItems()[i];
-            return { t: it.t, x: it.x + dx, y: it.y + dy, r: it.r };
+            return { t: it.t, x: it.x + dx, y: it.y + dy, r: it.r, w: it.w, h: it.h };
           });
           if (fpGroupFits(proposed, fpSelList)) {
             fpSelList.forEach(function (idx, k) {
@@ -22865,7 +22963,7 @@
             });
             saveState(); renderFloor();
           } else {
-            proposed.forEach(function (p) { fpFlash(p.t, p.x, p.y, p.r); });
+            proposed.forEach(function (p) { fpFlash(p.t, p.x, p.y, p.r, p); });
           }
         }
         /* Ctrl+D: duplicate the selection beside itself (first
@@ -22878,7 +22976,7 @@
           for (var o = 0; o < offs.length; o++) {
             var proposed = src.map(function (it) {
               return { t: it.t, x: it.x + offs[o][0],
-                       y: it.y + offs[o][1], r: it.r };
+                       y: it.y + offs[o][1], r: it.r, w: it.w, h: it.h };
             });
             if (fpGroupFits(proposed, [])) {
               var base = fpItems().length;
@@ -22890,7 +22988,7 @@
               return true;
             }
           }
-          src.forEach(function (it) { fpFlash(it.t, it.x, it.y, it.r); });
+          src.forEach(function (it) { fpFlash(it.t, it.x, it.y, it.r, it); });
           return true;
         }
         document.getElementById("fp-delete").addEventListener("click", fpDeleteSel);
@@ -22924,7 +23022,7 @@
           src.forEach(function (it) { cx += it.x; cy += it.y; });
           cx /= src.length; cy /= src.length;
           fpClip = { items: src.map(function (it) {
-            return { t: it.t, r: it.r, dx: it.x - cx, dy: it.y - cy };
+            return { t: it.t, r: it.r, dx: it.x - cx, dy: it.y - cy, w: it.w, h: it.h };
           }) };
           if (cut) {
             fpSelList.slice().sort(function (a, b) { return b - a; })
@@ -22942,11 +23040,15 @@
             /* a single paste keeps the palette manner exactly */
             fpPick = fpClip.items[0].t;
             fpRot = fpClip.items[0].r;
+            if (fpPick === "blocked") {
+              fpBlockW = fpClip.items[0].w || 8;
+              fpBlockH = fpClip.items[0].h || 8;
+            }
             fpPasteGroup = null;
           } else {
             fpPick = null;
             fpPasteGroup = fpClip.items.map(function (p) {
-              return { t: p.t, r: p.r, dx: p.dx, dy: p.dy };
+              return { t: p.t, r: p.r, dx: p.dx, dy: p.dy, w: p.w, h: p.h };
             });
           }
           renderFloor();
@@ -23123,7 +23225,7 @@
             clones: null, bad: false,
             entries: members.map(function (i) {
               var mi = fpItems()[i];
-              return { idx: i, t: mi.t, r: mi.r, ox: mi.x, oy: mi.y,
+              return { idx: i, t: mi.t, r: mi.r, ox: mi.x, oy: mi.y, w: mi.w, h: mi.h,
                 el: grid.querySelector('[data-fp-i="' + i + '"]') };
             }) };
           /* a phone long-press on the machine opens its menu:
@@ -23199,17 +23301,17 @@
              stays on the grid */
           var cell = fpCellAt(ev);
           var snapped = fpClampCenter(it.t, 8 * cell.x - drag.grabX,
-                                      8 * cell.y - drag.grabY, it.r);
+                                      8 * cell.y - drag.grabY, it.r, it);
           var grabbed = drag.entries.filter(function (e) {
             return e.idx === drag.idx;
           })[0];
           drag.delta = fpClampDelta(
             drag.entries.map(function (e) {
-              return { t: e.t, r: e.r, x: e.ox, y: e.oy };
+              return { t: e.t, r: e.r, x: e.ox, y: e.oy, w: e.w, h: e.h };
             }),
             snapped.x - grabbed.ox, snapped.y - grabbed.oy);
           var proposed = drag.entries.map(function (e) {
-            return { t: e.t, r: e.r,
+            return { t: e.t, r: e.r, w: e.w, h: e.h,
                      x: e.ox + drag.delta.x, y: e.oy + drag.delta.y };
           });
           drag.bad = !fpGroupFits(proposed,
@@ -23247,7 +23349,7 @@
               var y0 = Math.min(b.y0, b.y1), y1 = Math.max(b.y0, b.y1);
               var hit = [];
               fpItems().forEach(function (it, i) {
-                var dm = fpDims(it.t, it.r);
+                var dm = fpDims(it.t, it.r, it);
                 if (it.x + 4 * dm.w >= x0 && it.x - 4 * dm.w <= x1
                     && it.y + 4 * dm.d >= y0 && it.y - 4 * dm.d <= y1)
                   hit.push(i);
@@ -23266,7 +23368,7 @@
           if (!d.moved) return; /* tap: click selects */
           dragCleanup(d);
           var proposed = d.entries.map(function (e) {
-            return { t: e.t, r: e.r,
+            return { t: e.t, r: e.r, w: e.w, h: e.h,
                      x: e.ox + d.delta.x, y: e.oy + d.delta.y };
           });
           if (!d.bad) {
@@ -23295,7 +23397,7 @@
             fpSetSel(d.entries.map(function (e) { return e.idx; }));
             fpPick = null; fpPasteGroup = null;
             renderFloor();
-            proposed.forEach(function (p) { fpFlash(p.t, p.x, p.y, p.r); });
+            proposed.forEach(function (p) { fpFlash(p.t, p.x, p.y, p.r, p); });
           }
           /* swallow the click that follows the drag */
           grid.dataset.fpSuppressClick = "1";
@@ -23321,12 +23423,12 @@
         }
         function fpPasteProposed(cell) {
           var entries = fpPasteGroup.map(function (p) {
-            return { t: p.t, r: p.r, x: p.dx, y: p.dy };
+            return { t: p.t, r: p.r, x: p.dx, y: p.dy, w: p.w, h: p.h };
           });
           var delta = fpClampDelta(entries,
             Math.round(8 * cell.x * 2) / 2, Math.round(8 * cell.y * 2) / 2);
           return fpPasteGroup.map(function (p) {
-            return { t: p.t, r: p.r, x: p.dx + delta.x, y: p.dy + delta.y };
+            return { t: p.t, r: p.r, x: p.dx + delta.x, y: p.dy + delta.y, w: p.w, h: p.h };
           });
         }
         grid.addEventListener("pointermove", function (ev) {
@@ -23348,17 +23450,20 @@
               t2 = fpItems()[one].t; r = fpItems()[one].r; skip = one;
             }
             if (!t2) { fpGhostHide(); return; }
-            var pos = fpClampCenter(t2, 8 * cell.x, 8 * cell.y, r);
-            proposed = [{ t: t2, x: pos.x, y: pos.y, r: r }];
+            var srcIt = (!fpPick && one >= 0 && fpItems()[one]) || null;
+            var pos = fpClampCenter(t2, 8 * cell.x, 8 * cell.y, r, srcIt);
+            proposed = [{ t: t2, x: pos.x, y: pos.y, r: r,
+              w: srcIt ? srcIt.w : (t2 === "blocked" ? fpBlockW : undefined),
+              h: srcIt ? srcIt.h : (t2 === "blocked" ? fpBlockH : undefined) }];
           }
           var bad = fpPasteGroup
             ? !fpGroupFits(proposed, [])
-            : !fpFits(proposed[0].t, proposed[0].x, proposed[0].y,
-                      proposed[0].r, skip);
+              : !fpFits(proposed[0].t, proposed[0].x, proposed[0].y,
+                      proposed[0].r, skip, proposed[0]);
           while (fpGhosts.length > proposed.length)
             fpGhosts.pop().remove();
           proposed.forEach(function (p, k) {
-            var m = FP_BY_ID[p.t];
+            var m = fpMach(p.t, p);
             if (!fpGhosts[k]) {
               fpGhosts[k] = document.createElement("div");
               grid.appendChild(fpGhosts[k]);
@@ -23367,7 +23472,9 @@
             fpGhosts[k].setAttribute("style", fpBoxStyle(m, p.x, p.y, p.r));
             fpGhosts[k].innerHTML = fpPortMarks(m)
               + '<span class="fp-name" style="transform:rotate('
-              + (-p.r * 45) + 'deg)">' + m.ja + "</span>";
+              + (-p.r * 45) + 'deg)">' + m.ja + "</span>"
+              + '<span class="fp-glyph" style="transform:rotate('
+              + (-p.r * 45) + 'deg)">' + m.g + "</span>";
           });
         });
         grid.addEventListener("pointerleave", fpGhostHide);
@@ -23401,12 +23508,14 @@
               fpSetSel(gpos.map(function (p, k) { return gbase + k; }));
               saveState(); renderFloor();
             } else {
-              gpos.forEach(function (p) { fpFlash(p.t, p.x, p.y, p.r); });
+              gpos.forEach(function (p) { fpFlash(p.t, p.x, p.y, p.r, p); });
             }
           } else if (fpPick) {
             var pos = fpClampCenter(fpPick, 8 * cell.x, 8 * cell.y, fpRot);
             if (fpFits(fpPick, pos.x, pos.y, fpRot, -1)) {
-              fpItems().push({ t: fpPick, x: pos.x, y: pos.y, r: fpRot });
+              var placed = { t: fpPick, x: pos.x, y: pos.y, r: fpRot };
+              if (fpPick === "blocked") { placed.w = fpBlockW; placed.h = fpBlockH; }
+              fpItems().push(placed);
               /* disarm the pick after each placement: the ghost
                  must not linger, and the placed machine is not
                  left selected either (a selection is a tap-move
@@ -23421,8 +23530,8 @@
           } else if (fpSelOne() >= 0 && fpItems()[fpSelOne()]) {
             var oneIdx = fpSelOne();
             var it = fpItems()[oneIdx];
-            var mpos = fpClampCenter(it.t, 8 * cell.x, 8 * cell.y, it.r);
-            if (fpFits(it.t, mpos.x, mpos.y, it.r, oneIdx)) {
+            var mpos = fpClampCenter(it.t, 8 * cell.x, 8 * cell.y, it.r, it);
+            if (fpFits(it.t, mpos.x, mpos.y, it.r, oneIdx, it)) {
               it.x = mpos.x; it.y = mpos.y;
               /* finishing a re-place disarms too, same as a
                  fresh placement: the ghost must not linger.
@@ -23431,7 +23540,7 @@
               fpClearSel(); fpPick = null;
               saveState(); renderFloor();
             } else {
-              fpFlash(it.t, mpos.x, mpos.y, it.r);
+              fpFlash(it.t, mpos.x, mpos.y, it.r, it);
             }
           } else if (fpSelList.length > 1) {
             /* tapping empty ground clears a multi-selection
