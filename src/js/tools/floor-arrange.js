@@ -334,8 +334,10 @@ function fpAutoArrange(fixed, floors, stay) {
   fpPick = null; fpPasteGroup = null; fpClearSel();
   fpNotice = total + "台を並べました"
     + (got.floors.length > 1 ? "（" + (f.cur + 1) + "〜" + (f.cur + got.floors.length) + "F）" : "")
-    + (grown ? "。土台を" + f.cols + "×" + f.rows + "マスに広げています" : "")
+    + (floors ? "。土台は" + (floors > 1 ? "1階あたり" : "") + f.cols + "×" + f.rows + "マスです"
+      : grown ? "。土台を" + f.cols + "×" + f.rows + "マスに広げています" : "")
     + (got.left ? "。残り" + got.left + "台は入りきりません" : "");
+  while (floors > f.floors.length) f.floors.push({ items: [] });
   if (!stay) fpFoldWindowForPick();
   saveState();
   renderFloor();

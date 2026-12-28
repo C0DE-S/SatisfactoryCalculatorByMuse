@@ -949,3 +949,31 @@ test("配電マップ：列が多くても、開いたときに全体が見え�
     assert.ok((await sizes())[1] <= view + 1);
   }
 });
+
+test("配置レイアウト：階の数を増やすと、計算した工場を分けて並べ直す", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 8, targets: [{ id: "motor", rate: 20 }] } });
+  await page.evaluate(() => openFloorWithPlan());
+  const plan = () => page.evaluate(() => {
+    const f = balState.floor;
+    return { area: f.cols * f.rows, floors: f.floors.map((fl) => fl.items.length) };
+  });
+  const one = await plan(), total = one.floors[0];
+  await page.locator("#fp-floorcount").selectOption("2");
+  const two = await plan();
+  assert.equal(two.floors.length, 2);
+  assert.equal(two.floors[0] + two.floors[1], total);
+  assert.ok(two.floors[1] > 0 && two.area < one.area);
+  await page.locator("#fp-floorcount").selectOption("1");
+  assert.deepEqual(await plan(), one);
+  // 「＋階」は空の階を足すだけ
+  await page.locator(".fp-add-floor").click();
+  assert.deepEqual((await plan()).floors, [total, 0]);
+  // 手で直した配置は、並べ直さない
+  await page.locator('[data-fp-floor="0"]').click();
+  await page.locator("#fp-grid .fp-cap").first().click();
+  await page.keyboard.press("Delete");
+  const edited = (await plan()).floors[0];
+  assert.ok(edited < total);
+  await page.locator("#fp-floorcount").selectOption("3");
+  assert.deepEqual((await plan()).floors, [edited, 0, 0]);
+});
