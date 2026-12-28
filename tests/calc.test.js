@@ -318,3 +318,67 @@ test("目標の読み込み：重複を合算し、不明な品目を捨て、�
   ]));
   assert.deepEqual(list.map((t) => [t.id, t.rate]), [["wire", 15], ["cable", RATE_CAP_TOTAL - 15]]);
 });
+
+// 期待値は標準レシピからの手計算。
+test("終盤品目：副産物のダークマターの残留物を差し引いた必要資源になる", () => {
+  const app = loadApp();
+  const p = plan(app, { ...ALL_OPEN, mode: "target", targets: [{ id: "superposition_oscillator", rate: 5 }] });
+  // 結晶30に残留物150、発振器の副産物が125。不足の25に活性SAM 12.5＝SAM 50。
+  assertClose(rates(p.res.raws).sam_ore, 50, "SAM");
+  // ダイヤモンド30に石炭600、アルクラッドシート45のスクラップに石炭22.5。
+  assertClose(rates(p.res.raws).coal, 622.5, "石炭");
+  assert.ok(!p.res.surplus.some((r) => r.id === "dark_matter_residue"));
+  assertBalanced(p, 1);
+});
+
+test("核燃料：廃棄物は原子力発電所の工程で作り、その発電量を数える", () => {
+  const app = loadApp();
+  plan(app, { ...ALL_OPEN, mode: "target", targets: [{ id: "plutonium_fuel_rod", rate: 0.25 }] });
+  const res = app.solveMulti({ plutonium_fuel_rod: 0.25 }, { ovr: {} });
+  const row = (id) => res.rows.find((r) => r.itemId === id);
+  // セル7.5にペレット15。ペレット15に非核分裂性ウラン50と廃棄物12.5、非核分裂性ウラン50に廃棄物37.5。
+  assertClose(row("uranium_waste").produced, 50, "ウラン廃棄物");
+  assertClose(row("uranium_fuel_rod").produced, 1, "ウラン燃料棒");
+  assertClose(app.generatedMw(res), 12500, "発電量");
+  assert.equal(row("uranium_waste").mw, 0);
+});
+
+test("発電機：1台分の燃料・水・廃棄物と、クロック上限での台数", () => {
+  const app = loadApp();
+  // ゲーム内の表示（クロック100%の1台、毎分）。
+  for (const [id, rate, water, waste] of [
+    ["coal", 15, 45, 0], ["compacted_coal", 50 / 7, 45, 0], ["petroleum_coke", 25, 45, 0],
+    ["fuel", 20, 0, 0], ["turbofuel", 7.5, 0, 0], ["rocket_fuel", 25 / 6, 0, 0], ["ionized_fuel", 3, 0, 0],
+    ["uranium_fuel_rod", 0.2, 240, 10], ["plutonium_fuel_rod", 0.1, 240, 1], ["ficsonium_fuel_rod", 1, 240, 0]
+  ]) {
+    const f = app.powerFuel(id), g = app.generatorPlan(f, app.GENERATORS[f.gen].mw, 1);
+    assert.equal(g.count, 1, id);
+    assertClose(g.clock, 1, id);
+    assertClose(g.rate, rate, id + " の燃料");
+    assertClose(g.water, water, id + " の水");
+    assertClose(g.waste, waste, id + " の廃棄物");
+    assertClose(app.fuelMw(f, g.rate), app.GENERATORS[f.gen].mw, id + " の出力");
+  }
+  const g = app.generatorPlan(app.powerFuel("fuel"), 1100, 2.5);
+  assert.equal(g.count, 2);
+  assertClose(g.clock, 2.2, "クロック");
+  assert.equal(app.generatorPlan(app.powerFuel("fuel"), 0, 1).count, 0);
+});
+
+test("ノードからの発電量：水が足りなければ減らし、計算タブの条件を変えない", () => {
+  const app = loadApp();
+  plan(app, { mode: "target", tier: 5, targets: [{ id: "iron_plate", rate: 20 }],
+    nodeSpec: { coal: { normal: 1 }, crude_oil: { normal: 1 }, water: { count: 1 } } });
+  const before = plain([app.state, app.nodeSpec]);
+  // 石炭120/分は水360で600 MW。水120なので3分の1の200 MW。
+  const coal = app.powerFromNodes(app.powerFuel("coal"));
+  assertClose(coal.gross, 200, "石炭");
+  assert.ok(coal.waterShort);
+  // 原油120→燃料80→1000 MW（精製機2台と抽出機の電力を引く）。
+  const fuel = app.powerFromNodes(app.powerFuel("fuel"));
+  assertClose(fuel.gross, 1000, "燃料");
+  assertClose(fuel.net, 1000 - 60 - 40, "差引");
+  assert.equal(app.powerFromNodes(app.powerFuel("uranium_fuel_rod")).reason, "ティア8で解放");
+  assert.match(app.powerFromNodes(app.powerFuel("turbofuel")).reason, /未完了/);
+  assert.deepEqual(plain([app.state, app.nodeSpec]), before);
+});
