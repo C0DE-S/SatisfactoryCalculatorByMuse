@@ -3048,7 +3048,7 @@
             <ul>
               <li>操作類はグリッドの上に重なる窓に入っています。見出しをドラッグで移動、「閉じる」「開く」で最小化・復元できます（スマホでは「機械・設定を開く」でその下に出て、機械を選ぶと自動で閉じます）。スマホでは、グリッドの中をなぞると図が動き、グリッドの外をなぞるとページがスクロールします。グリッドの上の帯には、戻す・やり直す・回転・削除のボタンと、次にする操作の案内が出ます。拡縮はグリッド見出しのボタンです。</li>
               <li>機械を選んで図をタップすると置けます。選んだままなので、同じ機械を続けて置けます（「置き終わる」かEscで終わり）。PCでは一覧から図へドラッグしても置けます。置く位置は50cm刻みで、隣の機械の辺や土台の線が近いとそこにぴったり付きます。細かくずらすときは、拡大するか矢印キーを使います。カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択できます（選択しただけでは薄い表示は出ません）。ドラッグで動かすと着地位置が薄く表示され、重なる位置では赤くなります。スマホでは、選択して空きをタップしても移せます。「複製」を押すと、すぐ隣に同じものを並べます。他の配置物と重なっていなければ置けます（土台からはみ出す位置は不可です）。機械名は回転しても水平に表示されます。</li>
-              <li>回転は選択中の機械、または置く前の向きに効きます。45°の向きがほかの機械に当たるときは、次の90°まで回します。置いた機械は右クリック（スマホでは長押し）でも回転・複製・階の移動・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（「戻す」で戻せます）。</li>
+              <li>回転は選択中の機械、または置く前の向きに効きます。45°の向きがほかの機械に当たるときは、次の90°まで回します。置いた機械は右クリック（スマホでは長押し）でも回転・複製・階の移動・削除のメニューが出ます。土台を小さくすると、自動で並べたままの配置は、その大きさで上の階へ積んで並べ直します。自分で動かした配置では、はみ出した機械が消えます（「戻す」で戻せます）。</li>
               <li>「計算した機械の台数を読み込む」と、計算で必要になった機械の残り台数が出ます。置くたびに減り、消すと戻ります（全階の合計）。「残り○台を自動で並べる」と、作るものごとに工程の順で、ベルトを通す1マスの通路を空けて並べ、上に品目・台数・クロックを出します。この品目名を押すと列ごと選択、ドラッグすると列ごと移動できます。選ぶと、入る材料・出る品目の毎分の量と必要なベルトを表示し、材料が来る列をオレンジ、届け先の列を緑の枠で示します。配置タブの「土台の上に実寸で並べる」からも始められます。置いてある機械は動かさず、足りない分だけ土台を広げます。</li>
               <li>配置不可エリアは横×縦のメートルを指定して置けます。エリアと重なる機械は置けず、機械と重なるエリアも置けません。移動・回転・削除・保存は機械と同じです。小さい機械は色と1文字の印で見分けられます（パレットの色付き印と同じ色・文字です）。</li>
               <li>複数選択もできます。空きをドラッグすると範囲選択です（Shift併用で今の選択に追加）。ShiftまたはCtrlを押しながらクリックでも追加選択できます。図の「複数選択」を入れると、タップで追加・解除、空きドラッグで範囲選択になります（スマホはこちら）。選択したままドラッグでまとめて移動、回転・削除・コピー・切り取りもまとめて効きます。回転は選択全体の中心を中心にまとめて回り（機械の向きも一緒に回ります）、全部収まる時だけ回ります。図の移動はスペースキーを押しながらドラッグです（スマホではそのままドラッグで移動できます）。</li>
@@ -11240,7 +11240,7 @@
           var au = t.floor.auto;
           if (au && typeof au.mark === "string" && [au.cols, au.rows].every(function (n) {
             return n === Math.floor(n) && n >= 1 && n <= 30;
-          })) d.floor.auto = { mark: au.mark.slice(0, 40), cols: au.cols, rows: au.rows };
+          })) d.floor.auto = { mark: au.mark.slice(0, 40), cols: au.cols, rows: au.rows, fixed: au.fixed === true };
           if (t.floor.need && typeof t.floor.need === "object") {
             Object.keys(t.floor.need).forEach(function (k) {
               var v = Math.floor(Number(t.floor.need[k]));
@@ -28059,6 +28059,14 @@
         return { made: made, n: fpSelList.length, share: Math.min(1, fpSelList.length / made.n),
           from: ends(made.i, "o"), to: ends(made.o, "i") };
       }
+      /* the floors a row stands on, when it is not on this one */
+      function fpElsewhere(m) {
+        var f = balState.floor, on = [];
+        f.floors.forEach(function (fl, i) {
+          if (fl.items.some(function (it) { return it.t === m.t && it.p === m.p; })) on.push(i);
+        });
+        return on.indexOf(f.cur) !== -1 ? "" : on.map(function (i) { return i + 1 + "F"; }).join("・");
+      }
       function fpFlowHtml(flow) {
         function lines(ids, ends, word, none) {
           return Object.keys(ids).map(function (id) {
@@ -28066,12 +28074,13 @@
             return "<li><b>" + word + "</b>" + iconImg(id, "") + "<span>" + esc(ITEMS[id].ja) + " <strong>" + fmt(rate) + "</strong> " + unit(id)
               + "<small>" + [beltLabel(rate, fluid), !ends[id].length ? none
                 /* 「銅板は銅板から」 says nothing */
-                : ends[id].length === 1 && ends[id][0].p === id ? "" : ends[id].map(function (m) { return esc(ITEMS[m.p].ja); }).join("、")
-                + (word === "入" ? "から" : "へ")].filter(Boolean).join(" ・ ") + "</small></span></li>";
+                : ends[id].map(function (m) {
+                  return [ends[id].length === 1 && m.p === id ? "" : esc(ITEMS[m.p].ja), fpElsewhere(m)].filter(Boolean).join(" ");
+                }).filter(Boolean).join("、").replace(/.$/, word === "入" ? "$&から" : "$&へ")].filter(Boolean).join(" ・ ") + "</small></span></li>";
           }).join("");
         }
         return "<p>" + esc(ITEMS[flow.made.p].ja) + "の" + fpMach(flow.made.t).ja + " " + flow.n + "台"
-          + (flow.made.c ? " ・ クロック " + fmt(flow.made.c * 100) + "%" : "") + "</p><ul class=\"in\">"
+          + (flow.made.c ? " ・ " + fmt(flow.made.c * 100) + "%" : "") + "</p><ul class=\"in\">"
           + lines(flow.made.i, flow.from, "入", "採掘・抽出から") + '</ul><ul class="out">'
           + lines(flow.made.o, flow.to, "出", "この工場の完成品・余り") + "</ul>";
       }
@@ -28361,6 +28370,10 @@
         function sizeChanged() {
           var before = 0;
           historyCommitPending();
+          if (fpUntouched()) {
+            fpRearrange({ cols: Number(colsEl.value), rows: Number(rowsEl.value) });
+            return;
+          }
           balState.floor.floors.forEach(function (fl) { before += fl.items.length; });
           balState.floor.cols = Number(colsEl.value);
           balState.floor.rows = Number(rowsEl.value);
@@ -28386,6 +28399,10 @@
             var dropped = 0, i2;
             historyCommitPending();
             for (i2 = n; i2 < f.floors.length; i2++) dropped += f.floors[i2].items.length;
+            if (dropped && fpUntouched()) {
+              fpRearrange(null, n);
+              return;
+            }
             fpNotice = dropped
               ? "減らした階の機械" + dropped + "台を消しました（「戻す」で戻せます）" : "";
             while (f.floors.length < n) f.floors.push({ items: [] });
@@ -28720,7 +28737,7 @@
         }
         document.getElementById("fp-delete").addEventListener("click", fpDeleteSel);
         document.getElementById("fp-dup").addEventListener("click", function () { historyCommitPending(); fpDuplicateSel(); });
-        document.getElementById("fp-auto").addEventListener("click", fpAutoArrange);
+        document.getElementById("fp-auto").addEventListener("click", function () { fpAutoArrange(); });
         document.getElementById("fp-again").addEventListener("click", function () {
           fpRearrange();
           fpNotice += "（「戻す」で前の配置に戻せます）";
@@ -29596,6 +29613,7 @@
         var y = top, x = 0, tall = 0;
         function newRow() { y += tall ? tall + FP_AISLE : 4; x = 0; tall = 0; }
         for (var k = 0; k < want.length; k++) {
+          if (!want[k].n) continue; /* a lower floor has them */
           var m = FP_BY_ID[want[k].t];
           if (x && x + want[k].n * m.mw > width) newRow();
           while (want[k].n > 0 && y + m.md <= depth) {
@@ -29621,14 +29639,15 @@
         return (low ? Math.ceil(low / 4) * 4 : 0) + FP_AISLE;
       }
       /* { cols, rows, floors: [added items per floor from the
-         current one], left } */
-      function fpArrangePlan(want) {
+         current one], left }. A chosen size is kept and the rest
+         goes up; otherwise the size grows until `floors` hold it */
+      function fpArrangePlan(want, fixed, floors) {
         var f = balState.floor;
         function copy() { return want.map(function (w) { return { t: w.t, p: w.p, n: w.n }; }); }
         function count(list) { return list.reduce(function (n, w) { return n + w.n; }, 0); }
-        function fill(cols, rows, more) {
+        function fill(cols, rows, top) {
           var rest = copy(), floors = [];
-          for (var i = f.cur; count(rest) && i < (more ? FP_MAX_FLOORS : f.cur + 1); i++) {
+          for (var i = f.cur; count(rest) && i < top; i++) {
             var items = f.floors[i] ? f.floors[i].items : [];
             floors.push(fpArrangeRows(rest, cols, rows, items, fpArrangeTop(items)));
           }
@@ -29636,13 +29655,15 @@
         }
         /* the size as it is, then the smallest larger one of a
            screen's shape */
-        var cols = f.cols, rows = f.rows, got = fill(cols, rows, false);
+        if (fixed) return fill(f.cols, f.rows, FP_MAX_FLOORS);
+        var top = f.cur + (floors || 1);
+        var cols = f.cols, rows = f.rows, got = fill(cols, rows, top);
         while (got.left && (cols < FP_MAX_CELLS || rows < FP_MAX_CELLS)) {
           if (rows >= FP_MAX_CELLS || (cols < FP_MAX_CELLS && cols * 3 <= rows * 4)) cols++;
           else rows++;
-          got = fill(cols, rows, false);
+          got = fill(cols, rows, top);
         }
-        return got.left ? fill(cols, rows, true) : got;
+        return got.left ? fill(cols, rows, FP_MAX_FLOORS) : got;
       }
       /* machines that belong to a plan: placed for an item, or of
          a type the count asks for (not a container or the MAM) */
@@ -29686,43 +29707,53 @@
       /* the whole plan again from an empty start; what is not part
          of a plan stays, and a foundation that only grew for the
          rows before goes back to its size */
-      function fpRearrange() {
-        var f = balState.floor, was = f.auto;
+      function fpRearrange(size, floors) {
+        var f = balState.floor, was = f.auto, fixed = !!size || !!(was && was.fixed && !floors);
         historyCommitPending();
         f.floors.forEach(function (fl) {
           fl.items = fl.items.filter(function (it) { return !fpOfPlan(it); });
         });
         while (f.floors.length > 1 && !f.floors[f.floors.length - 1].items.length) f.floors.pop();
         f.cur = 0;
-        if (was && was.cols <= f.cols && was.rows <= f.rows && f.floors.every(function (fl) {
+        if (size) {
+          f.cols = size.cols; f.rows = size.rows;
+          fpSanitize();
+        } else if (was && was.cols <= f.cols && was.rows <= f.rows && f.floors.every(function (fl) {
           return fl.items.every(function (it) {
             var d = fpDims(it.t, it.r, it);
             return it.x + 4 * d.w <= was.cols * 8 && it.y + 4 * d.d <= was.rows * 8;
           });
         })) { f.cols = was.cols; f.rows = was.rows; }
         f.auto = undefined;
-        fpAutoArrange();
+        fpAutoArrange(fixed, floors, !!(size || floors));
       }
-      function fpAutoArrange() {
+      /* whether the plan's machines all stand as the button put
+         them, so that they can be laid out anew without asking */
+      function fpUntouched() {
+        var f = balState.floor;
+        return !!f.auto && Object.keys(f.need).length > 0 && f.auto.mark === fpArrangedMark();
+      }
+      /* stay: asked for in the settings window, which then stays open */
+      function fpAutoArrange(fixed, floors, stay) {
         var f = balState.floor, want = fpLeft().filter(function (m) { return FP_BY_ID[m.t]; });
         if (!want.length) return;
         historyCommitPending();
         var fresh = !f.floors.some(function (fl) { return fl.items.some(fpOfPlan); });
         var from = { cols: f.cols, rows: f.rows };
-        var got = fpArrangePlan(want), total = 0, grown = got.cols !== f.cols || got.rows !== f.rows;
+        var got = fpArrangePlan(want, fixed, floors), total = 0, grown = got.cols !== f.cols || got.rows !== f.rows;
         f.cols = got.cols; f.rows = got.rows;
         got.floors.forEach(function (items, i) {
           if (!f.floors[f.cur + i]) f.floors.push({ items: [] });
           f.floors[f.cur + i].items = f.floors[f.cur + i].items.concat(items);
           total += items.length;
         });
-        f.auto = fresh ? { mark: fpArrangedMark(), cols: from.cols, rows: from.rows } : undefined;
+        f.auto = fresh ? { mark: fpArrangedMark(), cols: from.cols, rows: from.rows, fixed: !!fixed } : undefined;
         fpPick = null; fpPasteGroup = null; fpClearSel();
         fpNotice = total + "台を並べました"
           + (got.floors.length > 1 ? "（" + (f.cur + 1) + "〜" + (f.cur + got.floors.length) + "F）" : "")
           + (grown ? "。土台を" + f.cols + "×" + f.rows + "マスに広げています" : "")
           + (got.left ? "。残り" + got.left + "台は入りきりません" : "");
-        fpFoldWindowForPick();
+        if (!stay) fpFoldWindowForPick();
         saveState();
         renderFloor();
       }
@@ -29732,7 +29763,7 @@
          arranged by hand is only given the count, and the buttons
          to add to it or start over */
       function openFloorWithPlan() {
-        var auto = balState.floor.auto, untouched = auto && auto.mark === fpArrangedMark();
+        var untouched = fpUntouched();
         showToast(""); /* 「配置を生成しました」 is about the tab being left */
         balState.tool = "floor";
         switchTab("tools");
