@@ -62,11 +62,10 @@ function renderFpSaveList() {
   if (!listEl) return;
   var configured = ghConfigured();
   var ghBtn = document.getElementById("fp-dest-gh");
-  if (ghBtn) ghBtn.disabled = !configured;
-  var note = document.getElementById("fp-save-gh-note");
-  if (note) note.hidden = configured;
   if (!configured && fpSaveDest === "github") fpSaveDest = "local";
   var l = document.getElementById("fp-dest-local");
+  /* a choice only once there are two places */
+  l.hidden = ghBtn.hidden = !configured;
   if (l) l.setAttribute("aria-pressed", fpSaveDest === "local" ? "true" : "false");
   if (ghBtn) ghBtn.setAttribute("aria-pressed", fpSaveDest === "github" ? "true" : "false");
   var memoEl = document.getElementById("fp-memo");

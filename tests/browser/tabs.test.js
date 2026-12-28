@@ -432,6 +432,7 @@ test("道具：配置レイアウトの保存名は作るものから付き、�
   await page.locator("#fp-start-plan").click();
   const name = page.locator("#fp-save-name");
   assert.equal(await name.getAttribute("placeholder"), "強化鉄板の工場");
+  await page.locator("#fp-saves .fold-head").click();
   await page.locator("#fp-save-go").click();
   assert.equal(await name.inputValue(), "強化鉄板の工場");
   assert.equal(await page.locator("#fp-save-list .gh-tree-name").innerText(), "強化鉄板の工場");
@@ -631,6 +632,7 @@ test("道具：配置レイアウトを、全部の階が入った1枚の画像�
   const page = await openApp(t, { conditions: { targets: [{ id: "reinforced_iron_plate", rate: 5 }] } });
   await tab(page, "tools");
   await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-saves .fold-head").click();
   await page.locator("#fp-image").click();
   assert.match(await page.locator("#fp-save-status").innerText(), /機械を置くと/);
   await page.locator("#fp-start-plan").click();
