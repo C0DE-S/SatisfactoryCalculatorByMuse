@@ -42,6 +42,11 @@
 /* the unacquired-alternates setting lives directly under the
    depth slider (moved here from the alt tab): a plain row split
    from the slider by a hairline, not a nested card */
+/* only the wide screen's short form folds the explanations */
+.desc-toggle {
+  display: none; appearance: none; cursor: pointer; justify-self: start; min-height: 32px; margin-top: 4px; padding: 4px 0;
+  background: transparent; border: 0; color: var(--orange); font-family: inherit; font-size: 12px; font-weight: 700;
+}
 .depth-setting { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line-soft); margin-top: 10px; padding-top: 10px; }
 /* search progress bar: same parts as .alt-bar */
 .prog-bar { height: 8px; background: var(--panel-3); border-radius: 99px; overflow: hidden; border: 1px solid var(--line-soft); }
