@@ -2425,6 +2425,8 @@
       .fp-flow li b { flex: none; padding: 0 5px; border-radius: 3px; background: var(--orange); color: var(--orange-ink); font-size: 11.5px; }
       .fp-flow .out li b { background: #7ed67e; color: #10240f; }
       .fp-flow img { flex: none; width: 18px; height: 18px; object-fit: contain; }
+      .fp-flow button { pointer-events: auto; min-height: 30px; margin: 2px 0; padding: 2px 12px; background: var(--panel-3); color: var(--orange);
+        border: 1px solid var(--orange-deep); border-radius: 15px; font: inherit; font-weight: 700; cursor: pointer; }
       .fp-flow small { display: block; color: var(--muted); font-size: 11.5px; }
       .fp-mach.flow-from { box-shadow: 0 0 0 calc(2px / var(--fp-z)) var(--orange); }
       .fp-mach.flow-to { box-shadow: 0 0 0 calc(2px / var(--fp-z)) #7ed67e; }
@@ -3388,6 +3390,15 @@
         var w = 0, i;
         for (i = 0; i < s.length; i++) w += s.charCodeAt(i) > 255 ? wideW : asciiW;
         return w;
+      }
+      /* what to lay for a flow with the belts of a tier: the slowest
+         that carries it, or as many of the best as it takes */
+      function beltToLay(rate, fluid, tier) {
+        var was = transportCapTier;
+        transportCapTier = tier;
+        var b = beltFor(rate, fluid);
+        transportCapTier = was;
+        return (fluid ? "パイプ Mk." : "ベルト Mk.") + b.mk + (b.lines > 1 ? " ×" + b.lines + "本" : "");
       }
       function beltLabel(rate, fluid) {
         var b = beltFor(rate, fluid);
@@ -28407,18 +28418,20 @@
         f.floors.forEach(function (fl, i) {
           if (fl.items.some(function (it) { return it.t === m.t && it.p === m.p; })) on.push(i);
         });
-        return on.indexOf(f.cur) !== -1 ? "" : on.map(function (i) { return i + 1 + "F"; }).join("・");
+        return on.indexOf(f.cur) !== -1 ? "" : on.map(function (i) {
+          return '<button type="button" data-fp-goto="' + i + '" data-fp-row="' + m.t + "/" + m.p + '">' + (i + 1) + "F</button>";
+        }).join("・");
       }
       function fpFlowHtml(flow) {
         function lines(ids, ends, word, none) {
           return Object.keys(ids).map(function (id) {
             var rate = ids[id] * flow.share, fluid = !!ITEMS[id].fluid;
             return "<li><b>" + word + "</b>" + iconImg(id, "") + "<span>" + esc(ITEMS[id].ja) + " <strong>" + fmt(rate) + "</strong> " + unit(id)
-              + "<small>" + [beltLabel(rate, fluid), !ends[id].length ? none
+              + "<small>" + [beltToLay(rate, fluid, state.useTierAlt ? 9 : state.tier), !ends[id].length ? none
                 /* 「銅板は銅板から」 says nothing */
                 : ends[id].map(function (m) {
                   return [ends[id].length === 1 && m.p === id ? "" : esc(ITEMS[m.p].ja), fpElsewhere(m)].filter(Boolean).join(" ");
-                }).filter(Boolean).join("、").replace(/.$/, word === "入" ? "$&から" : "$&へ")].filter(Boolean).join(" ・ ") + "</small></span></li>";
+                }).filter(Boolean).join("、").replace(/[^]$/, word === "入" ? "$&から" : "$&へ")].filter(Boolean).join(" ・ ") + "</small></span></li>";
           }).join("");
         }
         return "<p>" + esc(ITEMS[flow.made.p].ja) + "の" + fpMach(flow.made.t).ja + " " + flow.n + "台"
@@ -29987,6 +30000,18 @@
           if (balState.tool !== "floor") { balState.tool = "floor"; saveState(); renderTools(); renderFloor(); }
         });
         initFloor();
+        /* a partner on another floor: go there, with its row chosen */
+        document.getElementById("fp-flow").addEventListener("click", function (e) {
+          var b = e.target.closest("[data-fp-goto]");
+          if (!b) return;
+          e.stopPropagation(); /* a click beside the grid lets the selection go */
+          balState.floor.cur = Number(b.dataset.fpGoto);
+          fpPick = null; fpPasteGroup = null; fpNotice = "";
+          fpSetSel(fpItems().map(function (it, i) { return it.t + "/" + it.p === b.dataset.fpRow ? i : -1; })
+            .filter(function (i) { return i >= 0; }));
+          saveState();
+          renderFloor();
+        });
         var prc = document.getElementById("pow-rowcount");
         var ppl = document.getElementById("pow-pole");
         if (prc && ppl) {

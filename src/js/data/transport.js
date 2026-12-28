@@ -119,6 +119,15 @@ function estTextW(s, asciiW, wideW) {
   for (i = 0; i < s.length; i++) w += s.charCodeAt(i) > 255 ? wideW : asciiW;
   return w;
 }
+/* what to lay for a flow with the belts of a tier: the slowest
+   that carries it, or as many of the best as it takes */
+function beltToLay(rate, fluid, tier) {
+  var was = transportCapTier;
+  transportCapTier = tier;
+  var b = beltFor(rate, fluid);
+  transportCapTier = was;
+  return (fluid ? "パイプ Mk." : "ベルト Mk.") + b.mk + (b.lines > 1 ? " ×" + b.lines + "本" : "");
+}
 function beltLabel(rate, fluid) {
   var b = beltFor(rate, fluid);
   return (fluid ? "パイプ Mk." : "ベルト Mk.") + b.mk
