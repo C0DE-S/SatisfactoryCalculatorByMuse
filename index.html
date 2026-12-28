@@ -2731,14 +2731,15 @@
             <p class="gh-status" id="backup-status" aria-live="polite"></p>
           </div>
           <div class="share-code-box">
-            <span class="gh-label">共有コード</span>
-            <p class="prog-hint">今の計算条件と配置図を文字にしたものです。ほかの端末や人に送り、相手がここに貼り付けると同じ内容になります。獲得リストとMAM研究は含みません。</p>
-            <textarea class="gh-input share-code-input" id="share-code-input" rows="3" placeholder="受け取った共有コードか共有リンクを貼り付け" autocomplete="off" spellcheck="false" aria-label="共有コード"></textarea>
-            <div class="gh-btns">
-              <button class="alt-action" id="share-code-copy" type="button">今の設定の共有コードをコピー</button>
-              <button class="alt-action" id="share-code-load" type="button">貼り付けたコードを読み込む</button>
-            </div>
+            <span class="gh-label">共有</span>
+            <p class="prog-hint">今の計算条件と配置図を、リンクでほかの端末や人に送れます。開くだけで同じ内容になります。獲得リストとMAM研究は含みません。</p>
+            <button class="alt-action" id="share-code-copy" type="button">共有リンクを送る</button>
             <p class="gh-status" id="share-code-status" aria-live="polite"></p>
+            <p class="prog-hint">ホーム画面やアプリから使っているときは、受け取ったリンクをここに貼り付けると、このアプリの中で開けます。</p>
+            <textarea class="gh-input share-code-input" id="share-code-input" rows="3" placeholder="受け取ったリンクを貼り付け" autocomplete="off" spellcheck="false" aria-label="受け取った共有リンク"></textarea>
+            <div class="gh-btns">
+              <button class="alt-action" id="share-code-load" type="button">貼り付けたリンクを開く</button>
+            </div>
           </div>
         </div>
       </section>
@@ -2962,6 +2963,7 @@
             <button class="alt-filter dest-btn" id="fp-dest-local" type="button" aria-pressed="true">この端末</button>
             <button class="alt-filter dest-btn" id="fp-dest-gh" type="button" aria-pressed="false">GitHub</button>
             <button class="alt-action" id="fp-save-go" type="button">この配置を保存</button>
+            <button class="alt-action" id="fp-share" type="button">共有リンクを送る</button>
             <button class="alt-action" id="fp-save-refresh" type="button">一覧を更新</button>
           </div>
           <p class="gh-status" id="fp-save-gh-note" hidden>GitHubは未接続です。保存先に使うには、倉庫タブのGitHub接続設定で接続情報を入力してください。</p>
@@ -25611,9 +25613,19 @@
         if (!layoutSnapshot) return "";
         var it = ITEMS[layoutSnapshot.target];
         var list = normTargets(layoutSnapshot.targets);
-        return (it ? it.ja : layoutSnapshot.target)
+        var name = (it ? it.ja : layoutSnapshot.target)
           + (list && list.length > 1 ? "_他" + (list.length - 1) + "件" : "")
-          + "_" + fmt(layoutSnapshot.rate) + "_" + saveStamp();
+          + "_" + fmt(layoutSnapshot.rate);
+        return freeSaveName(name, localTrees, ghTreeIndex);
+      }
+      /* the name itself, or numbered past the ones already saved here
+         or on GitHub */
+      function freeSaveName(base, local, index) {
+        var taken = {};
+        Object.keys(local || {}).forEach(function (key) { taken[key] = true; });
+        (index || []).forEach(function (f) { taken[f.file.replace(/\.json$/i, "")] = true; });
+        for (var n = 2, name = base; taken[ghSafeName(name)]; n++) name = base + "（" + n + "）";
+        return name;
       }
       function setSaveDest(dest) {
         saveDest = dest;
@@ -25743,7 +25755,9 @@
         if (goBtn) goBtn.addEventListener("click", requestSaveTree);
         var saveNameEl = document.getElementById("save-name");
         if (saveNameEl) saveNameEl.addEventListener("keydown", function (e) {
-          if (e.key === "Enter" && !e.isComposing && !goBtn.disabled) requestSaveTree();
+          /* the dialog closes and focus goes back to the button that
+             opened it, which this same Enter must not press */
+          if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!goBtn.disabled) requestSaveTree(); }
         });
         var renameCancelBtn = document.getElementById("rename-cancel");
         if (renameCancelBtn) renameCancelBtn.addEventListener("click", function () { hideModal("rename-modal"); });
@@ -25751,7 +25765,7 @@
         if (renameGoBtn) renameGoBtn.addEventListener("click", requestRenameTree);
         var renameNameEl = document.getElementById("rename-name");
         if (renameNameEl) renameNameEl.addEventListener("keydown", function (e) {
-          if (e.key === "Enter" && !e.isComposing && !renameGoBtn.disabled) requestRenameTree();
+          if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!renameGoBtn.disabled) requestRenameTree(); }
         });
         var gotoBtn = document.getElementById("save-goto-settings");
         if (gotoBtn) gotoBtn.addEventListener("click", function () {
@@ -29549,16 +29563,11 @@
         };
       }
       /* the name used when none is typed: what the plan makes, or
-         the date on a plan with no known product, numbered past
-         the ones already saved */
+         numbered past the ones already saved */
       function fpDefaultName() {
-        var last = null, taken = {};
+        var last = null;
         balState.floor.make.forEach(function (m) { if (m.p) last = m.p; });
-        var base = last ? ITEMS[last].ja + "の工場" : "配置レイアウト_" + saveStamp();
-        Object.keys(localFloorPlans || {}).forEach(function (key) { taken[key] = true; });
-        (ghFloorIndex || []).forEach(function (f) { taken[f.file.replace(/\.json$/i, "")] = true; });
-        for (var n = 1, name = base; taken[ghSafeName(name)]; name = base + ++n);
-        return name;
+        return freeSaveName(last ? ITEMS[last].ja + "の工場" : "配置レイアウト", localFloorPlans, ghFloorIndex);
       }
       function fpSyncSaveName() {
         var nameEl = document.getElementById("fp-save-name");
@@ -29843,12 +29852,24 @@
         if (go) go.addEventListener("click", requestSaveFpPlan);
         var nameEl = document.getElementById("fp-save-name");
         if (nameEl) nameEl.addEventListener("keydown", function (e) {
-          if (e.key === "Enter") requestSaveFpPlan();
+          if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); requestSaveFpPlan(); }
         });
         var memoEl = document.getElementById("fp-memo");
         if (memoEl) memoEl.addEventListener("input", function () {
           balState.floor.memo = memoEl.value.slice(0, 4000);
           saveState();
+        });
+        document.getElementById("fp-share").addEventListener("click", function () {
+          if (!balState.floor.floors.some(function (fl) { return fl.items.length; })) {
+            fpSaveStatus("機械を置くと共有できます。");
+            return;
+          }
+          var name = document.getElementById("fp-save-name");
+          var floor = JSON.parse(JSON.stringify(balState.floor));
+          delete floor.memo;
+          shareOut({ v: 1, name: name.value.trim() || fpDefaultName(), floor: floor }, function (msg) {
+            fpSaveStatus(msg && msg + (/コピーしました/.test(msg) ? "メモは含みません。" : ""));
+          }, function (url) { name.value = url; name.focus(); name.select(); });
         });
         var refresh = document.getElementById("fp-save-refresh");
         if (refresh) refresh.addEventListener("click", function () {
@@ -30219,7 +30240,7 @@
          calc conditions, so loading it reproduces the same layout. */
       function sharePayload() {
         var payload = { v: 1, cond: apiConditions() };
-        if (layoutSnapshot) payload.tree = treePayload(defaultTreeName() || "共有コード");
+        if (layoutSnapshot) payload.tree = treePayload(defaultTreeName() || "共有");
         return payload;
       }
       function b64urlEncode(bytes) {
@@ -30266,12 +30287,20 @@
       }
       /* throws without having changed anything */
       function sharePayloadCheck(payload) {
-        if (!payload || payload.v !== 1 || !(payload.tree || payload.cond)) throw new Error("形式不明");
+        if (!payload || payload.v !== 1 || !(payload.tree || payload.cond || payload.floor)) throw new Error("形式不明");
+        if (payload.floor && !(typeof payload.floor === "object" && Array.isArray(payload.floor.floors))) throw new Error("配置形式不正");
         if (payload.tree && !validSnapshot(treeToSnapshot(payload.tree))) throw new Error("ツリー形式不正");
         return payload;
       }
       function sharePayloadApply(payload) {
         sharePayloadCheck(payload);
+        if (payload.floor) {
+          balState.tool = "floor";
+          applyFpPlan(payload, savedText(payload.name, ""));
+          switchTab("tools");
+          renderTools();
+          return "floor";
+        }
         if (payload.tree) {
           var snap = treeToSnapshot(payload.tree);
           if (payload.cond) apiApplyConditions(payload.cond);
@@ -30286,10 +30315,25 @@
       }
       window.SatCalc.shareCode = function () { return shareCodeEncode(sharePayload()); };
       window.SatCalc.loadCode = shareCodeLoad;
-      window.SatCalc.shareCodeUrl = async function () {
-        var code = await shareCodeEncode(sharePayload());
-        return location.origin + location.pathname + "#s=" + code;
-      };
+      /* a link opens it at once; a page opened as a file has no
+         address to send, so there it is the bare code */
+      async function shareUrl(payload) {
+        var code = await shareCodeEncode(payload);
+        return /^http/.test(location.protocol) ? location.origin + location.pathname + "#s=" + code : code;
+      }
+      window.SatCalc.shareCodeUrl = function () { return shareUrl(sharePayload()); };
+      /* to the phone's own share sheet, or the clipboard. say() gets
+         the outcome, and show() the link when neither worked */
+      async function shareOut(payload, say, show) {
+        var url;
+        try { url = await shareUrl(payload); } catch (e) { say("共有リンクを作れませんでした。"); return; }
+        if (navigator.share && matchMedia("(pointer: coarse)").matches && /^http/.test(url)) {
+          try { await navigator.share({ url: url }); say("共有リンクを渡しました。"); return; }
+          catch (e) { if (e && e.name === "AbortError") { say(""); return; } }
+        }
+        try { await navigator.clipboard.writeText(url); say("共有リンクをコピーしました。送った相手が開くと、同じ内容が出ます。"); }
+        catch (e) { say("自動ではコピーできませんでした。欄のリンクを選択してコピーしてください。"); show(url); }
+      }
       (function initShareCode() {
         var input = document.getElementById("share-code-input");
         var status = document.getElementById("share-code-status");
@@ -30305,41 +30349,35 @@
           }
           if (!payload) {
             var msg = found[found.length - 1]
-              ? "このコードは読み込めません。途中で切れていないか確認して、全体を貼り付けてください。"
-              : "共有コードが見つかりません。SAT1. または SAT1G. で始まるコードを貼り付けてください。";
+              ? "このリンクは読み込めません。途中で切れていないか確認して、全体を貼り付けてください。"
+              : "共有リンクが見つかりません。受け取ったリンクの全体を貼り付けてください。";
             say(msg);
             if (currentTab !== "depot") showToast(msg);
             return;
           }
           var apply = function () {
             try { sharePayloadApply(payload); }
-            catch (e) { say("このコードは読み込めません。"); return; }
-            say("共有コードを読み込みました。");
-            showToast("共有コードを読み込みました。");
+            catch (e) { say("このリンクは読み込めません。"); return; }
+            say("共有された内容を読み込みました。");
+            showToast("共有された内容を読み込みました。");
           };
-          if (!layoutSnapshot) { apply(); return; }
+          var floor = !!payload.floor;
+          if (floor ? !balState.floor.floors.some(function (fl) { return fl.items.length; }) : !layoutSnapshot) { apply(); return; }
           showConfirm({
-            title: "共有コードの読み込み",
-            bodyHtml: "今の計算条件と配置図は、共有コードの内容に置き換わります。<br>残しておきたい場合は、先に配置タブで保存してください。",
+            title: "共有された内容の読み込み",
+            bodyHtml: floor
+              ? "道具タブの配置レイアウトが、共有された内容に置き換わります。<br>残しておきたい場合は、先に配置レイアウトの「この配置を保存」で保存してください。"
+              : "今の計算条件と配置図は、共有された内容に置き換わります。<br>残しておきたい場合は、先に配置タブで保存してください。",
             yesLabel: "読み込む",
             onYes: apply
           });
         }
-        if (copyBtn) copyBtn.addEventListener("click", async function () {
-          try {
-            var code = await shareCodeEncode(sharePayload());
-            if (input) input.value = code;
-            var copied = false;
-            try { await navigator.clipboard.writeText(code); copied = true; }
-            catch (e) { /* no permission: the code is in the box */ }
-            if (!copied && input) { input.focus(); input.select(); }
-            say(copied ? "共有コードをコピーしました（" + code.length + "文字）。"
-              : "自動ではコピーできませんでした。上の欄のコードを選択してコピーしてください（" + code.length + "文字）。");
-          } catch (e) { say("共有コードを作れませんでした。"); }
+        if (copyBtn) copyBtn.addEventListener("click", function () {
+          shareOut(sharePayload(), say, function (url) { input.value = url; input.focus(); input.select(); });
         });
         if (loadBtn) loadBtn.addEventListener("click", async function () {
           var code = input ? input.value : "";
-          if (!code.trim()) { say("共有コードを貼り付けてください。"); return; }
+          if (!code.trim()) { say("受け取ったリンクを貼り付けてください。"); return; }
           openShared(code);
         });
         /* a #s= link carries a share code */

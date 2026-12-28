@@ -184,8 +184,9 @@ test("倉庫：保存・名前の変更・読み込み・削除", async (t) => {
   const saved = await diagram(page);
   await page.locator("#btn-save-tree").click();
   await page.locator("#save-name").fill("テスト工場");
-  await page.locator("#save-go").click();
-  await page.locator("#save-modal").waitFor({ state: "hidden" });
+  await page.locator("#save-name").press("Enter");
+  await page.locator("#toast", { hasText: "保存しました" }).waitFor();
+  assert.equal(await page.locator("#save-modal").isVisible(), false); // 同じEnterで開き直さない
   if (await page.locator("#confirm-modal").isVisible()) await page.locator("#confirm-yes").click();
 
   await setConditions(page, plate);
@@ -208,26 +209,53 @@ test("倉庫：保存・名前の変更・読み込み・削除", async (t) => {
   await row.waitFor({ state: "detached" });
 });
 
-test("倉庫：共有コードを別の端末で読み込むと、同じ条件と図になる", async (t) => {
+// 共有のボタンを押し、クリップボードに入ったリンクの # 以降を返す。
+const sharedHash = async (page, button) => {
+  await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text; }; });
+  await page.locator(button).click();
+  await page.waitForFunction(() => window.copied);
+  return page.evaluate(() => new URL(window.copied).hash);
+};
+
+test("倉庫：共有リンクを別の端末で開くと、同じ条件と図になる", async (t) => {
   const page = await openApp(t, { conditions: motor });
   await generate(page);
   await tab(page, "depot");
-  await page.locator("#share-code-copy").click();
-  await page.waitForFunction(() => document.getElementById("share-code-input").value);
-  const code = await page.locator("#share-code-input").inputValue();
+  const hash = await sharedHash(page, "#share-code-copy");
   await tab(page, "layout");
 
   const other = await openApp(t);
   await tab(other, "depot");
-  await other.locator("#share-code-input").fill("友人から：\n" + code);
+  await other.locator("#share-code-input").fill("友人から：\nhttps://example.com/" + hash);
   await other.locator("#share-code-load").click();
   await other.locator("#bus-plan").waitFor();
   assert.equal(await diagram(other), await diagram(page));
   assert.deepEqual(await conditions(other), await conditions(page));
 
-  const linked = await openApp(t, { hash: "#s=" + code });
+  const linked = await openApp(t, { hash });
   await linked.locator("#bus-plan").waitFor();
   assert.equal(await diagram(linked), await diagram(page));
+});
+
+test("配置レイアウト：共有リンクを別の端末で開くと、同じ配置になる", async (t) => {
+  const page = await openApp(t, { conditions: motor });
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-plan").click();
+  await page.locator("#fp-memo").fill("自分用のメモ");
+  const placed = (p) => p.evaluate(() => [balState.floor.cols, balState.floor.rows, balState.floor.floors]);
+  const hash = await sharedHash(page, "#fp-share");
+
+  const other = await openApp(t, { hash });
+  await other.locator("#fp-grid .fp-mach").first().waitFor();
+  assert.deepEqual(await placed(other), await placed(page));
+  assert.equal(await other.evaluate(() => balState.floor.memo), "");
+
+  // 自分の配置があるときは、置き換える前に確かめる
+  await tab(other, "depot");
+  await other.locator("#share-code-input").fill(hash);
+  await other.locator("#share-code-load").click();
+  await other.locator("#confirm-modal", { hasText: "配置レイアウトが、共有された内容に置き換わります" }).waitFor();
 });
 
 test("倉庫：バックアップを別の端末で読み込むと、条件・配置・保存が戻る", async (t) => {

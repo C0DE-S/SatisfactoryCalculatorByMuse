@@ -7,7 +7,7 @@
    calc conditions, so loading it reproduces the same layout. */
 function sharePayload() {
   var payload = { v: 1, cond: apiConditions() };
-  if (layoutSnapshot) payload.tree = treePayload(defaultTreeName() || "共有コード");
+  if (layoutSnapshot) payload.tree = treePayload(defaultTreeName() || "共有");
   return payload;
 }
 function b64urlEncode(bytes) {
@@ -54,12 +54,20 @@ async function shareCodeLoad(code) {
 }
 /* throws without having changed anything */
 function sharePayloadCheck(payload) {
-  if (!payload || payload.v !== 1 || !(payload.tree || payload.cond)) throw new Error("形式不明");
+  if (!payload || payload.v !== 1 || !(payload.tree || payload.cond || payload.floor)) throw new Error("形式不明");
+  if (payload.floor && !(typeof payload.floor === "object" && Array.isArray(payload.floor.floors))) throw new Error("配置形式不正");
   if (payload.tree && !validSnapshot(treeToSnapshot(payload.tree))) throw new Error("ツリー形式不正");
   return payload;
 }
 function sharePayloadApply(payload) {
   sharePayloadCheck(payload);
+  if (payload.floor) {
+    balState.tool = "floor";
+    applyFpPlan(payload, savedText(payload.name, ""));
+    switchTab("tools");
+    renderTools();
+    return "floor";
+  }
   if (payload.tree) {
     var snap = treeToSnapshot(payload.tree);
     if (payload.cond) apiApplyConditions(payload.cond);
@@ -74,10 +82,25 @@ function sharePayloadApply(payload) {
 }
 window.SatCalc.shareCode = function () { return shareCodeEncode(sharePayload()); };
 window.SatCalc.loadCode = shareCodeLoad;
-window.SatCalc.shareCodeUrl = async function () {
-  var code = await shareCodeEncode(sharePayload());
-  return location.origin + location.pathname + "#s=" + code;
-};
+/* a link opens it at once; a page opened as a file has no
+   address to send, so there it is the bare code */
+async function shareUrl(payload) {
+  var code = await shareCodeEncode(payload);
+  return /^http/.test(location.protocol) ? location.origin + location.pathname + "#s=" + code : code;
+}
+window.SatCalc.shareCodeUrl = function () { return shareUrl(sharePayload()); };
+/* to the phone's own share sheet, or the clipboard. say() gets
+   the outcome, and show() the link when neither worked */
+async function shareOut(payload, say, show) {
+  var url;
+  try { url = await shareUrl(payload); } catch (e) { say("共有リンクを作れませんでした。"); return; }
+  if (navigator.share && matchMedia("(pointer: coarse)").matches && /^http/.test(url)) {
+    try { await navigator.share({ url: url }); say("共有リンクを渡しました。"); return; }
+    catch (e) { if (e && e.name === "AbortError") { say(""); return; } }
+  }
+  try { await navigator.clipboard.writeText(url); say("共有リンクをコピーしました。送った相手が開くと、同じ内容が出ます。"); }
+  catch (e) { say("自動ではコピーできませんでした。欄のリンクを選択してコピーしてください。"); show(url); }
+}
 (function initShareCode() {
   var input = document.getElementById("share-code-input");
   var status = document.getElementById("share-code-status");
@@ -93,41 +116,35 @@ window.SatCalc.shareCodeUrl = async function () {
     }
     if (!payload) {
       var msg = found[found.length - 1]
-        ? "このコードは読み込めません。途中で切れていないか確認して、全体を貼り付けてください。"
-        : "共有コードが見つかりません。SAT1. または SAT1G. で始まるコードを貼り付けてください。";
+        ? "このリンクは読み込めません。途中で切れていないか確認して、全体を貼り付けてください。"
+        : "共有リンクが見つかりません。受け取ったリンクの全体を貼り付けてください。";
       say(msg);
       if (currentTab !== "depot") showToast(msg);
       return;
     }
     var apply = function () {
       try { sharePayloadApply(payload); }
-      catch (e) { say("このコードは読み込めません。"); return; }
-      say("共有コードを読み込みました。");
-      showToast("共有コードを読み込みました。");
+      catch (e) { say("このリンクは読み込めません。"); return; }
+      say("共有された内容を読み込みました。");
+      showToast("共有された内容を読み込みました。");
     };
-    if (!layoutSnapshot) { apply(); return; }
+    var floor = !!payload.floor;
+    if (floor ? !balState.floor.floors.some(function (fl) { return fl.items.length; }) : !layoutSnapshot) { apply(); return; }
     showConfirm({
-      title: "共有コードの読み込み",
-      bodyHtml: "今の計算条件と配置図は、共有コードの内容に置き換わります。<br>残しておきたい場合は、先に配置タブで保存してください。",
+      title: "共有された内容の読み込み",
+      bodyHtml: floor
+        ? "道具タブの配置レイアウトが、共有された内容に置き換わります。<br>残しておきたい場合は、先に配置レイアウトの「この配置を保存」で保存してください。"
+        : "今の計算条件と配置図は、共有された内容に置き換わります。<br>残しておきたい場合は、先に配置タブで保存してください。",
       yesLabel: "読み込む",
       onYes: apply
     });
   }
-  if (copyBtn) copyBtn.addEventListener("click", async function () {
-    try {
-      var code = await shareCodeEncode(sharePayload());
-      if (input) input.value = code;
-      var copied = false;
-      try { await navigator.clipboard.writeText(code); copied = true; }
-      catch (e) { /* no permission: the code is in the box */ }
-      if (!copied && input) { input.focus(); input.select(); }
-      say(copied ? "共有コードをコピーしました（" + code.length + "文字）。"
-        : "自動ではコピーできませんでした。上の欄のコードを選択してコピーしてください（" + code.length + "文字）。");
-    } catch (e) { say("共有コードを作れませんでした。"); }
+  if (copyBtn) copyBtn.addEventListener("click", function () {
+    shareOut(sharePayload(), say, function (url) { input.value = url; input.focus(); input.select(); });
   });
   if (loadBtn) loadBtn.addEventListener("click", async function () {
     var code = input ? input.value : "";
-    if (!code.trim()) { say("共有コードを貼り付けてください。"); return; }
+    if (!code.trim()) { say("受け取ったリンクを貼り付けてください。"); return; }
     openShared(code);
   });
   /* a #s= link carries a share code */

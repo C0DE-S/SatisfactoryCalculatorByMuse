@@ -390,7 +390,7 @@ test("道具：配置レイアウトの保存名は作るものから付き、�
   await name.fill("");
   await page.locator("#fp-save-go").click();
   assert.equal(await page.locator("#fp-save-list .gh-tree-name").count(), 2);
-  assert.equal(await name.inputValue(), "強化鉄板の工場2");
+  assert.equal(await name.inputValue(), "強化鉄板の工場（2）");
 });
 
 test("道具：配置レイアウトはキーボードだけで置いて動かせる", async (t) => {
