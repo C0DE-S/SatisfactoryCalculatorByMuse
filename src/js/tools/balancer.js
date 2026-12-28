@@ -137,6 +137,49 @@ function renderTools() {
   document.getElementById("toolsw-power").setAttribute("aria-pressed", tool === "power" ? "true" : "false");
   document.getElementById("toolsw-floor").setAttribute("aria-pressed", tool === "floor" ? "true" : "false");
 }
+/* what the calculated factory has to split: the belts of one
+   item to the machines that take it, as many belts in as the
+   tier's best one needs */
+var balFlows = [];
+function balPlanFlows() {
+  var cap = BELTS.reduce(function (c, b) { return b.tier <= state.tier || state.useTierAlt ? b.cap : c; }, BELTS[0].cap);
+  var list = [];
+  planMachineList().forEach(function (m) {
+    if (m.n < 2 || m.n > BAL_MAX_OUT || !ITEMS[m.p] || !MACHINES[m.t]) return;
+    Object.keys(m.i).forEach(function (id) {
+      var rate = m.i[id], lines = Math.ceil(rate / cap - 1e-9);
+      if (!ITEMS[id] || ITEMS[id].fluid || !(rate > 0) || lines > BAL_MAX_IN) return;
+      list.push({ id: id, rate: rate, lines: lines, n: m.n, per: Number((rate / lines).toFixed(4)),
+        text: ITEMS[id].ja + " " + fmt(rate) + "個/分 → " + ITEMS[m.p].ja + "の" + MACHINES[m.t].ja + " " + m.n + "台" });
+    });
+  });
+  return list;
+}
+function renderBalPlan(read) {
+  var row = document.getElementById("bal-plan-row"), sel = document.getElementById("bal-plan");
+  if (read) balFlows = balPlanFlows();
+  row.hidden = !balFlows.length;
+  /* still on the belt that was chosen, or on figures of its own */
+  var at = balFlows.findIndex(function (f) {
+    return f.n === balState.out && f.lines === balState.inCount
+      && balState.inputs.every(function (v) { return Math.abs(v - f.per) < 1e-3; });
+  });
+  sel.innerHTML = '<option value="">分けるベルトを選ぶ</option>' + balFlows.map(function (f, i) {
+    return '<option value="' + i + '">' + esc(f.text) + "</option>";
+  }).join("");
+  sel.value = at < 0 ? "" : String(at);
+}
+document.getElementById("bal-plan").addEventListener("change", function (e) {
+  var f = balFlows[e.target.value];
+  if (!f) return;
+  balState.inCount = f.lines;
+  balState.inputs = [];
+  for (var i = 0; i < f.lines; i++) balState.inputs.push(f.per);
+  balState.out = f.n;
+  saveState();
+  renderBalSettings();
+  renderBalOutput();
+});
 /* the settings rows above the diagram; rebuilt only when the
    input count changes, so typing a rate never loses focus */
 function renderBalSettings() {
@@ -171,6 +214,7 @@ function renderBalOutput() {
   var wn = document.getElementById("bal-warnings");
   var dg = document.getElementById("bal-diagram");
   if (!st || !dg) return;
+  renderBalPlan();
   var m = balState.inCount, N = balState.out, j, i;
   var T = 0;
   balState.inputs.forEach(function (v) { T += v; });

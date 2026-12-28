@@ -288,7 +288,7 @@ function saveState() {
    "tools" field; saves written before it existed simply lack
    the field and fall back to the defaults here). Declared next
    to saveState because saveState reads it. */
-var BAL_MAX_IN = 8, BAL_MAX_RATE = 100000;
+var BAL_MAX_IN = 8, BAL_MAX_OUT = 28, BAL_MAX_RATE = 100000;
 var FP_MAX_ITEMS = 400; /* per floor */
 var POW_MAX_ROWS = 40, POW_MAX_PER = 30;
 var GEN_MAX_MW = 10000000;
@@ -315,7 +315,7 @@ function balNormalize(t) {
   while (d.inputs.length < d.inCount) d.inputs.push(600);
   d.inputs.length = d.inCount;
   var o = Math.floor(Number(t.out));
-  if (isFinite(o)) d.out = Math.min(28, Math.max(2, o));
+  if (isFinite(o)) d.out = Math.min(BAL_MAX_OUT, Math.max(2, o));
   /* power map settings ride in the same tools object; saves
      written before they existed simply fall back to the
      defaults above */

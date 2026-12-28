@@ -678,3 +678,18 @@ test("配置レイアウト：列をほかの列の上で離すと、場所を�
   await page.locator("#fp-undo").click();
   assert.deepEqual(await tops(), before);
 });
+
+test("道具：バランサーは、計算中の工場のベルトを選ぶだけで設計図になる", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 4, targets: [{ id: "motor", rate: 10 }] } });
+  await tab(page, "tools");
+  const pick = page.locator("#bal-plan");
+  assert.equal(await pick.inputValue(), "");
+  const label = (await pick.locator("option").allTextContents()).find((x) => /鋼鉄のインゴット.*鋼管の製作機 3台/.test(x));
+  await pick.selectOption({ label });
+  assert.equal(await page.locator("#bal-outcount").inputValue(), "3");
+  const rate = Number(label.match(/ ([\d.,]+)個/)[1].replace(",", ""));
+  assert.equal(Number(await page.locator('[data-bal-in="0"]').inputValue()) * await page.locator("[data-bal-in]").count(), rate);
+  // 自分で変えると、選んだ印は外れる
+  await page.locator("#bal-outcount").selectOption("5");
+  assert.equal(await pick.inputValue(), "");
+});
