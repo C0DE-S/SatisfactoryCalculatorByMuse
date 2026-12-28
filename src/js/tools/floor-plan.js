@@ -946,8 +946,8 @@ function renderFloor() {
         ? fpNameOf(fpItems()[one]) + "を選択中（正面："
           + fpFrontDir(fpItems()[one].r) + "）" + (fpNarrow() ? "：空きをタップでそこへ移動" : "")
         : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置をタップ"
-        : (fpPick ? fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をタップ（正面："
-            + fpFrontDir(fpRot) + "）。続けて置けます"
+        : (fpPick ? fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置を" + (fpNarrow() ? "タップ" : "クリック") + "（正面："
+            + fpFrontDir(fpRot) + "）。" + (fpNarrow() ? "続けて置けます" : "ドラッグで何台も並べられます")
         : fpNarrow() ? (fpItems().length ? "機械か品目名をなぞると移動／空き：図を移動"
           : "「機械・設定を開く」で機械を選び、図をタップ")
         : fpItems().length ? "機械をドラッグで移動、上の品目名をドラッグで列ごと移動"
@@ -1406,9 +1406,11 @@ function initFloor() {
       minY = Math.min(minY, it.y - 4 * dm.d);
       maxY = Math.max(maxY, it.y + 4 * dm.d);
     });
-    /* flush beside it, so pressing again builds a row */
+    /* flush beside it, or past what stands there, so pressing
+       again builds a row, also from its middle */
     var spanX = Math.ceil((maxX - minX) * 2 - 1e-6) / 2, spanY = Math.ceil((maxY - minY) * 2 - 1e-6) / 2;
-    var offs = beside ? [[spanX, 0], [0, spanY], [-spanX, 0], [0, -spanY]] : [[0, 0]];
+    var offs = beside ? [[0, spanY], [-spanX, 0], [0, -spanY]] : [[0, 0]];
+    if (beside) for (var k = Math.max(1, Math.floor((8 * f.cols - maxX) / spanX)); k > 0; k--) offs.unshift([k * spanX, 0]);
     var rest = [];
     for (var dx = Math.ceil(-minX * 2) / 2;
          dx <= Math.floor((8 * f.cols - maxX) * 2) / 2; dx += 0.5)
@@ -1660,6 +1662,22 @@ function initFloor() {
      panning is space+drag (touch: plain drag) */
   var drag = null;
   var band = null;
+  var row = null; /* the armed machine dragged out into a row */
+  /* side by side from where the press began to the pointer, up
+     to the first that does not fit or the count still to place */
+  function rowPlan(cell) {
+    var t = fpPick, dm = fpDims(t, fpRot), at = fpLanding(t, row.cell, fpRot);
+    var dx = 8 * cell.x - at.x, dy = 8 * cell.y - at.y, along = Math.abs(dx) >= Math.abs(dy);
+    var size = 8 * (along ? dm.w : dm.d), way = along ? dx : dy;
+    var n = Math.floor((Math.abs(way) + size / 2) / size) + 1, left = fpRemaining(t), list = [];
+    n = Math.min(n, left || n, FP_MAX_ITEMS - fpItems().length);
+    for (var k = 0; k < n; k++) {
+      var p = { t: t, r: fpRot, x: at.x + (along ? k * size * Math.sign(way) : 0), y: at.y + (along ? 0 : k * size * Math.sign(way)) };
+      if (!fpFits(t, p.x, p.y, fpRot, -1)) break;
+      list.push(p);
+    }
+    return list;
+  }
   var lp = null; /* pending / fired long-press on a machine */
   function lpCancel() {
     if (lp && lp.timer) clearTimeout(lp.timer);
@@ -1680,6 +1698,7 @@ function initFloor() {
      must not land */
   var dropped = false;
   fpDropDrag = function () {
+    row = null;
     if (!drag && !band) return;
     if (drag) dragCleanup(drag);
     if (band) band.el.remove();
@@ -1696,6 +1715,7 @@ function initFloor() {
   });
   fpDragRef.cancel = function () {
     lpCancel();
+    row = null;
     if (band) { band.el.remove(); band = null; }
     if (!drag) return;
     dragCleanup(drag);
@@ -1717,6 +1737,10 @@ function initFloor() {
     var el = ev.target.closest ? ev.target.closest("[data-fp-i], [data-fp-run]") : null;
     if (!el) {
       if ((ev.pointerType !== "touch" || fpMultiMode || ev.shiftKey)
+          && ev.button === 0
+          && fpPick && fpPick !== "blocked" && !fpMultiMode) {
+        row = { cell: fpCellAt(ev), sx: ev.clientX, sy: ev.clientY, id: ev.pointerId, list: null };
+      } else if ((ev.pointerType !== "touch" || fpMultiMode || ev.shiftKey)
           && ev.button === 0
           && !fpPick && !fpPasteGroup) {
         var bcell = fpCellAt(ev);
@@ -1779,6 +1803,13 @@ function initFloor() {
     if (lp && !lp.fired && ev.pointerId === lp.id
         && Math.abs(ev.clientX - lp.x) + Math.abs(ev.clientY - lp.y) > 10) {
       lpCancel(); /* moved: it is a drag, not a long-press */
+    }
+    if (row && ev.pointerId === row.id) {
+      if (!row.list && Math.abs(ev.clientX - row.sx) + Math.abs(ev.clientY - row.sy) <= 6) return;
+      row.list = rowPlan(fpCellAt(ev));
+      fpGhostShow(row.list, false);
+      fpSay(fpMach(fpPick).ja + "を" + row.list.length + "台並べます");
+      return;
     }
     if (band && ev.pointerId === band.id) {
       if (Math.abs(ev.clientX - band.sx)
@@ -1914,6 +1945,16 @@ function initFloor() {
         return;
       }
     }
+    if (row && ev.pointerId === row.id) {
+      var put = row.list;
+      row = null;
+      if (!put) return; /* a click: it places one */
+      fpGhostHide();
+      grid.dataset.fpSuppressClick = "1";
+      setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 50);
+      if (put.length) placeRow(put);
+      return;
+    }
     if (band && ev.pointerId === band.id) {
       var b = band;
       band = null;
@@ -1989,6 +2030,7 @@ function initFloor() {
   });
   window.addEventListener("pointercancel", function (ev) {
     if (lp && ev.pointerId === lp.id) lpCancel();
+    if (row && ev.pointerId === row.id) { row = null; fpGhostHide(); }
     if (band && ev.pointerId === band.id) {
       band.el.remove(); band = null;
     }
@@ -2076,7 +2118,7 @@ function initFloor() {
     fpGhostShow(proposed, bad);
   }
   grid.addEventListener("pointermove", function (ev) {
-    if (drag) return; /* the drag owns the ghost */
+    if (drag || (row && row.list)) return; /* the drag owns the ghost */
     if (band
         || (ev.pointerType !== "mouse" && ev.pointerType !== "pen")) {
       fpGhostCell = null; fpGhostHide(); return;
@@ -2101,17 +2143,21 @@ function initFloor() {
       fpFlash(t, pos.x, pos.y, fpRot, area);
       return false;
     }
+    placeRow([Object.assign({ t: t, r: fpRot, x: pos.x, y: pos.y }, area)]);
+    return true;
+  }
+  function placeRow(list) {
+    var t = list[0].t, last = list[list.length - 1], dm = fpDims(t, last.r, last);
     historyCommitPending();
-    fpItems().push(Object.assign({ t: t, p: fpNextMake(t), x: pos.x, y: pos.y, r: fpRot }, area));
+    list.forEach(function (p) { fpItems().push(Object.assign({}, p, { p: fpNextMake(t) })); });
     fpClearSel();
-    var dm = fpDims(t, fpRot, area);
-    fpJustPlaced = { l: pos.x - 4 * dm.w, r: pos.x + 4 * dm.w, t: pos.y - 4 * dm.d, b: pos.y + 4 * dm.d };
+    fpNotice = list.length > 1 ? list.length + "台を並べました" : "";
+    fpJustPlaced = { l: last.x - 4 * dm.w, r: last.x + 4 * dm.w, t: last.y - 4 * dm.d, b: last.y + 4 * dm.d };
     if (Object.prototype.hasOwnProperty.call(balState.floor.need, t) && !fpRemaining(t)) {
       fpPick = null;
       fpNotice = "必要な" + fpMach(t).ja + "をすべて置きました";
     }
     saveState(); renderFloor();
-    return true;
   }
   /* a machine can also be dragged from the list onto the grid */
   var chip = null;
