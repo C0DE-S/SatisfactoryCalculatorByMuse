@@ -2049,20 +2049,22 @@
       }
       .fp-grid-card .bal-zoom { margin-left: auto; }
       .fp-open { display: none; }
-      /* phone: the window is a sheet from the bottom edge, opened by
-         the button in the grid's head and gone while folded, so
-         nothing lies over the grid */
+      /* phone: the window drops from the button that opens and
+         closes it, in the row right above the grid, and is gone
+         while folded, so nothing lies over the grid */
       @media (max-width: 1023px) {
-        .floor-window { position: fixed; z-index: 45; top: auto !important; left: 0 !important; right: 0 !important; bottom: 0;
-          width: auto; max-height: 68dvh; border-radius: 10px 10px 0 0;
-          padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
-        .floor-window.minimized { display: none; }
-        .modal-window.floor-window .panel-head { cursor: default; touch-action: auto; }
+        .floor-window { top: 123px !important; left: 0 !important; right: 0 !important;
+          width: auto; max-height: max(260px, calc(100dvh - 305px)); border-color: var(--orange-deep); border-radius: 0 0 6px 6px; }
+        .floor-window.minimized, .floor-window .panel-head { display: none; }
+        .fp-grid-card { display: flex; flex-direction: column; }
+        .fp-grid-card .fp-bar { order: -1; }
         .fp-grid-card .stage-head { flex-wrap: nowrap; gap: 6px; padding: 5px 8px; }
         .fp-grid-card .step, .fp-grid-card .st-name, #fp-zhome { display: none; }
         .fp-grid-card .bal-zbtn { min-height: 40px; }
         .fp-open { display: block; border-color: var(--orange-deep); color: var(--orange); }
+        .fp-open[aria-expanded="true"] { background: var(--orange); color: var(--orange-ink); }
       }
+      @media (max-width: 560px) { .floor-window { top: 117px !important; max-height: max(260px, calc(100dvh - 228px)); } }
       .fp-size-row { display: flex; gap: 10px; }
       @media (max-width: 560px) {
         .fp-size-row { gap: 6px; }
@@ -2815,7 +2817,7 @@
            height, zoom in its head so it stays reachable while
            the window is minimised -->
       <div class="stage fp-grid-card" id="fp-grid-card">
-        <div class="stage-head"><span class="step">図</span><span class="st-name">土台グリッド</span><button class="bal-zbtn fit fp-open" id="fp-open" type="button" aria-controls="floor-window">機械・設定を開く</button><span class="bal-zoom" role="group" aria-label="土台グリッドの表示倍率"><button class="bal-zbtn" id="fp-zout" type="button" aria-label="縮小">−</button><button class="bal-zbtn" id="fp-zin" type="button" aria-label="拡大">+</button><button class="bal-zbtn fit" id="fp-zhome" type="button">初期位置</button><button class="bal-zbtn fit" id="fp-zfit" type="button">全体表示</button></span></div>
+        <div class="stage-head"><span class="step">図</span><span class="st-name">土台グリッド</span><button class="bal-zbtn fit fp-open" id="fp-open" type="button" aria-expanded="false" aria-controls="floor-window">機械・設定を開く</button><span class="bal-zoom" role="group" aria-label="土台グリッドの表示倍率"><button class="bal-zbtn" id="fp-zout" type="button" aria-label="縮小">−</button><button class="bal-zbtn" id="fp-zin" type="button" aria-label="拡大">+</button><button class="bal-zbtn fit" id="fp-zhome" type="button">初期位置</button><button class="bal-zbtn fit" id="fp-zfit" type="button">全体表示</button></span></div>
         <div class="fp-actions fp-bar" role="group" aria-label="配置の操作">
           <button class="bal-zbtn" id="fp-undo" type="button" title="元に戻す（Ctrl+Z）">戻す</button>
           <button class="bal-zbtn" id="fp-redo" type="button" title="やり直す（Ctrl+Y）">やり直す</button>
@@ -2837,7 +2839,7 @@
             </ul>
             <h4 class="guide-h">操作</h4>
             <ul>
-              <li>操作類はグリッドの上に重なる窓に入っています。見出しをドラッグで移動、「閉じる」「開く」で最小化・復元できます（スマホでは「機械・設定を開く」で下から出て、機械を選ぶと自動で閉じます）。スマホでは、グリッドの中をなぞると図が動き、グリッドの外をなぞるとページがスクロールします。グリッドの上の帯には、戻す・やり直す・回転・削除のボタンと、次にする操作の案内が出ます。拡縮はグリッド見出しのボタンです。</li>
+              <li>操作類はグリッドの上に重なる窓に入っています。見出しをドラッグで移動、「閉じる」「開く」で最小化・復元できます（スマホでは「機械・設定を開く」でその下に出て、機械を選ぶと自動で閉じます）。スマホでは、グリッドの中をなぞると図が動き、グリッドの外をなぞるとページがスクロールします。グリッドの上の帯には、戻す・やり直す・回転・削除のボタンと、次にする操作の案内が出ます。拡縮はグリッド見出しのボタンです。</li>
               <li>機械を選んでマスをタップすると置けます。置く位置は機械の中心が50cm刻みにスナップし、カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択できます（選択しただけでは薄い表示は出ません）。ドラッグで動かすと着地位置が薄く表示され、重なる位置では赤くなります。選択して別のマスをタップして移すこともできます。他の配置物と重なっていなければ置けます（土台からはみ出す位置は不可です）。機械名は回転しても水平に表示されます。</li>
               <li>回転は選択中の機械、または置く前の向きに効きます。置いた機械は右クリック（スマホでは長押し）でも左回転・右回転・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（「戻す」で戻せます）。</li>
               <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
@@ -13532,18 +13534,26 @@
         }, layoutCoverChanged);
       var floorWinCtrl = setupModalWindow("floor-window", "floor-window-head",
         "btn-floor-min", "tool-floor", "配置レイアウトの操作",
-        function () { return !fpNarrow(); }); /* the phone's sheet stays at the bottom */
+        function () { return !fpNarrow(); }, fpSyncOpen); /* on a phone it stays under its button */
       function fpNarrow() { return window.matchMedia("(max-width: 1023px)").matches; }
       document.getElementById("fp-open").addEventListener("click", function () {
-        floorWinCtrl.setMinimized(false);
-        document.getElementById("btn-floor-min").focus({ preventScroll: true });
+        floorWinCtrl.setMinimized(!floorWindowFolded());
+        fpSyncOpen();
       });
+      function floorWindowFolded() { return document.getElementById("floor-window").classList.contains("minimized"); }
+      function fpSyncOpen() {
+        var btn = document.getElementById("fp-open"), folded = floorWindowFolded();
+        btn.setAttribute("aria-expanded", folded ? "false" : "true");
+        btn.textContent = folded ? "機械・設定を開く" : "機械・設定を閉じる";
+      }
+      fpSyncOpen();
       /* picking a machine (or a no-place area) on a phone folds
          the controls window away so the grid is tappable at
          once; on a wide screen the window stays where it is */
       function fpFoldWindowForPick() {
         if (floorWinCtrl && fpNarrow()) {
           floorWinCtrl.setMinimized(true);
+          fpSyncOpen();
         }
       }
 
