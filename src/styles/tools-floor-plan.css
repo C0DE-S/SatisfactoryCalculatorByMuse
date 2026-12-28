@@ -139,6 +139,11 @@
 .fp-mach { background: color-mix(in srgb, var(--fp-c, transparent) 30%, var(--panel-3)); }
 .fp-glyph { position: relative; z-index: 0; display: none;
   font-size: clamp(calc(6px / var(--fp-z)), 85cqw, calc(13px / var(--fp-z))); font-weight: 900; line-height: 1; }
+/* what the machine makes, where that is known */
+.fp-name .fp-img { display: block; width: calc(20px / var(--fp-z)); height: calc(20px / var(--fp-z)); margin: 0 auto calc(2px / var(--fp-z)); }
+.noicon .fp-name .fp-img { display: none; }
+.fp-glyph .fp-img { display: block; width: clamp(calc(8px / var(--fp-z)), 92cqw, calc(26px / var(--fp-z))); aspect-ratio: 1; }
+.fp-img { background: center / contain no-repeat; }
 .fp-dot { display: inline-flex; align-items: center; justify-content: center;
   flex: none; width: 16px; height: 16px; border-radius: 4px; margin-right: 5px;
   font-size: 10px; font-weight: 900; color: #101114; }
@@ -258,6 +263,7 @@
   .fp-grid-card .bal-zbtn { padding-inline: 7px; font-size: 12px; }
   .fp-grid-card .fp-bar { column-gap: 4px; }
   .fp-grid-card .fp-bar .bal-zbtn { padding: 4px 0; font-size: 11px; }
+  .fp-grid-card .fp-bar .fp-done { font-size: 10px; letter-spacing: 0; }
 }
 /* what a run of machines makes, in the aisle over it */
 .fp-cap { position: absolute; z-index: 1; transform: translateY(-100%); box-sizing: border-box;
