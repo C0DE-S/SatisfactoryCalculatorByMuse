@@ -77,6 +77,16 @@ test("進捗：代替レシピとMAM研究の一覧、獲得の登録、絞り�
   matchSnapshot("進捗-MAM研究", await describe(page, ["#mam-groups"]));
   await page.locator("#mam-groups [data-card]").filter({ visible: true }).first().click();
   assert.notEqual(await page.locator("#mam-count").textContent(), "0");
+
+  // 計算に使う研究だけに絞り、押すと先に必要な研究も完了になる
+  await page.locator('[data-mam-filter="calc"]').click();
+  const shown = await page.locator("#mam-groups [data-card]").count();
+  assert.ok(shown > 0 && shown < 60, "計算に使う研究 " + shown + "件");
+  const last = page.locator("#mam-groups [data-card]").filter({ hasText: "計算に使う" }).last();
+  await last.scrollIntoViewIfNeeded();
+  await last.click();
+  await page.locator("#toast", { hasText: "先に必要な研究" }).waitFor();
+  assert.ok(Number(await page.locator("#mam-count").textContent()) > 2);
 });
 
 test("道具：バランサー・配電マップ・発電計算の図", async (t) => {
