@@ -514,7 +514,17 @@ test("道具：発電計算の必要な電力は、書き換えるまで計算�
   await page.locator("#gen-from-plan").click();
   assert.ok(await value() < 5000);
 
-  // 燃料を目標にしても、必要な電力はその前のまま
+  // 計算中の工場の燃料は、その工場の目標に足す。燃料づくりの電力まで賄う
+  const kept = await value();
+  await page.locator('#gen-need [data-gen-fuel="solid_biofuel"]').click();
+  assert.deepEqual(await page.evaluate(() => state.targets.map((x) => x.id)), ["motor", "solid_biofuel"]);
+  await tab(page, "tools");
+  assert.ok(await value() >= kept);
+  assert.ok(await page.evaluate(() => state.targets[1].rate * powerFuel("solid_biofuel").mj / 60 >= genMwNow() - 0.1));
+  assert.equal(await page.locator("#gen-need .gen-in").count(), 1);
+
+  // 自分で決めた電力なら、燃料だけの工場に置き換え、必要な電力はその前のまま
+  await mw.fill("5000");
   const before = await value();
   await page.locator("#gen-need [data-gen-fuel]").first().click();
   await tab(page, "tools");
