@@ -809,18 +809,20 @@ function fpElsewhere(m) {
   f.floors.forEach(function (fl, i) {
     if (fl.items.some(function (it) { return it.t === m.t && it.p === m.p; })) on.push(i);
   });
-  return on.indexOf(f.cur) !== -1 ? "" : on.map(function (i) { return i + 1 + "F"; }).join("・");
+  return on.indexOf(f.cur) !== -1 ? "" : on.map(function (i) {
+    return '<button type="button" data-fp-goto="' + i + '" data-fp-row="' + m.t + "/" + m.p + '">' + (i + 1) + "F</button>";
+  }).join("・");
 }
 function fpFlowHtml(flow) {
   function lines(ids, ends, word, none) {
     return Object.keys(ids).map(function (id) {
       var rate = ids[id] * flow.share, fluid = !!ITEMS[id].fluid;
       return "<li><b>" + word + "</b>" + iconImg(id, "") + "<span>" + esc(ITEMS[id].ja) + " <strong>" + fmt(rate) + "</strong> " + unit(id)
-        + "<small>" + [beltLabel(rate, fluid), !ends[id].length ? none
+        + "<small>" + [beltToLay(rate, fluid, state.useTierAlt ? 9 : state.tier), !ends[id].length ? none
           /* 「銅板は銅板から」 says nothing */
           : ends[id].map(function (m) {
             return [ends[id].length === 1 && m.p === id ? "" : esc(ITEMS[m.p].ja), fpElsewhere(m)].filter(Boolean).join(" ");
-          }).filter(Boolean).join("、").replace(/.$/, word === "入" ? "$&から" : "$&へ")].filter(Boolean).join(" ・ ") + "</small></span></li>";
+          }).filter(Boolean).join("、").replace(/[^]$/, word === "入" ? "$&から" : "$&へ")].filter(Boolean).join(" ・ ") + "</small></span></li>";
     }).join("");
   }
   return "<p>" + esc(ITEMS[flow.made.p].ja) + "の" + fpMach(flow.made.t).ja + " " + flow.n + "台"
@@ -2389,6 +2391,18 @@ function initFloor() {
     if (balState.tool !== "floor") { balState.tool = "floor"; saveState(); renderTools(); renderFloor(); }
   });
   initFloor();
+  /* a partner on another floor: go there, with its row chosen */
+  document.getElementById("fp-flow").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-fp-goto]");
+    if (!b) return;
+    e.stopPropagation(); /* a click beside the grid lets the selection go */
+    balState.floor.cur = Number(b.dataset.fpGoto);
+    fpPick = null; fpPasteGroup = null; fpNotice = "";
+    fpSetSel(fpItems().map(function (it, i) { return it.t + "/" + it.p === b.dataset.fpRow ? i : -1; })
+      .filter(function (i) { return i >= 0; }));
+    saveState();
+    renderFloor();
+  });
   var prc = document.getElementById("pow-rowcount");
   var ppl = document.getElementById("pow-pole");
   if (prc && ppl) {

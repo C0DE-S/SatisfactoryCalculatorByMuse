@@ -704,3 +704,16 @@ test("配置：まだ図がないときは、計算中の工場の配置図を�
   await page.locator("#layout-canvas").waitFor();
   assert.equal(await page.evaluate(() => currentTab), "layout");
 });
+
+test("配置レイアウト：つなぐ相手がほかの階にあるときは、階のボタンでその列へ移る", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 6, targets: [{ id: "motor", rate: 60 }] } });
+  await page.evaluate(() => openFloorWithPlan());
+  await page.locator('#fp-floors [data-fp-floor="1"]').click();
+  await page.locator("#fp-grid .fp-cap", { hasText: /^ワイヤー/ }).first().click();
+  const flow = page.locator("#fp-flow");
+  // ティア6のベルトはMk.4（480個/分）まで
+  assert.match(await flow.locator(".out").textContent(), /ワイヤー 900 個\/分ベルト Mk\.4 ×2本 ・ 固定子 1Fへ/);
+  await flow.locator("button", { hasText: "1F" }).click();
+  assert.equal(await page.evaluate(() => balState.floor.cur), 0);
+  assert.match(await page.locator("#fp-sel-lab").textContent(), /固定子.*24台を選択中/);
+});
