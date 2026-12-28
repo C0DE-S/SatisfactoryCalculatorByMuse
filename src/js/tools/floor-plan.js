@@ -1187,7 +1187,7 @@ function renderFloor() {
         : (fpPick ? fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置を" + (fpNarrow() ? "タップ" : "クリック") + "（正面："
             + fpFrontDir(fpRot) + "）。" + (fpNarrow() ? "続けて置けます" : "ドラッグで何台も並べられます")
         : fpNarrow() ? (fpItems().length ? "機械か上の名前をなぞると移動／空き：図を移動"
-          : "「機械・設定を開く」で機械を選び、図をタップ")
+          : floorWindowFolded() ? "「機械・設定を開く」で機械を選び、図をタップ" : "機械を選び、図をタップして置きます")
         : fpItems().length ? "機械をドラッグで移動、上の名前をドラッグで列ごと移動"
         : "左の一覧から機械を選んで図をクリックするか、図へドラッグして置きます"))));
     lab.title = lab.textContent;
