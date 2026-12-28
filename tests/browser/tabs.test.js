@@ -895,3 +895,18 @@ test("配置レイアウト：自分で並べた機械の電力から、発電�
   await page.evaluate(() => openFloorWithPlan());
   assert.equal(await page.locator(".fp-power").count(), 0);
 });
+
+test("配置レイアウト：スマホでは、選んだ列が説明の窓に隠れない", async (t) => {
+  const page = await openApp(t, { phone: true, conditions: { mode: "target", tier: 8, targets: [{ id: "computer", rate: 5 }] } });
+  await page.evaluate(() => openFloorWithPlan());
+  const caps = page.locator("#fp-grid .fp-cap");
+  for (let i = 0; i < await caps.count(); i++) {
+    await caps.nth(i).evaluate((el) => el.click());
+    const [panel, machines] = await page.evaluate(() => [document.getElementById("fp-flow"), ...document.querySelectorAll("#fp-grid .fp-mach.sel")]
+      .map((el) => el.getBoundingClientRect().toJSON())).then(([p, ...m]) => [p, m]);
+    assert.ok(machines.length);
+    for (const m of machines) {
+      assert.ok(m.right <= panel.left + 1 || m.left >= panel.right - 1 || m.bottom <= panel.top + 1 || m.top >= panel.bottom - 1, `${i}番目の列が隠れている`);
+    }
+  }
+});

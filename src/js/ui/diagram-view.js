@@ -51,7 +51,7 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
   function showWhole() {
     s = whole;
     tx = pad.left + (view.clientWidth - pad.left - pad.right - natW * s) / 2;
-    ty = pad.top + (opts && opts.wholeHome ? Math.max(0, (view.clientHeight - pad.top - natH * s) / 2) : 0);
+    ty = pad.top + (opts && opts.wholeHome ? Math.min(opts.homeTop ? opts.homeTop() : Infinity, Math.max(0, (view.clientHeight - pad.top - natH * s) / 2)) : 0);
   }
   function goHome() {
     if (opts && opts.wholeHome) showWhole();

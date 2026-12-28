@@ -1054,7 +1054,7 @@ function fpPlaceFlow() {
   var el = document.getElementById("fp-flow");
   if (!el || el.hidden) return;
   var boxes = Array.prototype.map.call(document.querySelectorAll("#fp-grid .fp-mach"), function (m) {
-    return { at: m.getBoundingClientRect(), w: m.matches(".sel, .flow-from, .flow-to") ? 4 : 1 };
+    return { at: m.getBoundingClientRect(), w: m.matches(".sel") ? 16 : m.matches(".flow-from, .flow-to") ? 4 : 1 };
   }), best = Infinity, corner = "";
   /* never under the settings window, which floats on a PC */
   if (!floorWindowFolded()) boxes.push({ at: document.getElementById("floor-window").getBoundingClientRect(), w: 1e6 });
@@ -1446,6 +1446,9 @@ function initFloor() {
           viewHeight() * f.cols / f.rows)));
       },
       wholeHome: true,
+      /* a phone's view is taller than the grid: the room goes
+         below, where what is selected gets described */
+      homeTop: function () { return fpNarrow() ? 8 : Infinity; },
       onScale: fpZoomed,
       /* a phone's grid has its height from the stylesheet */
       fitHeight: function () { return fpNarrow() ? 0 : viewHeight(); },

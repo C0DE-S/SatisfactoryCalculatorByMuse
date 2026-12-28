@@ -26860,7 +26860,7 @@
         function showWhole() {
           s = whole;
           tx = pad.left + (view.clientWidth - pad.left - pad.right - natW * s) / 2;
-          ty = pad.top + (opts && opts.wholeHome ? Math.max(0, (view.clientHeight - pad.top - natH * s) / 2) : 0);
+          ty = pad.top + (opts && opts.wholeHome ? Math.min(opts.homeTop ? opts.homeTop() : Infinity, Math.max(0, (view.clientHeight - pad.top - natH * s) / 2)) : 0);
         }
         function goHome() {
           if (opts && opts.wholeHome) showWhole();
@@ -28755,7 +28755,7 @@
         var el = document.getElementById("fp-flow");
         if (!el || el.hidden) return;
         var boxes = Array.prototype.map.call(document.querySelectorAll("#fp-grid .fp-mach"), function (m) {
-          return { at: m.getBoundingClientRect(), w: m.matches(".sel, .flow-from, .flow-to") ? 4 : 1 };
+          return { at: m.getBoundingClientRect(), w: m.matches(".sel") ? 16 : m.matches(".flow-from, .flow-to") ? 4 : 1 };
         }), best = Infinity, corner = "";
         /* never under the settings window, which floats on a PC */
         if (!floorWindowFolded()) boxes.push({ at: document.getElementById("floor-window").getBoundingClientRect(), w: 1e6 });
@@ -29147,6 +29147,9 @@
                 viewHeight() * f.cols / f.rows)));
             },
             wholeHome: true,
+            /* a phone's view is taller than the grid: the room goes
+               below, where what is selected gets described */
+            homeTop: function () { return fpNarrow() ? 8 : Infinity; },
             onScale: fpZoomed,
             /* a phone's grid has its height from the stylesheet */
             fitHeight: function () { return fpNarrow() ? 0 : viewHeight(); },
