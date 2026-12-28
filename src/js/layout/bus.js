@@ -605,8 +605,8 @@ function buildBusModel(units, orderedRaws, groupsMap, feedParts, exitRates) {
    it. pts[i] is the placed port of L.events[i] (its y is
    the junction height, its side the connector's side)
    ---- */
-function assignLane(L, pts, quick) {
-  var EPS = 1e-9, cap = L.cap, n = L.nLines;
+function laneJunctions(L, pts) {
+  var EPS = 1e-9;
   var items = L.events.map(function (ev, i) {
     return { ev: ev, pt: pts[i] };
   }).sort(function (a, b) { return a.pt.y - b.pt.y; });
@@ -662,6 +662,47 @@ function assignLane(L, pts, quick) {
     }
     g.items.push(it);
   });
+  /* where the lane's supply enters: the rate-weighted
+     height of its merges, which end of the spine the
+     head chip belongs at (see busOverlayHtml) */
+  var topY = rawGroups.length ? rawGroups[0].y : 0;
+  var mergeW = 0, mergeY = topY;
+  items.forEach(function (it) {
+    if (it.ev.kind !== "merge") return;
+    mergeY = (mergeY * mergeW + it.pt.y * it.ev.rate)
+      / (mergeW + it.ev.rate);
+    mergeW += it.ev.rate;
+  });
+  return { groups: rawGroups, topY: topY,
+    botY: rawGroups.length ? rawGroups[rawGroups.length - 1].y : 0,
+    mergeY: mergeY, tailTop: tailTop,
+    tailExitY: tailExitY, tailSurplusY: tailSurplusY };
+}
+/* what a placement's height needs of a lane (see
+   laneBottomReserve), without dealing its lines: the ends,
+   and whether an exit and a surplus tag hang off the bottom.
+   The deal itself decides only when both do on parallel lines
+   (one line may carry both tags, or each its own), or when
+   the rates leave a rest the tags do not name */
+function laneEnds(L, pts) {
+  var EPS = 1e-9, ends = laneJunctions(L, pts);
+  if (!ends.tailTop) {
+    var rest = 0;
+    L.events.forEach(function (ev) {
+      rest += ev.kind === "merge" ? ev.rate : -ev.rate;
+    });
+    if (Math.abs(rest - L.exit - L.surplus) > EPS / 2
+        || (L.nLines > 1 && L.exit > EPS && L.surplus > EPS)) {
+      return assignLane(L, pts, true);
+    }
+  }
+  ends.verticals = [{ exit: L.exit, surplus: L.surplus }];
+  return ends;
+}
+function assignLane(L, pts, quick) {
+  var EPS = 1e-9, cap = L.cap, n = L.nLines;
+  var lane = laneJunctions(L, pts), rawGroups = lane.groups;
+  var tailTop = lane.tailTop;
   /* a vertical's distance from a connector's plate: 0 at
      the lane edge nearest the plate, n - 1 at the far
      edge. A stream's top end (a merge opening downward
@@ -692,7 +733,12 @@ function assignLane(L, pts, quick) {
     if (n <= 1) return 0;
     return (opening ? (n - 1 - dist) : dist) / (n - 1);
   }
-  function allocOrder(phase, sides, mode, flows) {
+  function sideDists(sides) {
+    var out = [];
+    for (var v = 0; v < n; v++) out.push(weightedDist(v, sides));
+    return out;
+  }
+  function allocOrder(phase, dists, mode, flows) {
     var opening = phase === "fill" || phase === "draw";
     var order = flows.map(function (f, v) { return v; });
     function balanceKey(v) {
@@ -704,8 +750,8 @@ function assignLane(L, pts, quick) {
         return mode.perm[a] - mode.perm[b];
       }
       var pref = opening
-        ? weightedDist(b, sides) - weightedDist(a, sides)
-        : weightedDist(a, sides) - weightedDist(b, sides);
+        ? dists[b] - dists[a]
+        : dists[a] - dists[b];
       var bal = balanceKey(a) - balanceKey(b);
       if (mode.name === "nested" || mode.name === "reverse") {
         if (mode.name === "reverse") pref = -pref;
@@ -738,30 +784,31 @@ function assignLane(L, pts, quick) {
       flows[0] += net; delta[0] = net;
       return { delta: delta, flowBelow: flows };
     }
+    var dists = sideDists(sides);
     var rest = net;
     while (Math.abs(rest) > EPS) {
       var chunk = Math.sign(rest)
         * Math.min(cap, Math.abs(rest));
       var left = chunk;
       if (chunk > 0) {
-        allocOrder("raise", sides, mode, flows).forEach(function (v) {
+        allocOrder("raise", dists, mode, flows).forEach(function (v) {
           if (left <= EPS || flows[v] >= -EPS) return;
           var take = Math.min(left, -flows[v]);
           flows[v] += take; delta[v] += take; left -= take;
         });
-        allocOrder("fill", sides, mode, flows).forEach(function (v) {
+        allocOrder("fill", dists, mode, flows).forEach(function (v) {
           if (left <= EPS) return;
           var take = Math.min(left, cap - flows[v]);
           if (take <= EPS) return;
           flows[v] += take; delta[v] += take; left -= take;
         });
       } else {
-        allocOrder("drain", sides, mode, flows).forEach(function (v) {
+        allocOrder("drain", dists, mode, flows).forEach(function (v) {
           if (left >= -EPS || flows[v] <= EPS) return;
           var take = Math.max(left, -flows[v]);
           flows[v] += take; delta[v] += take; left -= take;
         });
-        allocOrder("draw", sides, mode, flows).forEach(function (v) {
+        allocOrder("draw", dists, mode, flows).forEach(function (v) {
           if (left >= -EPS) return;
           var take = Math.max(left, -cap - flows[v]);
           if (take >= -EPS) return;
@@ -857,7 +904,7 @@ function assignLane(L, pts, quick) {
      connector's toward-plate and away pieces) into
      splitter / merger devices and a marker class */
   function junctionAt(gItems, partsOf, v, flowAbove,
-                      flowBelow, hasBelow) {
+                      flowBelow, hasBelow, exchanges) {
     var inN = 0, outN = 0, outBranch = null, inDir = null;
     if (flowAbove > EPS) { inN++; inDir = "down"; }
     else if (flowAbove < -EPS) { outN++; outBranch = "up"; }
@@ -866,7 +913,7 @@ function assignLane(L, pts, quick) {
     } else if (hasBelow && flowBelow < -EPS) {
       inN++; inDir = "up";
     }
-    gItems.forEach(function (it) {
+    if (exchanges) gItems.forEach(function (it) {
       var parts = partsOf[it.ev.anchor] || [];
       var side = it.pt.side;
       /* signed exchange at v and at every vertical
@@ -945,6 +992,29 @@ function assignLane(L, pts, quick) {
      for the exact whole-lane scoring */
   function groupCandidates(flowAbove, usedBefore, g, gi,
                            modes, biasName, biasDeal) {
+    var stateKey = gi + "|" + flowAbove.join(",") + "|" + usedBefore.join(",") + "|";
+    var candidates = [], seen = {};
+    modes.forEach(function (mode) {
+      var key = stateKey + mode.name + (mode.perm ? mode.perm.join(",") : "");
+      var deals = dealt[key]
+        || (dealt[key] = modeDeals(flowAbove, usedBefore, g, gi, mode));
+      deals.forEach(function (d) {
+        if (seen[d.sig]) return;
+        seen[d.sig] = true;
+        var judged = d.judged || (d.judged = d.judge());
+        candidates.push({ partsOf: d.partsOf, junctions: judged.junctions,
+          mergeAlloc: d.mergeAlloc, tapAlloc: d.tapAlloc,
+          delta: d.delta, flowBelow: d.flowBelow,
+          score: judged.score - (mode.name === biasName ? 500 : 0)
+            - (d.deal === biasDeal ? 200 : 0) });
+      });
+    });
+    return candidates;
+  }
+  /* the orderings try the same modes from the same flow states
+     over and over, so each mode's deals are kept per state */
+  var dealt = {};
+  function modeDeals(flowAbove, usedBefore, g, gi, mode) {
     var net = 0, mergeItems = [], tapItems = [];
     var mergeTotal = 0;
     g.items.forEach(function (it) {
@@ -966,8 +1036,8 @@ function assignLane(L, pts, quick) {
       flowBelowSum, mergeTotal);
     var hasBelow = gi + 1 < rawGroups.length
       || L.exit > EPS || L.surplus > EPS;
-    var candidates = [], seen = {};
-    function addCandidate(mode, deal, delta, flowBelow,
+    var out = [];
+    function addCandidate(deal, delta, flowBelow,
                           mergeAlloc, tapAlloc, partsOf) {
       /* clock-grid slivers are absorbed into the branch's
          main part before scoring: parallel lines sized to
@@ -1022,19 +1092,32 @@ function assignLane(L, pts, quick) {
           return 0;
         });
       }
-      var sig = flowBelow.map(function (f) {
-        return f.toFixed(6);
-      }).join(",") + "|" + g.items.map(function (it) {
+      /* the deals of one state differ from it on a few lines
+         only: those name the outcome */
+      var sig = "";
+      flowBelow.forEach(function (f, v) {
+        if (f === flowAbove[v]) return;
+        var text = f.toFixed(6);
+        if (text !== flowAbove[v].toFixed(6)) sig += v + "=" + text + ",";
+      });
+      sig += "|" + g.items.map(function (it) {
         return (partsOf[it.ev.anchor] || []).map(function (p) {
           return p.v + ":" + p.amt.toFixed(6);
         }).join(",");
       }).join("|");
-      if (seen[sig]) return;
-      seen[sig] = true;
-      var junctions = [], devTotal = 0, v;
+      out.push({ sig: sig, deal: deal, partsOf: partsOf,
+        mergeAlloc: mergeAlloc, tapAlloc: tapAlloc,
+        delta: delta, flowBelow: flowBelow, judged: null,
+        judge: function () { return judgeDeal(flowBelow, partsOf); } });
+    }
+    function judgeDeal(flowBelow, partsOf) {
+      var junctions = [], devTotal = 0, v, exchanges = [];
+      g.items.forEach(function (it) {
+        (partsOf[it.ev.anchor] || []).forEach(function (p) { exchanges[p.v] = true; });
+      });
       for (v = 0; v < n; v++) {
         var j = junctionAt(g.items, partsOf, v,
-          flowAbove[v], flowBelow[v], hasBelow);
+          flowAbove[v], flowBelow[v], hasBelow, exchanges[v]);
         junctions.push(j);
         devTotal += j.dev.split + j.dev.merge + j.dev.junction;
       }
@@ -1094,88 +1177,82 @@ function assignLane(L, pts, quick) {
       if (n > 0) balance /= n;
       var score = invalid * 100000 + cross * 10000
         + devTotal * 100 + pref * 2 + balance
-        + length * 0.01
-        - (mode.name === biasName ? 500 : 0)
-        - (deal === biasDeal ? 200 : 0);
-      candidates.push({ partsOf: partsOf, junctions: junctions,
-        mergeAlloc: mergeAlloc, tapAlloc: tapAlloc,
-        delta: delta, flowBelow: flowBelow, score: score });
+        + length * 0.01;
+      return { junctions: junctions, score: score };
     }
-    modes.forEach(function (mode) {
-      var deals = mode.deals || ["net", "branch"];
-      if (deals.indexOf("net") >= 0) {
-        var deal = mode.name === "even"
-          ? allocateEven(net, flowAbove)
-          : allocate(net, sides, mode, flowAbove);
-        var delta = deal.delta, flowBelow = deal.flowBelow;
-        var posDelta = 0;
-        delta.forEach(function (d) {
-          if (d > 0) posDelta += d;
+    var deals = mode.deals || ["net", "branch"];
+    if (deals.indexOf("net") >= 0) {
+      var deal = mode.name === "even"
+        ? allocateEven(net, flowAbove)
+        : allocate(net, sides, mode, flowAbove);
+      var delta = deal.delta, flowBelow = deal.flowBelow;
+      var posDelta = 0;
+      delta.forEach(function (d) {
+        if (d > 0) posDelta += d;
+      });
+      var through = mergeTotal - posDelta;
+      var hosts = through > EPS
+        ? delta.map(function (_, v) { return v; }) : [-1];
+      hosts.forEach(function (host) {
+        var mergeAlloc = delta.map(function (d, v) {
+          return Math.max(d, 0) + (v === host ? through : 0);
         });
-        var through = mergeTotal - posDelta;
-        var hosts = through > EPS
-          ? delta.map(function (_, v) { return v; }) : [-1];
-        hosts.forEach(function (host) {
-          var mergeAlloc = delta.map(function (d, v) {
-            return Math.max(d, 0) + (v === host ? through : 0);
-          });
-          var tapAlloc = delta.map(function (d, v) {
-            return Math.max(-d, 0) + (v === host ? through : 0);
-          });
-          var partsOf = {};
-          var mp = decompose(mergeItems, mergeAlloc,
-            mergeOpening, mode);
-          var tp = decompose(tapItems, tapAlloc,
-            tapOpening, mode);
-          Object.keys(mp).forEach(function (k) {
-            partsOf[k] = mp[k];
-          });
-          Object.keys(tp).forEach(function (k) {
-            partsOf[k] = tp[k];
-          });
-          addCandidate(mode, "net", delta, flowBelow,
-            mergeAlloc, tapAlloc, partsOf);
+        var tapAlloc = delta.map(function (d, v) {
+          return Math.max(-d, 0) + (v === host ? through : 0);
         });
-      }
-      if (n === 1 || deals.indexOf("branch") < 0) return;
-      /* branch deals, merges first and taps first */
-      ["merge", "tap"].forEach(function (firstKind) {
-        var flows = flowAbove.slice();
         var partsOf = {};
-        var mergeAlloc = flows.map(function () { return 0; });
-        var tapAlloc = flows.map(function () { return 0; });
-        var ordered = g.items.slice().sort(function (a, b) {
-          return (a.ev.kind === firstKind ? 0 : 1)
-            - (b.ev.kind === firstKind ? 0 : 1);
+        var mp = decompose(mergeItems, mergeAlloc,
+          mergeOpening, mode);
+        var tp = decompose(tapItems, tapAlloc,
+          tapOpening, mode);
+        Object.keys(mp).forEach(function (k) {
+          partsOf[k] = mp[k];
         });
-        ordered.forEach(function (it) {
-          var isMerge = it.ev.kind === "merge";
-          var signed = isMerge ? it.ev.rate : -it.ev.rate;
-          var branchDeal = mode.name === "even"
-            ? allocateEven(signed, flows)
-            : allocate(signed,
-                [{ side: it.pt.side, rate: it.ev.rate }],
-                mode, flows);
-          flows = branchDeal.flowBelow.slice();
-          var parts = [];
-          branchDeal.delta.forEach(function (d, v) {
-            var amt = isMerge ? d : -d;
-            if (amt > EPS) {
-              parts.push({ v: v, amt: amt });
-              if (isMerge) mergeAlloc[v] += amt;
-              else tapAlloc[v] += amt;
-            }
-          });
-          partsOf[it.ev.anchor] = parts;
+        Object.keys(tp).forEach(function (k) {
+          partsOf[k] = tp[k];
         });
-        var deltaB = flows.map(function (f, v) {
-          return f - flowAbove[v];
-        });
-        addCandidate(mode, "branch", deltaB, flows,
+        addCandidate("net", delta, flowBelow,
           mergeAlloc, tapAlloc, partsOf);
       });
+    }
+    if (n === 1 || deals.indexOf("branch") < 0) return out;
+    /* branch deals, merges first and taps first */
+    ["merge", "tap"].forEach(function (firstKind) {
+      var flows = flowAbove.slice();
+      var partsOf = {};
+      var mergeAlloc = flows.map(function () { return 0; });
+      var tapAlloc = flows.map(function () { return 0; });
+      var ordered = g.items.slice().sort(function (a, b) {
+        return (a.ev.kind === firstKind ? 0 : 1)
+          - (b.ev.kind === firstKind ? 0 : 1);
+      });
+      ordered.forEach(function (it) {
+        var isMerge = it.ev.kind === "merge";
+        var signed = isMerge ? it.ev.rate : -it.ev.rate;
+        var branchDeal = mode.name === "even"
+          ? allocateEven(signed, flows)
+          : allocate(signed,
+              [{ side: it.pt.side, rate: it.ev.rate }],
+              mode, flows);
+        flows = branchDeal.flowBelow.slice();
+        var parts = [];
+        branchDeal.delta.forEach(function (d, v) {
+          var amt = isMerge ? d : -d;
+          if (amt > EPS) {
+            parts.push({ v: v, amt: amt });
+            if (isMerge) mergeAlloc[v] += amt;
+            else tapAlloc[v] += amt;
+          }
+        });
+        partsOf[it.ev.anchor] = parts;
+      });
+      var deltaB = flows.map(function (f, v) {
+        return f - flowAbove[v];
+      });
+      addCandidate("branch", deltaB, flows,
+        mergeAlloc, tapAlloc, partsOf);
     });
-    return candidates;
+    return out;
   }
   function initialState() {
     var flows = [], merged = [], tapped = [], usedBefore = [];
@@ -1184,7 +1261,7 @@ function assignLane(L, pts, quick) {
       usedBefore.push(false);
     }
     return { flows: flows, merged: merged, tapped: tapped,
-      usedBefore: usedBefore, branches: {}, groups: [],
+      usedBefore: usedBefore, dealt: null,
       devices: { split: 0, merge: 0, junction: 0 }, score: 0 };
   }
   function applyCandidate(state, cand, g) {
@@ -1195,9 +1272,6 @@ function assignLane(L, pts, quick) {
       merge: state.devices.merge,
       junction: state.devices.junction };
     var branches = {};
-    Object.keys(state.branches).forEach(function (k) {
-      branches[k] = state.branches[k];
-    });
     for (var v = 0; v < n; v++) {
       merged[v] += cand.mergeAlloc[v];
       tapped[v] += cand.tapAlloc[v];
@@ -1218,12 +1292,13 @@ function assignLane(L, pts, quick) {
     });
     return { flows: cand.flowBelow.slice(), merged: merged,
       tapped: tapped, usedBefore: usedBefore,
-      branches: branches,
-      groups: state.groups.concat([{
+      /* the groups dealt so far, newest first: states share
+         their past instead of copying it at every group */
+      dealt: { before: state.dealt, branches: branches, group: {
         y: g.y, items: g.items, delta: cand.delta,
-        flowAbove: state.flows.slice(),
+        flowAbove: state.flows,
         flowBelow: cand.flowBelow, junctions: cand.junctions
-      }]),
+      } },
       devices: devices, score: state.score + cand.score };
   }
   /* one full deal under one ordering strategy: at each
@@ -1255,14 +1330,18 @@ function assignLane(L, pts, quick) {
     return finishDeal(state);
   }
   function finishDeal(state) {
-    var groups = state.groups, branches = state.branches;
+    var groups = [], branches = {}, steps = [];
+    for (var at = state.dealt; at; at = at.before) steps.push(at);
+    steps.reverse().forEach(function (step) {
+      groups.push(step.group);
+      Object.assign(branches, step.branches);
+    });
     var merged = state.merged, tapped = state.tapped;
     var flows = state.flows;
     var devices = { split: state.devices.split,
       merge: state.devices.merge,
       junction: state.devices.junction };
-    var topY = groups.length ? groups[0].y : 0;
-    var botY = groups.length ? groups[groups.length - 1].y : 0;
+    var topY = lane.topY, botY = lane.botY;
     /* the leftover stands non-negative on every vertical
        (see the allocation invariant); the exit fills whole
        verticals first so at most one line splits between
@@ -1346,20 +1425,10 @@ function assignLane(L, pts, quick) {
         used: segments.length > 0
           || merged[v3] > EPS || tapped[v3] > EPS });
     }
-    /* where the lane's supply enters: the rate-weighted
-       height of its merges, which end of the spine the
-       head chip belongs at (see busOverlayHtml) */
-    var mergeW = 0, mergeY = topY;
-    items.forEach(function (it) {
-      if (it.ev.kind !== "merge") return;
-      mergeY = (mergeY * mergeW + it.pt.y * it.ev.rate)
-        / (mergeW + it.ev.rate);
-      mergeW += it.ev.rate;
-    });
     return { groups: groups, verticals: verticals,
       branches: branches, topY: topY, botY: botY,
-      mergeY: mergeY, devices: devices, tailTop: tailTop,
-      tailExitY: tailExitY, tailSurplusY: tailSurplusY };
+      mergeY: lane.mergeY, devices: devices, tailTop: tailTop,
+      tailExitY: lane.tailExitY, tailSurplusY: lane.tailSurplusY };
   }
   /* the exact score of a finished deal, read off the
      drawn geometry: connector crossings over the lane's
@@ -1374,7 +1443,14 @@ function assignLane(L, pts, quick) {
      never outrank a crossing */
   function evaluate(res) {
     var spans = res.verticals.map(function (vt) {
-      return vt.segments.filter(function (sg) { return sg.live; });
+      var runs = [];
+      vt.segments.forEach(function (sg) {
+        if (!sg.live) return;
+        var run = runs[runs.length - 1];
+        if (run && run.y1 === sg.y0) run.y1 = sg.y1;
+        else runs.push({ y0: sg.y0, y1: sg.y1 });
+      });
+      return runs;
     });
     var cross = 0, pref = 0, length = 0, balance = 0;
     res.groups.forEach(function (g) {

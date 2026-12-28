@@ -16,8 +16,9 @@ function fmt(n) {
 }
 function fmtMw(n) {
   if (n >= 1000) return String(Math.round(n));
-  if (n >= 100) return (Math.round(n * 10) / 10).toString();
-  return fmt(n);
+  /* four digits, like the lines above: seven decimals of a tiny
+     plant ran out of the power box on a phone */
+  return String(Number(n.toPrecision(4)));
 }
 /* a rate that does not terminate (the pure node limit)
    still needs enough decimals to sit next to the actual

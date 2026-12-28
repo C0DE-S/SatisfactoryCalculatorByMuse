@@ -164,7 +164,8 @@ function renderNow() {
         + '</span><span class="en">' + esc(it.en) + '</span></span>'
         + '<span class="toc-meta">' + esc(mc.ja) + ' ×' + v.count + '台'
         + (clockLine ? '<br>' + clockLine : '')
-        + '<br>生産 ' + fmt(v.produced) + ' ' + unit(iid) + '</span></div>';
+        + '<br>生産 ' + fmt(v.produced) + ' ' + unit(iid)
+        + (v.count > 1 ? '（1台 ' + fmt(v.produced / v.count) + '）' : '') + '</span></div>';
     });
   });
   html += '<div class="legend-panel" style="margin-top:14px">'
@@ -174,6 +175,8 @@ function renderNow() {
     + '<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>'
     + '<div class="toc" id="process-fold-body"' + (foldOpen.process ? "" : " hidden") + '>'
     + procRows + "</div></div>";
+
+  if (plan.rate > 0) html += buildCostHtml(plan, totals, displayCond);
 
   if (res.surplus.length) {
     html += '<p class="sub-head green"><span class="tick" aria-hidden="true"></span>副産物・余剰</p><div class="raw-grid">';
@@ -219,6 +222,8 @@ function renderNow() {
       notes.push("この低下率は、探索した構成（マニホールド基本・専用ライン例外のグループ分け、クロック上限以下の各上限、グループ分けが変わる開始レート）の中で一番高い実レートです。台数をさらに増やす組み方、並行ラインを増やす組み方、消費先を専用ラインと幹線で分け合う組み方は探索していないため、全体の最大である保証はありません。");
     }
   }
+  var floorNote = clockFloorNote(plan, totals.groups, displayCond);
+  if (floorNote) notes.push(floorNote);
   if (quickSearchCut) notes.push("計算の規模が大きいため、代替レシピの探索を時間で打ち切りました。もっと多く作れる組み合わせが残っている可能性があります。");
   if (plan.limitFallback) notes.push("指定した資源を使わないチェーンのため、限界率ではなく目標生産数で計算しています。");
   if (state.ocCap > 1 && effectiveOcCap() <= 1) notes.push("クロック上限" + Math.round(state.ocCap * 100) + "%が選ばれていますが、MAM研究「生産のオーバークロック」が未完了のため、上限100%で計算しています。「未研究のレシピを含める」をONにすると上限を使って計算し、前提条件に研究が表示されます。");
@@ -245,6 +250,12 @@ function renderNow() {
   bindGenButton();
   setCalcBar(calcBarTitle(plan), fmtMw(totals.mw) + " MW・" + totals.machines + "台",
     genEnabled(plan));
+  var bcHead = document.getElementById("build-cost-head");
+  if (bcHead) bcHead.addEventListener("click", function () {
+    foldOpen.build = !foldOpen.build;
+    bcHead.setAttribute("aria-expanded", foldOpen.build ? "true" : "false");
+    document.getElementById("build-cost-body").hidden = !foldOpen.build;
+  });
   var pfHead = document.getElementById("process-fold-head");
   if (pfHead) pfHead.addEventListener("click", function () {
     foldOpen.process = !foldOpen.process;
@@ -254,4 +265,23 @@ function renderNow() {
     var pfBody = document.getElementById("process-fold-body");
     if (pfBody) pfBody.hidden = !foldOpen.process;
   });
+}
+/* what has to be carried to the site to place this plan's machines
+   and extractors */
+function buildCostHtml(plan, totals, cond) {
+  var cost = buildCost(plan, totals.groups, cond);
+  var cells = cost.items.map(function (c) {
+    var own = ITEMS[c.id];
+    return '<div class="raw-cell"><div class="n">' + (own ? iconImg(c.id, own.ja) + esc(own.ja) : "携帯式採鉱機")
+      + '</div><div class="v num">' + fmtInt(c.amount) + ' <span class="u">個</span></div></div>';
+  }).join("");
+  if (totals.shards) cells += '<div class="raw-cell"><div class="n">' + iconImg("power_shard", ITEMS.power_shard.ja)
+    + esc(ITEMS.power_shard.ja) + '</div><div class="v num">' + fmtInt(totals.shards) + ' <span class="u">個</span></div></div>';
+  return '<div class="legend-panel" style="margin-top:14px"><button class="legend-head" id="build-cost-head" type="button" aria-expanded="'
+    + (foldOpen.build ? "true" : "false") + '" aria-controls="build-cost-body"><span class="tick" aria-hidden="true"></span>建設に必要な素材'
+    + '<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>'
+    + '<div class="legend-body" id="build-cost-body"' + (foldOpen.build ? "" : " hidden") + '><p class="prog-hint">'
+    + cost.buildings.map(function (b) { return esc(b.ja) + " " + fmtInt(b.count) + "台"; }).join("、")
+    + "を建てる分です。ベルト、パイプ、分配器、合流器、土台、電線は含みません。</p>"
+    + '<div class="raw-grid">' + cells + "</div></div></div>";
 }

@@ -971,6 +971,9 @@ function busOverlayHtml(layout, bus) {
      edge, the other tail tag, a head chip). Covering its
      own tail is the point, so only other lanes' runs
      charge against it */
+  /* how far inside the tag's edge the tail must still enter:
+     the drawn tag is narrower than its estimated box */
+  var TAG_EDGE = 24;
   exitLabs.forEach(function (el) {
     function pickTag(box) {
     var cands = [];
@@ -1014,7 +1017,18 @@ function busOverlayHtml(layout, bus) {
       lineRects.filter(function (r) {
         return !(r.tail && r.lane === el.lane);
       }), 0.1, function () {
-        var more = [], step, dy;
+        var more = [], step, dy, slide;
+        /* slid sideways with the tail still entering the
+           tag's own edge, so it needs no elbow */
+        for (slide = 6; slide <= box.w / 2 - TAG_EDGE; slide += 6) {
+          [-slide, slide].forEach(function (dx) {
+            [0, 22, 44].forEach(function (d) {
+              more.push({ x: el.cx - box.w / 2 + dx,
+                y: el.cy - box.h / 2 + (el.top ? -d : d),
+                score: 20 + slide + d });
+            });
+          });
+        }
         for (step = 1; step <= 40; step++) {
           dy = step * (el.top ? -11 : 11);
           more.push({ x: el.cx - box.w / 2, y: el.cy - box.h / 2 + dy,
@@ -1032,7 +1046,7 @@ function busOverlayHtml(layout, bus) {
     var got = pickForm(el.box, el.short, pickTag);
     var box = got.form, rect = got.rect;
     var rectCx = rect.x + box.w / 2, rectCy = rect.y + box.h / 2;
-    var centred = Math.abs(rectCx - el.cx) <= 1;
+    var centred = Math.abs(rectCx - el.cx) <= box.w / 2 - TAG_EDGE;
     renderLab(box, rect,
       centred ? "center" : rectCx > el.cx ? "left" : "right");
     /* the connecting belt itself, always: from the spine

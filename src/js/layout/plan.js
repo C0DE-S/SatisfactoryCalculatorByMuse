@@ -225,14 +225,14 @@ function layoutPlan(models, bus, availW) {
       var innerBottom = colBottom[side] - LAY.gap;
       var best = null;
       cands.forEach(function (jy) {
-        if (!feasible(jy)) return;
         /* a corridor in space the inner column has not
            reached yet reserves a future gap there, so an
            existing gap wins unless it is much farther */
         var cost = Math.abs(jy - portY)
           + (jy > innerBottom + 7 ? 36 : 0);
-        if (!best || cost < best.cost
-            || (cost === best.cost && jy < best.jy)) {
+        if ((!best || cost < best.cost
+            || (cost === best.cost && jy < best.jy))
+            && feasible(jy)) {
           best = { jy: jy, cost: cost };
         }
       });
@@ -698,10 +698,11 @@ function layoutPlan(models, bus, availW) {
   var fullDeal = false;
   function assignAllLanes(portsByAnchor) {
     var byBus = bus.lanes.map(function (L) {
-      return assignLane(L, L.events.map(function (ev) {
+      return (fullDeal ? assignLane : laneEnds)(L, L.events.map(function (ev) {
         return portsByAnchor[ev.anchor];
-      }), !fullDeal);
+      }));
     });
+    if (!fullDeal) return { byBus: byBus, coSaved: null };
     var coSaved = { split: 0, merge: 0, junction: 0 };
     bus.lanes.forEach(function (L, li) {
       if (L.direct) return;
@@ -844,31 +845,36 @@ function layoutPlan(models, bus, availW) {
         pair[a][b] = cost;
       });
     });
-    var cur = order.slice(), guard = 0;
+    /* gain[a * n + b]: what standing a left of b costs over the
+       other way round, by place in the given order */
+    var gain = new Float64Array(n * n), cur = [], i, j;
+    for (i = 0; i < n; i++) {
+      cur.push(i);
+      for (j = 0; j < n; j++) {
+        gain[i * n + j] = pair[order[i]][order[j]] - pair[order[j]][order[i]];
+      }
+    }
+    var guard = 0;
     while (guard++ < 200 + n * 4) {
-      var bestDelta = 0, bestMove = null, i, j;
+      var bestDelta = 0, from = -1, to = -1;
       for (i = 0; i < n; i++) {
         /* each slot farther out adds one lane passed */
-        var x = cur[i], delta = 0;
+        var row = cur[i] * n, delta = 0;
         for (j = i - 1; j >= 0; j--) {
-          delta += pair[x][cur[j]] - pair[cur[j]][x];
-          if (delta < bestDelta) {
-            bestDelta = delta; bestMove = [i, j];
-          }
+          delta += gain[row + cur[j]];
+          if (delta < bestDelta) { bestDelta = delta; from = i; to = j; }
         }
         delta = 0;
         for (j = i + 1; j < n; j++) {
-          delta += pair[cur[j]][x] - pair[x][cur[j]];
-          if (delta < bestDelta) {
-            bestDelta = delta; bestMove = [i, j];
-          }
+          delta -= gain[row + cur[j]];
+          if (delta < bestDelta) { bestDelta = delta; from = i; to = j; }
         }
       }
-      if (!bestMove) break;
-      var moved = cur.splice(bestMove[0], 1)[0];
-      cur.splice(bestMove[1], 0, moved);
+      if (from < 0) break;
+      var moved = cur.splice(from, 1)[0];
+      cur.splice(to, 0, moved);
     }
-    return cur;
+    return cur.map(function (at) { return order[at]; });
   }
 
   /* the left-top to right-bottom reading charge, shared
@@ -1675,12 +1681,19 @@ function layoutPlan(models, bus, availW) {
             }
           });
         });
+        otherJys.sort(function (a, b) { return a - b; });
         function minClear(shift) {
           var m = Infinity;
           shiftPorts.forEach(function (sp) {
-            otherJys.forEach(function (jy) {
-              m = Math.min(m, Math.abs(sp.y + shift - jy));
-            });
+            /* the nearest height stands beside the port's place
+               in the sorted list */
+            var y = sp.y + shift, lo = 0, hi = otherJys.length;
+            while (lo < hi) {
+              var mid = (lo + hi) >> 1;
+              if (otherJys[mid] < y) lo = mid + 1; else hi = mid;
+            }
+            if (lo < otherJys.length) m = Math.min(m, otherJys[lo] - y);
+            if (lo > 0) m = Math.min(m, y - otherJys[lo - 1]);
           });
           return m;
         }

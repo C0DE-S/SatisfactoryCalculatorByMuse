@@ -31,8 +31,8 @@ function extractorInfo(rawId, need, cond, spec) {
   var clock = extractorClock(rawId, need, cond, spec);
   if (clock == null && supply > 0 && need > supply + 1e-9) clock = 1;
   if (clock != null && clockToleranceMode()) {
-    clock = extractorClockUnits(rawId, need, supply, spec, cond)
-      * CLOCK_UNIT;
+    clock = Math.max(CLOCK_MIN,
+      extractorClockUnits(rawId, need, supply, spec, cond) * CLOCK_UNIT);
   }
   return { kind: kind, total: total, supply: supply,
     actual: total > 0 ? Math.min(need, supply) : 0,
@@ -113,7 +113,9 @@ function extractorUnits(rawId, need, cond, spec) {
       units: [{ label: "外部から供給", rate: need, clock: null }] };
   }
   var rates = nodeRates(rawId, cond);
-  var clock = info.clock == null ? 1 : info.clock;
+  /* at the lowest clock a unit still only gives what is used */
+  var clock = info.clock == null ? 1
+    : info.clock <= CLOCK_MIN ? Math.min(info.clock, need / info.supply) : info.clock;
   var units = [];
   if (info.kind === "miner" || info.kind === "oil"
       || info.kind === "nitrogen") {

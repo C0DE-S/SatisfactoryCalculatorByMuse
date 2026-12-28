@@ -608,3 +608,61 @@ test("採鉱機のMk.が変わると、ノードで組んだ供給だけが変�
   assert.deepEqual(flows(app.rescaledNodeSpec(up, { tier: 8 }, { tier: 1 })), flows(spec));
   assert.equal(app.normNodeSpec(up).copper_ore.typed, true);
 });
+
+// ゲームで設定できるクロックは1〜250%、小数第4位まで。
+test("少量の目標でも生産数を減らさず、1%を下回るクロックを出さない", () => {
+  const app = loadApp();
+  for (const [id, rate] of [["rocket_fuel", 0.1], ["iron_plate", 0.05], ["computer", 0.01], ["motor", 0.5]]) {
+    for (const ocCap of [1, 2.5]) {
+      const p = plan(app, { ...ALL_OPEN, mode: "target", ocCap, targets: [{ id, rate }] });
+      assert.ok(Math.abs(p.rate / rate - 1) < 2e-4, `${id} ${rate}/分 が ${p.rate} になった`);
+      const groups = app.planTotals(p, app.state).groups;
+      for (const r of p.res.rows) {
+        assert.ok(r.clock >= 0.01 - 1e-12 && r.clock <= ocCap + 1e-9, `${id}: ${r.id} が ${r.clock}`);
+      }
+      assert.match(app.clockFloorNote(p, groups, app.state), /下限の1%/);
+    }
+  }
+  const p = plan(app, { ...ALL_OPEN, mode: "target", ocCap: 1, targets: [{ id: "iron_plate", rate: 20 }] });
+  assert.equal(app.clockFloorNote(p, app.planTotals(p, app.state).groups, app.state), "");
+});
+
+test("1%の下限がない版で保存した配置は生産数を変えず、クロックだけ1%以上で表示する", () => {
+  const app = loadApp();
+  const now = plan(app, { ...ALL_OPEN, mode: "target", ocCap: 1, targets: [{ id: "rocket_fuel", rate: 1 }] });
+  assertClose(now.rate, 1, "今の計算");
+  app.layoutCapPin = now.clockCap;
+  app.layoutClockPin = app.clockPinForMarker(11);
+  const old = app.runPlan({});
+  assert.ok(old.rate < 0.97, "以前の版の減産を再現していない：" + old.rate);
+  assert.ok(old.res.rows.every((r) => r.clock >= 0.01));
+});
+
+// 期待値は1台あたりの建設素材からの手計算。
+test("建設に必要な素材は、採鉱機を含む機械の台数分になる", () => {
+  const app = loadApp();
+  const cost = (cond) => {
+    const p = plan(app, { ...ALL_OPEN, mode: "target", ocCap: 1, ...cond });
+    const c = plain(app.buildCost(p, app.planTotals(p, app.state).groups, app.state));
+    return { buildings: Object.fromEntries(c.buildings.map((b) => [b.ja, b.count])),
+      items: Object.fromEntries(c.items.map((x) => [x.id, x.amount])) };
+  };
+  assert.deepEqual(cost({ tier: 1, useTierAlt: false, targets: [{ id: "iron_plate", rate: 40 }] }), {
+    buildings: { "製錬炉": 2, "製作機": 2, "採鉱機 Mk.1": 1 },
+    items: { iron_rod: 10, wire: 16, reinforced_iron_plate: 4, cable: 16, portable_miner: 1, iron_plate: 10, concrete: 10 }
+  });
+});
+
+test("すべての生産機械に建設素材があり、品目が存在する", () => {
+  const app = loadApp();
+  const used = new Set([...Object.values(app.ITEMS).map((it) => it.recipe && it.recipe.m), ...app.ALT_RECIPES.map((r) => r.m)]);
+  used.delete(undefined);
+  used.delete(null);
+  for (const m of used) assert.ok(Object.hasOwn(app.BUILD_COSTS, m), m + " の建設素材がない");
+  for (const parts of Object.values(app.BUILD_COSTS)) {
+    for (const [id, n] of Object.entries(parts)) {
+      assert.ok(app.ITEMS[id] || id === app.PORTABLE_MINER, id + " という品目がない");
+      assert.ok(Number.isInteger(n) && n > 0);
+    }
+  }
+});

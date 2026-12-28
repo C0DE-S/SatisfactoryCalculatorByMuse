@@ -1,0 +1,27 @@
+/* ================= building costs =================
+   What placing one machine takes, as item id -> amount.
+   Values: SatisfactoryTools' 1.0 data (recipes marked
+   forBuilding in data/data1.0.json). The portable miner is
+   the one part that is no production item here. */
+var PORTABLE_MINER = "portable_miner";
+var BUILD_COSTS = {
+  smelter: { iron_rod: 5, wire: 8 },
+  constructor: { reinforced_iron_plate: 2, cable: 8 },
+  assembler: { reinforced_iron_plate: 8, rotor: 4, cable: 10 },
+  manufacturer: { motor: 10, modular_frame: 20, plastic: 50, cable: 50 },
+  foundry: { modular_frame: 10, rotor: 10, concrete: 20 },
+  refinery: { motor: 10, encased_industrial_beam: 10, steel_pipe: 30, copper_sheet: 20 },
+  blender: { computer: 10, heavy_modular_frame: 10, motor: 20, aluminum_casing: 50 },
+  packager: { steel_beam: 20, rubber: 10, plastic: 10 },
+  particle_accelerator: { turbo_motor: 10, supercomputer: 10, fused_modular_frame: 25, cooling_system: 50, quickwire: 500 },
+  converter: { fused_modular_frame: 10, cooling_system: 25, radio_control_unit: 50, sam_fluctuator: 100 },
+  quantum_encoder: { turbo_motor: 20, supercomputer: 20, cooling_system: 50, time_crystal: 50, ficsite_trigon: 100 },
+  nuclear_power_plant: { supercomputer: 10, heavy_modular_frame: 25, alclad_aluminum_sheet: 100, cable: 200, concrete: 250 },
+  miner1: { portable_miner: 1, iron_plate: 10, concrete: 10 },
+  miner2: { portable_miner: 2, encased_industrial_beam: 10, steel_pipe: 20, modular_frame: 10 },
+  miner3: { portable_miner: 3, steel_pipe: 50, supercomputer: 5, fused_modular_frame: 10, turbo_motor: 3 },
+  oil: { motor: 15, encased_industrial_beam: 20, cable: 60 },
+  water: { copper_sheet: 20, reinforced_iron_plate: 10, rotor: 10 },
+  nitrogen: { steel_beam: 10, aluminum_casing: 10 },
+  pressurizer: { radio_control_unit: 10, heavy_modular_frame: 25, motor: 50, alclad_aluminum_sheet: 50, rubber: 100 }
+};
