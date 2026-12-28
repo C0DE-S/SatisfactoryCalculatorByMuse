@@ -49,6 +49,9 @@
 }
 .fp-size-row .bal-set-row { flex: 1; min-width: 0; }
 .fp-size-row .bal-set-label { width: auto; }
+.fp-pick-item { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.fp-pick-item[hidden] { display: none; }
+.fp-pick-item .bal-select { flex: 1; min-width: 0; }
 .fp-palette { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .fp-palette .alt-filter .fp-dim { font-family: "Rajdhani", sans-serif; font-weight: 700; opacity: .75; margin-left: 5px; }
 .fp-actions { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
