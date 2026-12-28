@@ -2567,7 +2567,7 @@
             <button class="alt-action" id="gh-disconnect" type="button" hidden>接続を解除</button>
           </div>
           <p class="gh-status" id="gh-status" aria-live="polite"></p>
-          <p class="gh-status">接続すると、獲得リストと条件設定（目標・レート・モード・クロック上限・ティア・ノード指定）がリポジトリに保存され、再読み込み時に取り込まれます。複数の端末で獲得リストを変えた場合は、両方の変更を合わせます。条件設定は新しい方を使います。MAM研究、「含める」3種、道具タブの内容、「端末」と表示されたツリーはこの端末だけに保存され、GitHubには送られません。探索の深度は保存されません。</p>
+          <p class="gh-status">接続すると、獲得リスト、MAM研究、条件設定（目標・レート・モード・クロック上限・ティア・ノード指定）がリポジトリに保存され、再読み込み時に取り込まれます。複数の端末で獲得リストやMAM研究を変えた場合は、両方の変更を合わせます。条件設定は新しい方を使います。「含める」3種、道具タブの内容、「端末」と表示されたツリーはこの端末だけに保存され、GitHubには送られません。探索の深度は保存されません。</p>
           <p class="gh-status">トークンは暗号化されずにこのブラウザへ保存され、同じドメイン（c0de-s.github.io）で公開しているほかのページからも読み取れます。保存先の非公開リポジトリ1つだけを対象に、Contentsの読み書き権限のみ、有効期限ありで<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">作成</a>してください。共用の端末では「保存する」を外すと、ページを閉じたときに消えます。</p>
         </div>
       </div>
@@ -10656,8 +10656,10 @@
         var toolsMoved = JSON.stringify(tools) !== JSON.stringify(savedTools());
         if (altMoved || toolsMoved || keys(research) !== keys(researchDone)) {
           altAcquired = alt;
+          var researchMoved = keys(research) !== keys(researchDone);
           researchDone = research;
-          if (altMoved) ghAltRev++;
+          if (altMoved) ghAlts.rev++;
+          if (researchMoved) ghResearch.rev++;
           if (toolsMoved) {
             balState = tools;
             fpPick = null;
@@ -10887,6 +10889,7 @@
         if (!s || typeof s !== "object") return false;
         var altBefore = Object.keys(altAcquired)
           .filter(function (id) { return altAcquired[id]; }).sort().join(",");
+        var researchBefore = Object.keys(researchDone).sort().join(",");
         historyApplying = true;
         var list = normTargets(s.targets, true);
         if (list) state.targets = list;
@@ -10944,6 +10947,7 @@
         var altAfter = Object.keys(altAcquired)
           .filter(function (id) { return altAcquired[id]; }).sort().join(",");
         if (altAfter !== altBefore) markAltChanged();
+        if (Object.keys(researchDone).sort().join(",") !== researchBefore) markResearchChanged();
         saveState();
         render();
         syncLayoutStale();
@@ -13842,6 +13846,7 @@
             b.addEventListener("click", function () {
               if (researchDone[n.id]) delete researchDone[n.id]; else researchDone[n.id] = true;
               saveState();
+              markResearchChanged();
               renderMam();
               refocusCard("mam-groups", n.id);
               render();
@@ -13866,6 +13871,7 @@
                 historyCommitPending(); /* its own undo step */
                 nodes.forEach(function (n) { if (finish) researchDone[n.id] = true; else delete researchDone[n.id]; });
                 saveState();
+                markResearchChanged();
                 renderMam();
                 render();
                 showToast("「" + mamTreeJa(tree) + "」を" + (finish ? "すべて完了にしました。" : "すべて未完了に戻しました。"), true);
@@ -23595,11 +23601,14 @@
          kept in sessionStorage instead, so that it is gone once the
          page is closed. While it is not configured, no request is
          ever made and the app behaves exactly as before; a failure
-         never blocks the local behaviour. Three kinds of data go
+         never blocks the local behaviour. Four kinds of data go
          out:
          - alts.json: the acquired-alternate list, auto-saved —
            debounced 3 seconds after the last change and flushed
            when the page is hidden or closed.
+         - research.json: the finished MAM research, the same way.
+           It is a file of its own because versions from before it
+           existed rewrite alts.json with the alternates alone.
          - settings.json: the calculation conditions (target, rate,
            mode, clock cap, tier, node counts), auto-saved the same
            way whenever they change. The three 「含める」 switches
@@ -23609,7 +23618,7 @@
            on read and no longer written).
          - trees/<name>.json: one named layout snapshot per file.
          Nothing is lost when several devices are used:
-         - the acquired list is merged item by item (three-way,
+         - the two lists are merged item by item (three-way,
            against the list this device last saw on GitHub), both
            on load and when a save meets a newer remote file;
          - the conditions are one unit, so the newer change wins;
@@ -23626,11 +23635,25 @@
       /* bumped when the connection changes, so that an answer from
          the previous repository is dropped */
       var ghEpoch = 0;
-      var ghAltsSha = null;
-      var ghAltsUpdatedAt = "";
-      var ghAltsBase = null; /* the list last seen on GitHub; null = never */
-      var ghAltDirty = false;
-      var ghAltRev = 0;
+      /* a list synced item by item: <name>.json holds its ids under
+         `field`; known() is what this version can have in it.
+         base: the list last seen on GitHub (null = never); rev counts
+         local changes, so one made during a save is not taken as sent */
+      function ghSyncedList(name, field, what, known, get, set, redraw) {
+        return { name: name, field: field, what: what, known: known, get: get, set: set, redraw: redraw,
+          sha: null, updatedAt: "", base: null, dirty: false, rev: 0, timer: null };
+      }
+      var ghAlts = ghSyncedList("alts", "alt", "獲得リスト", function () { return ALT_IDS; },
+        function () { return altAcquired; }, function (v) { altAcquired = v; }, function () { renderAlt(); });
+      var ghResearch = ghSyncedList("research", "research", "MAM研究", function () { return MAM_IDS; },
+        function () { return researchDone; }, function (v) { researchDone = v; }, function () { renderMam(); });
+      var ghLists = [ghAlts, ghResearch];
+      function ghReadListState(l, s) {
+        if (typeof s[l.name + "Sha"] === "string") l.sha = s[l.name + "Sha"];
+        if (typeof s[l.name + "UpdatedAt"] === "string") l.updatedAt = s[l.name + "UpdatedAt"];
+        if (Array.isArray(s[l.name + "Base"])) l.base = s[l.name + "Base"].filter(function (id) { return typeof id === "string"; });
+        l.dirty = s[l.name + "Dirty"] === true;
+      }
       var ghSettingsSha = null;
       var ghSettingsUpdatedAt = "";
       var ghSettingsDirty = null; /* null: saved before the flag existed */
@@ -23645,10 +23668,7 @@
           if (typeof ghSaved.token === "string") ghConfig.token = ghSaved.token;
           ghConfig.keepToken = ghSaved.keepToken !== false;
           if (!ghConfig.keepToken) ghConfig.token = sessionStorage.getItem(GH_SESSION_KEY) || "";
-          if (typeof ghSaved.altsSha === "string") ghAltsSha = ghSaved.altsSha;
-          if (typeof ghSaved.altsUpdatedAt === "string") ghAltsUpdatedAt = ghSaved.altsUpdatedAt;
-          if (Array.isArray(ghSaved.altsBase)) ghAltsBase = ghSaved.altsBase.filter(function (id) { return typeof id === "string"; });
-          ghAltDirty = ghSaved.altsDirty === true;
+          ghLists.forEach(function (l) { ghReadListState(l, ghSaved); });
           if (typeof ghSaved.settingsSha === "string") ghSettingsSha = ghSaved.settingsSha;
           if (typeof ghSaved.settingsUpdatedAt === "string") ghSettingsUpdatedAt = ghSaved.settingsUpdatedAt;
           if (typeof ghSaved.settingsDirty === "boolean") ghSettingsDirty = ghSaved.settingsDirty;
@@ -23658,14 +23678,19 @@
       function ghPersist() {
         if (!ghConfig) return; /* saveState can run before this section */
         try {
-          localStorage.setItem(GH_KEY, JSON.stringify({
+          var data = {
             repo: ghConfig.repo, token: ghConfig.keepToken ? ghConfig.token : "",
             keepToken: ghConfig.keepToken,
-            altsSha: ghAltsSha, altsUpdatedAt: ghAltsUpdatedAt,
-            altsBase: ghAltsBase || undefined, altsDirty: ghAltDirty,
             settingsSha: ghSettingsSha, settingsUpdatedAt: ghSettingsUpdatedAt,
             settingsDirty: ghSettingsOtherDirty || (ghSettingsDirty === null ? undefined : ghSettingsDirty)
-          }));
+          };
+          ghLists.forEach(function (l) {
+            data[l.name + "Sha"] = l.sha;
+            data[l.name + "UpdatedAt"] = l.updatedAt;
+            data[l.name + "Base"] = l.base || undefined;
+            data[l.name + "Dirty"] = l.dirty;
+          });
+          localStorage.setItem(GH_KEY, JSON.stringify(data));
         } catch (e) { /* ignore */ }
         try {
           if (!ghConfig.keepToken && ghConfig.token) sessionStorage.setItem(GH_SESSION_KEY, ghConfig.token);
@@ -23675,7 +23700,7 @@
       /* forget what was known about the previous repository */
       function ghResetSyncState() {
         ghEpoch++;
-        ghAltsSha = null; ghAltsBase = null; ghAltDirty = false;
+        ghLists.forEach(function (l) { l.sha = null; l.base = null; l.dirty = false; });
         ghSettingsSha = null; ghSettingsDirty = false; ghSettingsOtherDirty = false; ghSettingsHold = false;
         ghTreeSha = {}; ghTreeOps = []; ghTreeIndex = null;
         ghFloorSha = {}; ghFloorIndex = null;
@@ -23699,17 +23724,18 @@
       }
       /* a sync that stops working must not go unnoticed: the note
          also shows above the saved trees, outside the folded panel */
-      var ghSyncAlert = false;
+      var ghSyncAlert = ""; /* what failed */
       function ghSyncFailed(what, err) {
         var msg = what + "を同期できませんでした。" + ghErrorText(err) + "。変更はこの端末に保存されています。";
         ghStatus(msg);
         depotStatus(msg);
         if (!ghSyncAlert && currentTab !== "depot") showToast(what + "をGitHubに同期できませんでした。くわしくは倉庫タブを見てください。");
-        ghSyncAlert = true;
+        ghSyncAlert = what;
       }
-      function ghSyncOk(msg) {
-        ghStatus(msg);
-        if (ghSyncAlert) { ghSyncAlert = false; depotStatus(""); }
+      function ghSyncOk(what) {
+        ghStatus(what + "をGitHubに保存しました（" + new Date().toLocaleTimeString("ja-JP") + "）");
+        /* another file getting through does not end this one's alert */
+        if (ghSyncAlert === what) { ghSyncAlert = ""; depotStatus(""); }
       }
       function ghRepoUrl(repo) {
         return "https://api.github.com/repos/" + repo.split("/").map(function (s) { return encodeURIComponent(s); }).join("/");
@@ -23800,90 +23826,95 @@
       }
       function ghConflict(err) { return !!err && (err.status === 409 || err.status === 422); }
 
-      /* ---- acquired-list auto-sync ---- */
-      var ghAltTimer = null;
-      function markAltChanged() {
-        ghAltsUpdatedAt = new Date().toISOString();
-        ghAltDirty = true;
-        ghAltRev++;
+      /* ---- acquired-list and research auto-sync ---- */
+      function markAltChanged() { ghMarkList(ghAlts); }
+      function markResearchChanged() { ghMarkList(ghResearch); }
+      function ghMarkList(l) {
+        l.updatedAt = new Date().toISOString();
+        l.dirty = true;
+        l.rev++;
         ghPersist();
-        ghScheduleAltSync();
+        ghScheduleListSync(l);
       }
-      function ghScheduleAltSync() {
+      function ghScheduleListSync(l) {
         if (!ghConfigured()) return;
-        if (ghAltTimer) clearTimeout(ghAltTimer);
-        ghAltTimer = setTimeout(function () { ghAltTimer = null; ghEnqueueAltSync(false); }, 3000);
+        if (l.timer) clearTimeout(l.timer);
+        l.timer = setTimeout(function () { l.timer = null; ghEnqueueListSync(l, false); }, 3000);
       }
-      function ghEnqueueAltSync(keepalive) {
-        if (!ghConfigured() || !ghAltDirty) return;
+      function ghEnqueueListSync(l, keepalive) {
+        if (!ghConfigured() || !l.dirty) return;
         var epoch = ghEpoch;
-        ghEnqueue(function () { return ghSyncAlts(keepalive, 0); }).catch(function (err) {
-          if (epoch === ghEpoch) ghSyncFailed("獲得リスト", err);
+        ghEnqueue(function () { return ghSyncList(l, keepalive, 0); }).catch(function (err) {
+          if (epoch === ghEpoch) ghSyncFailed(l.what, err);
         });
       }
       /* what this device would write. An id this version does not
          know (saved by a newer version) is carried along untouched */
-      function ghAltList() {
-        return Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; })
-          .concat((ghAltsBase || []).filter(function (id) { return !ALT_IDS[id]; })).sort();
+      function ghListIds(l) {
+        var have = l.get(), known = l.known();
+        return Object.keys(have).filter(function (id) { return have[id]; })
+          .concat((l.base || []).filter(function (id) { return !known[id]; })).sort();
       }
       /* fold the remote list in: what was added or removed here since
          the last sync is applied on top of it. With no earlier sync
          there is nothing to tell a removal from "never had it", so
          both lists are kept. */
-      function ghMergeAlts(cur) {
-        if (!cur) { ghAltsSha = null; ghAltDirty = true; ghPersist(); return; }
-        var remote = ghReadJson(cur).alt;
+      function ghMergeList(l, cur) {
+        if (!cur) { l.sha = null; l.dirty = true; ghPersist(); return; }
+        var remote = ghReadJson(cur)[l.field], known = l.known();
         if (!Array.isArray(remote)) { var err = new Error("gh"); err.code = "badremote"; throw err; }
         remote = remote.filter(function (id) { return typeof id === "string"; });
-        var before = ghAltList();
+        var before = ghListIds(l);
         /* saved before the base was kept: an unmoved file is the base */
-        var base = ghAltsBase || (cur.sha === ghAltsSha ? remote : null);
-        var pending = ghAltDirty || !ghAltsBase;
+        var base = l.base || (cur.sha === l.sha ? remote : null);
+        var pending = l.dirty || !l.base;
         var has = function (list, id) { return list.indexOf(id) !== -1; };
         var next = {};
         remote.forEach(function (id) {
-          if (!pending || !base || !has(base, id) || has(before, id) || !ALT_IDS[id]) next[id] = true;
+          if (!pending || !base || !has(base, id) || has(before, id) || !known[id]) next[id] = true;
         });
         if (pending) before.forEach(function (id) {
-          if (ALT_IDS[id] && (!base || !has(base, id))) next[id] = true;
+          if (known[id] && (!base || !has(base, id))) next[id] = true;
         });
-        altAcquired = {};
-        Object.keys(next).forEach(function (id) { if (ALT_IDS[id]) altAcquired[id] = true; });
-        ghAltsSha = cur.sha;
-        ghAltsBase = remote;
-        var after = ghAltList();
-        ghAltDirty = after.join("\n") !== remote.slice().sort().join("\n");
+        var merged = {};
+        Object.keys(next).forEach(function (id) { if (known[id]) merged[id] = true; });
+        l.set(merged);
+        l.sha = cur.sha;
+        l.base = remote;
+        var after = ghListIds(l);
+        l.dirty = after.join("\n") !== remote.slice().sort().join("\n");
         ghPersist();
-        if (Object.keys(altAcquired).sort().join("\n") === before.filter(function (id) { return ALT_IDS[id]; }).join("\n")) return;
+        if (Object.keys(merged).sort().join("\n") === before.filter(function (id) { return known[id]; }).join("\n")) return;
         /* a remote pull is not a user edit: re-baseline the undo
            history. Earlier steps hold the list from before the merge,
            and undoing to one would delete the other device's items */
         settingsSyncGuard = true;
         try { saveState(); } finally { settingsSyncGuard = false; }
         historyUndoStack = [];
-        renderAlt();
+        l.redraw();
         render();
-        ghStatus("GitHubの獲得リストを取り込みました。");
+        ghStatus("GitHubの" + l.what + "を取り込みました。");
       }
-      function ghSyncAlts(keepalive, attempt) {
-        if (!ghAltDirty) return Promise.resolve();
-        if (!ghAltsUpdatedAt) ghAltsUpdatedAt = new Date().toISOString();
-        var epoch = ghEpoch, rev = ghAltRev, list = ghAltList();
-        return ghPutNow("alts.json", { version: 1, updatedAt: ghAltsUpdatedAt, alt: list }, ghAltsSha, keepalive).then(function (res) {
+      function ghSyncList(l, keepalive, attempt) {
+        if (!l.dirty) return Promise.resolve();
+        if (!l.updatedAt) l.updatedAt = new Date().toISOString();
+        var epoch = ghEpoch, rev = l.rev, list = ghListIds(l);
+        var file = { version: 1, updatedAt: l.updatedAt };
+        file[l.field] = list;
+        return ghPutNow(l.name + ".json", file, l.sha, keepalive).then(function (res) {
           if (epoch !== ghEpoch) return;
-          ghAltsSha = res.content.sha;
-          ghAltsBase = list;
-          ghAltDirty = rev !== ghAltRev;
+          l.sha = res.content.sha;
+          l.base = list;
+          l.dirty = rev !== l.rev;
           ghPersist();
-          ghSyncOk("獲得リストをGitHubに保存しました（" + new Date().toLocaleTimeString("ja-JP") + "）");
+          ghSyncOk(l.what);
         }, function (err) {
           if (epoch !== ghEpoch) return;
           if (!ghConflict(err) || attempt >= 3) throw err;
-          return ghGet("alts.json").then(function (cur) {
+          return ghGet(l.name + ".json").then(function (cur) {
             if (epoch !== ghEpoch) return;
-            ghMergeAlts(cur);
-            return ghSyncAlts(keepalive, attempt + 1);
+            ghMergeList(l, cur);
+            return ghSyncList(l, keepalive, attempt + 1);
           });
         });
       }
@@ -24039,7 +24070,7 @@
           ghSettingsOtherDirty = false;
           ghSettingsDirty = key !== settingsKey();
           ghPersist();
-          ghSyncOk("条件設定をGitHubに保存しました（" + new Date().toLocaleTimeString("ja-JP") + "）");
+          ghSyncOk("条件設定");
         }, function (err) {
           if (epoch !== ghEpoch) return;
           if (!ghConflict(err) || attempt >= 3) throw err;
@@ -24092,9 +24123,11 @@
         } finally { settingsSyncGuard = false; }
       }
       function ghFlushSync() {
-        if (ghAltTimer) { clearTimeout(ghAltTimer); ghAltTimer = null; }
+        ghLists.forEach(function (l) {
+          if (l.timer) { clearTimeout(l.timer); l.timer = null; }
+          ghEnqueueListSync(l, true);
+        });
         if (ghSettingsTimer) { clearTimeout(ghSettingsTimer); ghSettingsTimer = null; }
-        ghEnqueueAltSync(true);
         ghEnqueueSettingsSync(true);
       }
       document.addEventListener("visibilitychange", function () {
@@ -24106,17 +24139,17 @@
       window.addEventListener("online", function () {
         if (!ghConfigured()) return;
         if (!ghStartupDone) { ghStartupSync(); return; }
-        ghEnqueueAltSync(false);
+        ghLists.forEach(function (l) { ghEnqueueListSync(l, false); });
         ghEnqueueSettingsSync(false);
       });
       /* another tab synced or has something waiting: this tab writes
          the same record, so it must not put its older view back */
       function ghAdoptSyncState(s) {
         adoptStoredSave();
-        if (typeof s.altsSha === "string") ghAltsSha = s.altsSha;
-        if (typeof s.altsUpdatedAt === "string") ghAltsUpdatedAt = s.altsUpdatedAt;
-        if (Array.isArray(s.altsBase)) ghAltsBase = s.altsBase.filter(function (id) { return typeof id === "string"; });
-        ghAltDirty = ghAltsBase ? ghAltList().join("\n") !== ghAltsBase.slice().sort().join("\n") : s.altsDirty === true;
+        ghLists.forEach(function (l) {
+          ghReadListState(l, s);
+          if (l.base) l.dirty = ghListIds(l).join("\n") !== l.base.slice().sort().join("\n");
+        });
         if (typeof s.settingsSha === "string") ghSettingsSha = s.settingsSha;
         ghSettingsOtherDirty = s.settingsDirty === true && !ghSettingsDirty;
         if (!ghSettingsDirty && typeof s.settingsUpdatedAt === "string") ghSettingsUpdatedAt = s.settingsUpdatedAt;
@@ -24139,7 +24172,7 @@
         ghLoadTreeList();
         ghLoadFloorList();
       });
-      /* on load, both files are read and folded in, then whatever
+      /* on load, the files are read and folded in, then whatever
          this device still has to send goes up. It runs inside the
          write queue, so a save of this page cannot land between the
          read and the decision. */
@@ -24161,7 +24194,10 @@
             ghSyncFailed(what, err);
           });
         };
-        step("獲得リスト", "alts.json", ghMergeAlts, ghSyncAlts);
+        ghLists.forEach(function (l) {
+          step(l.what, l.name + ".json", function (cur) { ghMergeList(l, cur); },
+            function (keepalive, attempt) { return ghSyncList(l, keepalive, attempt); });
+        });
         step("条件設定", "settings.json", ghFoldSettings, ghSyncSettings).then(function () {
           if (epoch === ghEpoch) ghStartupDone = !failed;
         });
