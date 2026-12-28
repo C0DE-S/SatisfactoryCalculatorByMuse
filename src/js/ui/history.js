@@ -36,7 +36,7 @@ function historySnapshot() {
     progressView: progressView, layoutSwapped: layoutSwapped,
     tools: { inCount: balState.inCount,
       inputs: balState.inputs.slice(), out: balState.out,
-      powRows: balState.powRows.slice(), powMk: balState.powMk,
+      powRows: balState.powRows.slice(), powItems: balState.powItems.slice(), powMk: balState.powMk,
       genMw: balState.genMw, genClock: balState.genClock,
       geysers: Object.assign({}, balState.geysers),
       floor: JSON.parse(JSON.stringify(balState.floor)) }

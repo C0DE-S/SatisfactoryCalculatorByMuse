@@ -122,7 +122,11 @@
 .bal-entry-label { font-size: 12px; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 7px; }
 .bal-entry-label b { color: var(--ink); font-family: "Rajdhani", sans-serif; font-size: 14px; }
 /* caption pinned to the left of a labels row (the return line) */
-.bal-cap-in { position: absolute; left: 14px; top: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--faint); line-height: 1.35; }
+.bal-cap-in { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
+.mani-labels .lab.beside { align-items: flex-start; padding-left: 12px; white-space: nowrap; }
+#bal-stats .stat, #pow-stats .stat { min-width: 0; padding: 8px 10px; }
+#bal-stats .stat .v, #pow-stats .stat .v { white-space: normal; font-size: 22px; overflow-wrap: anywhere; }
+#bal-stats .stat .u, #pow-stats .stat .u { display: inline-block; font-size: 12px; }
 /* output ports: one numbered box per leaf column, aligned with
    the final bus's drops by the same repeat(K, 1fr) grid; every
    port carries the same rate, so only the number is shown (the
@@ -130,3 +134,4 @@
 .bal-outs { display: grid; gap: 0; margin-top: 10px; }
 .bal-out { margin: 0 4px; min-width: 0; overflow: hidden; background: var(--panel-3); border: 1px solid var(--line); border-top: 3px solid var(--orange-deep); border-radius: 3px; padding: 3px 0; text-align: center; font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 11px; line-height: 1.2; }
 .bal-outs.dense .bal-out { margin: 0 1px; font-size: 9.5px; padding: 2px 0; }
+#bal-stats .stat:last-child .v { font-size: 17px; }

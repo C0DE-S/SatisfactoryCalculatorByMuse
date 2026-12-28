@@ -250,9 +250,15 @@
      keep the same measure as the other tools' */
   #gen-need, #gen-best { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   #gen-need .gen-card, #gen-best .gen-card { margin-top: 0; }
-  #tool-gen .panel-body > .bal-set-row,
-  #tool-balancer .panel-body > .bal-set-row,
-  #tool-power .panel-body > .bal-set-row { max-width: 780px; }
+  #tool-gen .panel-body > .bal-set-row { max-width: 780px; }
+  /* settings on the left, their diagram beside them: what a
+     change does shows without scrolling */
+  #tool-balancer:not([hidden]), #tool-power:not([hidden]) {
+    display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 0 14px; align-items: start;
+  }
+  #tool-balancer > .legend-panel, #tool-power > .legend-panel { grid-column: 1 / -1; }
+  #tool-balancer #bal-inputs, #tool-power #pow-rows { display: block; }
+  #tool-balancer .stage, #tool-power .stage { margin-top: 14px; }
 }
 /* wide enough that the centred 1180px tab grid leaves the
    save column room for the button at its full size */

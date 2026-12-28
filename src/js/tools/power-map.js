@@ -47,7 +47,8 @@ function renderPowSettings() {
   if (!wrap) return;
   var html = "";
   balState.powRows.forEach(function (n, i) {
-    html += '<div class="bal-set-row"><span class="bal-set-label">列' + (i + 1) + '</span>'
+    html += '<div class="bal-set-row"><span class="bal-set-label' + (balState.powItems[i] ? " item" : "") + '">' + (balState.powItems[i]
+        ? iconImg(balState.powItems[i], "") + esc(ITEMS[balState.powItems[i]].ja) : "列" + (i + 1)) + '</span>'
       + '<input class="bal-rate-input num" type="number" inputmode="numeric" min="0" max="' + POW_MAX_PER + '" step="1" data-pow-row="' + i + '" value="' + n + '" aria-label="列' + (i + 1) + 'の機械台数" />'
       + '<span class="bal-unit">台</span></div>';
   });
@@ -73,7 +74,9 @@ function renderPowOutput() {
   var dg = document.getElementById("pow-diagram");
   if (!st || !dg) return;
   var cap = POW_CAP[balState.powMk] || 4;
-  var rows = balState.powRows.map(function (n) { return { n: n, plan: powRowPlan(n, cap) }; });
+  var rows = balState.powRows.map(function (n, i) {
+    return { n: n, item: balState.powItems[i], plan: powRowPlan(n, cap) };
+  });
   var total = 0, poles = 0;
   rows.forEach(function (r) { total += r.n; poles += r.plan.length; });
   var drawn = rows.filter(function (r) { return r.n > 0; });
@@ -99,7 +102,7 @@ function renderPowOutput() {
       spans.push({ a: at, b: at + pp.n - 1, pole: pp, y: (machCY(at) + machCY(at + pp.n - 1)) / 2 });
       at += pp.n;
     });
-    return { n: r.n, spans: spans, lx: laneX(ci), cx: colX(ci) };
+    return { n: r.n, item: r.item, spans: spans, lx: laneX(ci), cx: colX(ci) };
   });
   var segs = [];
   if (colsData.length) {
@@ -149,13 +152,19 @@ function renderPowOutput() {
   var W = colX(colsData.length - 1) + BOX_W + 24;
   var H = Y0 + (maxN - 1) * VPITCH + BOX_H + 20;
   var lastLaneX = colsData[colsData.length - 1].lx;
-  var s = '<svg class="pw-svg" style="max-width:' + Math.round(W * 1.4) + 'px" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="配電マップ">';
+  /* wider than the card: it scrolls sideways, still readable */
+  var s = '<svg class="pw-svg" style="max-width:' + Math.round(W * 1.4) + 'px;min-width:' + Math.round(Math.min(W, 330) + Math.max(0, W - 330) * 0.7) + 'px" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="配電マップ">';
+  var icons = {};
+  colsData.forEach(function (cd) { if (cd.item) icons[cd.item] = 1; });
+  s += "<defs>" + Object.keys(icons).map(function (id) {
+    return '<image id="pw-i-' + id + '" width="30" height="30" href="' + (ICON_DATA[id] || "data:,") + '" />';
+  }).join("") + "</defs>";
   s += '<line class="pw-spine" x1="' + IN_X + '" y1="' + SPINE_Y + '" x2="' + lastLaneX + '" y2="' + SPINE_Y + '" />';
   colsData.forEach(function (cd, ci) {
     var lastPoleY = cd.spans[cd.spans.length - 1].y;
     s += '<line class="pw-trunk" x1="' + cd.lx + '" y1="' + SPINE_Y + '" x2="' + cd.lx + '" y2="' + lastPoleY + '" />';
     s += '<circle class="pw-tap" cx="' + cd.lx + '" cy="' + SPINE_Y + '" r="3.5" />';
-    s += '<text class="pw-col-lab" x="' + (cd.cx + BOX_W / 2) + '" y="' + (Y0 - 14) + '">' + (ci + 1) + '列目</text>';
+    s += '<text class="pw-col-lab" x="' + (cd.cx + BOX_W / 2) + '" y="' + (Y0 - 14) + '">' + (cd.item ? powLabel(ITEMS[cd.item].ja) : (ci + 1) + "列目") + '</text>';
     cd.spans.forEach(function (sp) {
       for (var c = sp.a; c <= sp.b; c++) {
         s += '<line class="pw-wire" x1="' + cd.lx + '" y1="' + sp.y + '" x2="' + cd.cx + '" y2="' + machCY(c) + '" />';
@@ -168,7 +177,8 @@ function renderPowOutput() {
       s += '<rect class="pw-mach" x="' + cd.cx + '" y="' + by + '" width="' + BOX_W + '" height="' + BOX_H + '" rx="3" />'
         + '<rect class="pw-mach-top" x="' + cd.cx + '" y="' + by + '" width="' + BOX_W + '" height="3" />'
         + '<rect class="pw-mnum" x="' + cd.cx + '" y="' + by + '" width="' + bw + '" height="16" rx="2" />'
-        + '<text class="pw-mnum-t" x="' + (cd.cx + bw / 2) + '" y="' + (by + 12.5) + '">' + mlabel + '</text>';
+        + '<text class="pw-mnum-t" x="' + (cd.cx + bw / 2) + '" y="' + (by + 12.5) + '">' + mlabel + '</text>'
+        + (cd.item ? '<use href="#pw-i-' + cd.item + '" x="' + (cd.cx + 12) + '" y="' + (by + 19) + '" />' : "");
     }
     cd.spans.forEach(function (sp) {
       s += '<circle class="pw-pole" cx="' + cd.lx + '" cy="' + sp.y + '" r="9" />'
@@ -182,5 +192,32 @@ function renderPowOutput() {
   dg.innerHTML = '<div class="stage"><div class="stage-head"><span class="step">図</span>'
     + '<span class="st-name">配電マップ</span>'
     + '<span class="st-meta">機械 ' + total + ' 台 ・ 電柱 Mk.' + balState.powMk + '（' + cap + '接続）</span></div>'
-    + '<div class="plate">' + s + '</div></div>';
+    + '<div class="plate pw-plate">' + s + '</div></div>';
 }
+/* a column is nine letters wide */
+function powLabel(name) {
+  return esc(name.length > 9 ? name.slice(0, 8) + "…" : name) + (name.length > 9 ? "<title>" + esc(name) + "</title>" : "");
+}
+/* one row for each item the plan makes, a long one split evenly */
+function powFromPlan() {
+  var rows = [], items = [], total = 0;
+  planMachineList().forEach(function (m) {
+    var parts = Math.ceil(m.n / POW_MAX_PER);
+    for (var i = 0; i < parts; i++) {
+      rows.push(Math.floor((m.n + i) / parts));
+      items.push(m.p);
+    }
+    total += m.n;
+  });
+  if (!rows.length) { showToast("入れる機械がありません。計算タブで目標を設定してください。"); return; }
+  var over = rows.length > POW_MAX_ROWS;
+  historyCommitPending();
+  balState.powRows = rows.slice(0, POW_MAX_ROWS);
+  balState.powItems = items.slice(0, POW_MAX_ROWS);
+  saveState();
+  renderPowSettings();
+  renderPowOutput();
+  showToast(over ? "機械が多いため、最初の" + POW_MAX_ROWS + "列だけを入れました。"
+    : total + "台を" + rows.length + "列に分けて入れました。");
+}
+document.getElementById("pow-from-plan").addEventListener("click", powFromPlan);

@@ -190,6 +190,21 @@ test("道具：配置タブの台数を配置レイアウトに読み込む", as
   assert.deepEqual(big.kept, ["blocked", "hub"]);
 });
 
+test("道具：配電マップに、計算した工場の機械を品目ごとの列で入れる", async (t) => {
+  const page = await openApp(t, { conditions: { targets: [{ id: "iron_plate", rate: 1400 }] } });
+  await tab(page, "tools");
+  await page.locator("#toolsw-power").click();
+  await page.locator("#pow-from-plan").click();
+  // 70台は1列30台までに収まるよう3列に分ける
+  assert.deepEqual(await page.evaluate(() => [balState.powRows, balState.powItems]),
+    [[23, 23, 24, 23, 23, 24], ["iron_ingot", "iron_ingot", "iron_ingot", "iron_plate", "iron_plate", "iron_plate"]]);
+  assert.match(await page.locator("#pow-stats").textContent(), /機械140台/);
+  await page.reload();
+  assert.match(await page.locator("#pow-rows .bal-set-label").first().textContent(), /鉄のインゴット/);
+  await page.locator("#pow-rowcount").selectOption("2");
+  assert.deepEqual(await page.evaluate(() => balState.powItems), ["iron_ingot", "iron_ingot"]);
+});
+
 test("配置タブから、計算した機械を土台の上に並べる", async (t) => {
   const page = await openApp(t, { conditions: { targets: [{ id: "iron_plate", rate: 60 }] } });
   await generate(page);
