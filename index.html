@@ -474,6 +474,16 @@
       .modal { width: 100%; max-width: 420px; background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
       .modal-body { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.7; }
       .modal-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+      .modal:focus { outline: none; }
+      /* a short notice that needs no answer */
+      .toast {
+        position: fixed; left: 50%; bottom: 130px; z-index: 60; transform: translateX(-50%); pointer-events: none;
+        width: max-content; max-width: min(440px, calc(100vw - 32px)); padding: 10px 16px;
+        background: #101114; color: var(--ink); border: 1px solid var(--orange-deep); border-radius: 4px;
+        box-shadow: 0 6px 20px rgba(0,0,0,.5); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere;
+      }
+      .toast:empty { display: none; }
+      @media (min-width: 1024px) { .toast { bottom: 28px; } }
       .modal-btn { appearance: none; cursor: pointer; min-height: 40px; padding: 6px 14px; background: var(--panel-3); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 600; font-size: 15px; }
       .modal-btn:active { border-color: var(--orange); color: var(--orange); }
       .modal-btn.primary { min-height: 54px; padding: 12px; background: linear-gradient(180deg, var(--orange), var(--orange-deep)); color: var(--orange-ink); border: 1px solid #000; font-family: inherit; font-size: 16px; font-weight: 900; letter-spacing: .06em; }
@@ -621,6 +631,13 @@
       .alt-card.locked:hover { border-color: var(--line); }
       .alt-badge .lock-ic { width: 1em; height: 1em; display: inline-block; vertical-align: -.15em; margin-right: 3px; }
       .mam-meta { font-size: 12px; line-height: 1.55; color: var(--muted); overflow-wrap: anywhere; }
+      .mam-meta b { color: var(--ink); font-weight: 700; margin-right: 6px; }
+      .prog-hint { margin: 0 0 10px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+      .group-acts { display: flex; justify-content: flex-end; margin-top: 8px; }
+      .tool-switch { margin-top: 14px; }
+      @media (max-width: 560px) {
+        .tool-switch { display: grid; grid-template-columns: 1fr 1fr; }
+      }
       .depth-box.in-panel { margin-top: 0; margin-bottom: 14px; }
       .depth-slider[disabled] { opacity: .4; cursor: default; }
       @media (max-width: 560px) { .alt-grid { grid-template-columns: 1fr; } .alt-actions { margin-left: 0; } }
@@ -1409,6 +1426,13 @@
       .depot-usage { font-size: 12.5px; color: var(--muted); margin: 0 0 6px;
         line-height: 1.6; min-height: 1.6em; }
       .gh-tree-info { min-width: 0; }
+      .gh-status a { color: var(--orange); }
+      .depot-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+      .depot-top .alt-action { flex: none; }
+      #depot-status:empty, #share-code-status:empty { min-height: 0; margin: 0; }
+      .gh-tree-actions .alt-action, .gh-btns .alt-action { min-height: 44px; }
+      .alt-action.main { color: var(--orange); border-color: rgba(250,149,73,.55); }
+      .alt-action.danger { color: var(--bad); }
       .gh-tree-meta { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
       .src-badge { flex: none; font-size: 10.5px; font-weight: 900; letter-spacing: .06em; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); background: #101114; white-space: nowrap; vertical-align: 2px; }
       .src-badge.gh { color: var(--fluid); }
@@ -1516,12 +1540,12 @@
       #tab-layout.swapped .layout-plan-panel { left: auto; right: 8px; }
       .plan-min-btn, .modal-min-btn {
         appearance: none; cursor: pointer; flex: none;
-        width: 40px; height: 40px; min-width: 0; padding: 0; margin: -6px -8px -6px 0;
+        min-width: 60px; height: 40px; padding: 0 10px; margin: -6px -8px -6px 0;
         display: flex; align-items: center; justify-content: center;
         background: var(--panel-3); color: var(--ink);
         border: 1px solid var(--line); border-radius: 4px;
         font-family: "Rajdhani", "Noto Sans JP", sans-serif;
-        font-weight: 700; font-size: 18px; line-height: 1;
+        font-weight: 700; font-size: 13px; line-height: 1; white-space: nowrap;
       }
       .plan-min-btn:focus-visible, .modal-min-btn:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
       /* the required-actions panel lives inside the plan window:
@@ -1771,6 +1795,11 @@
           column-gap: 18px;
         }
         #bal-inputs .bal-set-row, #pow-rows .bal-set-row { min-width: 0; }
+        /* the generator list reads two across, and its settings
+           keep the same measure as the other tools' */
+        #gen-need, #gen-best { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+        #gen-need .gen-card, #gen-best .gen-card { margin-top: 0; }
+        #tool-gen .panel-body > .bal-set-row,
         #tool-balancer .panel-body > .bal-set-row,
         #tool-power .panel-body > .bal-set-row { max-width: 780px; }
       }
@@ -1801,11 +1830,7 @@
       .bal-unit { flex: none; color: var(--muted); font-size: 13px; font-weight: 700; }
       .switch[disabled] { opacity: .45; cursor: default; }
       .bal-warn { border: 1px solid var(--orange-deep); border-radius: 4px; background: rgba(250,149,73,.08); padding: 9px 12px; font-size: 12.5px; line-height: 1.65; }
-      /* the warning slot keeps one warning's height whether or not
-         a warning is showing, so typing never shoves the diagram */
-      #bal-warnings { min-height: 76px; padding-top: 12px; box-sizing: border-box; }
-      #bal-warnings[hidden] { display: block; }
-      @media (max-width: 560px) { #bal-warnings { min-height: 150px; } }
+      #bal-warnings { padding-top: 12px; }
       .bal-warn p { margin: 0 0 3px; }
       .bal-warn p:last-child { margin-bottom: 0; }
       .bal-plate { position: relative; }
@@ -2336,7 +2361,7 @@
           <span class="no">05</span>
           <h2 id="h-layout">配置プラン</h2>
           <span class="en">Factory Layout</span>
-          <button class="plan-min-btn" id="btn-plan-min" type="button" aria-expanded="true" aria-label="配置プランを最小化">−</button>
+          <button class="plan-min-btn" id="btn-plan-min" type="button" aria-expanded="true" aria-label="配置プランを閉じる">閉じる</button>
         </div>
         <div class="modal-body">
         <div class="panel-body" id="layout">
@@ -2400,6 +2425,7 @@
               </span>
             </div>
           </div>
+          <p class="prog-hint">カードを押すと、獲得済みと未獲得が切り替わります。</p>
           <div id="alt-grid"></div>
           <p class="empty-note" id="alt-empty" hidden>条件に合う代替レシピがありません。</p>
           <div class="legend-panel">
@@ -2420,6 +2446,7 @@
               <div class="alt-progress-top"><span>研究完了</span><span><strong class="num" id="mam-count">0</strong> <span class="num" id="mam-total">/ 0</span></span></div>
               <div class="alt-bar" role="progressbar" aria-label="MAM研究の進捗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="mam-bar-wrap"><i id="mam-bar" style="width:0%"></i></div>
             </div>
+            <p class="prog-hint">カードを押すと、完了と未完了が切り替わります。</p>
             <div id="mam-groups"></div>
           </div>
         </div>
@@ -2434,7 +2461,10 @@
           <span class="en">Saved Trees</span>
         </div>
         <div class="panel-body">
-          <p class="depot-usage" id="depot-usage"></p>
+          <div class="depot-top">
+            <p class="depot-usage" id="depot-usage"></p>
+            <button class="alt-action" id="depot-refresh" type="button" hidden>一覧を更新</button>
+          </div>
           <p class="gh-status" id="depot-status" aria-live="polite"></p>
           <div id="depot-list"></div>
           <div class="share-code-box">
@@ -2445,9 +2475,6 @@
               <button class="alt-action" id="share-code-load" type="button">コードを読み込む</button>
             </div>
             <p class="gh-status" id="share-code-status" aria-live="polite"></p>
-          </div>
-          <div class="gh-btns" style="margin-top:10px">
-            <button class="alt-action" id="depot-refresh" type="button">一覧を更新</button>
           </div>
         </div>
       </section>
@@ -2478,7 +2505,7 @@
       <div id="tab-tools" role="tabpanel" hidden>
       <!-- the two standalone tools share this tab; the switch is the
            same pill treatment as the alt-tab filters -->
-      <div class="alt-filters" role="group" aria-label="ツールの切り替え" style="margin-top:14px">
+      <div class="alt-filters tool-switch" role="group" aria-label="ツールの切り替え">
         <button class="alt-filter" id="toolsw-balancer" type="button" aria-pressed="true">バランサー</button>
         <button class="alt-filter" id="toolsw-power" type="button" aria-pressed="false">配電マップ</button>
         <button class="alt-filter" id="toolsw-gen" type="button" aria-pressed="false">発電計算</button>
@@ -2497,10 +2524,6 @@
           <div class="bal-set-row"><span class="bal-set-label">入力ベルト</span><select class="bal-select" id="bal-incount" aria-label="入力ベルトの本数"></select></div>
           <div id="bal-inputs"></div>
           <div class="bal-set-row"><span class="bal-set-label">出力（分割数）</span><select class="bal-select" id="bal-outcount" aria-label="出力ベルトの本数（分割数）"></select></div>
-          <div class="depth-setting">
-            <div class="alt-setting-txt"><span class="alt-setting-name">スマート分岐機</span><span class="alt-setting-desc">将来用の切替です。今は使えません。</span></div>
-            <button class="switch" type="button" role="switch" aria-checked="false" disabled aria-label="スマート分岐機（将来用）"><span class="knob" aria-hidden="true"></span></button>
-          </div>
           <div id="bal-stats" style="margin-top:12px"></div>
           <div id="bal-warnings" hidden></div>
         </div>
@@ -2632,7 +2655,7 @@
           <span class="no">08</span>
           <h2 id="h-floor">配置レイアウト</h2>
           <span class="en">Floor Plan</span>
-          <button class="modal-min-btn" id="btn-floor-min" type="button" aria-expanded="true" aria-label="配置レイアウトの操作を最小化">−</button>
+          <button class="modal-min-btn" id="btn-floor-min" type="button" aria-expanded="true" aria-label="配置レイアウトの操作を閉じる">閉じる</button>
         </div>
         <div class="modal-body">
         <div class="panel-body">
@@ -2704,7 +2727,7 @@
             </ul>
             <h4 class="guide-h">操作</h4>
             <ul>
-              <li>操作類はグリッドの上に重なる窓に入っています。見出しをドラッグで移動、−／＋で最小化・復元できます（スマホでは最初は最小化され、機械を選ぶと自動で最小化されます）。拡縮はグリッド見出しのボタンです。</li>
+              <li>操作類はグリッドの上に重なる窓に入っています。見出しをドラッグで移動、「閉じる」「開く」で最小化・復元できます（スマホでは最初は最小化され、機械を選ぶと自動で最小化されます）。拡縮はグリッド見出しのボタンです。</li>
               <li>機械を選んでマスをタップすると置けます。置く位置は機械の中心が50cm刻みにスナップし、カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択できます（選択しただけでは薄い表示は出ません）。ドラッグで動かすと着地位置が薄く表示され、重なる位置では赤くなります。選択して別のマスをタップして移すこともできます。他の配置物と重なっていなければ置けます（土台からはみ出す位置は不可です）。機械名は回転しても水平に表示されます。</li>
               <li>回転は選択中の機械、または置く前の向きに効きます。置いた機械は右クリック（スマホでは長押し）でも左回転・右回転・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（Ctrl+Zで戻せます）。</li>
               <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
@@ -2855,6 +2878,8 @@
         </div>
       </div>
     </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <script>
       "use strict";
@@ -12795,9 +12820,9 @@
         if (!win || !head || !minBtn) return null;
         function setMinimized(min) {
           win.classList.toggle("minimized", min);
-          minBtn.textContent = min ? "＋" : "−";
+          minBtn.textContent = min ? "開く" : "閉じる";
           minBtn.setAttribute("aria-expanded", min ? "false" : "true");
-          minBtn.setAttribute("aria-label", min ? label + "を元に戻す" : label + "を最小化");
+          minBtn.setAttribute("aria-label", label + (min ? "を開く" : "を閉じる"));
         }
         /* on a phone the window would cover the diagram / grid,
            so it starts folded to its head; the head stays
@@ -12957,6 +12982,40 @@
          back into a plain unacquired card on its own when the tier
          rises or the cap is lifted. */
       function altTierLocked(r) { return (ALT_TIER[r.id] || 0) > tierCap(); }
+      /* one foldable group of cards, shared by the two progress
+         lists: the item picker's tier group with a done count */
+      function progressGroup(title, done, total, open, onToggle) {
+        var sec = document.createElement("div");
+        sec.className = "tier";
+        var head = document.createElement("button");
+        head.type = "button";
+        head.className = "tier-head";
+        head.setAttribute("aria-expanded", open ? "true" : "false");
+        head.innerHTML = '<span class="tname">' + esc(title) + '</span>'
+          + '<span class="tcount">' + done + " / " + total + "</span>"
+          + '<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span>';
+        var body = document.createElement("div");
+        body.className = "tier-body";
+        body.hidden = !open;
+        head.addEventListener("click", function () {
+          var now = head.getAttribute("aria-expanded") !== "true";
+          onToggle(now);
+          head.setAttribute("aria-expanded", now ? "true" : "false");
+          body.hidden = !now;
+        });
+        var grid = document.createElement("div");
+        grid.className = "alt-grid";
+        body.appendChild(grid);
+        sec.appendChild(head);
+        sec.appendChild(body);
+        return { el: sec, body: body, grid: grid };
+      }
+      /* a redraw replaces the pressed card: hand focus to the new one */
+      function refocusCard(rootId, cardId) {
+        var el = document.querySelector("#" + rootId + ' [data-card="' + cardId + '"]');
+        if (el) el.focus({ preventScroll: true });
+      }
+      var altOpen = {}; /* tier -> open, once the person has folded it */
       function renderAlt() {
         if (currentTab !== "alt") { altDirty = true; return; }
         altDirty = false;
@@ -13004,15 +13063,18 @@
           altByTier[t].push(r);
         });
         altTiers.sort(function (a, b) { return a - b; });
-        altTiers.forEach(function (t, ti) {
-          var head = document.createElement("p");
-          head.className = "sub-head";
-          head.style.marginTop = ti === 0 ? "2px" : "18px";
-          head.innerHTML = '<span class="tick" aria-hidden="true"></span>ティア' + t;
-          grid.appendChild(head);
-          var g = document.createElement("div");
-          g.className = "alt-grid";
-          grid.appendChild(g);
+        /* the current tier starts open; a search or a filter shows
+           every group it matched */
+        var narrowed = !!q || altFilter !== "all";
+        var nowTier = altTiers.filter(function (t) { return t <= state.tier; }).pop();
+        altTiers.forEach(function (t) {
+          var all = list.filter(function (r) { return (ALT_TIER[r.id] || 0) === t; });
+          var group = progressGroup("ティア" + t,
+            all.filter(function (r) { return altAcquired[r.id]; }).length, all.length,
+            narrowed || (altOpen[t] != null ? altOpen[t] : t === nowTier),
+            function (now) { if (!narrowed) altOpen[t] = now; });
+          var g = group.grid;
+          grid.appendChild(group.el);
           altByTier[t].forEach(function (r) {
           var outItem = ITEMS[r.out];
           var mc = MACHINES[r.m];
@@ -13024,6 +13086,7 @@
           var b = document.createElement("button");
           b.type = "button";
           b.className = "alt-card" + (locked ? " locked" : "");
+          b.setAttribute("data-card", r.id);
           b.setAttribute("aria-pressed", isGot ? "true" : "false");
           b.setAttribute("aria-label", r.ja + (locked ? "（ティア" + ALT_TIER[r.id] + "で解放）" : (isGot ? "（獲得済み）" : "（未獲得）")));
           b.innerHTML = '<span class="alt-card-top">' + iconImg(r.out, outItem ? outItem.ja : r.ja)
@@ -13036,6 +13099,7 @@
             saveState();
             markAltChanged();
             renderAlt();
+            refocusCard("alt-grid", r.id);
             render();
           });
           g.appendChild(b);
@@ -13054,9 +13118,23 @@
           });
         });
         var allBtn = document.getElementById("alt-all");
-        if (allBtn) allBtn.addEventListener("click", function () { ALT_RECIPES.forEach(function (r) { altAcquired[r.id] = true; }); saveState(); markAltChanged(); renderAlt(); render(); });
+        if (allBtn) allBtn.addEventListener("click", function () {
+          showConfirm({
+            title: "すべて獲得済みにする",
+            bodyHtml: "全ティアの代替レシピを、すべて獲得済みにします。",
+            yesLabel: "すべて獲得済みにする",
+            onYes: function () { ALT_RECIPES.forEach(function (r) { altAcquired[r.id] = true; }); saveState(); markAltChanged(); renderAlt(); render(); }
+          });
+        });
         var clearBtn = document.getElementById("alt-clear");
-        if (clearBtn) clearBtn.addEventListener("click", function () { altAcquired = {}; saveState(); markAltChanged(); renderAlt(); render(); });
+        if (clearBtn) clearBtn.addEventListener("click", function () {
+          showConfirm({
+            title: "獲得リストのリセット",
+            bodyHtml: "獲得済みの代替レシピを、すべて未獲得に戻します。",
+            yesLabel: "すべて未獲得に戻す",
+            onYes: function () { altAcquired = {}; saveState(); markAltChanged(); renderAlt(); render(); }
+          });
+        });
         /* the unacquired-alternates switch used to live here; it now
            sits under the depth slider in the calc tab and is bound by
            bindDepthBox() on every render, so there is nothing to wire
@@ -13093,50 +13171,56 @@
           var nodes = byTree[tree];
           var tDone = nodes.filter(function (n) { return researchDone[n.id]; }).length;
           var open = mamOpen[tree] != null ? mamOpen[tree] : ti === 0;
-          var sec = document.createElement("div");
-          sec.className = "tier";
-          var head = document.createElement("button");
-          head.type = "button";
-          head.className = "tier-head";
-          head.setAttribute("aria-expanded", open ? "true" : "false");
-          head.innerHTML = '<span class="tname">' + esc(mamTreeJa(tree)) + '</span>'
-            + '<span class="tcount">' + tDone + " / " + nodes.length + "</span>"
-            + '<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span>';
-          var body = document.createElement("div");
-          body.className = "tier-body";
-          body.hidden = !open;
-          head.addEventListener("click", function () {
-            var now = head.getAttribute("aria-expanded") !== "true";
-            mamOpen[tree] = now;
-            head.setAttribute("aria-expanded", now ? "true" : "false");
-            body.hidden = !now;
-          });
-          var grid = document.createElement("div");
-          grid.className = "alt-grid";
+          var group = progressGroup(mamTreeJa(tree), tDone, nodes.length, open,
+            function (now) { mamOpen[tree] = now; });
+          var grid = group.grid;
           nodes.forEach(function (n) {
             var isDone = !!researchDone[n.id];
             var b = document.createElement("button");
             b.type = "button";
             b.className = "alt-card";
+            b.setAttribute("data-card", n.id);
             b.setAttribute("aria-pressed", isDone ? "true" : "false");
             b.setAttribute("aria-label", mamNodeJa(n.name) + (isDone ? "（完了）" : "（未完了）"));
             b.innerHTML = '<span class="alt-card-top"><span class="alt-card-names"><span class="ja">' + esc(mamNodeJa(n.name)) + '</span><span class="en">' + esc(n.name) + '</span></span>'
               + '<span class="alt-badge">' + (isDone ? "✓ 完了" : "未完了") + "</span></span>"
-              + '<span class="mam-meta">' + esc(mamLocalize(n.cost)) + "</span>"
-              + '<span class="mam-meta">' + esc(mamLocalize(n.unlocks)) + "</span>"
-              + '<span class="mam-meta">' + esc(mamLocalize(n.prereq)) + "</span>";
+              + '<span class="mam-meta"><b>素材</b>' + esc(mamLocalize(n.cost)) + "</span>"
+              + '<span class="mam-meta"><b>解放</b>' + esc(mamLocalize(n.unlocks)) + "</span>"
+              + '<span class="mam-meta"><b>前提</b>' + esc(mamLocalize(n.prereq)) + "</span>";
             b.addEventListener("click", function () {
               if (researchDone[n.id]) delete researchDone[n.id]; else researchDone[n.id] = true;
               saveState();
               renderMam();
+              refocusCard("mam-groups", n.id);
               render();
             });
             grid.appendChild(b);
           });
-          body.appendChild(grid);
-          sec.appendChild(head);
-          sec.appendChild(body);
-          wrap.appendChild(sec);
+          /* a whole tree at once: over a hundred cards is too many
+             to press one by one */
+          var acts = document.createElement("div");
+          acts.className = "group-acts";
+          var bulk = document.createElement("button");
+          var finish = tDone < nodes.length;
+          bulk.type = "button";
+          bulk.className = "alt-action";
+          bulk.textContent = finish ? "この分野をすべて完了にする" : "この分野をすべて未完了に戻す";
+          bulk.addEventListener("click", function () {
+            showConfirm({
+              title: mamTreeJa(tree),
+              bodyHtml: "この分野の研究" + nodes.length + "件を、すべて" + (finish ? "完了にします。" : "未完了に戻します。"),
+              yesLabel: finish ? "すべて完了にする" : "すべて未完了に戻す",
+              onYes: function () {
+                nodes.forEach(function (n) { if (finish) researchDone[n.id] = true; else delete researchDone[n.id]; });
+                saveState();
+                renderMam();
+                render();
+              }
+            });
+          });
+          acts.appendChild(bulk);
+          group.body.appendChild(acts);
+          wrap.appendChild(group.el);
         });
       }
       function renderProgressView() {
@@ -22372,8 +22456,51 @@
         setTimeout(run, 80);
       }
 
-      function showModal(id) { var m = document.getElementById(id); if (m) m.hidden = false; }
-      function hideModal(id) { var m = document.getElementById(id); if (m) m.hidden = true; }
+      /* while a dialog is open the page behind it is inert, focus is
+         in the dialog, and it goes back where it was on closing */
+      var modalReturn = null;
+      function openModal() { return document.querySelector(".modal-backdrop:not([hidden])"); }
+      function showModal(id) {
+        var m = document.getElementById(id);
+        if (!m) return;
+        if (!openModal()) modalReturn = document.activeElement;
+        m.hidden = false;
+        document.querySelector(".wrap").inert = true;
+        var box = m.querySelector(".modal");
+        /* a text box is focused only where that opens no on-screen keyboard */
+        var field = window.matchMedia("(hover: hover)").matches && m.querySelector("input[type=text]");
+        if (box) box.tabIndex = -1;
+        if (field || box) (field || box).focus({ preventScroll: true });
+      }
+      function hideModal(id) {
+        var m = document.getElementById(id);
+        if (m) m.hidden = true;
+        if (openModal()) return;
+        document.querySelector(".wrap").inert = false;
+        var back = modalReturn;
+        modalReturn = null;
+        if (back && back.isConnected && back !== document.body) back.focus({ preventScroll: true });
+      }
+      /* Escape presses the button that leaves things as they are */
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape" || e.isComposing) return;
+        var m = openModal();
+        if (!m) return;
+        var id = { "warn-modal": "warn-no", "cancel-modal": "cancel-continue", "done-modal": "done-close",
+          "save-modal": "save-cancel", "rename-modal": "rename-cancel", "confirm-modal": "confirm-cancel" }[m.id];
+        var btn = id && document.getElementById(id);
+        if (id === "confirm-cancel" && btn.hidden && document.getElementById("confirm-no").hidden)
+          btn = document.getElementById("confirm-yes"); /* a notice: its one button closes it */
+        if (btn && !btn.hidden && !btn.disabled) btn.click();
+      });
+      var toastTimer = null;
+      function showToast(msg) {
+        var el = document.getElementById("toast");
+        if (!el) return;
+        el.textContent = msg;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.textContent = ""; }, 4000);
+      }
       function fmtInt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
       function fmtElapsed(ms) {
         var s = ms / 1000;
@@ -23539,6 +23666,8 @@
         var listEl = document.getElementById("depot-list");
         if (!listEl) return;
         renderDepotUsage();
+        var refresh = document.getElementById("depot-refresh");
+        if (refresh) refresh.hidden = !ghConfigured();
         var entries = [];
         Object.keys(localTrees).forEach(function (key) {
           var p = localTrees[key];
@@ -23579,13 +23708,13 @@
           var acts = document.createElement("span");
           acts.className = "gh-tree-actions";
           var loadBtn = document.createElement("button");
-          loadBtn.type = "button"; loadBtn.className = "alt-action"; loadBtn.textContent = "読み込み";
+          loadBtn.type = "button"; loadBtn.className = "alt-action main"; loadBtn.textContent = "読み込み";
           loadBtn.addEventListener("click", function () { confirmLoadTree(t); });
           var renameBtn = document.createElement("button");
           renameBtn.type = "button"; renameBtn.className = "alt-action"; renameBtn.textContent = "名前変更";
           renameBtn.addEventListener("click", function () { openRenameModal(t); });
           var delBtn = document.createElement("button");
-          delBtn.type = "button"; delBtn.className = "alt-action"; delBtn.textContent = "削除";
+          delBtn.type = "button"; delBtn.className = "alt-action danger"; delBtn.textContent = "削除";
           delBtn.addEventListener("click", function () { confirmDeleteTree(t); });
           acts.appendChild(loadBtn);
           acts.appendChild(renameBtn);
@@ -23893,13 +24022,13 @@
       }
       function showSaveConfirm(dest, name, path, exists, sha, changed) {
         hideModal("save-modal");
+        /* a new name replaces nothing, so there is nothing to ask */
+        if (!exists && !changed) { doSaveTree(dest, name, path, sha); return; }
         showConfirm({
           title: "保存の確認",
           bodyHtml: "ファイル名：" + esc(path) + "<br>" + (changed
             ? "確認のあとに、ほかの端末がこの名前で保存しました。<br>上書きして保存しますか。"
-            : exists
-            ? "同じ名前のツリーがすでに保存されています。<br>上書きして保存しますか。"
-            : "この名前で保存しますか。"),
+            : "同じ名前のツリーがすでに保存されています。<br>上書きして保存しますか。"),
           yesLabel: "はい",
           noLabel: exists ? "いいえ" : null,
           onYes: function () { doSaveTree(dest, name, path, sha); },
@@ -23925,11 +24054,7 @@
             return;
           }
           renderDepotList();
-          showConfirm({
-            title: "保存しました",
-            bodyHtml: "ツリー「" + esc(name) + "」をこの端末に保存しました。",
-            yesLabel: "閉じる", cancelLabel: null
-          });
+          showToast("ツリー「" + name + "」をこの端末に保存しました。");
           return;
         }
         ghPutNamed(path, payload, sha).then(function (res) {
@@ -23940,11 +24065,7 @@
             mode: payload.mode, ocCap: payload.ocCap } });
           renderDepotList();
           ghLoadTreeList();
-          showConfirm({
-            title: "保存しました",
-            bodyHtml: "ツリー「" + esc(name) + "」をGitHubに保存しました。",
-            yesLabel: "閉じる", cancelLabel: null
-          });
+          showToast("ツリー「" + name + "」をGitHubに保存しました。");
         }).catch(function (err) {
           if (err && err.code === "changed") { showSaveConfirm("github", name, path, true, err.sha, true); return; }
           showConfirm({ title: "保存できませんでした", bodyHtml: "ツリーの保存に失敗しました。" + esc(ghErrorText(err)) + "。", yesLabel: "閉じる", cancelLabel: null });
@@ -25106,7 +25227,7 @@
         var W = colX(colsData.length - 1) + BOX_W + 24;
         var H = Y0 + (maxN - 1) * VPITCH + BOX_H + 20;
         var lastLaneX = colsData[colsData.length - 1].lx;
-        var s = '<svg class="pw-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="配電マップ">';
+        var s = '<svg class="pw-svg" style="max-width:' + Math.round(W * 1.4) + 'px" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="配電マップ">';
         s += '<line class="pw-spine" x1="' + IN_X + '" y1="' + SPINE_Y + '" x2="' + lastLaneX + '" y2="' + SPINE_Y + '" />';
         colsData.forEach(function (cd, ci) {
           var lastPoleY = cd.spans[cd.spans.length - 1].y;
@@ -27240,13 +27361,12 @@
         });
       }
       function showFpSaveConfirm(dest, name, safe, exists, sha, changed) {
+        if (!exists && !changed) { doSaveFpPlan(dest, name, safe, sha); return; }
         showConfirm({
           title: "保存の確認",
           bodyHtml: "ファイル名：floorplans/" + esc(safe + ".json") + "<br>" + (changed
             ? "確認のあとに、ほかの端末がこの名前で保存しました。<br>上書きして保存しますか。"
-            : exists
-            ? "同じ名前の配置レイアウトがすでに保存されています。<br>上書きして保存しますか。"
-            : "この名前で保存しますか。"),
+            : "同じ名前の配置レイアウトがすでに保存されています。<br>上書きして保存しますか。"),
           yesLabel: "はい",
           noLabel: exists ? "いいえ" : null,
           onYes: function () { doSaveFpPlan(dest, name, safe, sha); }
