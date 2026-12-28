@@ -51,7 +51,7 @@ function fakeGitHub() {
 }
 
 // 1台の端末。storage を渡すと、同じ端末で開き直した状態になる。
-function device(gh, { alt = [], tier = 1, storage, saved } = {}) {
+function device(gh, { alt = [], research = [], tier = 1, storage, saved } = {}) {
   storage ||= new Map([[KEY, JSON.stringify({ repo: "me/data", token: "t", ...saved })]]);
   const store = (m) => ({
     getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k)
@@ -64,6 +64,8 @@ function device(gh, { alt = [], tier = 1, storage, saved } = {}) {
     document: { addEventListener() {}, getElementById: () => null },
     window: { addEventListener() {} },
     currentTab: "depot", showToast() {}, ALT_IDS: Object.fromEntries(known.map((id) => [id, true])),
+    MAM_IDS: Object.fromEntries(known.map((id) => [id, true])),
+    researchDone: Object.fromEntries(research.map((id) => [id, true])),
     altAcquired: Object.fromEntries(alt.map((id) => [id, true])),
     state: { target: "wire", rate: 1, tier }, nodeSpec: {}, settingsSyncGuard: false,
     historyUndoStack: ["old"], historyRedoStack: [], activeTargetIdx: 0, pendingAddTarget: false,
@@ -72,7 +74,7 @@ function device(gh, { alt = [], tier = 1, storage, saved } = {}) {
     normTargets: (v) => v, isTargetId: () => true, clampRateValue: (v) => v, validRateText: () => null,
     targetList: () => [], esc: String,
     showConfirm: (o) => { app.asked = o; },
-    adoptStoredSave() {}, saveState() {}, render() {}, renderAlt() {}, renderTargetRows() {}, syncPickerPressed() {}, syncTargetMirror() {},
+    adoptStoredSave() {}, saveState() {}, render() {}, renderAlt() {}, renderMam() {}, renderTargetRows() {}, syncPickerPressed() {}, syncTargetMirror() {},
     depotStatus: (m) => { app.notice = m; }, ghLoadTreeList() {}, ghLoadFloorList() {}
   });
   SYNC.runInContext(app);
@@ -88,6 +90,12 @@ function device(gh, { alt = [], tier = 1, storage, saved } = {}) {
       app.markAltChanged();
       await app.flush();
     },
+    async setResearch(...ids) {
+      app.researchDone = Object.fromEntries(ids.map((id) => [id, true]));
+      app.markResearchChanged();
+      await app.flush();
+    },
+    research: () => Object.keys(plain(app.researchDone)).sort(),
     async setTier(t) { app.state.tier = t; app.noteSettingsMaybeChanged(); await app.flush(); },
     async flush() { app.ghFlushSync(); await app.settle(); },
     alt: () => Object.keys(plain(app.altAcquired)).sort()
@@ -221,4 +229,50 @@ test("同じ端末の別タブは、送信待ちの変更の印を消さない",
   await again.start();
   assert.deepEqual(gh.json("alts.json").alt, ["a"]);
   assert.deepEqual(again.alt(), ["a"]);
+});
+
+test("MAM研究は、2台の追加と取り消しを合わせ、獲得リストと混ざらない", async () => {
+  const gh = fakeGitHub();
+  const one = device(gh, { alt: ["d"], research: ["a"] }), two = device(gh, { research: ["b"] });
+  await one.start(); await two.start();
+  assert.deepEqual(gh.json("research.json").research, ["a", "b"], "初回は両方を残す");
+  await one.setResearch("a", "c");
+  await two.setResearch("b");
+  assert.deepEqual(gh.json("research.json").research, ["b", "c"]);
+  assert.deepEqual(two.research(), ["b", "c"]);
+  assert.deepEqual(gh.json("alts.json").alt, ["d"]);
+});
+
+test("研究の同期がなかった版から上げても、端末の研究と獲得リストを失わない", async () => {
+  const gh = fakeGitHub();
+  gh.put("alts.json", { alt: ["a", "b"], updatedAt: at(-60) });
+  const saved = { altsBase: ["a", "b"], altsSha: "sha1", altsDirty: true, altsUpdatedAt: at(-5) };
+  const one = device(gh, { alt: ["a"], research: ["c"], saved });
+  await one.start();
+  assert.deepEqual(gh.json("alts.json").alt, ["a"], "未送信の取り消しも引き継ぐ");
+  assert.deepEqual(gh.json("research.json").research, ["c"]);
+  assert.deepEqual(one.research(), ["c"]);
+});
+
+test("オフラインで変えた研究は、開き直したあとに送られる", async () => {
+  const gh = fakeGitHub();
+  const one = device(gh, { research: ["a", "b"] });
+  await one.start();
+  gh.online = false;
+  await one.setResearch("b");
+  gh.online = true;
+  const again = device(gh, { storage: one.storage, research: ["b"] });
+  await again.start();
+  assert.deepEqual(gh.json("research.json").research, ["b"]);
+});
+
+test("読み取れない研究ファイルは上書きせず、獲得リストの同期は続ける", async () => {
+  const gh = fakeGitHub();
+  gh.put("research.json", "{broken");
+  const one = device(gh, { research: ["a"] });
+  await one.start();
+  await one.setAlt("b");
+  assert.equal(gh.body("research.json"), "{broken");
+  assert.deepEqual(gh.json("alts.json").alt, ["b"]);
+  assert.deepEqual(one.research(), ["a"]);
 });
