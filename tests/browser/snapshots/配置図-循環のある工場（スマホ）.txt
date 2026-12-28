@@ -1,0 +1,49 @@
+stage | left:0px;top:44px;width:360px;height:645px | STEP 0 採掘・抽出 ボーキサイト 採鉱機 Mk.3 容量 480 個/分 1 25% 高純度 120/分 出力 ：120 個/分 水 揚水ポンプ 1 100% 揚水ポンプ 120/分 出力 ：120 m³/分 未加工石英 採鉱機 Mk.3 容量 480 個/分 1 12.5% 高純度 60/分 出力 ：60 個/分 石炭 採鉱機 Mk.3 容量 480 個/分 1 12.5% 高純度 60/分 出力 ：60 個/分 | a724644dab0f
+stage | left:0px;top:703px;width:360px;height:325px | STEP 1 アルミナ溶液 水 180 m³/分 ボーキサイト 120 個/分 1 精製機 120/分 出力 ：アルミナ溶液 120 m³/分副産物 ：シリカ 50 個/分 | 391c7a27c829
+stage | left:608px;top:121px;width:364px;height:249px | STEP 2 シリカ 未加工石英 60 個/分 1 88.8889% 製作機 33.3333/分 2 88.8889% 製作機 33.3333/分 3 88.8889% 製作機 33.3333/分 出力 ：シリカ 100 個/分 | f542f6cbd064
+stage | left:608px;top:384px;width:360px;height:325px | STEP 3 アルミのスクラップ アルミナ溶液 120 m³/分 石炭 60 個/分 1 50% 精製機 180/分 出力 ：アルミのスクラップ 180 個/分副産物 ：水 60 m³/分 | 8492217b3118
+stage | left:608px;top:723px;width:360px;height:301px | STEP 4 アルミのインゴット アルミのスクラップ 180 個/分 シリカ 150 個/分 1 鋳造炉 60/分 2 鋳造炉 60/分 出力 アルミのインゴット 120 個/分 | 72391c6d7e1e
+bus-hbar pipe pbg-1 | left:351px;top:344px;width:41px | d6148d545ea7
+bus-hbar pipe pbg-1 | left:90.5px;top:826px;width:301.5px | 1501d6fbae5f
+bus-hbar pipe pbg-1 | left:384px;top:685px;width:237px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 29px,transparent 29px,transparent 43px,#000 43px,#000 125px,transparent 125px,transparent 139px,#000 139px,#000 157px,transparent 157px,transparent 171px,#000 171px,#000 189px,transparent 189px,transparent 203px,#000 203px,#000 237px);mask-image:linear-gradient(90deg,#000 0px,#000 29px,transparent 29px,transparent 43px,#000 43px,#000 125px,transparent 125px,transparent 139px,#000 139px,#000 157px,transparent 157px,transparent 171px,#000 171px,#000 189px,transparent 189px,transparent 203px,#000 203px,#000 237px) | 33d076ddef47
+bus-hbar bbg-2 | left:351px;top:195px;width:73px | c3865da3b5d3
+bus-hbar bbg-2 | left:261.5px;top:846px;width:162.5px | 9f67a3804cb9
+bus-hbar bbg-1 | left:351px;top:642px;width:105px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 30px,transparent 30px,transparent 44px,#000 44px,#000 62px,transparent 62px,transparent 76px,#000 76px,#000 105px);mask-image:linear-gradient(90deg,#000 0px,#000 30px,transparent 30px,transparent 44px,#000 44px,#000 62px,transparent 62px,transparent 76px,#000 76px,#000 105px) | 932cd35c0270
+bus-hbar bbg-1 | left:448px;top:507px;width:429.5px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 93px,transparent 93px,transparent 107px,#000 107px,#000 429.5px);mask-image:linear-gradient(90deg,#000 0px,#000 93px,transparent 93px,transparent 107px,#000 107px,#000 429.5px) | 345f72aa4a42
+bus-hbar bbg-1 | left:351px;top:493px;width:137px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 30px,transparent 30px,transparent 44px,#000 44px,#000 62px,transparent 62px,transparent 76px,#000 76px,#000 137px);mask-image:linear-gradient(90deg,#000 0px,#000 30px,transparent 30px,transparent 44px,#000 44px,#000 62px,transparent 62px,transparent 76px,#000 76px,#000 137px) | 2d660df1c7c9
+bus-hbar bbg-1 | left:480px;top:216px;width:137px | 21fa8f22305e
+bus-hbar pipe pbg-1 | left:176px;top:936px;width:344px | a6cde79c9083
+bus-hbar pipe pbg-1 | left:512px;top:527px;width:194.5px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 29px,transparent 29px,transparent 43px,#000 43px,#000 194.5px);mask-image:linear-gradient(90deg,#000 0px,#000 29px,transparent 29px,transparent 43px,#000 43px,#000 194.5px) | 5f9cdff8857d
+bus-hbar bbg-1 | left:347px;top:1004px;width:205px | 42663c84cefc
+bus-hbar bbg-2 | left:544px;top:302px;width:73px | 4aa79e72a65b
+bus-hbar bbg-3 | left:544px;top:870px;width:73px | bd0617d71e6f
+bus-hbar bbg-3 | left:576px;top:617px;width:216px | 0cc1bc972e8e
+bus-hbar bbg-3 | left:576px;top:818px;width:41px | 65b746d64138
+bus-vrun | left:388px;top:344px;width:12px;height:482px | 3533e0dc4c36
+nd merge-v pipe | left:388px;top:685px | ec8c62c92d18
+bus-vrun | left:420px;top:195px;width:12px;height:651px | 8d4eba85d978
+bus-vrun | left:452px;top:507px;width:12px;height:135px | 8cbae6ad638f
+bus-vrun | left:484px;top:216px;width:12px;height:277px | 9a94ad1f7cd1
+bus-vrun | left:516px;top:527px;width:12px;height:409px | f18ad1873001
+bus-vrun | left:548px;top:302px;width:12px;height:702px | 62782b4c1129
+nd merge-r | left:548px;top:870px | cb66809bf4db
+bus-vrun | left:580px;top:617px;width:12px;height:201px | 93d93cb61ac6
+bus-head-leader | left:388px;top:141px;height:203px | 35795e0dec8f
+bus-head-leader-h | left:388px;top:140px;width:32px | 3d653f25762e
+bus-head | left:420px;top:117px | 水180 m³/分 | fd2deaa7276c
+bus-head-leader | left:420px;top:181px;height:14px | 1e4819b03675
+bus-head-leader-h | left:420px;top:180px;width:16px | 95f08595f5b0
+bus-head | left:436px;top:157px | ボーキサイト120/分 | 79deed57d806
+bus-head-leader | left:452px;top:642px;height:230px | abaa3e66274c
+bus-head | left:452px;top:872px | 石炭60/分 | 8d5e9c15c9b6
+bus-head-leader | left:484px;top:75px;height:418px | 0a4b1dea14e5
+bus-head | left:484px;top:75px | 未加工石英60/分 | 691888979480
+bus-head-leader | left:516px;top:936px;height:14px | b3fab642100a
+bus-head-leader-h | left:456px;top:950px;width:60px | 1542d8062ecb
+bus-head | left:456px;top:950px | アルミナ溶液120 m³/分 | 7bc270954d28
+bus-head-leader | left:548px;top:207px;height:95px | fd90d50c12d9
+bus-head | left:548px;top:183px | シリカ150/分 | f2c07f2e14c4
+bus-head-leader | left:580px;top:63px;height:554px | 7dc7473cf35e
+bus-head | left:580px;top:39px | アルミのスクラップ180/分 | 6e64ff110c36
+panel-body | 目標： アルミのインゴット 120 個/分 で生産する工場ライン（最大誤差0.13ppm） 1つ前の配置に戻す STEP 0 採掘・抽出 EXTRACTION STEP 1 アルミナ溶液 Alumina Solution STEP 2 シリカ Silica STEP 3 アルミのスクラップ Aluminum Scrap STEP 4 アルミのインゴット Aluminum Ingot 必要土台 約46枚 分配器 4個 合流器 4個 凡例 ベルト 分岐 合流 Mk.1 60/分 Mk.2 120/分 Mk.3 270/分 Mk.4 480/分 Mk.5 780/分 Mk.6 1200/分 パイプ ＝液体・気体 パイプ分岐 Mk.1 300 m³/分 Mk.2 600 m³/分50% アンダークロック 150% オーバークロック 生産機械タイルのバッジなし＝100%（STEP 0の抽出タイルは100%も表示） 縦線＝アイテムごとの幹線 （上限を超える幹線は並行ラインとして複数本並び、各ラインの流量は幹線タグの下の小タグです。専用ラインは1本ごとに別の縦線、プレート端の縦線はライン間の分配・合流です） ⚠ 上限超過 1台の機械（または1ノード）の流量がベルト／パイプ上限を超え、そのままでは建てられない区間です | 5bc2135ebfe3
+#layout-notes | 全機械・抽出機のクロックは0.0001%刻みの最近値に丸めています（目標レート・供給量・ベルト／パイプ上限に触れる場合は切り下げ）。名目レートとの流量のずれは最大誤差0.13ppmです。 読み方・補足 読み方プレートと幹線の並び プレートはSTEP順に左上から右下へ、列に並びます。スマホ幅でも2列に折り返し、画面が広いほど列が増えます。 幹線（アイテムごとの縦線）は列のすき間を通ります。使う工程に近いすき間を通るため、ラインが左端へ戻ることはありません。離れた列へはプレートのすき間を通ります。 幹線の読み方 幹線 ：アイテムごとに1本です。採掘・抽出と生産（副産物を含みます）が、上限に収まるラインごとに合流します。分岐・合流 ：分岐で消費STEPへ取り出し、生産物は合流して戻ります。丸＝分配器、三角＝合流器です（曲がり角には付きません）。生産が消費より下にある幹線は上向きに流れ、流量は取り出すと減り、合流すると増えます。終端タグ ：ラインの終わりのアイコンと流量です。橙色は完成品、緑色は余剰・副産物です。並行ライン ：流量が1本の上限を超える幹線は、複数本の縦線として並びます。各ラインの流量は幹線タグの下の小タグ、終端タグもラインごとです。合流・分岐は分配器・合流器の印の所でラインへ分かれて入ります。合計流量を1本で運ぶ区間はありません。流量のない区間は描かれないため、縦線が途中で終わって次の合流・分岐から始まることがあります。上向きの区間 ：下流の副産物や循環レシピの材料が、上流へ戻る流れです。プレート内の本線 入口（上の本線） ：分配器で1台ずつ機械へ分岐します。進むほど残量が減ります。出力（下の本線） ：合流器で集めます。進むほど流量が増えます。終端の出力は下のタグへつなぎます。合計が1本の上限に収まる流量は、行の折り返しや出力ラインの数によらず、1本の本線で全台を順につなぎます。見出しの数字はその合計です。 本線は行の端で折り返して次の行へ続きます。折り返しの縦線がその接続です。 数字とバー タグの数字 ：幹線タグは合流する合計流量（/分）、その下の小タグは各並行ラインの流量です。専用ラインはその流量です。バー ：色と数字は、必要なベルト／パイプのMk.です（凡例を参照してください）。機械が1台のライン 本線は引かず、入力は機械の上辺へ、出力は下辺から直結します。 複数入力は遠いものほど上を通り、交差しません。横並びの機械の出力は同じ高さでつながります。 前提 分岐はマニフォールド方式です。比率分割はしません。 台数・クロックの決め方は計算タブ「補足・出典」のとおりです。クロックは機械カードのバッジ（100%はバッジなし）、パワー・シャード数は計算タブで確認できます。 土台は設置面積＋前後のライン幅からの概算です（1列8台で折り返します）。 採掘・抽出とノード指定 採鉱機のMk.はティアで決まります（Mk.2＝ティア4、Mk.3＝ティア8。「未解放ティアを含める」ONではMk.3です）。 1ノード（100%）：固体は高120・中60・低30×Mk.倍率（×1／×2／×4）、原油は高240・中120・低60、水は120m³/分（揚水ポンプ1台）、窒素は高120・中60・低30m³/分（サブノード1基）です。 純度・個数は計算タブ一番上のノード指定で指定します。指定したノードのうち、必要量を満たせる一番少ない個数だけを使い（同じ個数なら高純度を優先）、使わない指定ノードはSTEP 0に表示しません。目標生産数モードの初期値は高純度で足りる個数で、通常はこの構成のまま計算します。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ容量の小さい純度構成を選ぶことがあり、STEP 0にその構成を表示します。ノード限界モードでは、指定した資源だけを使います。 採掘・抽出は、使うノード1台ごとにタイルで表示します。タイルには純度とその台の流量、右上にクロックのバッジ（100%も表示）が出ます。純度が混ざる場合も全台同じクロック設定で、必要量だけを出す値です。各タイルの出力は他の工程と同じ合流バーで集まって幹線へつながります。見出し右の「容量」は使うノードの100%時の供給容量です（供給量そのものは出力行の流量です）。 目標生産数モードで指定した供給が足りない場合は、達成できないことと不足量を表示し、プランは到達できる上限の範囲で生成します。 パイプ分岐 ジャンクションは延べ 5 か所です。 | 217c88a3537c
