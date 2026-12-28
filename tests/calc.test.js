@@ -432,3 +432,41 @@ test("ノードからの発電量：水が足りなければ減らし、計算�
   assert.match(app.powerFromNodes(app.powerFuel("turbofuel")).reason, /未完了/);
   assert.deepEqual(plain([app.state, app.nodeSpec]), before);
 });
+
+// クロックを0.0001%刻みにそろえるための減産（v1.9.53では核パスタ7.2%、プルトニウム燃料棒1.1%）。
+const LATE = { ...ALL_OPEN, mode: "limit", ocCap: 1, nodeSpec: {
+  iron_ore: { pure: 4 }, copper_ore: { pure: 4 }, limestone: { pure: 4 }, coal: { pure: 4 },
+  crude_oil: { pure: 4 }, water: { count: 4 }, raw_quartz: { pure: 4 }, caterium_ore: { pure: 4 },
+  bauxite: { pure: 4 }, nitrogen_gas: { pure: 4 }, sulfur: { pure: 4 }, sam_ore: { pure: 4 }, uranium: { pure: 4 }
+} };
+const LATE_IDS = ["nuclear_pasta", "plutonium_fuel_rod", "ficsonium", "ionized_fuel", "ai_expansion_server"];
+
+test("クロックの端数：終盤品目も限界率から下げず、誤差は0.01%以下", () => {
+  for (const id of LATE_IDS) {
+    const app = loadApp();
+    app.searchDepth = "off";
+    const p = plan(app, { ...LATE, targets: [{ id, rate: 1 }] });
+    assertClose(p.rate, p.limit.rate, `${id}：生産率`);
+    assert.ok(p.clockGridOk && p.clockErrorPpm <= 100, `${id}：クロック誤差 ${p.clockErrorPpm}ppm`);
+    assertWithinSupply(app, p);
+    assertBalanced(p, 1);
+    // 入力するクロックが、どの工程でも必要量の99.99%以上を賄う。
+    for (const r of p.res.rows) {
+      assert.ok(r.cp.units * 1e-6 >= r.machines * (1 - 1e-4), `${id}：${r.id} のクロック不足`);
+    }
+  }
+});
+
+test("クロックの端数：以前の配置は、保存したときの生産率で復元する", () => {
+  const app = loadApp();
+  app.searchDepth = "off";
+  const now = plan(app, { ...LATE, targets: [{ id: "nuclear_pasta", rate: 1 }] });
+  const marker = app.clockMarkerForMode(now.groupMode);
+  assert.equal(app.validClockMarker(marker), marker);
+  app.layoutCapPin = now.clockCap;
+  app.layoutClockPin = app.clockPinForMarker(marker);
+  assert.equal(app.clockMarkerForMode(now.groupMode), marker);
+  assertClose(app.runPlan({}).rate, now.rate, "今の配置");
+  app.layoutClockPin = app.clockPinForMarker(10);
+  assert.ok(app.runPlan({}).cleanScale < 0.95, "v1.9.53の配置の減産を再現していない");
+});
