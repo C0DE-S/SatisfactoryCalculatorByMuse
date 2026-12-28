@@ -910,3 +910,27 @@ test("配置レイアウト：スマホでは、選んだ列が説明の窓に�
     }
   }
 });
+
+test("配置レイアウト：作るものを選ぶと、それを作る機械を置ける", async (t) => {
+  const page = await openApp(t);
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-hand").click();
+  const place = async (x) => {
+    const g = await page.locator("#fp-grid").boundingBox();
+    await page.mouse.click(g.x + g.width * x, g.y + g.height / 2);
+  };
+  const made = () => page.evaluate(() => fpItems().map((i) => i.t + "/" + (i.p || "")));
+  await page.locator("#fp-pick-item").selectOption({ label: "強化鉄板（組立機）" });
+  await place(0.5);
+  await page.locator("#fp-pick-item").selectOption({ label: "ネジ（製作機）" });
+  await place(0.7);
+  // 機械のほうを選び直すと、作るものは決めないまま置く
+  await page.locator('[data-fp-pick="constructor"]').click();
+  await page.locator('[data-fp-pick="constructor"]').click();
+  assert.equal(await page.locator("#fp-pick-item").inputValue(), "");
+  await place(0.85);
+  assert.deepEqual(await made(), ["assembler/reinforced_iron_plate", "constructor/screw", "constructor/"]);
+  await page.evaluate(() => openFloorWithPlan());
+  assert.equal(await page.locator("#fp-pick-item").isVisible(), false);
+});

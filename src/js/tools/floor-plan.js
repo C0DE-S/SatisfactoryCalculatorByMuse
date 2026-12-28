@@ -60,6 +60,7 @@ FP_MACHINES.forEach(function (m) {
   FP_BY_ID[m.id] = m;
 });
 var fpPick = null;   /* palette machine id armed for placement */
+var fpPickMake = "";  /* the item it was chosen by, or "" */
 var fpPlacedNow = []; /* the machines placed since it was armed */
 var fpBlockW = 8, fpBlockH = 8; /* no-place area size (m) */
 /* the machine record for an item: a no-place area is a
@@ -177,6 +178,7 @@ function fpRemaining(t, left) {
 }
 /* the item the next machine of a type is for */
 function fpNextMake(t) {
+  if (fpPickMake && fpPick === t && fpByHand()) return fpPickMake;
   var next = fpLeft().find(function (m) { return m.t === t; });
   return next && next.p;
 }
@@ -909,6 +911,27 @@ function fpShortAllHtml(flow) {
     return lack && Object.keys(fpRecipeOf(lack).in).some(function (k) { return !ITEMS[k].raw; });
   }) ? '<button type="button" class="fp-short all" data-fp-all>原料からの機械を全部足す</button>' : "";
 }
+/* who knows what to make but not in which machine picks the
+   item, and gets the machine with its recipe set */
+function fpSyncPickItem() {
+  var sel = document.getElementById("fp-pick-item");
+  if (!sel) return;
+  sel.closest("label").hidden = !fpByHand();
+  if (!sel.options.length) {
+    var tiers = {};
+    FP_MACHINES.forEach(function (m) {
+      fpCanMake(m.id).forEach(function (c) {
+        if (c.a) return;
+        var tier = RECIPE_TIER[c.p] || 1;
+        (tiers[tier] = tiers[tier] || []).push('<option value="' + c.p + "/" + m.id + '">' + esc(c.ja) + "（" + m.ja + "）</option>");
+      });
+    });
+    sel.innerHTML = '<option value="">選ぶと機械が決まります</option>' + Object.keys(tiers).map(function (n) {
+      return '<optgroup label="ティア' + n + '">' + tiers[n].join("") + "</optgroup>";
+    }).join("");
+  }
+  sel.value = fpPick && fpPickMake ? fpPickMake + "/" + fpPick : "";
+}
 /* the choice of what the selected machines make, while there is
    no calculated plan that says so */
 function fpMakePickHtml() {
@@ -1129,6 +1152,7 @@ function renderFloor() {
   }
   var over = fpSurplus(), again = document.getElementById("fp-again");
   if (again) again.hidden = !over;
+  fpSyncPickItem();
   /* palette */
   var pal = document.getElementById("fp-palette");
   if (pal) {
@@ -1155,6 +1179,7 @@ function renderFloor() {
         /* chosen by key: there is no pointer to place it with */
         if (!ev.detail) { fpPutFree(id); return; }
         fpPick = (fpPick === id) ? null : id;
+        fpPickMake = "";
         fpClearSel(); fpPasteGroup = null; fpNotice = "";
         if (fpPick) fpFoldWindowForPick();
         renderFloor();
@@ -2591,6 +2616,15 @@ function initFloor() {
     if (balState.tool !== "floor") { balState.tool = "floor"; saveState(); renderTools(); renderFloor(); }
   });
   initFloor();
+  document.getElementById("fp-pick-item").addEventListener("change", function (e) {
+    var to = e.target.value.split("/");
+    fpPick = to[1] || null;
+    fpPickMake = to[1] ? to[0] : "";
+    fpPlacedNow = [];
+    fpClearSel(); fpPasteGroup = null; fpNotice = "";
+    if (fpPick) fpFoldWindowForPick();
+    renderFloor();
+  });
   document.getElementById("fp-cost").addEventListener("click", function (e) {
     var go = e.target.closest("#fp-to-gen");
     if (!go) return;
