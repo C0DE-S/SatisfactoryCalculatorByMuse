@@ -42,6 +42,13 @@ function historySnapshot() {
       floor: JSON.parse(JSON.stringify(balState.floor)) }
   });
 }
+/* the buttons say whether there is a step to take */
+function historySyncButtons() {
+  var changed = historyPending !== null && historyPending !== historyCommitted;
+  var undo = document.getElementById("fp-undo"), redo = document.getElementById("fp-redo");
+  if (undo) undo.disabled = !changed && !historyUndoStack.length;
+  if (redo) redo.disabled = changed || !historyRedoStack.length;
+}
 function historyCommitPending() {
   if (historyTimer) { clearTimeout(historyTimer); historyTimer = null; }
   if (historyPending === null || historyPending === historyCommitted) {
@@ -56,6 +63,10 @@ function historyCommitPending() {
 }
 function noteHistory() {
   if (historyApplying) return;
+  historyTake();
+  historySyncButtons();
+}
+function historyTake() {
   var snap = historySnapshot();
   if (historyCommitted === null || settingsSyncGuard) {
     /* first sight, or a restore that is not a user edit:
@@ -144,6 +155,7 @@ function historyApply(snap) {
   render();
   syncLayoutStale();
   historyApplying = false;
+  historySyncButtons();
   return true;
 }
 function historyUndo() {

@@ -309,6 +309,7 @@
 .fp-make .bal-select { flex: 1; min-width: 150px; }
 .fp-make + p { margin-top: 8px; }
 .fp-flow .fp-short { min-height: 34px; background: var(--orange); color: var(--orange-ink); }
+.fp-flow .fp-short.all { width: 100%; margin-top: 8px; }
 .fp-flow small { display: block; color: var(--muted); font-size: 11.5px; }
 .fp-mach.flow-from { box-shadow: 0 0 0 calc(2px / var(--fp-z)) var(--orange); }
 .fp-mach.flow-to { box-shadow: 0 0 0 calc(2px / var(--fp-z)) #7ed67e; }

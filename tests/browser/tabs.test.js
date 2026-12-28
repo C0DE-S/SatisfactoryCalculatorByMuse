@@ -731,7 +731,7 @@ test("配置レイアウト：手で置いた機械は、作るものを選ぶ�
   await page.locator("#fp-grid .fp-cap", { hasText: /^組立機/ }).first().click();
   await page.locator("#fp-make").selectOption("reinforced_iron_plate");
   assert.deepEqual(await runs(), { 強化鉄板: 2 });
-  const more = page.locator("#fp-flow .fp-short");
+  const more = page.locator("#fp-flow [data-fp-more]");
   assert.deepEqual(await more.allTextContents(), ["製作機を3台足す", "製作機を3台足す"]);
   await more.first().click();
   assert.deepEqual(await runs(), { 強化鉄板: 2, 鉄板: 3 });
@@ -741,6 +741,40 @@ test("配置レイアウト：手で置いた機械は、作るものを選ぶ�
   assert.deepEqual(await runs(), { 強化鉄板: 2, 鉄板: 3, ネジ: 3 });
   const count = await page.evaluate(() => { fpSanitize(); return fpItems().length; });
   assert.equal(count, 8);
+  // 残りは原料までまとめて足せる
+  await page.locator("#fp-grid .fp-cap", { hasText: /^ネジ/ }).first().click();
+  await page.locator("#fp-flow [data-fp-all]").click();
+  assert.deepEqual(await runs(), { 強化鉄板: 2, 鉄板: 3, ネジ: 3, 鉄のロッド: 2, 鉄のインゴット: 4 });
+  assert.equal(await page.locator("#fp-flow [data-fp-all]").count(), 0);
+  await page.locator("#fp-undo").click();
+  assert.deepEqual(await runs(), { 強化鉄板: 2, 鉄板: 3, ネジ: 3 });
   await page.locator("#fp-undo").click();
   assert.equal((await runs()).ネジ, undefined);
+});
+
+test("配置レイアウト：置き終わると、置いた機械の作るものをそのまま選べ、足した機械は上に並ぶ", async (t) => {
+  const page = await openApp(t);
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  // 戻せる操作があるときだけ押せる
+  assert.equal(await page.locator("#fp-undo").isDisabled(), true);
+  await page.locator('#fp-palette [data-fp-pick="constructor"]').click();
+  const g = await page.locator("#fp-grid").boundingBox();
+  const at = (x, y) => page.mouse.click(g.x + (x / 80) * g.width, g.y + (y / 64) * g.height);
+  await at(20, 8);
+  await at(28, 8);
+  assert.equal(await page.locator("#fp-undo").isDisabled(), false);
+  await page.locator("#fp-done").click();
+  assert.match(await page.locator("#fp-sel-lab").textContent(), /製作機2台を選択中/);
+  await page.locator("#fp-make").selectOption("iron_plate");
+  await page.locator("#fp-flow [data-fp-more]").click();
+  // 上に余裕がないので、全体を下げて真上に置く
+  const got = await page.evaluate(() => { fpSanitize(); return { rows: balState.floor.rows, items: fpItems() }; });
+  assert.equal(got.items.length, 4);
+  assert.ok(got.rows > 8);
+  const up = got.items.filter((i) => i.t === "smelter"), use = got.items.filter((i) => i.t === "constructor");
+  assert.ok(up.length === 2 && up.every((i) => i.y >= 5 && i.y + 13 <= use[0].y - 5 + 0.01));
+  for (let i = 0; i < 9 && !(await page.locator("#fp-undo").isDisabled()); i++) await page.locator("#fp-undo").click();
+  assert.equal(await page.evaluate(() => fpItems().length), 0);
+  assert.equal(await page.locator("#fp-redo").isDisabled(), false);
 });
