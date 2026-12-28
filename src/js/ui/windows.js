@@ -161,6 +161,8 @@ function powerNoteHtml(plan, totals) {
 function generatorClockText(clock) { return fmt(Math.max(CLOCK_MIN * 100, Math.ceil(clock * 1e6 - 1e-4) / 1e4)) + "%"; }
 function fmtSignedMw(n) { return n < 0 ? "−" + fmtMw(-n) : fmtMw(n); }
 function switchTab(name) {
+  /* 「元に戻す」 belongs to the tab where the change was made */
+  if (name !== currentTab) dropUndoToast();
   currentTab = name;
   saveState();
   document.getElementById("tab-calc").hidden = name !== "calc";

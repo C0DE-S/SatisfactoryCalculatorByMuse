@@ -72,3 +72,41 @@ test("レーンの両端の速い計算は、ベルトを割り当てた結果�
     assert.deepEqual(pick(app.laneEnds(lane, pts)), pick(app.assignLane(lane, pts, true)), JSON.stringify({ lane, pts }));
   }
 });
+
+// 直す前の探し方：毎回すべてのレーンと位置を調べる。
+function bestInsertionsPlain(gain, n) {
+  const cur = Array.from({ length: n }, (_, i) => i);
+  for (let guard = 0; guard < 200 + n * 4; guard++) {
+    let best = 0, from = -1, to = -1;
+    for (let i = 0; i < n; i++) {
+      for (const dir of [-1, 1]) {
+        let d = 0;
+        for (let j = i + dir; j >= 0 && j < n; j += dir) {
+          d -= dir * gain[cur[i] * n + cur[j]];
+          if (d < best) { best = d; from = i; to = j; }
+        }
+      }
+    }
+    if (from < 0) break;
+    cur.splice(to, 0, cur.splice(from, 1)[0]);
+  }
+  return cur;
+}
+
+test("幹線の並べ替えの速い計算は、全部を調べた結果と一致する", () => {
+  const { bestInsertions } = loadApp();
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (let round = 0; round < 400; round++) {
+    const n = 2 + Math.floor(random() * 28), span = 1 + Math.floor(random() * 6);
+    const gain = new Float64Array(n * n);
+    for (let a = 0; a < n; a++) {
+      for (let b = a + 1; b < n; b++) {
+        const v = random() < 0.5 ? 0 : Math.floor(random() * (2 * span + 1)) - span;
+        gain[a * n + b] = v;
+        gain[b * n + a] = -v;
+      }
+    }
+    assert.deepEqual(Array.from(bestInsertions(gain, n)), bestInsertionsPlain(gain, n), `${round}回目 n=${n}`);
+  }
+});

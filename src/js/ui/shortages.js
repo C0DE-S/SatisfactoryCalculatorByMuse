@@ -82,6 +82,14 @@ function forbiddenReasonLines(ids) {
     return it.ja + "：レシピが使えないため、外部供給として扱われます。";
   });
 }
+/* the unspecified node resources that hold a target at 0 or short */
+function missingNodeIds(prio) {
+  if (!prio) return [];
+  var ids = {};
+  prio.short.concat(prio.apportion ? prio.apportion.zero : [], [{ forbidden: prio.nonForbidden }])
+    .forEach(function (x) { (x.forbidden || []).forEach(function (id) { ids[id] = true; }); });
+  return Object.keys(ids).filter(function (id) { return nodeKind(id) && !nodeSpec[id]; });
+}
 /* one note per recipe loop in a result. A loop none of whose
    items comes from anywhere else stands still until someone
    puts the first items in by hand, so that is said */

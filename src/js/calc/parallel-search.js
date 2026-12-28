@@ -121,11 +121,11 @@ function exactWorkerMain() {
   send({ type: "ready" });
 }
 function exactWorkerSource() {
-  var fns = [minerFor, nodeKind, nodeRates, autoNodeSpec, usedNodeSpec, effectiveNodeSpec,
+  var fns = [minerFor, beltCapFor, nodeKind, nodeRates, autoNodeSpec, usedNodeSpec, effectiveNodeSpec,
     autoSpecStrategy,
     nodeSupply, specifiedSupplyCap, specifiedNodeSupply, limitRateFor, limitAllowedRaw, limitForbiddenRaws,
     ocResearchDone, effectiveOcCap, groupModeForPlan, capVariants, shardsFor, clockPlan, clockMw,
-    clockFloored, clockToleranceMode, clockFallbackMode, clockScaleTooDeep, roundedClockUnits, clockUnitsFor,
+    clockFloored, lineLimitMode, lineClockCap, clockToleranceMode, clockFallbackMode, clockScaleTooDeep, roundedClockUnits, clockUnitsFor,
     extractorClockUnits, clockErrorLimitFor, clockErrorFor,
     transportTable, topCap, machinesPerLine, stageLineCounts, feedBins,
     inputLineAmounts, outputLineAmounts, clockBundleTol, tapBinAssign, planGroups, planFlowsClocks, boundaryFactors,
@@ -146,7 +146,7 @@ function exactWorkerSource() {
     + "ALT_BY_ID={},ALT_BY_OUT={};\n"
     + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,layoutLegacyTargetPin=false,"
     + "layoutAllocPin=null,layoutWeightPin=null,layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
-    + "var clockCapPin=null,transportCapTier=9,tapsFitCache={},tapsFitCount=0,autoSpecOverride=null,usedSpecOverride=null,MINED=null;\n"
+    + "var clockCapPin=null,lineClockCaps=new WeakMap(),transportCapTier=9,tapsFitCache={},tapsFitCount=0,autoSpecOverride=null,usedSpecOverride=null,MINED=null;\n"
     + "var difficultyCache={},DIFFICULTY_POWER=" + DIFFICULTY_POWER + ",RECIPE_TIER=" + JSON.stringify(RECIPE_TIER) + ";\n"
     + "var BELTS=" + JSON.stringify(BELTS) + ",PIPES=" + JSON.stringify(PIPES) + ";\n"
     + "var CLOCK_UNIT=" + CLOCK_UNIT + ",CLOCK_MIN=" + CLOCK_MIN

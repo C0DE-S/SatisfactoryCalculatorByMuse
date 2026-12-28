@@ -605,7 +605,9 @@ test("採鉱機のMk.が変わると、ノードで組んだ供給だけが変�
   const flows = (s) => Object.fromEntries(Object.keys(s).map((id) => [id, s[id].flow]));
   const up = app.rescaledNodeSpec(spec, { tier: 1 }, { tier: 8 });
   assert.deepEqual(flows(up), { iron_ore: 600, copper_ore: 120, coal: 100, water: 120, crude_oil: 240 });
-  assert.deepEqual(flows(app.rescaledNodeSpec(up, { tier: 8 }, { tier: 1 })), flows(spec));
+  assert.deepEqual(flows(app.rescaledNodeSpec(up, { tier: 8 }, { tier: 3 })), flows(spec));
+  // ティア1のベルトは60/分までなので、高純度のノードも60になる。
+  assert.deepEqual(flows(app.rescaledNodeSpec(up, { tier: 8 }, { tier: 1 })), { ...flows(spec), iron_ore: 90 });
   assert.equal(app.normNodeSpec(up).copper_ore.typed, true);
 });
 
@@ -665,4 +667,36 @@ test("すべての生産機械に建設素材があり、品目が存在する",
       assert.ok(Number.isInteger(n) && n > 0);
     }
   }
+});
+
+// 1台の機械・1つのノードに、品目ごとにつなげるベルト／パイプは1本だけ。
+test("1台・1ノードの流量は、解放済みのベルトとパイプ1本の上限に収まる", () => {
+  const app = loadApp();
+  const belts = { 1: 60, 2: 120, 4: 270, 9: 1200 }, pipes = { 1: 300, 2: 300, 4: 300, 9: 600 };
+  for (const tier of [1, 2, 4, 9]) {
+    for (const ocCap of [1, 2.5]) {
+      for (const id of ["rotor", "motor", "petroleum_coke", "diamond"]) {
+        const p = plan(app, { tier, ocCap, useTierAlt: false, useUnresearchedAlt: true, mode: "target", targets: [{ id, rate: 20 }] });
+        assertBalanced(p, ocCap);
+        for (const r of p.res.rows) {
+          for (const [k, v] of Object.entries({ ...r.inputs, ...r.by, [r.itemId]: r.outRate })) {
+            const cap = (app.ITEMS[k].fluid ? pipes : belts)[tier];
+            assert.ok(v * r.clock <= cap + 1e-6, `ティア${tier} ${id}: ${r.id} の ${k} が ${v * r.clock}/分`);
+          }
+        }
+      }
+    }
+  }
+  assert.deepEqual(plain(app.nodeRates("iron_ore", { tier: 1 })), { pure: 60, normal: 60, impure: 30 });
+  assert.deepEqual(plain(app.nodeRates("iron_ore", { tier: 2 })), { pure: 120, normal: 60, impure: 30 });
+});
+
+test("以前の配置は、1台の流量の上限を加える前の台数で復元する", () => {
+  const app = loadApp();
+  const cond = { tier: 1, useTierAlt: false, ocCap: 1, mode: "target", targets: [{ id: "rotor", rate: 4 }] };
+  const count = () => plan(app, cond).res.rows.find((r) => r.id === "rotor").count;
+  assert.equal(count(), 2);
+  app.layoutClockPin = app.clockPinForMarker(12);
+  app.layoutCapPin = 1;
+  assert.equal(count(), 1);
 });

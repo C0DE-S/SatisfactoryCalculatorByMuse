@@ -5,6 +5,16 @@ render();
    exactly (snapshots saved before alt maps were kept have none
    and simply re-run the deterministic search), then put the
    current inputs back for the calc tab */
+try {
+  if (layoutSnapshot && localStorage.getItem(LAYOUT_BIG_KEY)) {
+    layoutSnapshot = null;
+    localStorage.removeItem(LAYOUT_BIG_KEY);
+    settingsSyncGuard = true;
+    saveState();
+    settingsSyncGuard = false;
+    showToast("前回の配置は台数が多く、表示の途中でページが閉じたため、復元しませんでした。");
+  }
+} catch (e) { /* no storage */ }
 if (layoutSnapshot) {
   /* the snapshot's conditions are swapped in only for the
      regeneration; they are not a user change, so the
