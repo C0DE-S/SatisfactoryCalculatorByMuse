@@ -877,3 +877,21 @@ test("配置レイアウト：建てた列に印を付けると、必要な素�
   await page.locator("#fp-built").uncheck();
   assert.deepEqual(await parts(), all);
 });
+
+test("配置レイアウト：自分で並べた機械の電力から、発電機の台数を調べられる", async (t) => {
+  const page = await openApp(t);
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.evaluate(() => {
+    balState.floor.floors[0].items = [{ t: "constructor", x: 20, y: 29, r: 0, p: "iron_plate" }, { t: "assembler", x: 40, y: 29, r: 0 }, { t: "awesome_sink", x: 60, y: 29, r: 0 }];
+    renderFloor();
+  });
+  await page.locator("#fp-cost .fold-head").click();
+  assert.match(await page.locator(".fp-power").textContent(), /49 MW/);
+  await page.locator("#fp-to-gen").click();
+  assert.equal(await page.locator("#gen-mw").inputValue(), "49");
+  assert.equal(await page.locator("#gen-auto-note").isVisible(), false);
+  // 計算した工場の配置では、計算の電力がそのまま使われるので出さない
+  await page.evaluate(() => openFloorWithPlan());
+  assert.equal(await page.locator(".fp-power").count(), 0);
+});

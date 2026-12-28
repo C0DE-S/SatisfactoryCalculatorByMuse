@@ -280,13 +280,20 @@ function planMachineList(ofCalc) {
   });
   return make;
 }
-/* the parts it takes to build everything on the grid */
+/* MW of a machine placed by hand, running at 100% */
+function fpMachineMw(it) {
+  var rec = fpRecipeOf(it), m = MACHINES[fpMaker(it.t)];
+  return it.t === "awesome_sink" ? 30 : rec && rec.mw != null ? rec.mw : m ? m.mw : 0;
+}
+/* the parts it takes to build everything on the grid, and for a
+   plan made by hand the power it runs on */
 function fpSyncCost() {
-  var counts = Object.create(null), other = {}, left = 0, built = 0, any = false;
+  var counts = Object.create(null), other = {}, mw = 0, left = 0, built = 0, any = false;
   balState.floor.floors.forEach(function (fl) {
     fl.items.forEach(function (it) {
       var key = fpMaker(it.t);
       if (it.t === "blocked") return;
+      mw += fpMachineMw(it);
       if (!BUILD_COSTS[key]) { other[FP_BY_ID[it.t].ja] = true; return; }
       any = true;
       if (it.b) { built++; return; }
@@ -297,7 +304,10 @@ function fpSyncCost() {
   other = Object.keys(other);
   document.getElementById("fp-cost").hidden = !any;
   document.getElementById("fp-cost-left").textContent = !built ? "" : left ? "（残り" + left + "台）" : "（建て終わりました）";
-  document.getElementById("fp-cost-body").innerHTML = '<div class="raw-grid">' + costCells(buildParts(counts))
+  if (!fpByHand()) mw = 0; /* the calculation has the power of its own factory */
+  document.getElementById("fp-cost-name").textContent = mw ? "建てるのに必要な素材・電力" : "建てるのに必要な素材";
+  document.getElementById("fp-cost-body").innerHTML = (mw ? '<div class="fp-power"><span>全部を100%で動かす電力 <strong class="num">' + fmtMw(mw)
+    + '</strong> MW</span><button type="button" class="bal-zbtn" id="fp-to-gen" data-mw="' + mw + '">発電機の台数を見る</button></div>' : "") + '<div class="raw-grid">' + costCells(buildParts(counts))
     + '</div><p class="prog-hint">' + (built ? "「建てた」に印のない機械を" : balState.floor.floors.length > 1 ? "全部の階の機械を" : "置いてある機械を")
     + "建てる分です。ベルト、パイプ、土台" + (other.length ? "、" + other.join("、") : "") + "は含みません。</p>";
 }
@@ -843,7 +853,7 @@ function fpByHand() { return !Object.keys(balState.floor.need).length; }
    than the item's standard recipe */
 function fpRecipeOf(it) {
   var alt = it.a && ALT_BY_ID[it.a];
-  if (alt && alt.out === it.p) return { m: alt.m, in: alt.in, out: alt.outRate, by: alt.by };
+  if (alt && alt.out === it.p) return { m: alt.m, mw: alt.mw, in: alt.in, out: alt.outRate, by: alt.by };
   return it.p && ITEMS[it.p].recipe || null;
 }
 /* [{ p, a, ja }] of a machine: the standard recipes, then the
@@ -2578,6 +2588,15 @@ function initFloor() {
     if (balState.tool !== "floor") { balState.tool = "floor"; saveState(); renderTools(); renderFloor(); }
   });
   initFloor();
+  document.getElementById("fp-cost").addEventListener("click", function (e) {
+    var go = e.target.closest("#fp-to-gen");
+    if (!go) return;
+    historyCommitPending();
+    balState.genMw = Math.min(GEN_MAX_MW, Number(go.dataset.mw));
+    balState.genAuto = false;
+    document.getElementById("toolsw-gen").click();
+    window.scrollTo(0, 0);
+  });
   document.getElementById("fp-flow").addEventListener("change", function (e) {
     if (e.target.id === "fp-built") {
       historyCommitPending();

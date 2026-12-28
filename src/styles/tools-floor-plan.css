@@ -317,6 +317,9 @@
 .fp-mach.built .fp-name, .fp-mach.built .fp-glyph, .fp-mach.built .fp-portmark { opacity: .4; }
 .fp-tick { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; pointer-events: none;
   color: #7ed67e; font-size: calc(20px / var(--fp-z)); font-weight: 900; line-height: 1; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.fp-power { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.fp-power .bal-zbtn { min-width: 0; padding: 0 12px; font-size: 13px; }
+.fp-power strong { font-size: 18px; color: var(--orange); }
 .fp-rate { white-space: nowrap; }
 .fp-flow li > span { flex: 1; min-width: 0; }
 .fp-flow .fp-short { flex: none; min-height: 34px; background: var(--orange); color: var(--orange-ink); }
