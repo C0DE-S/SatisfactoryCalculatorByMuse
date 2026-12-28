@@ -1,6 +1,7 @@
 function renderToolsAll() {
   toolsDirty = false;
   renderTools();
+  if (balState.tool === "balancer") renderBalPlan(true);
   renderBalSettings();
   renderBalOutput();
   renderPowSettings();
@@ -11,6 +12,7 @@ function renderToolsAll() {
 }
 /* the tools whose figures follow the calc tab's plan */
 function renderToolOfPlan() {
+  if (balState.tool === "balancer") renderBalPlan(true);
   if (balState.tool === "gen") renderGen();
   if (balState.tool === "power") { renderPowSettings(); renderPowOutput(); }
 }

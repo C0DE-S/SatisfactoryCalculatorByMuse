@@ -2358,7 +2358,7 @@ function initFloor() {
   for (i = 1; i <= BAL_MAX_IN; i++) s += '<option value="' + i + '">' + i + ' 本</option>';
   inc.innerHTML = s;
   s = "";
-  for (i = 2; i <= 28; i++) s += '<option value="' + i + '">' + i + ' 本</option>';
+  for (i = 2; i <= BAL_MAX_OUT; i++) s += '<option value="' + i + '">' + i + ' 本</option>';
   outc.innerHTML = s;
   inc.addEventListener("change", function () {
     var n = Number(inc.value);
@@ -2375,7 +2375,7 @@ function initFloor() {
     renderBalOutput();
   });
   document.getElementById("toolsw-balancer").addEventListener("click", function () {
-    if (balState.tool !== "balancer") { balState.tool = "balancer"; saveState(); renderTools(); }
+    if (balState.tool !== "balancer") { balState.tool = "balancer"; saveState(); renderTools(); renderToolOfPlan(); }
   });
   document.getElementById("toolsw-power").addEventListener("click", function () {
     if (balState.tool !== "power") { balState.tool = "power"; saveState(); renderTools(); renderToolOfPlan(); }
