@@ -267,3 +267,12 @@
 .fp-cap img { width: calc(15px / var(--fp-z)); height: calc(15px / var(--fp-z)); margin-right: calc(3px / var(--fp-z));
   vertical-align: middle; object-fit: contain; }
 .to-floor { display: block; width: 100%; margin: 12px 0; }
+.fp-start { position: absolute; z-index: 4; transform: translate(-50%, -50%); pointer-events: none;
+  display: flex; flex-direction: column; gap: 10px; width: min(320px, calc(100% - 32px)); }
+.fp-start[hidden] { display: none; }
+.fp-start-btn { pointer-events: auto; touch-action: none; appearance: none; cursor: pointer; min-height: 60px; padding: 10px 16px; text-align: center;
+  background: var(--panel-3); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.6); font: inherit; font-weight: 700; font-size: 15.5px; }
+.fp-start-btn small { display: block; margin-top: 2px; font-weight: 500; font-size: 12.5px; opacity: .85; }
+.fp-start-btn.main { background: var(--orange); color: var(--orange-ink); border-color: var(--orange); }
+@media (hover: hover) { .fp-start-btn:hover { border-color: var(--orange); } }

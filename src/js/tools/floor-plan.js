@@ -887,6 +887,20 @@ function renderFloor() {
       + (parts.length ? "<br>" + parts.join(" ・ ") : "");
   }
   fpSyncView();
+  fpSyncStart();
+}
+/* the two ways to begin, in the middle of a plan with nothing
+   on it yet, until one is taken */
+var fpStarted = false;
+function fpSyncStart() {
+  var box = document.getElementById("fp-start"), grid = document.getElementById("fp-grid");
+  if (!box) return;
+  box.hidden = fpStarted || !!fpPick || !!fpPasteGroup || Object.keys(balState.floor.need).length > 0
+    || balState.floor.floors.some(function (fl) { return fl.items.length > 0; });
+  if (box.hidden) return;
+  var g = grid.getBoundingClientRect(), card = box.parentNode.getBoundingClientRect();
+  box.style.left = (g.left + g.width / 2 - card.left) + "px";
+  box.style.top = (g.top + g.height / 2 - card.top) + "px";
 }
 /* keep the viewport fitted to the current rectangle: a size
    change refits the whole grid, a width change (rotation,
@@ -914,6 +928,7 @@ function fpCoverChanged() {
   if (!fpViewCtrl) return;
   fpViewCtrl.coverChanged();
   fpFitAll();
+  fpSyncStart();
 }
 function fpCellAt(ev) {
   var grid = document.getElementById("fp-grid");
@@ -1252,6 +1267,13 @@ function initFloor() {
   document.getElementById("fp-delete").addEventListener("click", fpDeleteSel);
   document.getElementById("fp-dup").addEventListener("click", function () { historyCommitPending(); fpDuplicateSel(); });
   document.getElementById("fp-auto").addEventListener("click", fpAutoArrange);
+  document.getElementById("fp-start-plan").addEventListener("click", openFloorWithPlan);
+  document.getElementById("fp-start-hand").addEventListener("click", function () {
+    fpStarted = true;
+    fpNotice = "";
+    renderFloor();
+    if (floorWindowFolded()) { floorWinCtrl.setMinimized(false); fpSyncOpen(); fpCoverChanged(); }
+  });
   document.getElementById("fp-same").addEventListener("click", function () {
     var f = balState.floor;
     historyCommitPending();

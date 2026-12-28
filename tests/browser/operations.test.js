@@ -53,6 +53,18 @@ test("計算：ノード限界にして鉱床を足すと、作れる数が増�
   assert.equal(await rate(), one);
 });
 
+test("計算：足りない鉱床とティアを、案内のボタン1つでそろえる", async (t) => {
+  const page = await openApp(t);
+  await page.evaluate(() => SatCalc.setConditions({ mode: "limit", targets: [{ id: "computer", rate: 1 }], tier: 1 }));
+  assert.match(await page.locator("#calc-bar-sub").innerText(), /原油・銅鉱石のノードが未指定/);
+  await page.locator(".node-fix").click();
+  await page.locator("#calc-bar-title", { hasText: "コンピューター 2.5 個/分" }).waitFor();
+  assert.equal(await page.locator(".node-fix").count(), 0);
+  await page.locator("[data-tier-to]").click();
+  assert.equal(await page.evaluate(() => state.tier), 6);
+  await page.locator("[data-tier-to]").waitFor({ state: "detached" });
+});
+
 test("計算：計算できない入力では生成できず、直すと生成できる", async (t) => {
   const page = await openApp(t, { conditions: plate });
   const rate = page.locator('.target-row [data-act="rate"]');
