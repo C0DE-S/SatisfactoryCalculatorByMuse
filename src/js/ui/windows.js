@@ -200,7 +200,7 @@ function switchTab(name) {
     if (progressView === "mam") { if (mamDirty) renderMam(); }
     else if (altDirty) renderAlt();
   }
-  if (name === "tools") { if (toolsDirty) renderToolsAll(); else if (balState.tool === "gen") renderGen(); }
+  if (name === "tools") { if (toolsDirty) renderToolsAll(); else renderToolOfPlan(); }
   if (name === "depot") {
     if (ghConfigured() && ghTreeIndex === null) ghLoadTreeList();
     renderDepotList();

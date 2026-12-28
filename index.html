@@ -252,6 +252,7 @@
         display: inline-flex; align-items: center; gap: 6px;
       }
       .default-rate-btn:active { background: var(--orange); color: var(--orange-ink); border-color: var(--orange); }
+      .default-rate-btn[hidden] { display: none; }
       .target-echo { margin: 12px 0 0; font-size: 13.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .target-echo img { width: 30px; height: 30px; object-fit: contain; flex: none; }
       .target-echo strong { color: var(--orange); font-size: 16px; }
@@ -2105,6 +2106,11 @@
       #pow-rows .bal-set-label { overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
       #pow-rows .bal-set-label img { width: 22px; height: 22px; margin-right: 4px; vertical-align: middle; object-fit: contain; }
       #pow-rows .bal-set-label.item { width: 152px; }
+      .pow-fold { margin-top: 12px; border: 1px solid var(--line); border-radius: 4px; }
+      .pow-fold summary { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; cursor: pointer; font-weight: 700; font-size: 13.5px; }
+      .pow-fold summary::before { content: "▶"; color: var(--orange); font-size: 10px; }
+      .pow-fold[open] summary::before { transform: rotate(90deg); }
+      .pow-fold > :not(summary) { margin-inline: 12px; }
       /* ---------- tools tab: floor plan ----------
          One cell is one foundation (8m). The grid box keeps the
          foundation rectangle's aspect ratio and draws the cell
@@ -2859,15 +2865,19 @@
         </div>
         <div class="panel-body">
           <p class="gh-status">並べた機械の台数から、必要な電柱と電線の数、そのつなぎ方を図にします。1列は30台まで、列は機械を並べる1本の並びです。</p>
-          <button class="default-rate-btn from-plan" id="pow-from-plan" type="button">計算した工場の機械を入れる</button>
-          <div class="bal-set-row"><span class="bal-set-label">列数</span><select class="bal-select" id="pow-rowcount" aria-label="列数"></select></div>
-          <div id="pow-rows"></div>
+          <button class="default-rate-btn from-plan" id="pow-from-plan" type="button">計算した工場の機械に合わせる</button>
+          <p class="gh-status" id="pow-auto-note" hidden></p>
           <div class="bal-set-row"><span class="bal-set-label">電柱</span><select class="bal-select" id="pow-pole" aria-label="電柱の種類">
             <option value="1">Mk.1（4接続）</option>
             <option value="2">Mk.2（7接続）</option>
             <option value="3">Mk.3（10接続）</option>
           </select></div>
           <div id="pow-stats" style="margin-top:12px"></div>
+          <details class="pow-fold" id="pow-fold">
+          <summary id="pow-fold-lab">列ごとの台数</summary>
+          <div class="bal-set-row"><span class="bal-set-label">列数</span><select class="bal-select" id="pow-rowcount" aria-label="列数"></select></div>
+          <div id="pow-rows"></div>
+          </details>
         </div>
       </section>
       <!-- the map card is filled by renderPowOutput, outside the
@@ -2908,6 +2918,8 @@
         <div class="panel-body">
           <p class="gh-status">必要な電力を賄う発電機の台数と燃料の量を、燃料ごとに計算します。</p>
           <div class="bal-set-row"><span class="bal-set-label">必要な電力</span><input class="bal-rate-input num" id="gen-mw" type="text" inputmode="decimal" autocomplete="off" aria-label="必要な電力（MW）" /><span class="bal-unit">MW</span></div>
+          <p class="gh-status" id="gen-auto-note" hidden></p>
+          <button class="default-rate-btn" id="gen-from-plan" type="button">計算中の工場の消費電力に合わせる</button>
           <div class="bal-set-row"><span class="bal-set-label">クロック上限</span><select class="bal-select" id="gen-clock" aria-label="発電機のクロック上限">
             <option value="1">100%</option>
             <option value="1.5">150%（シャード1個）</option>
@@ -2915,7 +2927,6 @@
             <option value="2.5">250%（3個）</option>
           </select></div>
           <div class="bal-set-row" id="gen-geysers"><span class="bal-set-label">地熱発電に使う間欠泉の数</span></div>
-          <button class="default-rate-btn" id="gen-from-plan" type="button">計算中の工場の消費電力を入れる</button>
           <div id="gen-need"></div>
         </div>
       </section>
@@ -11050,7 +11061,7 @@
       var adoptingSave = false;
       var adoptRenderDue = false;
       function savedTools() {
-        return { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powItems: balState.powItems.slice(), powMk: balState.powMk, genMw: balState.genMw, genClock: balState.genClock, geysers: Object.assign({}, balState.geysers), floor: JSON.parse(JSON.stringify(balState.floor)) };
+        return { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powItems: balState.powItems.slice(), powMk: balState.powMk, powAuto: balState.powAuto, genMw: balState.genMw, genAuto: balState.genAuto, genClock: balState.genClock, geysers: Object.assign({}, balState.geysers), floor: JSON.parse(JSON.stringify(balState.floor)) };
       }
       function idMap(list, known) {
         var out = {};
@@ -11137,11 +11148,13 @@
       var POW_MAX_ROWS = 40, POW_MAX_PER = 30;
       var GEN_MAX_MW = 10000000;
       function balNormalize(t) {
-        var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powItems: [], powMk: 1, genMw: 1000, genClock: 1, geysers: {},
+        var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powItems: [], powMk: 1, powAuto: true, genMw: 1000, genAuto: true, genClock: 1, geysers: {},
           floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {}, make: [], rot45: true, snap1m: true, memo: "" } };
         if (!t || typeof t !== "object") return d;
         if (t.tool === "power" || t.tool === "gen" || t.tool === "floor") d.tool = t.tool;
         if (typeof t.genMw === "number" && t.genMw >= 0 && isFinite(t.genMw)) d.genMw = Math.min(GEN_MAX_MW, t.genMw);
+        /* before v1.9.90 1000 was only the figure to begin with */
+        d.genAuto = typeof t.genAuto === "boolean" ? t.genAuto : d.genMw === 1000;
         if ([1, 1.5, 2, 2.5].indexOf(t.genClock) !== -1) d.genClock = t.genClock;
         GEYSERS.forEach(function (g) {
           var c = Math.floor(Number((t.geysers || {})[g.key]));
@@ -11166,6 +11179,8 @@
             var x = Math.floor(Number(v)); return isFinite(x) ? Math.min(POW_MAX_PER, Math.max(0, x)) : 0;
           });
         }
+        /* before v1.9.90 two rows of six were only what it began with */
+        d.powAuto = typeof t.powAuto === "boolean" ? t.powAuto : d.powRows.join() === "6,6" && !(t.powItems || []).length;
         /* what each row makes, when the rows came from a plan */
         if (Array.isArray(t.powItems)) {
           d.powItems = t.powItems.slice(0, d.powRows.length).map(function (id) {
@@ -11289,8 +11304,8 @@
           progressView: progressView, layoutSwapped: layoutSwapped,
           tools: { inCount: balState.inCount,
             inputs: balState.inputs.slice(), out: balState.out,
-            powRows: balState.powRows.slice(), powItems: balState.powItems.slice(), powMk: balState.powMk,
-            genMw: balState.genMw, genClock: balState.genClock,
+            powRows: balState.powRows.slice(), powItems: balState.powItems.slice(), powMk: balState.powMk, powAuto: balState.powAuto,
+            genMw: balState.genMw, genAuto: balState.genAuto, genClock: balState.genClock,
             geysers: Object.assign({}, balState.geysers),
             floor: JSON.parse(JSON.stringify(balState.floor)) }
         });
@@ -11449,8 +11464,8 @@
         }
         if (differs(a, b, ["alt", "research"])) names.push("進捗");
         if (differs(a.tools, b.tools, ["inCount", "inputs", "out"])) names.push("バランサー");
-        if (differs(a.tools, b.tools, ["powRows", "powMk"])) names.push("配電マップ");
-        if (differs(a.tools, b.tools, ["genMw", "genClock", "geysers"])) names.push("発電計算");
+        if (differs(a.tools, b.tools, ["powRows", "powMk", "powAuto"])) names.push("配電マップ");
+        if (differs(a.tools, b.tools, ["genMw", "genAuto", "genClock", "geysers"])) names.push("発電計算");
         if (differs(a.tools, b.tools, ["floor"])) names.push("配置レイアウト");
         if (differs(a, b, ["targets", "mode", "ocCap", "tier", "useTierAlt", "useUnacquiredAlt",
           "useUnresearchedAlt", "nodeMaximize", "recipeMix", "depth", "nodeSpec"])) names.push("計算の条件");
@@ -14172,7 +14187,7 @@
           if (progressView === "mam") { if (mamDirty) renderMam(); }
           else if (altDirty) renderAlt();
         }
-        if (name === "tools") { if (toolsDirty) renderToolsAll(); else if (balState.tool === "gen") renderGen(); }
+        if (name === "tools") { if (toolsDirty) renderToolsAll(); else renderToolOfPlan(); }
         if (name === "depot") {
           if (ghConfigured() && ghTreeIndex === null) ghLoadTreeList();
           renderDepotList();
@@ -26950,15 +26965,52 @@
         }
         return plan;
       }
+      /* one row for each item the plan makes, a long one split
+         evenly: { rows, items, over } */
+      function powPlanRows() {
+        var rows = [], items = [];
+        planMachineList().forEach(function (m) {
+          var parts = Math.ceil(m.n / POW_MAX_PER);
+          for (var i = 0; i < parts; i++) {
+            rows.push(Math.floor((m.n + i) / parts));
+            items.push(m.p);
+          }
+        });
+        return { rows: rows.slice(0, POW_MAX_ROWS), items: items.slice(0, POW_MAX_ROWS), over: rows.length > POW_MAX_ROWS };
+      }
+      /* the rows follow the plan until one is changed by hand */
+      var powShown = null;
+      function powRead() {
+        var plan = balState.powAuto ? powPlanRows() : null;
+        powShown = plan && plan.rows.length ? { rows: plan.rows, items: plan.items, over: plan.over, auto: true }
+          : { rows: balState.powRows, items: balState.powItems };
+        var note = document.getElementById("pow-auto-note");
+        note.hidden = !powShown.auto;
+        note.textContent = "計算した工場の機械を、作るものごとに並べています。列数や台数は下の「列ごとの台数を変える」で変えられます。"
+          + (powShown.over ? "機械が多いため、最初の" + POW_MAX_ROWS + "列だけです。" : "");
+        document.getElementById("pow-from-plan").hidden = !!powShown.auto;
+      }
+      function powFreeze() {
+        if (powShown && powShown.auto) {
+          balState.powRows = powShown.rows.slice();
+          balState.powItems = powShown.items.slice();
+        }
+        balState.powAuto = false;
+        powRead();
+      }
       /* the settings rows above the map; rebuilt only when the row
          count changes, so typing a count never loses focus */
       function renderPowSettings() {
         var wrap = document.getElementById("pow-rows");
         if (!wrap) return;
-        var html = "";
-        balState.powRows.forEach(function (n, i) {
-          html += '<div class="bal-set-row"><span class="bal-set-label' + (balState.powItems[i] ? " item" : "") + '">' + (balState.powItems[i]
-              ? iconImg(balState.powItems[i], "") + esc(ITEMS[balState.powItems[i]].ja) : "列" + (i + 1)) + '</span>'
+        var html = "", was = powShown && !!powShown.auto;
+        powRead();
+        /* by hand the counts are what one is here for */
+        if (was !== !!powShown.auto) document.getElementById("pow-fold").open = !powShown.auto;
+        powShown.rows.forEach(function (n, i) {
+          var item = powShown.items[i];
+          html += '<div class="bal-set-row"><span class="bal-set-label' + (item ? " item" : "") + '">' + (item
+              ? iconImg(item, "") + esc(ITEMS[item].ja) : "列" + (i + 1)) + '</span>'
             + '<input class="bal-rate-input num" type="number" inputmode="numeric" min="0" max="' + POW_MAX_PER + '" step="1" data-pow-row="' + i + '" value="' + n + '" aria-label="列' + (i + 1) + 'の機械台数" />'
             + '<span class="bal-unit">台</span></div>';
         });
@@ -26967,16 +27019,17 @@
           inp.addEventListener("input", function () {
             var i = Number(inp.getAttribute("data-pow-row"));
             var v = Math.floor(Number(inp.value));
+            powFreeze();
             balState.powRows[i] = isFinite(v) ? Math.min(POW_MAX_PER, Math.max(0, v)) : 0;
             saveState();
             renderPowOutput();
           });
           inp.addEventListener("change", function () {
             if (Number(inp.value) > POW_MAX_PER) showToast("1列に並べられる機械は" + POW_MAX_PER + "台までです。");
-            inp.value = balState.powRows[Number(inp.getAttribute("data-pow-row"))];
+            inp.value = powShown.rows[Number(inp.getAttribute("data-pow-row"))];
           });
         });
-        document.getElementById("pow-rowcount").value = String(balState.powRows.length);
+        document.getElementById("pow-rowcount").value = String(powShown.rows.length);
         document.getElementById("pow-pole").value = String(balState.powMk);
       }
       function renderPowOutput() {
@@ -26984,8 +27037,9 @@
         var dg = document.getElementById("pow-diagram");
         if (!st || !dg) return;
         var cap = POW_CAP[balState.powMk] || 4;
-        var rows = balState.powRows.map(function (n, i) {
-          return { n: n, item: balState.powItems[i], plan: powRowPlan(n, cap) };
+        if (!powShown) powRead();
+        var rows = powShown.rows.map(function (n, i) {
+          return { n: n, item: powShown.items[i], plan: powRowPlan(n, cap) };
         });
         var total = 0, poles = 0;
         rows.forEach(function (r) { total += r.n; poles += r.plan.length; });
@@ -27051,6 +27105,7 @@
             + '</div>';
         }
         st.innerHTML = statsHtml;
+        document.getElementById("pow-fold-lab").textContent = "列ごとの台数を変える（" + rows.length + "列）";
         if (!drawn.length) {
           dg.innerHTML = '<div class="stage"><div class="stage-head"><span class="step">図</span>'
             + '<span class="st-name">配電マップ</span></div>'
@@ -27108,27 +27163,13 @@
       function powLabel(name) {
         return esc(name.length > 9 ? name.slice(0, 8) + "…" : name) + (name.length > 9 ? "<title>" + esc(name) + "</title>" : "");
       }
-      /* one row for each item the plan makes, a long one split evenly */
       function powFromPlan() {
-        var rows = [], items = [], total = 0;
-        planMachineList().forEach(function (m) {
-          var parts = Math.ceil(m.n / POW_MAX_PER);
-          for (var i = 0; i < parts; i++) {
-            rows.push(Math.floor((m.n + i) / parts));
-            items.push(m.p);
-          }
-          total += m.n;
-        });
-        if (!rows.length) { showToast("入れる機械がありません。計算タブで目標を設定してください。"); return; }
-        var over = rows.length > POW_MAX_ROWS;
+        if (!powPlanRows().rows.length) { showToast("入れる機械がありません。計算タブで目標を設定してください。"); return; }
         historyCommitPending();
-        balState.powRows = rows.slice(0, POW_MAX_ROWS);
-        balState.powItems = items.slice(0, POW_MAX_ROWS);
+        balState.powAuto = true;
         saveState();
         renderPowSettings();
         renderPowOutput();
-        showToast(over ? "機械が多いため、最初の" + POW_MAX_ROWS + "列だけを入れました。"
-          : total + "台を" + rows.length + "列に分けて入れました。");
       }
       document.getElementById("pow-from-plan").addEventListener("click", powFromPlan);
       /* ================= tools tab: power generation =================
@@ -27157,7 +27198,7 @@
       /* the MW left for the fuel generators once the geysers gave
          their average */
       function genFuelNeed() {
-        return Math.max(0, balState.genMw - geothermalPlan(balState.geysers).mw);
+        return Math.max(0, genMwNow() - geothermalPlan(balState.geysers).mw);
       }
       function geoCardHtml(geo, left) {
         return '<div class="gen-card"><img src="' + ICON_DATA.geothermal + '" alt="" />'
@@ -27167,18 +27208,32 @@
           + "<p>" + (left > 0 ? "残り " + fmtMw(left) + " MWを燃料で補う場合は、次のとおりです。"
             : "必要な電力を平均で賄えます。") + "</p></div><span></span></div>";
       }
+      /* the figure follows the calc tab's plan until one is typed */
+      function genMwNow() {
+        return balState.genAuto && genPlanMw() || balState.genMw;
+      }
+      function genPlanMw() {
+        return Math.min(GEN_MAX_MW, Math.ceil(planTotals(computePlan(),
+          { tier: state.tier, useTierAlt: state.useTierAlt }).mw * 10) / 10);
+      }
+      function genFollowPlan() {
+        var mw = balState.genAuto ? genPlanMw() : 0, note = document.getElementById("gen-auto-note");
+        note.hidden = !(mw > 0);
+        note.textContent = "計算中の工場（" + calcBarTitle(computePlan()) + "）の消費電力です。ほかの値に書き換えられます。";
+        document.getElementById("gen-from-plan").hidden = mw > 0;
+      }
       function renderGenNeed() {
         var geo = geothermalPlan(balState.geysers), mw = genFuelNeed();
         /* what the current tier can burn comes first */
         function locked(f) { return f.tier > state.tier && !state.useTierAlt; }
         var fuels = POWER_FUELS.filter(function (f) { return !locked(f); }).concat(POWER_FUELS.filter(locked));
-        document.getElementById("gen-need").innerHTML = !(balState.genMw > 0)
+        document.getElementById("gen-need").innerHTML = !(genMwNow() > 0)
           ? '<p class="gh-status">必要な電力を入力すると、燃料ごとの台数と量が出ます。</p>'
           : (geo.count ? geoCardHtml(geo, mw) : "") + (mw > 0 ? fuels : []).map(function (f) {
           var g = GENERATORS[f.gen], p = generatorPlan(f, mw, balState.genClock);
           return genCardHtml(f, p.count + "台", [
             g.ja + "（" + generatorClockText(p.clock) + "）、燃料 " + fmt(p.rate) + " " + unit(f.id)
-              + (p.water > 0 ? "、水 " + fmt(p.water) + " m³/分" : "")
+              + (p.water > 0 ? "、水 " + fmt(p.water) + " m³/分（揚水ポンプ " + Math.ceil(p.water / 120 - 1e-6) + "台）" : "")
               + (p.waste > 0 ? "、" + ITEMS[f.waste].ja + " " + fmt(p.waste) + " 個/分" : "")].concat(!f.biomass ? [] :
             "原料：" + BIOMASS_SOURCES.map(function (b) {
               return b.ja + " " + fmt(Math.ceil(p.rate * f.biomass * b.per * 100 - 1e-6) / 100);
@@ -27205,8 +27260,9 @@
         }).join("");
       }
       function renderGen() {
+        genFollowPlan();
         var input = document.getElementById("gen-mw");
-        if (document.activeElement !== input) input.value = fmt(balState.genMw);
+        if (document.activeElement !== input) input.value = fmt(genMwNow());
         document.getElementById("gen-clock").value = String(balState.genClock);
         GEYSERS.forEach(function (g) {
           document.getElementById("gen-geyser-" + g.key).value = String(balState.geysers[g.key] || 0);
@@ -27242,6 +27298,8 @@
          button brings the replaced targets back */
       function useFuelAsTarget(id, mode) {
         historyCommitPending(); /* its own undo step, for the toast's button */
+        balState.genMw = genMwNow();
+        balState.genAuto = false; /* the fuel's own factory is not what needs the power */
         var f = powerFuel(id);
         var rate = mode === "target" ? fuelRateFor(f, genFuelNeed()) : ITEMS[id].recipe.out;
         state.targets = normTargets([{ id: id, rate: rate }], true);
@@ -27264,10 +27322,12 @@
           if (!v && text.trim()) return; /* not a number: the last value stays */
           if (v && v.value > GEN_MAX_MW) showToast("必要な電力は" + fmtInt(GEN_MAX_MW) + " MWまでです。");
           balState.genMw = v ? Math.min(GEN_MAX_MW, v.value) : 0;
+          balState.genAuto = false;
           saveState();
+          genFollowPlan();
           renderGenNeed();
         });
-        input.addEventListener("blur", function () { input.value = fmt(balState.genMw); });
+        input.addEventListener("blur", function () { input.value = fmt(genMwNow()); });
         document.getElementById("gen-clock").addEventListener("change", function (e) {
           balState.genClock = Number(e.target.value);
           saveState();
@@ -27288,9 +27348,7 @@
           geyserRow.appendChild(sel);
         });
         document.getElementById("gen-from-plan").addEventListener("click", function () {
-          var plan = computePlan();
-          balState.genMw = Math.min(GEN_MAX_MW, Math.ceil(planTotals(plan,
-            { tier: state.tier, useTierAlt: state.useTierAlt }).mw * 10) / 10);
+          balState.genAuto = true;
           saveState();
           renderGen();
         });
@@ -29533,7 +29591,7 @@
           if (balState.tool !== "balancer") { balState.tool = "balancer"; saveState(); renderTools(); }
         });
         document.getElementById("toolsw-power").addEventListener("click", function () {
-          if (balState.tool !== "power") { balState.tool = "power"; saveState(); renderTools(); }
+          if (balState.tool !== "power") { balState.tool = "power"; saveState(); renderTools(); renderToolOfPlan(); }
         });
         document.getElementById("toolsw-gen").addEventListener("click", function () {
           if (balState.tool !== "gen") { balState.tool = "gen"; saveState(); renderTools(); }
@@ -29552,6 +29610,7 @@
           prc.innerHTML = ps;
           prc.addEventListener("change", function () {
             var n = Number(prc.value);
+            powFreeze();
             while (balState.powRows.length < n) balState.powRows.push(6);
             balState.powRows.length = n;
             balState.powItems.length = Math.min(n, balState.powItems.length);
@@ -29579,6 +29638,11 @@
         renderGen();
         renderFloor();
         renderFpSaveList();
+      }
+      /* the tools whose figures follow the calc tab's plan */
+      function renderToolOfPlan() {
+        if (balState.tool === "gen") renderGen();
+        if (balState.tool === "power") { renderPowSettings(); renderPowOutput(); }
       }
       /* the label stagger is estimated from the plate width, so a
          resize re-renders the diagram (debounced) — its geometry

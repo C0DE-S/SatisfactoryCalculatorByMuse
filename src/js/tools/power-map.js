@@ -40,15 +40,52 @@ function powRowPlan(n, cap) {
   }
   return plan;
 }
+/* one row for each item the plan makes, a long one split
+   evenly: { rows, items, over } */
+function powPlanRows() {
+  var rows = [], items = [];
+  planMachineList().forEach(function (m) {
+    var parts = Math.ceil(m.n / POW_MAX_PER);
+    for (var i = 0; i < parts; i++) {
+      rows.push(Math.floor((m.n + i) / parts));
+      items.push(m.p);
+    }
+  });
+  return { rows: rows.slice(0, POW_MAX_ROWS), items: items.slice(0, POW_MAX_ROWS), over: rows.length > POW_MAX_ROWS };
+}
+/* the rows follow the plan until one is changed by hand */
+var powShown = null;
+function powRead() {
+  var plan = balState.powAuto ? powPlanRows() : null;
+  powShown = plan && plan.rows.length ? { rows: plan.rows, items: plan.items, over: plan.over, auto: true }
+    : { rows: balState.powRows, items: balState.powItems };
+  var note = document.getElementById("pow-auto-note");
+  note.hidden = !powShown.auto;
+  note.textContent = "計算した工場の機械を、作るものごとに並べています。列数や台数は下の「列ごとの台数を変える」で変えられます。"
+    + (powShown.over ? "機械が多いため、最初の" + POW_MAX_ROWS + "列だけです。" : "");
+  document.getElementById("pow-from-plan").hidden = !!powShown.auto;
+}
+function powFreeze() {
+  if (powShown && powShown.auto) {
+    balState.powRows = powShown.rows.slice();
+    balState.powItems = powShown.items.slice();
+  }
+  balState.powAuto = false;
+  powRead();
+}
 /* the settings rows above the map; rebuilt only when the row
    count changes, so typing a count never loses focus */
 function renderPowSettings() {
   var wrap = document.getElementById("pow-rows");
   if (!wrap) return;
-  var html = "";
-  balState.powRows.forEach(function (n, i) {
-    html += '<div class="bal-set-row"><span class="bal-set-label' + (balState.powItems[i] ? " item" : "") + '">' + (balState.powItems[i]
-        ? iconImg(balState.powItems[i], "") + esc(ITEMS[balState.powItems[i]].ja) : "列" + (i + 1)) + '</span>'
+  var html = "", was = powShown && !!powShown.auto;
+  powRead();
+  /* by hand the counts are what one is here for */
+  if (was !== !!powShown.auto) document.getElementById("pow-fold").open = !powShown.auto;
+  powShown.rows.forEach(function (n, i) {
+    var item = powShown.items[i];
+    html += '<div class="bal-set-row"><span class="bal-set-label' + (item ? " item" : "") + '">' + (item
+        ? iconImg(item, "") + esc(ITEMS[item].ja) : "列" + (i + 1)) + '</span>'
       + '<input class="bal-rate-input num" type="number" inputmode="numeric" min="0" max="' + POW_MAX_PER + '" step="1" data-pow-row="' + i + '" value="' + n + '" aria-label="列' + (i + 1) + 'の機械台数" />'
       + '<span class="bal-unit">台</span></div>';
   });
@@ -57,16 +94,17 @@ function renderPowSettings() {
     inp.addEventListener("input", function () {
       var i = Number(inp.getAttribute("data-pow-row"));
       var v = Math.floor(Number(inp.value));
+      powFreeze();
       balState.powRows[i] = isFinite(v) ? Math.min(POW_MAX_PER, Math.max(0, v)) : 0;
       saveState();
       renderPowOutput();
     });
     inp.addEventListener("change", function () {
       if (Number(inp.value) > POW_MAX_PER) showToast("1列に並べられる機械は" + POW_MAX_PER + "台までです。");
-      inp.value = balState.powRows[Number(inp.getAttribute("data-pow-row"))];
+      inp.value = powShown.rows[Number(inp.getAttribute("data-pow-row"))];
     });
   });
-  document.getElementById("pow-rowcount").value = String(balState.powRows.length);
+  document.getElementById("pow-rowcount").value = String(powShown.rows.length);
   document.getElementById("pow-pole").value = String(balState.powMk);
 }
 function renderPowOutput() {
@@ -74,8 +112,9 @@ function renderPowOutput() {
   var dg = document.getElementById("pow-diagram");
   if (!st || !dg) return;
   var cap = POW_CAP[balState.powMk] || 4;
-  var rows = balState.powRows.map(function (n, i) {
-    return { n: n, item: balState.powItems[i], plan: powRowPlan(n, cap) };
+  if (!powShown) powRead();
+  var rows = powShown.rows.map(function (n, i) {
+    return { n: n, item: powShown.items[i], plan: powRowPlan(n, cap) };
   });
   var total = 0, poles = 0;
   rows.forEach(function (r) { total += r.n; poles += r.plan.length; });
@@ -141,6 +180,7 @@ function renderPowOutput() {
       + '</div>';
   }
   st.innerHTML = statsHtml;
+  document.getElementById("pow-fold-lab").textContent = "列ごとの台数を変える（" + rows.length + "列）";
   if (!drawn.length) {
     dg.innerHTML = '<div class="stage"><div class="stage-head"><span class="step">図</span>'
       + '<span class="st-name">配電マップ</span></div>'
@@ -198,26 +238,12 @@ function renderPowOutput() {
 function powLabel(name) {
   return esc(name.length > 9 ? name.slice(0, 8) + "…" : name) + (name.length > 9 ? "<title>" + esc(name) + "</title>" : "");
 }
-/* one row for each item the plan makes, a long one split evenly */
 function powFromPlan() {
-  var rows = [], items = [], total = 0;
-  planMachineList().forEach(function (m) {
-    var parts = Math.ceil(m.n / POW_MAX_PER);
-    for (var i = 0; i < parts; i++) {
-      rows.push(Math.floor((m.n + i) / parts));
-      items.push(m.p);
-    }
-    total += m.n;
-  });
-  if (!rows.length) { showToast("入れる機械がありません。計算タブで目標を設定してください。"); return; }
-  var over = rows.length > POW_MAX_ROWS;
+  if (!powPlanRows().rows.length) { showToast("入れる機械がありません。計算タブで目標を設定してください。"); return; }
   historyCommitPending();
-  balState.powRows = rows.slice(0, POW_MAX_ROWS);
-  balState.powItems = items.slice(0, POW_MAX_ROWS);
+  balState.powAuto = true;
   saveState();
   renderPowSettings();
   renderPowOutput();
-  showToast(over ? "機械が多いため、最初の" + POW_MAX_ROWS + "列だけを入れました。"
-    : total + "台を" + rows.length + "列に分けて入れました。");
 }
 document.getElementById("pow-from-plan").addEventListener("click", powFromPlan);

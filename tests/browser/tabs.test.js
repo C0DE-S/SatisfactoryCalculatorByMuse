@@ -98,6 +98,7 @@ test("道具：バランサー・配電マップ・発電計算の図", async (t
   await page.locator("#bal-outcount").selectOption("5");
   matchSnapshot("道具-バランサー", await describe(page, ["#bal-stats", "#bal-warnings", "#bal-diagram"]));
 
+  await page.evaluate(() => { balState.powAuto = false; }); // 計算した工場に合わせず、手で入れた2列から
   await page.locator("#toolsw-power").click();
   await page.locator("#pow-rowcount").selectOption("3");
   await page.locator('[data-pow-row="1"]').fill("9");
@@ -200,19 +201,27 @@ test("道具：配置タブの台数を配置レイアウトに読み込む", as
   assert.deepEqual(big.kept, ["blocked", "hub"]);
 });
 
-test("道具：配電マップに、計算した工場の機械を品目ごとの列で入れる", async (t) => {
+test("道具：配電マップは、書き換えるまで計算した工場の機械を品目ごとの列で出す", async (t) => {
   const page = await openApp(t, { conditions: { targets: [{ id: "iron_plate", rate: 1400 }] } });
   await tab(page, "tools");
   await page.locator("#toolsw-power").click();
-  await page.locator("#pow-from-plan").click();
+  await page.locator("#pow-fold summary").click();
   // 70台は1列30台までに収まるよう3列に分ける
-  assert.deepEqual(await page.evaluate(() => [balState.powRows, balState.powItems]),
-    [[23, 23, 24, 23, 23, 24], ["iron_ingot", "iron_ingot", "iron_ingot", "iron_plate", "iron_plate", "iron_plate"]]);
+  const rows = () => page.locator("[data-pow-row]").evaluateAll((els) => els.map((el) => Number(el.value)));
+  assert.deepEqual(await rows(), [23, 23, 24, 23, 23, 24]);
   assert.match(await page.locator("#pow-stats").textContent(), /機械140台/);
   await page.reload();
   assert.match(await page.locator("#pow-rows .bal-set-label").first().textContent(), /鉄のインゴット/);
+  await page.locator("#pow-fold summary").click();
   await page.locator("#pow-rowcount").selectOption("2");
   assert.deepEqual(await page.evaluate(() => balState.powItems), ["iron_ingot", "iron_ingot"]);
+  await page.locator('[data-pow-row="0"]').fill("5"); // 書き換えた列は、計画が変わっても残る
+  await tab(page, "calc");
+  await page.evaluate(() => SatCalc.setConditions({ targets: [{ id: "iron_plate", rate: 20 }] }));
+  await tab(page, "tools");
+  assert.deepEqual(await rows(), [5, 23]);
+  await page.locator("#pow-from-plan").click();
+  assert.deepEqual(await rows(), [1, 1]);
 });
 
 test("配置タブから、計算した機械を土台の上に並べる", async (t) => {
@@ -482,4 +491,32 @@ test("配置レイアウト：自動で並べた配置は、土台や階を減�
   assert.deepEqual([flat.floors, flat.n], [1, 60]);
   await page.locator("#fp-undo").click();
   assert.deepEqual(await now(), tall);
+});
+
+test("道具：発電計算の必要な電力は、書き換えるまで計算中の工場に合わせる", async (t) => {
+  const page = await openApp(t, { conditions: { targets: [{ id: "motor", rate: 10 }] } });
+  const mw = page.locator("#gen-mw"), note = page.locator("#gen-auto-note");
+  const value = async () => Number((await mw.inputValue()).replace(/,/g, ""));
+  await tab(page, "tools");
+  await page.locator("#toolsw-gen").click();
+  const first = await value();
+  assert.ok(first > 0 && first !== 1000);
+  assert.match(await note.textContent(), /モーター 10 個\/分/);
+  await tab(page, "calc");
+  await page.evaluate(() => SatCalc.setConditions({ targets: [{ id: "motor", rate: 20 }] }));
+  await tab(page, "tools");
+  assert.ok(await value() > first);
+
+  await mw.fill("5000"); // 書き換えた値は残る
+  await page.reload();
+  assert.equal(await value(), 5000);
+  assert.equal(await note.isVisible(), false);
+  await page.locator("#gen-from-plan").click();
+  assert.ok(await value() < 5000);
+
+  // 燃料を目標にしても、必要な電力はその前のまま
+  const before = await value();
+  await page.locator("#gen-need [data-gen-fuel]").first().click();
+  await tab(page, "tools");
+  assert.equal(await value(), before);
 });

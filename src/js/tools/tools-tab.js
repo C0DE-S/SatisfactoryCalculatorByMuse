@@ -9,6 +9,11 @@ function renderToolsAll() {
   renderFloor();
   renderFpSaveList();
 }
+/* the tools whose figures follow the calc tab's plan */
+function renderToolOfPlan() {
+  if (balState.tool === "gen") renderGen();
+  if (balState.tool === "power") { renderPowSettings(); renderPowOutput(); }
+}
 /* the label stagger is estimated from the plate width, so a
    resize re-renders the diagram (debounced) — its geometry
    itself is pure coordinate arithmetic and never measured */
