@@ -135,14 +135,14 @@ function shares(cond, depth) {
   return cond.targets.map((t) => p.demands[t.id] / run([t]).demands[t.id]);
 }
 
-test("ノード限界：優先なしの目標は、難度の1.5乗に比例した割合で資源を分け合う", () => {
+test("ノード限界：優先なしの目標は、難度の2乗に比例した割合で資源を分け合う", () => {
   const app = loadApp();
   const targets = [{ id: "iron_plate", rate: 1 }, { id: "modular_frame", rate: 1 }];
   const [plate, frame] = shares({ ...LIMIT, targets }, "off");
-  // どちらも鉄鉱石だけを使うので、割合の合計は1、比は難度の1.5乗の比になる。
+  // どちらも鉄鉱石だけを使うので、割合の合計は1、比は難度の2乗の比になる。
   assertClose(plate + frame, 1, "割合の合計");
   assertClose(frame / plate,
-    (app.targetDifficulty("modular_frame") / app.targetDifficulty("iron_plate")) ** 1.5, "割合の比");
+    (app.targetDifficulty("modular_frame") / app.targetDifficulty("iron_plate")) ** 2, "割合の比");
 });
 
 test("ノード限界：代替レシピの探索でも、優先なしの目標を0にしない", () => {
