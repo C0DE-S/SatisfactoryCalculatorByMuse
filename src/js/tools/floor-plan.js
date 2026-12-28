@@ -947,19 +947,19 @@ function fpFlowHtml(flow) {
   function lines(ids, ends, word, none) {
     return Object.keys(ids).map(function (id) {
       var rate = ids[id] * flow.share, fluid = !!ITEMS[id].fluid;
-      return "<li><b>" + word + "</b>" + iconImg(id, "") + "<span>" + esc(ITEMS[id].ja) + " <strong>" + fmt(rate) + "</strong> " + unit(id)
+      return "<li><b>" + word + "</b>" + iconImg(id, "") + "<span>" + esc(ITEMS[id].ja) + " <span class=\"fp-rate\"><strong>" + fmt(rate) + "</strong> " + unit(id) + "</span>"
         + "<small>" + [beltToLay(rate, fluid, state.useTierAlt ? 9 : state.tier), !ends[id].length ? none
           /* 「銅板は銅板から」 says nothing */
           : ends[id].map(function (m) {
             return [ends[id].length === 1 && m.p === id ? "" : esc(ITEMS[m.p].ja), fpElsewhere(m)].filter(Boolean).join(" ");
           }).filter(Boolean).join("、").replace(/[^]$/, word === "入" ? "$&から" : "$&へ")].filter(Boolean).join(" ・ ")
-        + "</small>" + (word === "入" && fpByHand() ? fpShortOf(id, flow.make) : "") + "</span></li>";
+        + "</small></span>" + (word === "入" && fpByHand() ? fpShortOf(id, flow.make) : "") + "</li>";
     }).join("");
   }
   return "<p>" + esc(ITEMS[flow.made.p].ja) + "の" + fpMach(flow.made.t).ja + " " + flow.n + "台"
     + (flow.made.c ? " ・ " + fmt(flow.made.c * 100) + "%" : "") + "</p><ul class=\"in\">"
     + lines(flow.made.i, flow.from, "入", fpByHand() ? "" : "採掘・抽出から") + '</ul><ul class="out">'
-    + lines(flow.made.o, flow.to, "出", "この工場の完成品・余り") + "</ul>" + fpShortAllHtml(flow);
+    + lines(flow.made.o, flow.to, "出", "完成品・余り") + "</ul>" + fpShortAllHtml(flow);
 }
 /* the rows a selection belongs with stand out in the
    colours of their ports */
@@ -1022,6 +1022,25 @@ function fpEndPlacing() {
   fpClearSel();
   if (fpByHand()) fpSelList = now.map(function (it) { return items.indexOf(it); }).filter(function (i) { return i !== -1; });
   renderFloor();
+}
+/* what the selection makes, in the corner that hides the least
+   of what it speaks of: once the view has its size */
+function fpPlaceFlow() {
+  var el = document.getElementById("fp-flow");
+  if (!el || el.hidden) return;
+  var boxes = Array.prototype.map.call(document.querySelectorAll("#fp-grid .fp-mach"), function (m) {
+    return { at: m.getBoundingClientRect(), w: m.matches(".sel, .flow-from, .flow-to") ? 4 : 1 };
+  }), best = Infinity, corner = "";
+  ["", "left", "up", "up left"].forEach(function (c) {
+    el.className = "fp-flow " + c;
+    var b = el.getBoundingClientRect(), hides = boxes.reduce(function (n, m) {
+      /* by how much of the machine is covered */
+      var w = Math.min(m.at.right, b.right) - Math.max(m.at.left, b.left), h = Math.min(m.at.bottom, b.bottom) - Math.max(m.at.top, b.top);
+      return w > 0 && h > 0 ? n + m.w * w * h / (m.at.width * m.at.height) : n;
+    }, 0);
+    if (hides < best) { best = hides; corner = c; }
+  });
+  el.className = "fp-flow " + corner;
 }
 function renderFloor() {
   var grid = document.getElementById("fp-grid");
@@ -1154,22 +1173,6 @@ function renderFloor() {
       + (-it.r * 45) + 'deg)">' + (icon || m.g) + "</span></div>";
   }).join("") + fpCaptions(fpItems()) + fpFlowLines(flow);
   fpFitAll();
-  if (flowEl && !flowEl.hidden) {
-    /* in the corner that hides the least of what it speaks of */
-    var boxes = Array.prototype.map.call(grid.querySelectorAll(".fp-mach"), function (el) {
-      return { at: el.getBoundingClientRect(), w: el.matches(".sel, .flow-from, .flow-to") ? 4 : 1 };
-    }), best = Infinity, corner = "";
-    ["", "left", "up", "up left"].forEach(function (c) {
-      flowEl.className = "fp-flow " + c;
-      var b = flowEl.getBoundingClientRect(), hides = boxes.reduce(function (n, m) {
-        /* by how much of the machine is covered */
-        var w = Math.min(m.at.right, b.right) - Math.max(m.at.left, b.left), h = Math.min(m.at.bottom, b.bottom) - Math.max(m.at.top, b.top);
-        return w > 0 && h > 0 ? n + m.w * w * h / (m.at.width * m.at.height) : n;
-      }, 0);
-      if (hides < best) { best = hides; corner = c; }
-    });
-    flowEl.className = "fp-flow " + corner;
-  }
   /* selection label + action buttons */
   var lab = document.getElementById("fp-sel-lab");
   if (lab) {
@@ -1238,6 +1241,7 @@ function renderFloor() {
   }
   fpSyncCost(placed);
   fpSyncView();
+  fpPlaceFlow();
   fpSyncStart();
   fpSyncSaveName();
 }
