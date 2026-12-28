@@ -158,9 +158,14 @@ function applyFpPlan(data, name) {
   saveState();
   renderFloor();
   renderFpSaveList();
+  /* saving again goes to the same name */
+  var nameEl = document.getElementById("fp-save-name");
+  if (nameEl) nameEl.value = name;
   fpSaveStatus("配置レイアウト「" + name + "」を読み込みました。");
 }
 function confirmLoadFpPlan(en) {
+  /* nothing placed, nothing to lose */
+  if (!balState.floor.floors.some(function (fl) { return fl.items.length; })) { loadFpPlan(en); return; }
   showConfirm({
     title: "配置レイアウトの読み込み",
     bodyHtml: "配置レイアウト「" + esc(en.name) + "」を読み込みます。<br>今の配置は、この内容に置き換わります。",

@@ -536,12 +536,13 @@ function fpClampCenter(t, cx8, cy8, r, it) {
   };
 }
 /* pull a moved set onto the lines a builder would line it
-   up with: a neighbour's edge or a foundation line within
+   up with: an edge of a neighbour (on this floor or the
+   one below) or a foundation line within
    14 screen pixels (2m at most). Zooming in reaches the
    0.5m steps between them, and so do the arrow keys. A
    pull that would overlap is passed over for the next */
 function fpSnapDelta(entries, skip) {
-  var none = { x: 0, y: 0 }, grid = document.getElementById("fp-grid");
+  var none = { x: 0, y: 0 }, floor = balState.floor, grid = document.getElementById("fp-grid");
   if (!grid || entries.some(function (e) { return e.r % 2; })) return none;
   var reach = Math.min(2, 112 * balState.floor.cols / grid.getBoundingClientRect().width);
   var box = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
@@ -556,7 +557,9 @@ function fpSnapDelta(entries, skip) {
   });
   var near = fpItems().filter(function (it, i) {
     return !(it.r % 2) && skip.indexOf(i) === -1;
-  }).map(metres).filter(function (m) {
+  }).concat(floor.cur > 0 ? floor.floors[floor.cur - 1].items.filter(function (it) {
+    return !(it.r % 2);
+  }) : []).map(metres).filter(function (m) {
     return m.l < box.r + 8 && m.r > box.l - 8 && m.t < box.b + 8 && m.b > box.t - 8;
   });
   function pulls(lo, hi) {
@@ -646,12 +649,20 @@ function renderFloor() {
   if (fcEl) fcEl.value = String(f.floors.length);
   var floorsEl = document.getElementById("fp-floors");
   if (floorsEl) {
-    floorsEl.hidden = f.floors.length < 2;
     floorsEl.innerHTML = f.floors.map(function (fl, i) {
       return '<button class="alt-filter" type="button" data-fp-floor="' + i
         + '" aria-pressed="' + (i === f.cur ? "true" : "false") + '">'
         + (i + 1) + "F</button>";
-    }).join("");
+    }).join("") + (f.floors.length < FP_MAX_FLOORS
+      ? '<button class="alt-filter fp-add-floor" type="button" title="階を1つ増やす">＋階</button>' : "");
+    var add = floorsEl.querySelector(".fp-add-floor");
+    if (add) add.addEventListener("click", function () {
+      historyCommitPending();
+      f.floors.push({ items: [] });
+      f.cur = f.floors.length - 1;
+      fpClearSel(); fpPasteGroup = null; fpNotice = "";
+      saveState(); renderFloor();
+    });
     floorsEl.querySelectorAll("[data-fp-floor]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         balState.floor.cur = Number(btn.getAttribute("data-fp-floor"));
@@ -708,7 +719,14 @@ function renderFloor() {
   grid.style.backgroundSize =
     "calc(1000% / " + f.cols + ") calc(1000% / " + f.rows + "), "
     + "calc(100% / " + f.cols + ") calc(100% / " + f.rows + ")";
-  grid.innerHTML = fpItems().map(function (it, i) {
+  var under = f.cur > 0 ? f.floors[f.cur - 1].items : [];
+  var same = document.getElementById("fp-same");
+  if (same) same.hidden = !under.length || fpItems().length > 0 || !!fpPick || !!fpPasteGroup;
+  grid.innerHTML = under.map(function (it) {
+    var m = fpMach(it.t, it);
+    return '<div class="fp-under" aria-hidden="true" style="--fp-c:' + m.c + ";"
+      + fpBoxStyle(m, it.x, it.y, it.r) + '"></div>';
+  }).join("") + fpItems().map(function (it, i) {
     var m = fpMach(it.t, it);
     return '<div class="fp-mach' + (it.t === "blocked" ? " blocked" : "")
       + (fpSelHas(i) ? " sel" : "")
@@ -1043,10 +1061,17 @@ function initFloor() {
          bounding box's centre (a single machine: its own
          centre); the turn lands only if the whole set
          still fits — overlap or off-grid refuses it whole */
-      var proposed = fpGroupRotateProposed(fpSelList.map(function (i) {
+      var chosen = fpSelList.map(function (i) {
         var it = fpItems()[i];
         return { t: it.t, x: it.x, y: it.y, r: it.r, w: it.w, h: it.h };
-      }), dir);
+      });
+      var proposed = fpGroupRotateProposed(chosen, dir);
+      /* a diagonal needs the most room: between neighbours the
+         turn goes on to the next right angle */
+      if (chosen.every(function (e) { return e.r % 2 === 0; }) && !fpGroupFits(proposed, fpSelList)) {
+        var quarter = fpGroupRotateProposed(chosen, 2 * dir);
+        if (fpGroupFits(quarter, fpSelList)) proposed = quarter;
+      }
       if (fpGroupFits(proposed, fpSelList)) {
         fpSelList.forEach(function (idx, k) {
           fpItems()[idx].x = proposed[k].x;
@@ -1056,6 +1081,7 @@ function initFloor() {
         saveState(); renderFloor();
       } else {
         proposed.forEach(function (p) { fpFlash(p.t, p.x, p.y, p.r, p); });
+        fpSay("回すとほかの機械に重なるか、土台からはみ出します。先に広い所へ動かしてください");
       }
     } else {
       fpRot = (fpRot + dir + 8) % 8;
@@ -1148,6 +1174,13 @@ function initFloor() {
   document.getElementById("fp-delete").addEventListener("click", fpDeleteSel);
   document.getElementById("fp-dup").addEventListener("click", function () { historyCommitPending(); fpDuplicateSel(); });
   document.getElementById("fp-auto").addEventListener("click", fpAutoArrange);
+  document.getElementById("fp-same").addEventListener("click", function () {
+    var f = balState.floor;
+    historyCommitPending();
+    f.floors[f.cur].items = JSON.parse(JSON.stringify(f.floors[f.cur - 1].items));
+    fpNotice = f.cur + "Fと同じ" + fpItems().length + "個を置きました";
+    saveState(); renderFloor();
+  });
   document.getElementById("fp-done").addEventListener("click", function () {
     fpPick = null; fpPasteGroup = null; fpNotice = "";
     renderFloor();
@@ -1282,7 +1315,7 @@ function initFloor() {
     /* opening the menu on a member of a multi-selection
        keeps the set, so the actions land on all of it */
     if (!fpSelHas(idx)) fpSetSel([idx]);
-    fpPick = null; fpPasteGroup = null;
+    fpPick = null; fpPasteGroup = null; fpNotice = "";
     renderFloor(); /* selects it; also hides any old menu */
     fpCtx.hidden = false;
     var w = fpCtx.offsetWidth, h = fpCtx.offsetHeight;
@@ -1296,6 +1329,7 @@ function initFloor() {
         fpCtxHide();
         if (act === "left") fpRotate(-1);
         else if (act === "right") fpRotate(1);
+        else if (act === "dup") fpDuplicateSel();
         else if (act === "delete") fpDeleteSel();
       });
     });
@@ -1624,6 +1658,7 @@ function initFloor() {
     drag = null;
     if (!d.moved) return; /* tap: click selects */
     dragCleanup(d);
+    fpNotice = "";
     var proposed = d.entries.map(function (e) {
       return { t: e.t, r: e.r, w: e.w, h: e.h,
                x: e.ox + (e.gx || 0) + d.delta.x,
@@ -1708,9 +1743,12 @@ function initFloor() {
     });
     var delta = fpClampDelta(entries,
       Math.round(8 * cell.x * 2) / 2, Math.round(8 * cell.y * 2) / 2);
-    return fpPasteGroup.map(function (p) {
+    var landed = fpPasteGroup.map(function (p) {
       return { t: p.t, r: p.r, x: p.dx + delta.x, y: p.dy + delta.y, w: p.w, h: p.h };
     });
+    var pull = fpSnapDelta(landed, []);
+    landed.forEach(function (p) { p.x += pull.x; p.y += pull.y; });
+    return landed;
   }
   function fpHoverGhost(cell) {
     var f2 = balState.floor;
