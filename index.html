@@ -2344,6 +2344,7 @@
         border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px;
         font-weight: 700; text-align: left; cursor: pointer; }
       .fp-ctx button:hover, .fp-ctx button:active { background: var(--panel-3); }
+      .fp-ctx button[hidden] { display: none; }
       .fp-ctx button.danger { color: var(--bad); }
       /* a long press on a machine is the menu, never iOS text
          selection or the save-image callout */
@@ -2364,10 +2365,12 @@
       }
       /* what a run of machines makes, in the aisle over it */
       .fp-cap { position: absolute; z-index: 1; transform: translateY(-100%); box-sizing: border-box;
-        padding: 0 calc(3px / var(--fp-z)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+        padding: 0 calc(3px / var(--fp-z)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: move; touch-action: none;
         font-size: calc(11px / var(--fp-z)); font-weight: 700; line-height: 1.35; color: var(--ink);
         background: rgba(16,17,20,.72); }
       .fp-grid.moving .fp-cap { visibility: hidden; }
+      .fp-grid.armed .fp-cap { pointer-events: none; }
+      @media (hover: hover) { .fp-cap:hover { background: var(--orange); color: var(--orange-ink); } }
       .fp-cap img { width: calc(15px / var(--fp-z)); height: calc(15px / var(--fp-z)); margin-right: calc(3px / var(--fp-z));
         vertical-align: middle; object-fit: contain; }
       .to-floor { display: block; width: 100%; margin: 12px 0; }
@@ -3002,8 +3005,8 @@
             <ul>
               <li>操作類はグリッドの上に重なる窓に入っています。見出しをドラッグで移動、「閉じる」「開く」で最小化・復元できます（スマホでは「機械・設定を開く」でその下に出て、機械を選ぶと自動で閉じます）。スマホでは、グリッドの中をなぞると図が動き、グリッドの外をなぞるとページがスクロールします。グリッドの上の帯には、戻す・やり直す・回転・削除のボタンと、次にする操作の案内が出ます。拡縮はグリッド見出しのボタンです。</li>
               <li>機械を選んで図をタップすると置けます。選んだままなので、同じ機械を続けて置けます（「置き終わる」かEscで終わり）。PCでは一覧から図へドラッグしても置けます。置く位置は50cm刻みで、隣の機械の辺や土台の線が近いとそこにぴったり付きます。細かくずらすときは、拡大するか矢印キーを使います。カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択できます（選択しただけでは薄い表示は出ません）。ドラッグで動かすと着地位置が薄く表示され、重なる位置では赤くなります。スマホでは、選択して空きをタップしても移せます。「複製」を押すと、すぐ隣に同じものを並べます。他の配置物と重なっていなければ置けます（土台からはみ出す位置は不可です）。機械名は回転しても水平に表示されます。</li>
-              <li>回転は選択中の機械、または置く前の向きに効きます。45°の向きがほかの機械に当たるときは、次の90°まで回します。置いた機械は右クリック（スマホでは長押し）でも回転・複製・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（「戻す」で戻せます）。</li>
-              <li>「計算した機械の台数を読み込む」と、計算で必要になった機械の残り台数が出ます。置くたびに減り、消すと戻ります（全階の合計）。「残り○台を自動で並べる」と、作るものごとに工程の順で、ベルトを通す1マスの通路を空けて並べ、上に品目・台数・クロックを出します。配置タブの「土台の上に実寸で並べる」からも始められます。置いてある機械は動かさず、足りない分だけ土台を広げます。</li>
+              <li>回転は選択中の機械、または置く前の向きに効きます。45°の向きがほかの機械に当たるときは、次の90°まで回します。置いた機械は右クリック（スマホでは長押し）でも回転・複製・階の移動・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（「戻す」で戻せます）。</li>
+              <li>「計算した機械の台数を読み込む」と、計算で必要になった機械の残り台数が出ます。置くたびに減り、消すと戻ります（全階の合計）。「残り○台を自動で並べる」と、作るものごとに工程の順で、ベルトを通す1マスの通路を空けて並べ、上に品目・台数・クロックを出します。この品目名を押すと列ごと選択、ドラッグすると列ごと移動できます。配置タブの「土台の上に実寸で並べる」からも始められます。置いてある機械は動かさず、足りない分だけ土台を広げます。</li>
               <li>配置不可エリアは横×縦のメートルを指定して置けます。エリアと重なる機械は置けず、機械と重なるエリアも置けません。移動・回転・削除・保存は機械と同じです。小さい機械は色と1文字の印で見分けられます（パレットの色付き印と同じ色・文字です）。</li>
               <li>複数選択もできます。空きをドラッグすると範囲選択です（Shift併用で今の選択に追加）。ShiftまたはCtrlを押しながらクリックでも追加選択できます。図の「複数選択」を入れると、タップで追加・解除、空きドラッグで範囲選択になります（スマホはこちら）。選択したままドラッグでまとめて移動、回転・削除・コピー・切り取りもまとめて効きます。回転は選択全体の中心を中心にまとめて回り（機械の向きも一緒に回ります）、全部収まる時だけ回ります。図の移動はスペースキーを押しながらドラッグです（スマホではそのままドラッグで移動できます）。</li>
               <li>Ctrlを押しながらドラッグすると複製でき、Shiftを押しながらドラッグすると水平・垂直のどちらか大きい方向への直線移動になります。どちらもドラッグの途中で押す・離すと切り替わります。</li>
@@ -3019,6 +3022,8 @@
         <button type="button" role="menuitem" data-fp-ctx="left"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>左回転<span class="fp-key" aria-hidden="true">Q</span></button>
         <button type="button" role="menuitem" data-fp-ctx="right"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>右回転<span class="fp-key" aria-hidden="true">E</span></button>
         <button type="button" role="menuitem" data-fp-ctx="dup"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>複製<span class="fp-key" aria-hidden="true">Ctrl+D</span></button>
+        <button type="button" role="menuitem" data-fp-ctx="up"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7"/></svg>上の階へ移す</button>
+        <button type="button" role="menuitem" data-fp-ctx="down"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12l7 7 7-7"/></svg>下の階へ移す</button>
         <button type="button" role="menuitem" class="danger" data-fp-ctx="delete"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>削除<span class="fp-key" aria-hidden="true">Del</span></button>
       </div>
       </div><!-- /tool-floor -->
@@ -27508,6 +27513,14 @@
       function fpFits(t, x, y, r, skip, src) {
         return fpFitsItems(fpItems(), t, x, y, r, skip, src);
       }
+      function fpSelText() {
+        var names = fpSelList.map(function (i) { return fpNameOf(fpItems()[i]); });
+        return (names.every(function (n) { return n === names[0]; }) ? names[0] : "") + names.length + "台";
+      }
+      /* the machines a press on a machine or on a caption means */
+      function fpPressed(el) {
+        return (el.dataset.fpRun || el.dataset.fpI).split(",").map(Number);
+      }
       function fpSelHas(i) { return fpSelList.indexOf(i) !== -1; }
       function fpSetSel(list) {
         var seen = {}, out = [];
@@ -27872,17 +27885,17 @@
          count and clock. Machines side by side share a caption */
       function fpCaptions(items) {
         var f = balState.floor, runs = [];
-        items.map(function (it) {
+        items.map(function (it, i) {
           var dm = fpDims(it.t, it.r, it);
-          return { it: it, l: it.x - 4 * dm.w, r: it.x + 4 * dm.w, t: it.y - 4 * dm.d };
+          return { it: it, i: i, l: it.x - 4 * dm.w, r: it.x + 4 * dm.w, t: it.y - 4 * dm.d };
         }).filter(function (b) { return b.it.p; }).sort(function (a, b) {
           return a.t - b.t || a.l - b.l;
         }).forEach(function (b) {
           var run = runs.find(function (o) {
             return o.it.t === b.it.t && o.it.p === b.it.p && o.it.r === b.it.r && o.t === b.t && Math.abs(o.r - b.l) < 0.6;
           });
-          if (run) { run.r = b.r; run.n++; }
-          else runs.push({ it: b.it, l: b.l, r: b.r, t: b.t, n: 1 });
+          if (run) { run.r = b.r; run.n++; run.on.push(b.i); }
+          else runs.push({ it: b.it, l: b.l, r: b.r, t: b.t, n: 1, on: [b.i] });
         });
         return runs.map(function (run) {
           /* room up to the next caption on the same line */
@@ -27890,7 +27903,7 @@
             return o.l > run.l && Math.abs(o.t - run.t) < 4 ? Math.min(x, o.l) : x;
           }, 8 * f.cols);
           var made = f.make.find(function (m) { return m.t === run.it.t && m.p === run.it.p; });
-          return '<div class="fp-cap" style="left:' + run.l / f.cols / 8 * 100 + "%;top:" + run.t / f.rows / 8 * 100
+          return '<div class="fp-cap" data-fp-run="' + run.on.join(",") + '" title="押すと列ごと選択、ドラッグで列ごと移動" style="left:' + run.l / f.cols / 8 * 100 + "%;top:" + run.t / f.rows / 8 * 100
             + "%;max-width:" + (end - run.l) / f.cols / 8 * 100 + '%">' + iconImg(run.it.p, "") + esc(ITEMS[run.it.p].ja)
             + (run.n > 1 ? " ×" + run.n : "") + (made && made.c ? " " + fmt(made.c * 100) + "%" : "") + "</div>";
         }).join("");
@@ -28019,16 +28032,16 @@
           var one = fpSelOne();
           lab.textContent = fpNotice
             || (fpSelList.length > 1
-              ? fpSelList.length + "台を選択中"
+              ? fpSelText() + "を選択中"
               : (one >= 0 && fpItems()[one]
               ? fpNameOf(fpItems()[one]) + "を選択中（正面："
                 + fpFrontDir(fpItems()[one].r) + "）" + (fpNarrow() ? "：空きをタップでそこへ移動" : "")
               : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置をタップ"
               : (fpPick ? fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をタップ（正面："
                   + fpFrontDir(fpRot) + "）。続けて置けます"
-              : fpNarrow() ? (fpItems().length ? "機械：タップで選択、なぞって移動／空き：図を移動"
+              : fpNarrow() ? (fpItems().length ? "機械か品目名をなぞると移動／空き：図を移動"
                 : "「機械・設定を開く」で機械を選び、図をタップ")
-              : fpItems().length ? "機械をタップで選択、ドラッグで移動"
+              : fpItems().length ? "機械をドラッグで移動、上の品目名をドラッグで列ごと移動"
               : "左の一覧から機械を選んで図をクリックするか、図へドラッグして置きます"))));
           lab.title = lab.textContent;
         }
@@ -28048,6 +28061,7 @@
         /* in multi mode an empty drag is a rubber band, not a
            page scroll, even at the fitted scale */
         grid.style.touchAction = fpMultiMode ? "none" : "";
+        grid.classList.toggle("armed", armed);
         var blockBtn = document.getElementById("fp-block-pick");
         if (blockBtn) blockBtn.setAttribute("aria-pressed",
           fpPick === "blocked" ? "true" : "false");
@@ -28258,7 +28272,7 @@
               /* space held: grab anywhere and pan, machines
                  included — nothing here is interactive then */
               if (e.pointerType !== "touch" && fpSpaceDown) return false;
-              if (e.target.closest("[data-fp-i]")) return true;
+              if (e.target.closest("[data-fp-i], [data-fp-run]")) return true;
               /* an empty-grid drag without space is a rubber-band
                  range selection (mouse/pen always; touch only in
                  multi mode, its plain drag stays the pan) */
@@ -28409,7 +28423,47 @@
         function fpDuplicateSel() {
           if (!fpSelList.length) return false;
           if (!fpHasRoom(fpSelList.length)) return true;
+          var proposed = fpFreeSpot(fpSelList.map(function (i) { return fpItems()[i]; }), true);
+          if (!proposed) {
+            fpSelList.forEach(function (i) { var it = fpItems()[i]; fpFlash(it.t, it.x, it.y, it.r, it); });
+            fpSay("空いている場所がないため複製できません");
+            return true;
+          }
+          fpPutSelected(proposed);
+          saveState(); renderFloor();
+          return true;
+        }
+        function fpPutSelected(list) {
+          var base = fpItems().length;
+          list.forEach(function (p) { fpItems().push(p); });
+          fpSetSel(list.map(function (p, k) { return base + k; }));
+          fpPick = null; fpPasteGroup = null;
+        }
+        /* the selection to the floor above or below, a new one if
+           there is none: the same place, or the nearest free one */
+        function fpMoveFloor(step) {
+          var f = balState.floor, from = f.cur, to = from + step;
+          if (!fpSelList.length || to < 0 || to >= FP_MAX_FLOORS) return;
+          historyCommitPending();
           var src = fpSelList.map(function (i) { return fpItems()[i]; });
+          var added = to === f.floors.length;
+          if (added) f.floors.push({ items: [] });
+          f.cur = to;
+          var landed = fpItems().length + src.length <= FP_MAX_ITEMS && fpFreeSpot(src, false);
+          if (!landed) {
+            f.cur = from;
+            if (added) f.floors.pop();
+            fpSay((to + 1) + "Fに空いている場所がないため移せません");
+            return;
+          }
+          f.floors[from].items = f.floors[from].items.filter(function (it) { return src.indexOf(it) < 0; });
+          fpPutSelected(landed);
+          fpNotice = src.length + "個を" + (to + 1) + "Fへ移しました";
+          saveState(); renderFloor();
+        }
+        /* where copies of these fit on the current floor, nearest
+           first; null when nowhere */
+        function fpFreeSpot(src, beside) {
           var f = balState.floor;
           var minX = Infinity, maxX = -Infinity;
           var minY = Infinity, maxY = -Infinity;
@@ -28422,7 +28476,7 @@
           });
           /* flush beside it, so pressing again builds a row */
           var spanX = Math.ceil((maxX - minX) * 2 - 1e-6) / 2, spanY = Math.ceil((maxY - minY) * 2 - 1e-6) / 2;
-          var offs = [[spanX, 0], [0, spanY], [-spanX, 0], [0, -spanY]];
+          var offs = beside ? [[spanX, 0], [0, spanY], [-spanX, 0], [0, -spanY]] : [[0, 0]];
           var rest = [];
           for (var dx = Math.ceil(-minX * 2) / 2;
                dx <= Math.floor((8 * f.cols - maxX) * 2) / 2; dx += 0.5)
@@ -28443,16 +28497,9 @@
               return { t: it.t, p: it.p, x: it.x + offs[o][0],
                        y: it.y + offs[o][1], r: it.r, w: it.w, h: it.h };
             });
-            if (fpGroupFits(proposed, [])) {
-              var base = fpItems().length;
-              proposed.forEach(function (p) { fpItems().push(p); });
-              fpSetSel(proposed.map(function (p, k) { return base + k; }));
-              saveState(); renderFloor();
-              return true;
-            }
+            if (fpGroupFits(proposed, [])) return proposed;
           }
-          src.forEach(function (it) { fpFlash(it.t, it.x, it.y, it.r, it); });
-          return true;
+          return null;
         }
         document.getElementById("fp-delete").addEventListener("click", fpDeleteSel);
         document.getElementById("fp-dup").addEventListener("click", function () { historyCommitPending(); fpDuplicateSel(); });
@@ -28607,6 +28654,8 @@
           if (!fpSelHas(idx)) fpSetSel([idx]);
           fpPick = null; fpPasteGroup = null; fpNotice = "";
           renderFloor(); /* selects it; also hides any old menu */
+          fpCtx.querySelector('[data-fp-ctx="up"]').hidden = balState.floor.cur >= FP_MAX_FLOORS - 1;
+          fpCtx.querySelector('[data-fp-ctx="down"]').hidden = balState.floor.cur === 0;
           fpCtx.hidden = false;
           var w = fpCtx.offsetWidth, h = fpCtx.offsetHeight;
           fpCtx.style.left = Math.max(8, Math.min(x, window.innerWidth - w - 8)) + "px";
@@ -28620,6 +28669,8 @@
               if (act === "left") fpRotate(-1);
               else if (act === "right") fpRotate(1);
               else if (act === "dup") fpDuplicateSel();
+              else if (act === "up") fpMoveFloor(1);
+              else if (act === "down") fpMoveFloor(-1);
               else if (act === "delete") fpDeleteSel();
             });
           });
@@ -28639,13 +28690,15 @@
           window.addEventListener("resize", fpCtxHide);
           window.addEventListener("scroll", fpCtxHide, true);
           grid.addEventListener("contextmenu", function (ev) {
-            var el = ev.target.closest ? ev.target.closest("[data-fp-i]") : null;
+            var el = ev.target.closest ? ev.target.closest("[data-fp-i], [data-fp-run]") : null;
             if (!el) return;
             ev.preventDefault();
             /* ctrl+click is add-select, not the menu (macOS
                reports it as a context menu) */
             if (ev.ctrlKey) return;
-            fpCtxOpen(Number(el.getAttribute("data-fp-i")), ev.clientX, ev.clientY);
+            var pressed = fpPressed(el);
+            if (!pressed.every(fpSelHas)) fpSetSel(pressed);
+            fpCtxOpen(pressed[0], ev.clientX, ev.clientY);
           });
         }
         document.getElementById("fp-clear").addEventListener("click", function () {
@@ -28723,7 +28776,7 @@
             setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 600);
             return;
           }
-          var el = ev.target.closest ? ev.target.closest("[data-fp-i]") : null;
+          var el = ev.target.closest ? ev.target.closest("[data-fp-i], [data-fp-run]") : null;
           if (!el) {
             if ((ev.pointerType !== "touch" || fpMultiMode || ev.shiftKey)
                 && ev.button === 0
@@ -28741,12 +28794,13 @@
             return;
           }
           if (ev.button !== 0) return; /* the right button opens the menu */
-          var idx = Number(el.getAttribute("data-fp-i"));
+          /* a caption stands for all the machines under it */
+          var pressed = fpPressed(el), idx = pressed[0];
           var it = fpItems()[idx];
           if (!it) return;
           var cell = fpCellAt(ev);
-          var members = fpSelHas(idx) && fpSelList.length > 1
-            ? fpSelList.slice() : [idx];
+          var members = pressed.every(fpSelHas) && fpSelList.length > 1
+            ? fpSelList.slice() : pressed;
           drag = { idx: idx, sx: ev.clientX, sy: ev.clientY,
             grabX: 8 * cell.x - it.x, grabY: 8 * cell.y - it.y,
             delta: { x: 0, y: 0 }, moved: false, copy: false, axis: null,
@@ -28769,6 +28823,7 @@
                 lp.fired = true;
                 drag = null; /* the menu, not a drag */
                 grid.dataset.fpSuppressClick = "1";
+                if (!pressed.every(fpSelHas)) fpSetSel(pressed);
                 fpCtxOpen(lp.idx, lp.x, lp.y);
               }, 500) };
           }
@@ -29152,16 +29207,16 @@
           fpGhostHide(); fpNotice = "";
           if (grid.dataset.fpSuppressClick) return;
           var f = balState.floor;
-          var el = ev.target.closest ? ev.target.closest("[data-fp-i]") : null;
+          var el = ev.target.closest ? ev.target.closest("[data-fp-i], [data-fp-run]") : null;
           if (el) {
-            var idx = Number(el.getAttribute("data-fp-i"));
+            var pressed = fpPressed(el);
             if (fpMultiMode || ev.shiftKey || ev.ctrlKey || ev.metaKey) {
               /* add-select toggles, as in Excel */
-              fpSetSel(fpSelHas(idx)
-                ? fpSelList.filter(function (i) { return i !== idx; })
-                : fpSelList.concat([idx]));
+              fpSetSel(pressed.every(fpSelHas)
+                ? fpSelList.filter(function (i) { return pressed.indexOf(i) < 0; })
+                : fpSelList.concat(pressed));
             } else {
-              fpSetSel([idx]);
+              fpSetSel(pressed);
             }
             fpPick = null; fpPasteGroup = null;
             renderFloor();
