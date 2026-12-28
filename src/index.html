@@ -370,7 +370,6 @@
           <span class="en">Saved Trees</span>
         </div>
         <div class="panel-body">
-          <p class="prog-hint">「ツリー」は、配置タブで生成した配置図と、その計算条件をまとめて保存したものです。</p>
           <div class="depot-top">
             <p class="depot-usage" id="depot-usage"></p>
             <button class="alt-action" id="depot-refresh" type="button" hidden>一覧を更新</button>
@@ -380,7 +379,7 @@
           <p class="depot-plans" id="depot-plans" hidden><span></span><button class="alt-action" id="depot-plans-open" type="button">開く</button></p>
           <div class="share-code-box">
             <span class="gh-label">バックアップ</span>
-            <p class="prog-hint">この端末に保存している内容を、1つのファイルに書き出します。計算条件、配置図、獲得リスト、MAM研究、道具タブの内容、「端末」のツリーと配置レイアウトが入ります。GitHubのトークンは入りません。ブラウザのデータを消す前や、端末を替えるときに使ってください。</p>
+            <p class="prog-hint">この端末の内容をまるごとファイルに残せます。端末を替えるときや、ブラウザのデータを消す前に使います。GitHubのトークンは入りません。</p>
             <div class="gh-btns">
               <button class="alt-action" id="backup-save" type="button">バックアップを書き出す</button>
               <button class="alt-action" id="backup-load" type="button">バックアップを読み込む</button>
@@ -390,13 +389,12 @@
           </div>
           <div class="share-code-box">
             <span class="gh-label">共有</span>
-            <p class="prog-hint">今の計算条件と配置図を、リンクでほかの端末や人に送れます。開くだけで同じ内容になります。獲得リストとMAM研究は含みません。</p>
+            <p class="prog-hint">今の計算条件と配置図を、リンクでほかの端末や人に送れます。獲得リストとMAM研究は入りません。</p>
             <button class="alt-action" id="share-code-copy" type="button">共有リンクを送る</button>
             <p class="gh-status" id="share-code-status" aria-live="polite"></p>
-            <p class="prog-hint">ホーム画面やアプリから使っているときは、受け取ったリンクをここに貼り付けると、このアプリの中で開けます。</p>
-            <textarea class="gh-input share-code-input" id="share-code-input" rows="3" placeholder="受け取ったリンクを貼り付け" autocomplete="off" spellcheck="false" aria-label="受け取った共有リンク"></textarea>
-            <div class="gh-btns">
-              <button class="alt-action" id="share-code-load" type="button">貼り付けたリンクを開く</button>
+            <div class="share-code-row">
+            <textarea class="gh-input share-code-input" id="share-code-input" rows="1" placeholder="受け取ったリンクを貼り付け" autocomplete="off" spellcheck="false" aria-label="受け取った共有リンク"></textarea>
+              <button class="alt-action" id="share-code-load" type="button">開く</button>
             </div>
           </div>
         </div>

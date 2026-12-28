@@ -95,7 +95,10 @@
       .panel-head .en { margin-left: auto; font-family: "Rajdhani", sans-serif; font-weight: 600; font-size: 11px; letter-spacing: .22em; color: var(--faint); text-transform: uppercase; }
       .panel-body { padding: 14px 11px; }
       .share-code-box { margin-top: 14px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
-      .share-code-input { width: 100%; box-sizing: border-box; resize: vertical; word-break: break-all; }
+      .share-code-input { width: 100%; box-sizing: border-box; resize: none; word-break: break-all; }
+      .share-code-row { display: flex; gap: 8px; margin-top: 10px; }
+      .share-code-row .gh-input { flex: 1; min-width: 0; margin: 0; height: 44px; }
+      .share-code-row .alt-action { flex: none; min-height: 44px; margin: 0; }
       /* foldable panel / section heads: the whole head is the
          button, the SVG triangle sits at its left end at about
          the heading's own height (closed = pointing right,
@@ -1488,7 +1491,8 @@
       .gh-status a { color: var(--orange); }
       .depot-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
       .depot-top .alt-action { flex: none; }
-      #depot-status:empty, #share-code-status:empty { min-height: 0; margin: 0; }
+      #depot-list > .default-rate-btn { justify-self: start; align-self: start; }
+      #depot-status:empty, #backup-status:empty, #share-code-status:empty { min-height: 0; margin: 0; }
       .gh-tree-actions .alt-action, .gh-btns .alt-action { min-height: 44px; }
       .alt-action.main { color: var(--orange); border-color: rgba(250,149,73,.55); }
       .alt-action.danger { color: var(--bad); }
@@ -2831,7 +2835,6 @@
           <span class="en">Saved Trees</span>
         </div>
         <div class="panel-body">
-          <p class="prog-hint">「ツリー」は、配置タブで生成した配置図と、その計算条件をまとめて保存したものです。</p>
           <div class="depot-top">
             <p class="depot-usage" id="depot-usage"></p>
             <button class="alt-action" id="depot-refresh" type="button" hidden>一覧を更新</button>
@@ -2841,7 +2844,7 @@
           <p class="depot-plans" id="depot-plans" hidden><span></span><button class="alt-action" id="depot-plans-open" type="button">開く</button></p>
           <div class="share-code-box">
             <span class="gh-label">バックアップ</span>
-            <p class="prog-hint">この端末に保存している内容を、1つのファイルに書き出します。計算条件、配置図、獲得リスト、MAM研究、道具タブの内容、「端末」のツリーと配置レイアウトが入ります。GitHubのトークンは入りません。ブラウザのデータを消す前や、端末を替えるときに使ってください。</p>
+            <p class="prog-hint">この端末の内容をまるごとファイルに残せます。端末を替えるときや、ブラウザのデータを消す前に使います。GitHubのトークンは入りません。</p>
             <div class="gh-btns">
               <button class="alt-action" id="backup-save" type="button">バックアップを書き出す</button>
               <button class="alt-action" id="backup-load" type="button">バックアップを読み込む</button>
@@ -2851,13 +2854,12 @@
           </div>
           <div class="share-code-box">
             <span class="gh-label">共有</span>
-            <p class="prog-hint">今の計算条件と配置図を、リンクでほかの端末や人に送れます。開くだけで同じ内容になります。獲得リストとMAM研究は含みません。</p>
+            <p class="prog-hint">今の計算条件と配置図を、リンクでほかの端末や人に送れます。獲得リストとMAM研究は入りません。</p>
             <button class="alt-action" id="share-code-copy" type="button">共有リンクを送る</button>
             <p class="gh-status" id="share-code-status" aria-live="polite"></p>
-            <p class="prog-hint">ホーム画面やアプリから使っているときは、受け取ったリンクをここに貼り付けると、このアプリの中で開けます。</p>
-            <textarea class="gh-input share-code-input" id="share-code-input" rows="3" placeholder="受け取ったリンクを貼り付け" autocomplete="off" spellcheck="false" aria-label="受け取った共有リンク"></textarea>
-            <div class="gh-btns">
-              <button class="alt-action" id="share-code-load" type="button">貼り付けたリンクを開く</button>
+            <div class="share-code-row">
+            <textarea class="gh-input share-code-input" id="share-code-input" rows="1" placeholder="受け取ったリンクを貼り付け" autocomplete="off" spellcheck="false" aria-label="受け取った共有リンク"></textarea>
+              <button class="alt-action" id="share-code-load" type="button">開く</button>
             </div>
           </div>
         </div>
@@ -25659,7 +25661,7 @@
             ? "GitHubのツリーは表示できていません。「一覧を更新」でもう一度読み込みます。"
             : "GitHubの一覧を読み込んでいます…") + "</p>";
         } else if (!entries.length) {
-          listEl.innerHTML = '<p class="gh-status">保存済みのツリーはまだありません。配置タブの「このツリーを保存」で、ここに並びます。</p>'
+          listEl.innerHTML = '<p class="gh-status">保存済みのツリーはまだありません。配置タブの「このツリーを保存」を押すと、配置図と計算条件がここに残ります。</p>'
             + '<button class="default-rate-btn" id="depot-to-layout" type="button">' + (layoutSnapshot ? "配置タブで今のツリーを保存する" : "配置タブで最初のツリーを作る") + "</button>";
           document.getElementById("depot-to-layout").addEventListener("click", function () { switchTab("layout"); });
           return;
@@ -31784,6 +31786,7 @@
           var apply = function () {
             try { sharePayloadApply(payload); }
             catch (e) { say("このリンクは読み込めません。"); return; }
+            input.value = "";
             say("共有された内容を読み込みました。");
             showToast("共有された内容を読み込みました。");
           };
@@ -31806,6 +31809,18 @@
           if (!code.trim()) { say("受け取ったリンクを貼り付けてください。"); return; }
           openShared(code);
         });
+        /* a pasted link opens by itself; the button is for text typed
+           or left in the box */
+        if (input) {
+          input.addEventListener("paste", function () {
+            setTimeout(function () { if (shareCodeFind(input.value).pop()) openShared(input.value); }, 0);
+          });
+          input.addEventListener("keydown", function (e) {
+            if (e.key !== "Enter" || e.isComposing) return;
+            e.preventDefault();
+            loadBtn.click();
+          });
+        }
         /* a #s= link carries a share code */
         var m = /[#&]s=(SAT1G?\.[A-Za-z0-9_-]+)/.exec(location.hash || "");
         if (m) {

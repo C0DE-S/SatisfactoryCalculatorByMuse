@@ -24,7 +24,8 @@
 .gh-status a { color: var(--orange); }
 .depot-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .depot-top .alt-action { flex: none; }
-#depot-status:empty, #share-code-status:empty { min-height: 0; margin: 0; }
+#depot-list > .default-rate-btn { justify-self: start; align-self: start; }
+#depot-status:empty, #backup-status:empty, #share-code-status:empty { min-height: 0; margin: 0; }
 .gh-tree-actions .alt-action, .gh-btns .alt-action { min-height: 44px; }
 .alt-action.main { color: var(--orange); border-color: rgba(250,149,73,.55); }
 .alt-action.danger { color: var(--bad); }

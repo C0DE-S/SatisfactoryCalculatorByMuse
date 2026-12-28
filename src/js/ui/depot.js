@@ -309,7 +309,7 @@ function renderDepotList() {
       ? "GitHubのツリーは表示できていません。「一覧を更新」でもう一度読み込みます。"
       : "GitHubの一覧を読み込んでいます…") + "</p>";
   } else if (!entries.length) {
-    listEl.innerHTML = '<p class="gh-status">保存済みのツリーはまだありません。配置タブの「このツリーを保存」で、ここに並びます。</p>'
+    listEl.innerHTML = '<p class="gh-status">保存済みのツリーはまだありません。配置タブの「このツリーを保存」を押すと、配置図と計算条件がここに残ります。</p>'
       + '<button class="default-rate-btn" id="depot-to-layout" type="button">' + (layoutSnapshot ? "配置タブで今のツリーを保存する" : "配置タブで最初のツリーを作る") + "</button>";
     document.getElementById("depot-to-layout").addEventListener("click", function () { switchTab("layout"); });
     return;
