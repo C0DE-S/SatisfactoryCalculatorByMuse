@@ -240,6 +240,7 @@
   border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px;
   font-weight: 700; text-align: left; cursor: pointer; }
 .fp-ctx button:hover, .fp-ctx button:active { background: var(--panel-3); }
+.fp-ctx button[hidden] { display: none; }
 .fp-ctx button.danger { color: var(--bad); }
 /* a long press on a machine is the menu, never iOS text
    selection or the save-image callout */
@@ -260,10 +261,12 @@
 }
 /* what a run of machines makes, in the aisle over it */
 .fp-cap { position: absolute; z-index: 1; transform: translateY(-100%); box-sizing: border-box;
-  padding: 0 calc(3px / var(--fp-z)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+  padding: 0 calc(3px / var(--fp-z)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: move; touch-action: none;
   font-size: calc(11px / var(--fp-z)); font-weight: 700; line-height: 1.35; color: var(--ink);
   background: rgba(16,17,20,.72); }
 .fp-grid.moving .fp-cap { visibility: hidden; }
+.fp-grid.armed .fp-cap { pointer-events: none; }
+@media (hover: hover) { .fp-cap:hover { background: var(--orange); color: var(--orange-ink); } }
 .fp-cap img { width: calc(15px / var(--fp-z)); height: calc(15px / var(--fp-z)); margin-right: calc(3px / var(--fp-z));
   vertical-align: middle; object-fit: contain; }
 .to-floor { display: block; width: 100%; margin: 12px 0; }

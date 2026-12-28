@@ -339,3 +339,30 @@ test("スマホの配置レイアウト：長押しのメニューで複製し�
   assert.equal(await machines.count(), 2);
   assert.equal(await page.locator("#fp-same").isVisible(), false);
 });
+
+test("道具：配置レイアウトの品目名をつかむと列ごと動き、メニューで上の階へ移せる", async (t) => {
+  const page = await openApp(t);
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-plan").click();
+  const cap = page.locator("#fp-grid .fp-cap", { hasText: "ネジ" });
+  const where = () => page.evaluate(() => fpItems().map((it) => [it.p, it.x, it.y]));
+  const before = await where();
+  const b = await cap.boundingBox();
+  await page.mouse.move(b.x + 20, b.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 20, b.y + 105, { steps: 6 });
+  await page.mouse.up();
+  const moved = (await where()).filter((it, i) => it[2] !== before[i][2]);
+  assert.equal(moved.length, 2);
+  assert.ok(moved.every((it) => it[0] === "screw"));
+  assert.match(await page.locator("#fp-sel-lab").innerText(), /（ネジ）2台を選択中/);
+
+  await page.waitForTimeout(100); // ドラッグの直後のクリックは無視される
+  await cap.click({ button: "right" });
+  await page.locator('[data-fp-ctx="up"]').click();
+  assert.deepEqual(await page.evaluate(() => balState.floor.floors.map((fl) => fl.items.length)), [6, 2]);
+  assert.equal(await page.evaluate(() => balState.floor.cur), 1);
+  await page.locator("#fp-undo").click();
+  assert.deepEqual(await page.evaluate(() => balState.floor.floors.map((fl) => fl.items.length)), [8]);
+});
