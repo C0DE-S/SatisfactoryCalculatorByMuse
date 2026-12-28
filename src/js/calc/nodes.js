@@ -106,6 +106,15 @@ function autoNodeSpec(id, need, cond) {
    like the transport condition (an old snapshot without
    counts pins an empty map, i.e. automatic) */
 var nodeSpec = {};
+/* the node a first visit starts with, until the nodes are edited.
+   An example must not cap a rate somebody asks for, so target
+   mode lets go of it */
+var sampleNode = false;
+function dropSampleNode() {
+  var spec = sampleNode && state.mode === "target" && Object.keys(nodeSpec).join() === "iron_ore" && nodeSpec.iron_ore;
+  if (state.mode === "target") sampleNode = false;
+  if (spec && spec.normal === 1 && !spec.pure && !spec.impure && !spec.typed) nodeSpec = {};
+}
 var layoutNodePin = null;
 /* while a layout snapshot generated before the target rate
    became a hard cap (no targetCap marker) regenerates, this

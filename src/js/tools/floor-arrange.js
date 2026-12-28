@@ -51,17 +51,92 @@ function fpArrangeTop(items) {
    current one], left }. A chosen size is kept and the rest
    goes up; otherwise the size grows until `floors` hold it */
 function fpArrangePlan(want, fixed, floors) {
-  var f = balState.floor;
-  function copy() { return want.map(function (w) { return { t: w.t, p: w.p, n: w.n }; }); }
-  function count(list) { return list.reduce(function (n, w) { return n + w.n; }, 0); }
-  function fill(cols, rows, top) {
-    var rest = copy(), floors = [];
-    for (var i = f.cur; count(rest) && i < top; i++) {
-      var items = f.floors[i] ? f.floors[i].items : [];
-      floors.push(fpArrangeRows(rest, cols, rows, items, fpArrangeTop(items)));
-    }
-    return { cols: cols, rows: rows, floors: floors, left: count(rest) };
+  var f = balState.floor, got = fpArrangeFit(want, fixed, floors);
+  return fpArrangeShorter(want, got, function (list) {
+    return fpArrangeFill(list, got.cols, got.rows, f.cur + got.floors.length);
+  });
+}
+function fpArrangeFill(want, cols, rows, top) {
+  var f = balState.floor, floors = [];
+  var rest = want.map(function (w) { return { t: w.t, p: w.p, n: w.n }; });
+  function left() { return rest.reduce(function (n, w) { return n + w.n; }, 0); }
+  for (var i = f.cur; left() && i < top; i++) {
+    var items = f.floors[i] ? f.floors[i].items : [];
+    floors.push(fpArrangeRows(rest, cols, rows, items, fpArrangeTop(items)));
   }
+  return { cols: cols, rows: rows, floors: floors, left: left() };
+}
+/* how far belts have to run in a layout: along the grid from
+   the front of the machines that make an item to the back of
+   those that use it, and round them when that lies behind */
+function fpArrangeBelts(got, links) {
+  var at = Object.create(null);
+  got.floors.forEach(function (items, level) {
+    items.forEach(function (it) {
+      var k = it.t + "/" + it.p, g = at[k] || (at[k] = { n: 0, x: 0, y: 0, z: 0, d: FP_BY_ID[it.t].md / 2 });
+      g.n++; g.x += it.x; g.y += it.y; g.z += level;
+    });
+  });
+  return links.reduce(function (sum, l) {
+    var a = at[l[0]], b = at[l[1]];
+    if (!a || !b) return sum;
+    var down = (b.y / b.n - b.d) - (a.y / a.n + a.d), up = Math.abs(a.z / a.n - b.z / b.n);
+    return sum + Math.abs(a.x / a.n - b.x / b.n) + 60 * up
+      + (up ? Math.abs(down) : down < 0 ? -2 * down : down);
+  }, 0);
+}
+/* the same rows with the groups in a better order: from the
+   plan's own order and from chain after chain, groups move
+   one at a time as long as the belts get shorter. Bounded by
+   a count, not by time: the same plan always looks the same */
+function fpArrangeShorter(want, got, fill) {
+  var make = balState.floor.make, name = function (m) { return m.t + "/" + m.p; };
+  var here = Object.create(null), links = [];
+  want.forEach(function (w) { here[name(w)] = w; });
+  make.forEach(function (a) {
+    make.forEach(function (b) {
+      if (a !== b && a.o && b.i && here[name(a)] && here[name(b)]
+        && Object.keys(a.o).some(function (id) { return b.i[id] > 0; })) links.push([name(a), name(b)]);
+    });
+  });
+  if (!links.length || want.length < 3) return got;
+  var tries = Math.min(900, Math.floor(90000 / want.reduce(function (n, w) { return n + w.n; }, 0)));
+  function score(list) {
+    tries--;
+    var g = fill(list);
+    return { list: list, got: g, cost: g.left > got.left ? Infinity : fpArrangeBelts(g, links) };
+  }
+  /* what an item needs, directly before it */
+  var chain = [], seen = Object.create(null);
+  function visit(k) {
+    if (seen[k]) return;
+    seen[k] = true;
+    links.forEach(function (l) { if (l[1] === k) visit(l[0]); });
+    chain.push(here[k]);
+  }
+  want.slice().reverse().forEach(function (w) { visit(name(w)); });
+  var best = { list: want, got: got, cost: fpArrangeBelts(got, links) };
+  function climb(from) {
+    for (var better = true; better && tries > 0;) {
+      better = false;
+      for (var i = 0; i < want.length && tries > 0; i++) {
+        for (var j = 0; j < want.length && tries > 0; j++) {
+          if (i === j) continue;
+          var list = from.list.slice();
+          list.splice(j, 0, list.splice(i, 1)[0]);
+          var next = score(list);
+          if (next.cost < from.cost - 0.5) { from = next; better = true; }
+        }
+      }
+    }
+    return from;
+  }
+  var other = score(chain);
+  best = climb(other.cost < best.cost ? other : best);
+  return best.got;
+}
+function fpArrangeFit(want, fixed, floors) {
+  var f = balState.floor, fill = function (cols, rows, top) { return fpArrangeFill(want, cols, rows, top); };
   /* the size as it is, then the smallest larger one of a
      screen's shape */
   if (fixed) return fill(f.cols, f.rows, FP_MAX_FLOORS);

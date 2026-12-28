@@ -306,6 +306,14 @@
 .fp-flow small { display: block; color: var(--muted); font-size: 11.5px; }
 .fp-mach.flow-from { box-shadow: 0 0 0 calc(2px / var(--fp-z)) var(--orange); }
 .fp-mach.flow-to { box-shadow: 0 0 0 calc(2px / var(--fp-z)) #7ed67e; }
+.fp-lines { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.fp-lines path { fill: none; stroke: var(--orange); vector-effect: non-scaling-stroke;
+  stroke-width: calc(3px / var(--fp-z)); stroke-linecap: round;
+  stroke-dasharray: calc(9px / var(--fp-z)) calc(7px / var(--fp-z)); animation: fp-run .9s linear infinite; }
+.fp-lines .to { stroke: #7ed67e; }
+@keyframes fp-run { from { stroke-dashoffset: calc(16px / var(--fp-z)); } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .fp-lines path { animation: none; } }
+.fp-grid.moving .fp-lines { visibility: hidden; }
 @media (max-width: 1023px) { .fp-flow { bottom: 58px; } }
 .fp-flow.left { right: auto; left: 10px; }
 .fp-flow.up { top: 10px; bottom: auto; }

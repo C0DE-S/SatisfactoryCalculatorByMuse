@@ -709,10 +709,9 @@ function fpFitLabels(els) {
   }).forEach(function (look, i) { if (look) els[i].className += " " + look; });
 }
 function fpFitAll() { fpFitLabels(document.querySelectorAll("#fp-grid .fp-mach")); }
-/* what a run of machines makes, over its first one: item,
-   count and clock. Machines side by side share a caption */
-function fpCaptions(items) {
-  var f = balState.floor, runs = [];
+/* machines of one item standing side by side */
+function fpRuns(items) {
+  var runs = [];
   items.map(function (it, i) {
     var dm = fpDims(it.t, it.r, it);
     return { it: it, i: i, l: it.x - 4 * dm.w, r: it.x + 4 * dm.w, t: it.y - 4 * dm.d };
@@ -725,6 +724,11 @@ function fpCaptions(items) {
     if (run) { run.r = b.r; run.n++; run.on.push(b.i); }
     else runs.push({ it: b.it, l: b.l, r: b.r, t: b.t, n: 1, on: [b.i] });
   });
+  return runs;
+}
+/* what a run makes, over its first machine: item, count and clock */
+function fpCaptions(items) {
+  var f = balState.floor, runs = fpRuns(items);
   return runs.map(function (run) {
     /* room up to the next caption on the same line */
     var end = runs.reduce(function (x, o) {
@@ -793,6 +797,48 @@ function fpFlowMarks(flow) {
   });
   return marks;
 }
+/* ... and a line runs from the outputs of one run to the inputs
+   of the next: every run is tied to its nearest counterpart */
+function fpFlowLines(flow) {
+  if (!flow) return "";
+  var f = balState.floor, items = fpItems(), runs = fpRuns(items);
+  function port(run, side) {
+    var it = run.it, m = fpMach(it.t, it), a = it.r * Math.PI / 4, out = side === "o";
+    /* the front is the bottom edge at rotation 0, and gives out
+       unless its ports say otherwise */
+    var dir = (fpFrontClass(m) === "front-in") === out ? -1 : 1;
+    var dx = -Math.sin(a) * dir, dy = Math.cos(a) * dir;
+    return { x: (run.l + run.r) / 2 + dx * 4 * m.d, y: it.y + dy * 4 * m.d, dx: dx, dy: dy };
+  }
+  function near(a, list) {
+    return list.reduce(function (best, b) {
+      var d = Math.hypot(a.x - b.x, a.y - b.y);
+      return !best || d < best.d ? { d: d, b: b } : best;
+    }, null).b;
+  }
+  function path(a, b, cls) {
+    var pull = Math.min(24, Math.max(5, Math.hypot(a.x - b.x, a.y - b.y) / 2));
+    return '<path class="' + cls + '" d="M' + [a.x, a.y].map(fpR2).join(" ") + "C"
+      + [a.x + a.dx * pull, a.y + a.dy * pull, b.x + b.dx * pull, b.y + b.dy * pull, b.x, b.y].map(fpR2).join(" ") + '"/>';
+  }
+  var mine = runs.filter(function (run) { return run.on.some(fpSelHas); }), out = {};
+  [["from", "o", "i"], ["to", "i", "o"]].forEach(function (side) {
+    var own = mine.map(function (run) { return port(run, side[2]); });
+    Object.keys(flow[side[0]]).forEach(function (id) {
+      flow[side[0]][id].forEach(function (m) {
+        var theirs = runs.filter(function (run) { return run.it.t === m.t && run.it.p === m.p; })
+          .map(function (run) { return port(run, side[1]); });
+        if (!theirs.length) return;
+        function tie(a, b) { out[side[0] === "from" ? path(b, a, "from") : path(a, b, "to")] = true; }
+        own.forEach(function (a) { tie(a, near(a, theirs)); });
+        theirs.forEach(function (b) { tie(near(b, own), b); });
+      });
+    });
+  });
+  return '<svg class="fp-lines" aria-hidden="true" viewBox="0 0 ' + 8 * f.cols + " " + 8 * f.rows + '" preserveAspectRatio="none">'
+    + Object.keys(out).join("") + "</svg>";
+}
+function fpR2(v) { return Math.round(v * 100) / 100; }
 function renderFloor() {
   var grid = document.getElementById("fp-grid");
   if (!grid) return;
@@ -919,7 +965,7 @@ function renderFloor() {
       + (-it.r * 45) + 'deg)">' + icon + m.ja + "</span>"
       + '<span class="fp-glyph" style="transform:rotate('
       + (-it.r * 45) + 'deg)">' + (icon || m.g) + "</span></div>";
-  }).join("") + fpCaptions(fpItems());
+  }).join("") + fpCaptions(fpItems()) + fpFlowLines(flow);
   fpFitAll();
   if (flow) {
     /* in the corner that hides the least of what it speaks of */

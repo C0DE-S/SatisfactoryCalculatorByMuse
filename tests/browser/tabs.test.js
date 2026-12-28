@@ -459,7 +459,7 @@ test("配置レイアウト：列を選ぶと、入出力の量とつながる�
   const page = await openApp(t, { conditions: { targets: [{ id: "reinforced_iron_plate", rate: 5 }] } });
   await generate(page);
   await page.locator("#btn-to-floor").click();
-  const row = (name) => page.locator("#fp-grid .fp-cap", { hasText: name }).first();
+  const row = (name) => page.locator("#fp-grid .fp-cap", { hasText: new RegExp("^" + name) }).first();
   await row("鉄板").click();
   const flow = page.locator("#fp-flow");
   assert.match(await flow.locator(".in").textContent(), /鉄のインゴット 45 個\/分/);
@@ -581,4 +581,38 @@ test("計算：初めて開いたときから、最初のティアで作れる�
   assert.match(await page.locator("#calc-bar-title").textContent(), /鉄板 40 個\/分/);
   await page.locator("#calc-bar-gen").click();
   await page.locator("#bus-plan").waitFor();
+});
+
+test("計算：最初の見本のノードは、目標生産数の上限にならない", async (t) => {
+  const page = await openApp(t);
+  await page.locator('[data-mode="target"]').click();
+  assert.deepEqual(await page.evaluate(() => nodeSpec), {});
+  /* 自分で指定したノードが足りないときは、ボタンで上限を外せる */
+  await page.evaluate(() => SatCalc.setConditions({ tier: 4, targets: [{ id: "motor", rate: 10 }],
+    nodeSpec: { iron_ore: { pure: 0, normal: 1, impure: 0, flow: 60 } } }));
+  await page.locator("[data-node-free]").click();
+  await page.locator("#calc-bar-title", { hasText: "モーター 10 個/分" }).waitFor();
+});
+
+test("道具：自動で並べた配置レイアウトはベルトが短く、選ぶとつなぐ相手まで線が出る", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 4, targets: [{ id: "motor", rate: 10 }] } });
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  const len = await page.evaluate(() => {
+    fpImport();
+    const make = balState.floor.make, links = [], name = (m) => m.t + "/" + m.p;
+    make.forEach((a) => make.forEach((b) => {
+      if (a !== b && a.o && b.i && Object.keys(a.o).some((id) => b.i[id] > 0)) links.push([name(a), name(b)]);
+    }));
+    const a = fpArrangeFit(fpLeft()), b = fpArrangePlan(fpLeft()), n = (g) => g.floors.reduce((s, f) => s + f.length, 0);
+    return { before: fpArrangeBelts(a, links), after: fpArrangeBelts(b, links), same: n(a) === n(b) && a.cols === b.cols && a.rows === b.rows };
+  });
+  assert.ok(len.after < len.before * 0.95, JSON.stringify(len));
+  assert.ok(len.same);
+  await page.evaluate(() => fpAutoArrange());
+  await page.locator('#fp-grid .fp-mach[title="組立機（固定子）"]').first().click();
+  assert.equal(await page.locator(".fp-lines .from").count() > 0, true);
+  assert.equal(await page.locator(".fp-lines .to").count() > 0, true);
+  await page.keyboard.press("Escape");
+  await page.locator(".fp-lines").waitFor({ state: "detached" });
 });
