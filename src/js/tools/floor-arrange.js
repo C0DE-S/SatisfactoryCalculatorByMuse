@@ -149,6 +149,30 @@ function fpArrangeFit(want, fixed, floors) {
   }
   return got.left ? fill(cols, rows, FP_MAX_FLOORS) : got;
 }
+/* the machines a hand-drawn plan is short of: on at the end of
+   the row that makes the item already, or in rows of their own
+   below. What was selected stays selected */
+function fpAddMakers(row, n) {
+  var f = balState.floor, items = fpItems(), m = FP_BY_ID[row[0]], left = n;
+  if (!fpHasRoom(n)) return;
+  historyCommitPending();
+  fpRuns(items).filter(function (r) { return r.it.t === row[0] && r.it.p === row[1] && r.it.r % 4 === 0; }).forEach(function (r) {
+    for (var x = r.r + m.mw / 2; left > 0 && fpFits(row[0], x, r.it.y, r.it.r); x += m.mw, left--)
+      items.push({ t: row[0], p: row[1], x: x, y: r.it.y, r: r.it.r });
+  });
+  if (left) {
+    var got = fpArrangePlan([{ t: row[0], p: row[1], n: left }]);
+    f.cols = got.cols; f.rows = got.rows;
+    got.floors.forEach(function (more, i) {
+      if (!f.floors[f.cur + i]) f.floors.push({ items: [] });
+      f.floors[f.cur + i].items = f.floors[f.cur + i].items.concat(more);
+    });
+    left = got.left;
+  }
+  fpNotice = ITEMS[row[1]].ja + "の" + m.ja + "を" + (n - left) + "台足しました";
+  saveState();
+  renderFloor();
+}
 /* machines that belong to a plan: placed for an item, or of
    a type the count asks for (not a container or the MAM) */
 function fpOfPlan(it) {

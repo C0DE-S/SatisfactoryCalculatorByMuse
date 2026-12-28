@@ -102,8 +102,8 @@ function fpDrawFloor(g, f, items, s, icons) {
     var count = (run.n > 1 ? " ×" + run.n : ""), clock = made && made.c ? " " + fmt(made.c * 100) + "%" : "";
     font(cap, true);
     g.fillStyle = FP_IMG.ink;
-    if (g.measureText(ITEMS[run.it.p].ja + count + clock).width > room) clock = "";
-    g.fillText(cut(ITEMS[run.it.p].ja, room - g.measureText(count).width) + count + clock, run.l * s + 2, y);
+    if (g.measureText(fpRunName(run) + count + clock).width > room) clock = "";
+    g.fillText(cut(fpRunName(run), room - g.measureText(count).width) + count + clock, run.l * s + 2, y);
   });
 }
 async function fpImage(name) {
