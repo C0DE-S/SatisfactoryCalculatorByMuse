@@ -373,7 +373,11 @@
 .toast:empty { display: none; }
 .toast button { pointer-events: auto; flex: none; min-height: 36px; padding: 4px 12px; background: var(--panel-3);
   color: var(--orange); border: 1px solid var(--orange-deep); border-radius: 4px; font: inherit; font-weight: 700; cursor: pointer; }
-@media (min-width: 1024px) { .toast { bottom: 28px; } }
+@media (min-width: 1024px) {
+  .toast { bottom: 28px; }
+  /* clear of the result bar at the bottom of the right column */
+  body:has(#tab-calc:not([hidden])) .toast { left: 32%; }
+}
 .modal-btn { appearance: none; cursor: pointer; min-height: 40px; padding: 6px 14px; background: var(--panel-3); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 600; font-size: 15px; }
 .modal-btn:active { border-color: var(--orange); color: var(--orange); }
 .modal-btn.primary { min-height: 54px; padding: 12px; background: linear-gradient(180deg, var(--orange), var(--orange-deep)); color: var(--orange-ink); border: 1px solid #000; font-family: inherit; font-size: 16px; font-weight: 900; letter-spacing: .06em; }
@@ -495,3 +499,4 @@
 .calc-result.busy #output { opacity: .4; }
 .flow-unit { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
 
+.node-fix { display: block; margin-top: 8px; text-align: left; }

@@ -218,6 +218,19 @@ test("配置タブから、計算した機械を土台の上に並べる", async
   assert.equal(await page.locator("#fp-auto").textContent(), "残り2台を自動で並べる");
 });
 
+test("道具：何も置いていない配置レイアウトは、始め方を2つ出す", async (t) => {
+  const page = await openApp(t, { phone: true });
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-hand").click(); // 機械の一覧が開く
+  assert.equal(await page.locator("#fp-palette").isVisible(), true);
+  assert.equal(await page.locator("#fp-start").isVisible(), false);
+  await page.evaluate(() => { fpStarted = false; floorWinCtrl.setMinimized(true); renderFloor(); });
+  await page.locator("#fp-start-plan").click(); // 計算した機械がそのまま並ぶ
+  assert.equal(await page.locator("#fp-grid .fp-mach").count(), 8);
+  assert.equal(await page.locator("#fp-start").isVisible(), false);
+});
+
 test("道具：配置レイアウトは一覧から図へドラッグでき、隣の機械にぴったり付く", async (t) => {
   const page = await openApp(t);
   await tab(page, "tools");

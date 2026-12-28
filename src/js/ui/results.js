@@ -33,7 +33,7 @@ function renderNow() {
     var diag = limitDiagText(plan);
     updateTargetResults({}, 0);
     summaryEl.innerHTML = "<strong>生産不可</strong>（"
-      + esc(diag.echo) + "）";
+      + esc(diag.echo) + "）" + nodeFixHtml(nodeFixIds(plan));
     var diagRaws = res.raws.map(function (r) { return { id: r.id, rate: 0 }; });
     renderNodePanel(diagRaws, nodeCond);
     outEl.innerHTML = '<div class="limit-diag">' + diag.body
@@ -48,7 +48,7 @@ function renderNow() {
   }
   if (plan.modeEff === "limit" && (plan.limit || plan.priorityInfo)) {
     updateTargetResults(plan.demands || null, plan.rate);
-    summaryEl.innerHTML = "<strong>限界率</strong>（"
+    summaryEl.innerHTML = "<strong>作れる上限</strong>（"
       + (planScaled(plan)
         ? "純粋な限界 " + targetsRateText(
             plan.pureRate != null ? plan.pureRate
@@ -56,17 +56,16 @@ function renderNow() {
             plan.pureDemands || null)
           + " から -" + fmtLossPct(plan) + "%"
           + (plan.limit ? "・" : "")
-        : planErrorText(plan) ? esc(planErrorText(plan))
-          + (plan.limit ? "・" : "") : "")
+        : "")
       + (plan.priorityInfo && plan.priorityInfo.apportion
         ? esc(apportionSummaryText(plan.priorityInfo))
         : plan.limit
-          ? "ボトルネック：" + esc(ITEMS[plan.limit.bottleneck].ja)
-            + " 容量 " + fmt(plan.limit.supply) + " "
-            + unit(plan.limit.bottleneck)
+          ? esc(ITEMS[plan.limit.bottleneck].ja) + (plan.limit.supply > 0
+            ? " " + fmt(plan.limit.supply) + " " + unit(plan.limit.bottleneck) + "を使い切る数"
+            : "の供給が0")
           : plan.priorityInfo && plan.priorityInfo.q != null
             ? "優先確保後の残りで最大化" : "優先目標を確保")
-      + "）";
+      + "）" + nodeFixHtml(nodeFixIds(plan));
   } else {
     /* the plan rate, not the typed target: the clock-grid
        scale can put the actual production below the target
@@ -83,7 +82,6 @@ function renderNow() {
       ? "指定した資源は未使用"
       : check.reachable ? "指定ノードで達成可能"
       : "指定ノードでは達成不可");
-    if (planErrorText(plan)) echoParts.push(planErrorText(plan));
     if (planScaled(plan)) {
       echoParts.push((plan.targetCheck && !plan.targetCheck.reachable
           ? "到達上限" : "指定レート")

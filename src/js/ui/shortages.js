@@ -116,8 +116,52 @@ function shortageListHtml(lines) {
   if (!lines.length) return "";
   return '<div class="guide"><ul>'
     + lines.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("")
-    + "</ul></div>";
+    + "</ul></div>" + tierFixHtml(lines);
 }
+/* one press for what the list asks: the tier that unlocks
+   every building and recipe in it */
+function tierFixHtml(lines) {
+  var need = 0;
+  lines.forEach(function (l) {
+    var m = /：ティア(\d)で解放$/.exec(l);
+    if (m) need = Math.max(need, +m[1]);
+  });
+  if (state.useTierAlt || need <= state.tier) return "";
+  return '<p class="mode-switch"><button class="default-rate-btn" type="button" data-tier-to="' + need
+    + '">現在のティアを' + need + "にする</button></p>";
+}
+/* ... and for resources with no node yet: one ordinary node of
+   each, to be corrected in the node panel afterwards */
+function nodeFixIds(plan) {
+  if (plan.modeEff !== "limit" && state.mode !== "limit") return [];
+  var ids = plan.limitDiag ? plan.res.raws.map(function (r) { return r.id; })
+    : missingNodeIds(plan.priorityInfo);
+  return ids.filter(function (id) { return nodeKind(id) && !nodeSpec[id]; });
+}
+function nodeFixHtml(ids) {
+  if (!ids.length) return "";
+  return '<button class="default-rate-btn node-fix" type="button" data-node-fix="' + ids.join(",") + '">'
+    + esc(namesText(ids)) + "のノードを1つ" + (ids.length > 1 ? "ずつ" : "") + "使う</button>";
+}
+function namesText(ids) {
+  return ids.slice(0, 3).map(function (id) { return ITEMS[id].ja; }).join("・")
+    + (ids.length > 3 ? "など" + ids.length + "種" : "");
+}
+document.getElementById("tab-calc").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-tier-to],[data-node-fix]");
+  if (!b) return;
+  if (b.hasAttribute("data-tier-to")) { commitTier(+b.getAttribute("data-tier-to")); return; }
+  var cond = { tier: state.tier, useTierAlt: state.useTierAlt };
+  var ids = b.getAttribute("data-node-fix").split(",");
+  ids.forEach(function (id) {
+    var rates = nodeRates(id, cond);
+    nodeSpec[id] = nodeKind(id) === "water" ? { count: 1, flow: rates.count }
+      : { pure: 0, normal: 1, impure: 0, flow: rates.normal };
+  });
+  saveState();
+  renderSoon();
+  showToast(namesText(ids) + "を、純度「中」のノード1つ分にしました。「ノード指定」で実際の数に直せます。", true);
+});
 /* the prerequisites a computing plan is short of: a
    research-gated item taken as an external raw input
    (research unfinished, setting off), one produced under
@@ -263,8 +307,9 @@ function limitDiagText(plan) {
           && !state.useUnresearchedAlt)
         || ITEMS[id].manual || ITEMS[id].external;
     });
-    return { echo: "使う資源を指定してください",
-      body: "<strong>使う資源を指定してください。</strong>"
+    var use = namesText(nodeFixIds(plan));
+    return { echo: use ? use + "のノードが未指定" : "使う資源を指定してください",
+      body: "<strong>使う資源を指定してください" + (use ? "（" + esc(use) + "）" : "") + "。</strong>"
         + "ノード限界モードでは、指定した資源だけで作ります。"
         + "ノード指定で供給流量を指定すると、その供給が上限になります。"
         + shortageListHtml(forbiddenReasonLines(hard)

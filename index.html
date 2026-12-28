@@ -496,7 +496,11 @@
       .toast:empty { display: none; }
       .toast button { pointer-events: auto; flex: none; min-height: 36px; padding: 4px 12px; background: var(--panel-3);
         color: var(--orange); border: 1px solid var(--orange-deep); border-radius: 4px; font: inherit; font-weight: 700; cursor: pointer; }
-      @media (min-width: 1024px) { .toast { bottom: 28px; } }
+      @media (min-width: 1024px) {
+        .toast { bottom: 28px; }
+        /* clear of the result bar at the bottom of the right column */
+        body:has(#tab-calc:not([hidden])) .toast { left: 32%; }
+      }
       .modal-btn { appearance: none; cursor: pointer; min-height: 40px; padding: 6px 14px; background: var(--panel-3); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 600; font-size: 15px; }
       .modal-btn:active { border-color: var(--orange); color: var(--orange); }
       .modal-btn.primary { min-height: 54px; padding: 12px; background: linear-gradient(180deg, var(--orange), var(--orange-deep)); color: var(--orange-ink); border: 1px solid #000; font-family: inherit; font-size: 16px; font-weight: 900; letter-spacing: .06em; }
@@ -618,6 +622,7 @@
       .calc-result.busy #output { opacity: .4; }
       .flow-unit { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
 
+      .node-fix { display: block; margin-top: 8px; text-align: left; }
       /* ---------- alt recipes tab ---------- */
       .alt-setting-txt { flex: 1; min-width: 0; }
       .alt-setting-name { display: block; font-size: 13.5px; font-weight: 900; }
@@ -2366,6 +2371,15 @@
       .fp-cap img { width: calc(15px / var(--fp-z)); height: calc(15px / var(--fp-z)); margin-right: calc(3px / var(--fp-z));
         vertical-align: middle; object-fit: contain; }
       .to-floor { display: block; width: 100%; margin: 12px 0; }
+      .fp-start { position: absolute; z-index: 4; transform: translate(-50%, -50%); pointer-events: none;
+        display: flex; flex-direction: column; gap: 10px; width: min(320px, calc(100% - 32px)); }
+      .fp-start[hidden] { display: none; }
+      .fp-start-btn { pointer-events: auto; touch-action: none; appearance: none; cursor: pointer; min-height: 60px; padding: 10px 16px; text-align: center;
+        background: var(--panel-3); color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
+        box-shadow: 0 4px 16px rgba(0,0,0,.6); font: inherit; font-weight: 700; font-size: 15.5px; }
+      .fp-start-btn small { display: block; margin-top: 2px; font-weight: 500; font-size: 12.5px; opacity: .85; }
+      .fp-start-btn.main { background: var(--orange); color: var(--orange-ink); border-color: var(--orange); }
+      @media (hover: hover) { .fp-start-btn:hover { border-color: var(--orange); } }
     </style>
   </head>
   <body>
@@ -2523,7 +2537,7 @@
               <li>クロックは、ゲームで設定できる1〜250%の範囲で、小数第4位（0.0001%）までの値を出します（出典：<a href="https://satisfactory.wiki.gg/wiki/Clock_speed" target="_blank" rel="noopener">公式Wiki</a>）。パワー・シャードは100%を超えると1個、150%を超えると2個、200%を超えると3個です。1%未満で足りる工程は1%にします。必要量より速く作りますが、出力が満杯になると止まるため、下流へ流れる量は変わりません。</li>
               <li>台数は、採用した構成のクロック上限（選んだ上限100%／150%／200%／250%以下）の中で需要をまかなえる最小の設置台数です。1台の機械に品目ごとにつなげるベルト／パイプは1本なので、その1本が上限に達する機械は、そこでクロックを止めて台数を増やします（例：ティア1のローターは、ネジ100個/分がベルトの60/分に収まらないため、1台60%まで）。レート・誤差の条件に合う場合は、選んだ上限より低い上限で台数を増やして組む構成を採用することがあります。配置で専用ラインに分けた工程では、消費先グループごとに同じ決め方をします。電力はゲームのクロック曲線（基本電力×クロック^1.321928）を機械ごとの実クロックで合計し、採鉱機・原油抽出機・揚水ポンプ・資源井加圧機の抽出系も含みます。窒素ガスの加圧機は、指定したサブノード全体で1台分として数えます。クロック100%超の機械にはパワー・シャードが必要です。</li>
               <li>全ての生産機械、専用ラインのグループ内機械、採鉱機・原油抽出機・揚水ポンプ・地下資源抽出機のクロックは、ノードが自動指定でも指定済みでも、0.0001%刻みで正確に入力できる値だけを使います。循環するクロックや小数第5位以下が必要なクロックは出しません。</li>
-              <li>まず、指定レート（ノード限界モードでは純粋な限界率）のまま、全工程・全グループ・抽出機の合計クロックが同時に0.0001%刻みに乗り、生産と消費がぴったり一致する構成を探します。なければ、工程・グループ・抽出機ごとの合計クロックを0.0001%刻みの最近値に丸め（目標レートや供給量・クロック上限・ベルト／パイプ上限に触れる場合は切り下げ）、全材料の実際の供給量・消費量と最終生産量を再計算します。そのずれが最大で1ppm以下なら、指定レートのまま採用し、レートの横に「最大誤差0.25ppm」のように表示します（1ppm＝100万分の1です。厳密に一致する場合は誤差を表示しません）。ベルト／パイプ上限を超える流量は、誤差として扱わず採用しません。</li>
+              <li>まず、指定レート（ノード限界モードでは純粋な限界率）のまま、全工程・全グループ・抽出機の合計クロックが同時に0.0001%刻みに乗り、生産と消費がぴったり一致する構成を探します。なければ、工程・グループ・抽出機ごとの合計クロックを0.0001%刻みの最近値に丸め（目標レートや供給量・クロック上限・ベルト／パイプ上限に触れる場合は切り下げ）、全材料の実際の供給量・消費量と最終生産量を再計算します。そのずれが最大で1ppm以下なら、指定レートのまま採用し、計算結果の注記と配置タブに「最大誤差0.25ppm」のように表示します（1ppm＝100万分の1です。厳密に一致する場合は誤差を表示しません）。ベルト／パイプ上限を超える流量は、誤差として扱わず採用しません。</li>
               <li>誤差が1ppmを超える場合は、台数・グループ分け・代替レシピ・クロック上限より低い構成などを変えて探し、それでも入らなければ、ライン全体の生産率を同じ比率で下げて厳密に釣り合わせます。ただし、0.01%を超えて下げる必要があるときは、ずれが100ppm（0.01%）以下なら下げずに指定レートのまま採用し、最大誤差を表示します。ずれも100ppmを超える場合だけ、生産率が理想値より下がります。実レートと低下率は計算結果に表示します。</li>
               <li>構成は、マニホールドを基本とし、並行ラインの残量へタップを割り当てられない所だけ専用ライン（消費先プレートごとのグループ）にします。その上で、選んだクロック上限以下の各上限で組む構成（上限より低いクロックで台数を増やす組み方）と、グループ分けが変わる開始レートを探索し、見つかった中で条件に合う一番高いレートを選びます。クロック上限を上げてもレートが下がることはありません（低い上限の構成も候補に入ります）。ただし、台数をさらに増やす組み方、並行ラインを上限本数より増やす組み方、消費先を専用ラインと幹線で分け合う組み方までは探索していないため、全体の最大である保証はありません。低下率が大きい場合は計算結果にもその旨を表示します。</li>
               <li>合計クロックが0.0001%刻みに乗っていれば、同一工程・同一グループ内では最大0.0001%差の配分を許します（例：合計114.8849%を2台で57.4424%＋57.4425%）。均等に割れる場合は均等にします。</li>
@@ -2968,7 +2982,11 @@
           <button class="bal-zbtn fp-done" id="fp-done" type="button" title="機械を選んだ状態を終える（Esc）" hidden>置き終わる</button>
           <span class="fp-sel-lab" id="fp-sel-lab" role="status"></span>
         </div>
-        <div class="fp-grid-wrap bal-view" id="fp-grid-wrap" role="group" aria-label="土台グリッドの表示"><div class="fp-grid bal-canvas" id="fp-grid" aria-label="土台グリッド"></div></div>
+        <div class="fp-grid-wrap bal-view" id="fp-grid-wrap" role="group" aria-label="土台グリッドの表示"><div class="fp-grid bal-canvas" id="fp-grid" aria-label="土台グリッド"></div>
+        <div class="fp-start" id="fp-start" hidden>
+          <button class="fp-start-btn main" id="fp-start-plan" type="button">計算した工場を並べる<small>計算タブの機械を、実寸で自動配置します</small></button>
+          <button class="fp-start-btn" id="fp-start-hand" type="button">自分で1台ずつ置く<small>機械を選んで、図の好きな場所に置きます</small></button>
+        </div></div>
         <button class="alt-action fp-same" id="fp-same" type="button" hidden>下の階と同じ配置にする</button>
       </div>
       <div class="legend-panel">
@@ -12548,8 +12566,52 @@
         if (!lines.length) return "";
         return '<div class="guide"><ul>'
           + lines.map(function (l) { return "<li>" + esc(l) + "</li>"; }).join("")
-          + "</ul></div>";
+          + "</ul></div>" + tierFixHtml(lines);
       }
+      /* one press for what the list asks: the tier that unlocks
+         every building and recipe in it */
+      function tierFixHtml(lines) {
+        var need = 0;
+        lines.forEach(function (l) {
+          var m = /：ティア(\d)で解放$/.exec(l);
+          if (m) need = Math.max(need, +m[1]);
+        });
+        if (state.useTierAlt || need <= state.tier) return "";
+        return '<p class="mode-switch"><button class="default-rate-btn" type="button" data-tier-to="' + need
+          + '">現在のティアを' + need + "にする</button></p>";
+      }
+      /* ... and for resources with no node yet: one ordinary node of
+         each, to be corrected in the node panel afterwards */
+      function nodeFixIds(plan) {
+        if (plan.modeEff !== "limit" && state.mode !== "limit") return [];
+        var ids = plan.limitDiag ? plan.res.raws.map(function (r) { return r.id; })
+          : missingNodeIds(plan.priorityInfo);
+        return ids.filter(function (id) { return nodeKind(id) && !nodeSpec[id]; });
+      }
+      function nodeFixHtml(ids) {
+        if (!ids.length) return "";
+        return '<button class="default-rate-btn node-fix" type="button" data-node-fix="' + ids.join(",") + '">'
+          + esc(namesText(ids)) + "のノードを1つ" + (ids.length > 1 ? "ずつ" : "") + "使う</button>";
+      }
+      function namesText(ids) {
+        return ids.slice(0, 3).map(function (id) { return ITEMS[id].ja; }).join("・")
+          + (ids.length > 3 ? "など" + ids.length + "種" : "");
+      }
+      document.getElementById("tab-calc").addEventListener("click", function (e) {
+        var b = e.target.closest("[data-tier-to],[data-node-fix]");
+        if (!b) return;
+        if (b.hasAttribute("data-tier-to")) { commitTier(+b.getAttribute("data-tier-to")); return; }
+        var cond = { tier: state.tier, useTierAlt: state.useTierAlt };
+        var ids = b.getAttribute("data-node-fix").split(",");
+        ids.forEach(function (id) {
+          var rates = nodeRates(id, cond);
+          nodeSpec[id] = nodeKind(id) === "water" ? { count: 1, flow: rates.count }
+            : { pure: 0, normal: 1, impure: 0, flow: rates.normal };
+        });
+        saveState();
+        renderSoon();
+        showToast(namesText(ids) + "を、純度「中」のノード1つ分にしました。「ノード指定」で実際の数に直せます。", true);
+      });
       /* the prerequisites a computing plan is short of: a
          research-gated item taken as an external raw input
          (research unfinished, setting off), one produced under
@@ -12695,8 +12757,9 @@
                 && !state.useUnresearchedAlt)
               || ITEMS[id].manual || ITEMS[id].external;
           });
-          return { echo: "使う資源を指定してください",
-            body: "<strong>使う資源を指定してください。</strong>"
+          var use = namesText(nodeFixIds(plan));
+          return { echo: use ? use + "のノードが未指定" : "使う資源を指定してください",
+            body: "<strong>使う資源を指定してください" + (use ? "（" + esc(use) + "）" : "") + "。</strong>"
               + "ノード限界モードでは、指定した資源だけで作ります。"
               + "ノード指定で供給流量を指定すると、その供給が上限になります。"
               + shortageListHtml(forbiddenReasonLines(hard)
@@ -13089,7 +13152,7 @@
           var diag = limitDiagText(plan);
           updateTargetResults({}, 0);
           summaryEl.innerHTML = "<strong>生産不可</strong>（"
-            + esc(diag.echo) + "）";
+            + esc(diag.echo) + "）" + nodeFixHtml(nodeFixIds(plan));
           var diagRaws = res.raws.map(function (r) { return { id: r.id, rate: 0 }; });
           renderNodePanel(diagRaws, nodeCond);
           outEl.innerHTML = '<div class="limit-diag">' + diag.body
@@ -13104,7 +13167,7 @@
         }
         if (plan.modeEff === "limit" && (plan.limit || plan.priorityInfo)) {
           updateTargetResults(plan.demands || null, plan.rate);
-          summaryEl.innerHTML = "<strong>限界率</strong>（"
+          summaryEl.innerHTML = "<strong>作れる上限</strong>（"
             + (planScaled(plan)
               ? "純粋な限界 " + targetsRateText(
                   plan.pureRate != null ? plan.pureRate
@@ -13112,17 +13175,16 @@
                   plan.pureDemands || null)
                 + " から -" + fmtLossPct(plan) + "%"
                 + (plan.limit ? "・" : "")
-              : planErrorText(plan) ? esc(planErrorText(plan))
-                + (plan.limit ? "・" : "") : "")
+              : "")
             + (plan.priorityInfo && plan.priorityInfo.apportion
               ? esc(apportionSummaryText(plan.priorityInfo))
               : plan.limit
-                ? "ボトルネック：" + esc(ITEMS[plan.limit.bottleneck].ja)
-                  + " 容量 " + fmt(plan.limit.supply) + " "
-                  + unit(plan.limit.bottleneck)
+                ? esc(ITEMS[plan.limit.bottleneck].ja) + (plan.limit.supply > 0
+                  ? " " + fmt(plan.limit.supply) + " " + unit(plan.limit.bottleneck) + "を使い切る数"
+                  : "の供給が0")
                 : plan.priorityInfo && plan.priorityInfo.q != null
                   ? "優先確保後の残りで最大化" : "優先目標を確保")
-            + "）";
+            + "）" + nodeFixHtml(nodeFixIds(plan));
         } else {
           /* the plan rate, not the typed target: the clock-grid
              scale can put the actual production below the target
@@ -13139,7 +13201,6 @@
             ? "指定した資源は未使用"
             : check.reachable ? "指定ノードで達成可能"
             : "指定ノードでは達成不可");
-          if (planErrorText(plan)) echoParts.push(planErrorText(plan));
           if (planScaled(plan)) {
             echoParts.push((plan.targetCheck && !plan.targetCheck.reachable
                 ? "到達上限" : "指定レート")
@@ -28016,6 +28077,20 @@
             + (parts.length ? "<br>" + parts.join(" ・ ") : "");
         }
         fpSyncView();
+        fpSyncStart();
+      }
+      /* the two ways to begin, in the middle of a plan with nothing
+         on it yet, until one is taken */
+      var fpStarted = false;
+      function fpSyncStart() {
+        var box = document.getElementById("fp-start"), grid = document.getElementById("fp-grid");
+        if (!box) return;
+        box.hidden = fpStarted || !!fpPick || !!fpPasteGroup || Object.keys(balState.floor.need).length > 0
+          || balState.floor.floors.some(function (fl) { return fl.items.length > 0; });
+        if (box.hidden) return;
+        var g = grid.getBoundingClientRect(), card = box.parentNode.getBoundingClientRect();
+        box.style.left = (g.left + g.width / 2 - card.left) + "px";
+        box.style.top = (g.top + g.height / 2 - card.top) + "px";
       }
       /* keep the viewport fitted to the current rectangle: a size
          change refits the whole grid, a width change (rotation,
@@ -28043,6 +28118,7 @@
         if (!fpViewCtrl) return;
         fpViewCtrl.coverChanged();
         fpFitAll();
+        fpSyncStart();
       }
       function fpCellAt(ev) {
         var grid = document.getElementById("fp-grid");
@@ -28381,6 +28457,13 @@
         document.getElementById("fp-delete").addEventListener("click", fpDeleteSel);
         document.getElementById("fp-dup").addEventListener("click", function () { historyCommitPending(); fpDuplicateSel(); });
         document.getElementById("fp-auto").addEventListener("click", fpAutoArrange);
+        document.getElementById("fp-start-plan").addEventListener("click", openFloorWithPlan);
+        document.getElementById("fp-start-hand").addEventListener("click", function () {
+          fpStarted = true;
+          fpNotice = "";
+          renderFloor();
+          if (floorWindowFolded()) { floorWinCtrl.setMinimized(false); fpSyncOpen(); fpCoverChanged(); }
+        });
         document.getElementById("fp-same").addEventListener("click", function () {
           var f = balState.floor;
           historyCommitPending();
