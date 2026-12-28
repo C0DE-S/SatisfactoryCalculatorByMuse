@@ -1077,7 +1077,7 @@ function fpPlaceFlow() {
   var el = document.getElementById("fp-flow");
   if (!el || el.hidden) return;
   var boxes = Array.prototype.map.call(document.querySelectorAll("#fp-grid .fp-mach"), function (m) {
-    return { at: m.getBoundingClientRect(), w: m.matches(".sel") ? 16 : m.matches(".flow-from, .flow-to") ? 4 : 1 };
+    return { at: m.getBoundingClientRect(), w: m.matches(".sel") ? 100 : m.matches(".flow-from, .flow-to") ? 4 : 1 };
   }), best = Infinity, corner = "";
   /* never under the settings window, which floats on a PC */
   if (!floorWindowFolded()) boxes.push({ at: document.getElementById("floor-window").getBoundingClientRect(), w: 1e6 });
