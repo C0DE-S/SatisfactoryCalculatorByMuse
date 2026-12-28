@@ -757,6 +757,14 @@ function fpFlow() {
   return { made: made, n: fpSelList.length, share: Math.min(1, fpSelList.length / made.n),
     from: ends(made.i, "o"), to: ends(made.o, "i") };
 }
+/* the floors a row stands on, when it is not on this one */
+function fpElsewhere(m) {
+  var f = balState.floor, on = [];
+  f.floors.forEach(function (fl, i) {
+    if (fl.items.some(function (it) { return it.t === m.t && it.p === m.p; })) on.push(i);
+  });
+  return on.indexOf(f.cur) !== -1 ? "" : on.map(function (i) { return i + 1 + "F"; }).join("・");
+}
 function fpFlowHtml(flow) {
   function lines(ids, ends, word, none) {
     return Object.keys(ids).map(function (id) {
@@ -764,12 +772,13 @@ function fpFlowHtml(flow) {
       return "<li><b>" + word + "</b>" + iconImg(id, "") + "<span>" + esc(ITEMS[id].ja) + " <strong>" + fmt(rate) + "</strong> " + unit(id)
         + "<small>" + [beltLabel(rate, fluid), !ends[id].length ? none
           /* 「銅板は銅板から」 says nothing */
-          : ends[id].length === 1 && ends[id][0].p === id ? "" : ends[id].map(function (m) { return esc(ITEMS[m.p].ja); }).join("、")
-          + (word === "入" ? "から" : "へ")].filter(Boolean).join(" ・ ") + "</small></span></li>";
+          : ends[id].map(function (m) {
+            return [ends[id].length === 1 && m.p === id ? "" : esc(ITEMS[m.p].ja), fpElsewhere(m)].filter(Boolean).join(" ");
+          }).filter(Boolean).join("、").replace(/.$/, word === "入" ? "$&から" : "$&へ")].filter(Boolean).join(" ・ ") + "</small></span></li>";
     }).join("");
   }
   return "<p>" + esc(ITEMS[flow.made.p].ja) + "の" + fpMach(flow.made.t).ja + " " + flow.n + "台"
-    + (flow.made.c ? " ・ クロック " + fmt(flow.made.c * 100) + "%" : "") + "</p><ul class=\"in\">"
+    + (flow.made.c ? " ・ " + fmt(flow.made.c * 100) + "%" : "") + "</p><ul class=\"in\">"
     + lines(flow.made.i, flow.from, "入", "採掘・抽出から") + '</ul><ul class="out">'
     + lines(flow.made.o, flow.to, "出", "この工場の完成品・余り") + "</ul>";
 }
@@ -1059,6 +1068,10 @@ function initFloor() {
   function sizeChanged() {
     var before = 0;
     historyCommitPending();
+    if (fpUntouched()) {
+      fpRearrange({ cols: Number(colsEl.value), rows: Number(rowsEl.value) });
+      return;
+    }
     balState.floor.floors.forEach(function (fl) { before += fl.items.length; });
     balState.floor.cols = Number(colsEl.value);
     balState.floor.rows = Number(rowsEl.value);
@@ -1084,6 +1097,10 @@ function initFloor() {
       var dropped = 0, i2;
       historyCommitPending();
       for (i2 = n; i2 < f.floors.length; i2++) dropped += f.floors[i2].items.length;
+      if (dropped && fpUntouched()) {
+        fpRearrange(null, n);
+        return;
+      }
       fpNotice = dropped
         ? "減らした階の機械" + dropped + "台を消しました（「戻す」で戻せます）" : "";
       while (f.floors.length < n) f.floors.push({ items: [] });
@@ -1418,7 +1435,7 @@ function initFloor() {
   }
   document.getElementById("fp-delete").addEventListener("click", fpDeleteSel);
   document.getElementById("fp-dup").addEventListener("click", function () { historyCommitPending(); fpDuplicateSel(); });
-  document.getElementById("fp-auto").addEventListener("click", fpAutoArrange);
+  document.getElementById("fp-auto").addEventListener("click", function () { fpAutoArrange(); });
   document.getElementById("fp-again").addEventListener("click", function () {
     fpRearrange();
     fpNotice += "（「戻す」で前の配置に戻せます）";

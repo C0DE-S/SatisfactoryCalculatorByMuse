@@ -387,7 +387,7 @@ function balNormalize(t) {
     var au = t.floor.auto;
     if (au && typeof au.mark === "string" && [au.cols, au.rows].every(function (n) {
       return n === Math.floor(n) && n >= 1 && n <= 30;
-    })) d.floor.auto = { mark: au.mark.slice(0, 40), cols: au.cols, rows: au.rows };
+    })) d.floor.auto = { mark: au.mark.slice(0, 40), cols: au.cols, rows: au.rows, fixed: au.fixed === true };
     if (t.floor.need && typeof t.floor.need === "object") {
       Object.keys(t.floor.need).forEach(function (k) {
         var v = Math.floor(Number(t.floor.need[k]));

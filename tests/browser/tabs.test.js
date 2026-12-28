@@ -464,3 +464,22 @@ test("配置レイアウト：列を選ぶと、入出力の量とつながる�
   await page.keyboard.press("Escape");
   assert.equal(await flow.isVisible(), false);
 });
+
+test("配置レイアウト：自動で並べた配置は、土台や階を減らすと消えずに並べ直す", async (t) => {
+  const page = await openApp(t, { conditions: { targets: [{ id: "iron_plate", rate: 600 }] } });
+  await generate(page);
+  await page.locator("#btn-to-floor").click();
+  const now = () => page.evaluate(() => { const f = balState.floor;
+    return { cols: f.cols, rows: f.rows, floors: f.floors.length, n: f.floors.reduce((n, fl) => n + fl.items.length, 0) }; });
+  const first = await now();
+  assert.deepEqual([first.floors, first.n], [1, 60]);
+  await page.locator("#fp-rows").selectOption("6"); // 選んだ大きさのまま、上の階へ積む
+  const tall = await now();
+  assert.deepEqual([tall.cols, tall.rows, tall.n], [first.cols, 6, 60]);
+  assert.ok(tall.floors > 1);
+  await page.locator("#fp-floorcount").selectOption("1"); // 1階に収まる広さまで広げる
+  const flat = await now();
+  assert.deepEqual([flat.floors, flat.n], [1, 60]);
+  await page.locator("#fp-undo").click();
+  assert.deepEqual(await now(), tall);
+});
