@@ -2949,6 +2949,7 @@
             <button class="bal-zbtn" id="fp-import" type="button">計算した機械の台数を読み込む</button>
             <button class="bal-zbtn" id="fp-need-clear" type="button" hidden>台数の表示をやめる</button>
             <button class="bal-zbtn fp-auto" id="fp-auto" type="button" hidden>残りを自動で並べる</button>
+            <button class="bal-zbtn" id="fp-again" type="button" hidden>置いた機械を消して計算どおりに並べ直す</button>
           </div>
           <div class="fp-palette" id="fp-palette" role="group" aria-label="置く機械"></div>
           <div class="fp-block-row">
@@ -11201,6 +11202,11 @@
               return { t: m.t, p: m.p, n: Math.min(9999, Math.floor(Number(m.n))), c: Number(m.c) > 0 ? Number(m.c) : 0 };
             });
           }
+          /* the rows as laid out by the button: see fpArrangedMark */
+          var au = t.floor.auto;
+          if (au && typeof au.mark === "string" && [au.cols, au.rows].every(function (n) {
+            return n === Math.floor(n) && n >= 1 && n <= 30;
+          })) d.floor.auto = { mark: au.mark.slice(0, 40), cols: au.cols, rows: au.rows };
           if (t.floor.need && typeof t.floor.need === "object") {
             Object.keys(t.floor.need).forEach(function (k) {
               var v = Math.floor(Number(t.floor.need[k]));
@@ -28048,6 +28054,8 @@
           auto.hidden = !left;
           auto.textContent = "残り" + left + "台を自動で並べる";
         }
+        var over = fpSurplus(), again = document.getElementById("fp-again");
+        if (again) again.hidden = !over;
         /* palette */
         var pal = document.getElementById("fp-palette");
         if (pal) {
@@ -28064,7 +28072,8 @@
               + m.g + "</span>"
               + m.ja + '<span class="fp-dim">' + m.mw + "×" + m.md + "m</span>"
               + (remain !== null
-                ? '<span class="fp-remain">残り' + remain + "</span>" : "")
+                ? '<span class="fp-remain">' + (placed[m.id] > f.need[m.id] ? (placed[m.id] - f.need[m.id]) + "台多い"
+                  : "残り" + remain) + "</span>" : "")
               + "</button>";
           }).join("");
           pal.querySelectorAll("[data-fp-pick]").forEach(function (btn) {
@@ -28175,6 +28184,7 @@
             + (f.floors.length > 1 ? " × <b>" + f.floors.length + "</b>階" : "")
             + " ・ 機械 <b>" + total + "</b>台" + (f.floors.length > 1 ? "（この階 " + floorMach + "台）" : "")
             + (left ? " ・ 残り <b>" + left + "</b>台" : "")
+            + (over ? " ・ 計画より <b>" + over + "</b>台多い" : "")
             + (parts.length ? "<br>" + parts.join(" ・ ") : "");
         }
         fpSyncView();
@@ -28604,6 +28614,11 @@
         document.getElementById("fp-delete").addEventListener("click", fpDeleteSel);
         document.getElementById("fp-dup").addEventListener("click", function () { historyCommitPending(); fpDuplicateSel(); });
         document.getElementById("fp-auto").addEventListener("click", fpAutoArrange);
+        document.getElementById("fp-again").addEventListener("click", function () {
+          fpRearrange();
+          fpNotice += "（「戻す」で前の配置に戻せます）";
+          renderFloor();
+        });
         document.getElementById("fp-start-plan").addEventListener("click", openFloorWithPlan);
         document.getElementById("fp-start-hand").addEventListener("click", function (ev) {
           fpStarted = true;
@@ -29522,10 +29537,71 @@
         }
         return got.left ? fill(cols, rows, true) : got;
       }
+      /* machines that belong to a plan: placed for an item, or of
+         a type the count asks for (not a container or the MAM) */
+      function fpOfPlan(it) {
+        return !!it.p || Object.prototype.hasOwnProperty.call(balState.floor.need, it.t);
+      }
+      /* how many of them the count does not ask for */
+      function fpSurplus() {
+        var f = balState.floor, byItem = Object.create(null), byType = Object.create(null);
+        if (!Object.keys(f.need).length) return 0;
+        f.floors.forEach(function (fl) {
+          fl.items.filter(fpOfPlan).forEach(function (it) {
+            if (it.p) byItem[it.t + "/" + it.p] = (byItem[it.t + "/" + it.p] || 0) + 1;
+            byType[it.t] = (byType[it.t] || 0) + 1;
+          });
+        });
+        if (f.make.length) f.make.forEach(function (m) { byItem[m.t + "/" + m.p] -= m.n; });
+        else byItem = Object.create(null);
+        Object.keys(f.need).forEach(function (t) { byType[t] -= f.need[t]; });
+        return Math.max.apply(null, [byItem, byType].map(function (by) {
+          return Object.keys(by).reduce(function (n, k) { return n + (by[k] > 0 ? by[k] : 0); }, 0);
+        }));
+      }
+      /* where the plan's machines stand, as one short text. Kept
+         when the button laid them all out: while it still fits,
+         nobody has moved any of them */
+      function fpArrangedMark() {
+        var a = 5381, b = 52711, n = 0;
+        balState.floor.floors.forEach(function (fl, i) {
+          fl.items.filter(fpOfPlan).forEach(function (it) {
+            var s = [i, it.t, it.p, it.x, it.y, it.r].join();
+            for (var k = 0; k < s.length; k++) {
+              a = (a * 33 + s.charCodeAt(k)) >>> 0;
+              b = (b * 31 + s.charCodeAt(k)) >>> 0;
+            }
+            n++;
+          });
+        });
+        return n + "-" + a.toString(36) + "-" + b.toString(36);
+      }
+      /* the whole plan again from an empty start; what is not part
+         of a plan stays, and a foundation that only grew for the
+         rows before goes back to its size */
+      function fpRearrange() {
+        var f = balState.floor, was = f.auto;
+        historyCommitPending();
+        f.floors.forEach(function (fl) {
+          fl.items = fl.items.filter(function (it) { return !fpOfPlan(it); });
+        });
+        while (f.floors.length > 1 && !f.floors[f.floors.length - 1].items.length) f.floors.pop();
+        f.cur = 0;
+        if (was && was.cols <= f.cols && was.rows <= f.rows && f.floors.every(function (fl) {
+          return fl.items.every(function (it) {
+            var d = fpDims(it.t, it.r, it);
+            return it.x + 4 * d.w <= was.cols * 8 && it.y + 4 * d.d <= was.rows * 8;
+          });
+        })) { f.cols = was.cols; f.rows = was.rows; }
+        f.auto = undefined;
+        fpAutoArrange();
+      }
       function fpAutoArrange() {
         var f = balState.floor, want = fpLeft().filter(function (m) { return FP_BY_ID[m.t]; });
         if (!want.length) return;
         historyCommitPending();
+        var fresh = !f.floors.some(function (fl) { return fl.items.some(fpOfPlan); });
+        var from = { cols: f.cols, rows: f.rows };
         var got = fpArrangePlan(want), total = 0, grown = got.cols !== f.cols || got.rows !== f.rows;
         f.cols = got.cols; f.rows = got.rows;
         got.floors.forEach(function (items, i) {
@@ -29533,6 +29609,7 @@
           f.floors[f.cur + i].items = f.floors[f.cur + i].items.concat(items);
           total += items.length;
         });
+        f.auto = fresh ? { mark: fpArrangedMark(), cols: from.cols, rows: from.rows } : undefined;
         fpPick = null; fpPasteGroup = null; fpClearSel();
         fpNotice = total + "台を並べました"
           + (got.floors.length > 1 ? "（" + (f.cur + 1) + "〜" + (f.cur + got.floors.length) + "F）" : "")
@@ -29543,9 +29620,13 @@
         renderFloor();
       }
       /* from the layout tab: this plan's machines, laid out at once
-         on an empty floor plan; one with machines is only given
-         the count, and the button to add them */
+         on an empty floor plan, or in place of an earlier plan's
+         that were laid out the same way and not touched since. One
+         arranged by hand is only given the count, and the buttons
+         to add to it or start over */
       function openFloorWithPlan() {
+        var auto = balState.floor.auto, untouched = auto && auto.mark === fpArrangedMark();
+        showToast(""); /* 「配置を生成しました」 is about the tab being left */
         balState.tool = "floor";
         switchTab("tools");
         renderTools();
@@ -29553,8 +29634,16 @@
         if (!balState.floor.floors.some(function (fl) {
           return fl.items.some(function (it) { return it.t !== "blocked"; });
         })) { fpAutoArrange(); return; }
-        if (!fpLeft().length) return;
-        fpNotice = "前に置いた機械が残っています。足りない分は「残り○台を自動で並べる」で足せます";
+        var left = fpLeft().length, over = fpSurplus();
+        if (!left && !over) return;
+        if (untouched) {
+          fpRearrange();
+          fpNotice = "計画に合わせて" + fpNotice;
+          renderFloor();
+          return;
+        }
+        fpNotice = over ? "前に置いた機械が、今の計画より" + over + "台多く残っています"
+          : "前に置いた機械が残っています。足りない分は「残り○台を自動で並べる」で足せます";
         renderFloor();
         if (floorWindowFolded()) { floorWinCtrl.setMinimized(false); fpSyncOpen(); fpCoverChanged(); }
       }
