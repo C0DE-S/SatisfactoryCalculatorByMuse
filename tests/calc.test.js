@@ -592,3 +592,19 @@ test("速い探索は時間切れでも、それまでの最良で計算を終�
   assert.ok(p.rate > 0);
   assert.equal(app.quickSearchCut, true);
 });
+
+test("採鉱機のMk.が変わると、ノードで組んだ供給だけが変わる", () => {
+  const app = loadApp();
+  const spec = app.normNodeSpec({
+    iron_ore: { pure: 1, impure: 1, flow: 150 },
+    copper_ore: { pure: 1, flow: 120, typed: true },
+    coal: { pure: 1, flow: 100 },
+    water: { count: 1, flow: 120 },
+    crude_oil: { pure: 1, flow: 240 }
+  });
+  const flows = (s) => Object.fromEntries(Object.keys(s).map((id) => [id, s[id].flow]));
+  const up = app.rescaledNodeSpec(spec, { tier: 1 }, { tier: 8 });
+  assert.deepEqual(flows(up), { iron_ore: 600, copper_ore: 120, coal: 100, water: 120, crude_oil: 240 });
+  assert.deepEqual(flows(app.rescaledNodeSpec(up, { tier: 8 }, { tier: 1 })), flows(spec));
+  assert.equal(app.normNodeSpec(up).copper_ore.typed, true);
+});
