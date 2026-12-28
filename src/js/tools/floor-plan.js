@@ -196,8 +196,8 @@ function fpNameOf(it) {
    With no generated layout yet, the current conditions
    are counted, as before. In building order: { t: machine,
    p: item, n: count, c: clock, 0 when it is not one figure } */
-function planMachineList() {
-  var snap = layoutSnapshot, keep = null;
+function planMachineList(ofCalc) {
+  var snap = ofCalc ? null : layoutSnapshot, keep = null;
   if (snap) {
     keep = { target: state.target, rate: state.rate, rateText: state.rateText,
       targets: JSON.parse(JSON.stringify(state.targets)), mode: state.mode,
@@ -280,12 +280,37 @@ function planMachineList() {
   });
   return make;
 }
-function fpImport() {
-  var snap = layoutSnapshot, need = Object.create(null);
+/* what a plan is for: the targets, the mode, the clock limit
+   and the nodes. The rest (tier, acquired recipes) moves on as
+   the game is played, and the layout stays what it is */
+function fpGoalOf(cond) {
+  var key = JSON.parse(conditionsKey(cond)), text = JSON.stringify([key[0], key[1], key[2], key[9]]), h = 5381;
+  for (var i = 0; i < text.length; i++) h = (h * 33 ^ text.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+function fpCalcMoved() {
+  return !!layoutSnapshot && fpGoalOf(snapshotConditions(layoutSnapshot)) !== fpGoalOf(currentConditions());
+}
+/* over the grid while it shows machines of an earlier
+   calculation: one press for today's */
+function fpSyncStale() {
+  var box = document.getElementById("fp-stale"), f = balState.floor;
+  if (!box) return;
+  box.hidden = !f.goal || fpByHand() || f.goal === fpGoalOf(currentConditions());
+  if (box.hidden) return;
+  document.getElementById("fp-stale-text").textContent = "今の計算：" + calcBarTitle(computePlan());
+}
+function fpImport(ofCalc) {
+  fpTakePlan(ofCalc);
+  saveState();
+  renderFloor();
+}
+function fpTakePlan(ofCalc) {
+  var snap = ofCalc ? null : layoutSnapshot, need = Object.create(null);
   var idMap = Object.create(null);
   idMap.particle_accelerator = "accelerator";
   idMap.quantum_encoder = "quantum";
-  var make = planMachineList();
+  var make = planMachineList(ofCalc);
   make.forEach(function (m) {
     m.t = idMap[m.t] || m.t;
     need[m.t] = (need[m.t] || 0) + m.n;
@@ -294,11 +319,10 @@ function fpImport() {
   Object.keys(need).forEach(function (t) { if (!FP_BY_ID[t]) delete need[t]; });
   balState.floor.need = need;
   balState.floor.make = make;
+  balState.floor.goal = fpGoalOf(snap ? snapshotConditions(snap) : currentConditions());
   var needSum = Object.keys(need).reduce(function (n, k) { return n + need[k]; }, 0);
   fpNotice = !needSum ? "読み込める機械がありません。計算タブで目標を設定してください"
     : needSum + "台を読み込みました（" + (snap ? "配置タブの図" : "計算タブの条件") + "）";
-  saveState();
-  renderFloor();
 }
 /* the machine's box in grid percent: the footprint edges
    land exactly on the grid lines they occupy (no inset),
@@ -967,6 +991,7 @@ function renderFloor() {
     focusSel = focused.dataset.fpPick ? '[data-fp-pick="' + focused.dataset.fpPick + '"]'
       : '[data-fp-floor="' + focused.dataset.fpFloor + '"]';
   if (!fpPick) fpPlacedNow = [];
+  fpSyncStale();
   fpGhostCell = null; /* the rebuild below wipes the ghost DOM */
   var ctxEl = document.getElementById("fp-ctx");
   if (ctxEl) ctxEl.hidden = true;
@@ -1367,7 +1392,7 @@ function initFloor() {
       },
       onPinchStart: function () { if (fpDragRef.cancel) fpDragRef.cancel(); },
       suppressClickAfterDrag: true });
-  document.getElementById("fp-import").addEventListener("click", fpImport);
+  document.getElementById("fp-import").addEventListener("click", function () { fpImport(fpCalcMoved()); });
   document.getElementById("fp-block-pick").addEventListener("click", function () {
     var bw = Number(document.getElementById("fp-block-w").value);
     var bh = Number(document.getElementById("fp-block-h").value);
@@ -1609,7 +1634,19 @@ function initFloor() {
     fpNotice += "（「戻す」で前の配置に戻せます）";
     renderFloor();
   });
-  document.getElementById("fp-start-plan").addEventListener("click", openFloorWithPlan);
+  document.getElementById("fp-start-plan").addEventListener("click", function () { openFloorWithPlan(fpCalcMoved()); });
+  document.getElementById("fp-stale-go").addEventListener("click", function () {
+    fpPick = null; fpPasteGroup = null; fpClearSel();
+    fpTakePlan(true);
+    fpRearrange();
+    fpNotice += "（「戻す」で前の配置に戻せます）";
+    renderFloor();
+  });
+  document.getElementById("fp-stale-x").addEventListener("click", function () {
+    /* shown again when the calculation changes once more */
+    balState.floor.goal = fpGoalOf(currentConditions());
+    saveState(); renderFloor();
+  });
   document.getElementById("fp-start-hand").addEventListener("click", function (ev) {
     fpStarted = true;
     fpNotice = "";

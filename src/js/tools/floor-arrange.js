@@ -341,13 +341,13 @@ function fpAutoArrange(fixed, floors, stay) {
    that were laid out the same way and not touched since. One
    arranged by hand is only given the count, and the buttons
    to add to it or start over */
-function openFloorWithPlan() {
+function openFloorWithPlan(ofCalc) {
   var untouched = fpUntouched();
   showToast(""); /* 「配置を生成しました」 is about the tab being left */
   balState.tool = "floor";
   switchTab("tools");
   renderTools();
-  fpImport();
+  fpImport(ofCalc === true);
   if (!balState.floor.floors.some(function (fl) {
     return fl.items.some(function (it) { return it.t !== "blocked"; });
   })) { fpAutoArrange(); return; }

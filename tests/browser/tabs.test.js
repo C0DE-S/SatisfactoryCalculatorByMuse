@@ -778,3 +778,25 @@ test("配置レイアウト：置き終わると、置いた機械の作るも�
   assert.equal(await page.evaluate(() => fpItems().length), 0);
   assert.equal(await page.locator("#fp-redo").isDisabled(), false);
 });
+
+test("配置レイアウト：計算を変えると、今の計算で並べ直すボタンが出る", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 6, targets: [{ id: "motor", rate: 10 }] } });
+  const calc = (rate) => page.evaluate((r) => { switchTab("calc"); SatCalc.setConditions({ mode: "target", tier: 6, targets: [{ id: "motor", rate: r }] }); switchTab("tools"); }, rate);
+  const count = () => page.evaluate(() => balState.floor.floors.reduce((n, f) => n + f.items.length, 0));
+  await page.evaluate(() => openFloorWithPlan());
+  const box = page.locator("#fp-stale"), first = await count();
+  assert.equal(await box.isVisible(), false);
+  await calc(25);
+  assert.equal(await page.locator("#fp-stale-text").textContent(), "今の計算：モーター 25 個/分");
+  await page.locator("#fp-stale-go").click();
+  assert.equal(await box.isVisible(), false);
+  assert.ok(await count() > first);
+  // 1回で前の配置に戻る
+  await page.locator("#fp-undo").click();
+  assert.equal(await count(), first);
+  assert.equal(await box.isVisible(), true);
+  await page.locator("#fp-stale-x").click();
+  assert.equal(await box.isVisible(), false);
+  await calc(40);
+  assert.equal(await box.isVisible(), true);
+});
