@@ -565,3 +565,30 @@ test("元に戻す：何を戻したかを、変わった場所の名前で伝�
   assert.equal(diff({ mode: "limit", tools: { ...a.tools, floor: { cur: 1 } } }), "配置レイアウト、計算の条件");
   assert.equal(diff({ folds: {} }), "表示の設定");
 });
+
+test("目標と供給の数は、桁区切りと全角を受け付け、数でない文字は受け付けない", () => {
+  const app = loadApp();
+  const v = (s) => { const p = app.parseRateText(s); return p && p.value; };
+  assert.equal(v("1,200"), 1200);
+  assert.equal(v("１，２００．５"), 1200.5);
+  assert.equal(v("10/4"), 2.5);
+  for (const s of ["", "abc", "1,2", "12,00", "1,2000", "-3", "1/0", "5個"]) assert.equal(v(s), null, s);
+});
+
+test("1資源あたりの供給は上限までに抑える", () => {
+  const app = loadApp();
+  const spec = app.normNodeSpec({ iron_ore: { pure: 5, flow: 99999999 } });
+  assert.equal(spec.iron_ore.flow, app.NODE_FLOW_CAP);
+});
+
+test("速い探索は時間切れでも、それまでの最良で計算を終える", () => {
+  const app = loadApp();
+  app.QUICK_SEARCH_MS = -1;
+  const p = plan(app, {
+    mode: "limit", tier: 9, useTierAlt: true, useUnacquiredAlt: true, useUnresearchedAlt: true,
+    targets: [{ id: "motor", rate: 1 }],
+    nodeSpec: { iron_ore: { pure: 5, flow: 600 }, copper_ore: { pure: 5, flow: 600 } }
+  });
+  assert.ok(p.rate > 0);
+  assert.equal(app.quickSearchCut, true);
+});

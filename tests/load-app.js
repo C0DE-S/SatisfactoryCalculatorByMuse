@@ -38,6 +38,9 @@ function loadApp() {
   }
   // 停止位置より後ろで初期化されるキャッシュ（探索用Workerと同じ初期値）。
   app.tapsFitCache = {};
+  app.tapsFitCount = 0;
+  // 遅い環境でも同じ結果になるよう、時間による打ち切りを外す。
+  app.QUICK_SEARCH_MS = Infinity;
   return app;
 }
 
