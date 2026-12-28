@@ -35,6 +35,22 @@ function syncLayoutStale() {
   var now = conditionsKey(currentConditions());
   var stale = now !== conditionsKey(snapshotConditions(layoutSnapshot));
   box.hidden = !stale || now === layoutStaleSeen;
+  if (stale) document.getElementById("layout-stale-text").textContent = "計算タブの今の条件とは違う条件で作った配置です（"
+    + conditionsDiffText(snapshotConditions(layoutSnapshot), currentConditions()) + "）。";
+}
+/* what differs between the layout's conditions and today's */
+function conditionsDiffText(was, now) {
+  var a = JSON.parse(conditionsKey(was)), b = JSON.parse(conditionsKey(now)), out = [];
+  function onOff(v) { return v ? "ON" : "OFF"; }
+  [["目標"], ["計算モード"],
+    ["クロック上限", function (v) { return Math.round((v || 1) * 100) + "%"; }],
+    ["ティア", String], ["未解放ティアを含める", onOff], ["未獲得の代替レシピを含める", onOff],
+    ["未研究のレシピを含める", onOff], ["ノード最大化", onOff], ["レシピの併用", onOff], ["ノード指定"]
+  ].forEach(function (field, i) {
+    if (JSON.stringify(a[i]) === JSON.stringify(b[i])) return;
+    out.push(field[0] + (field[1] ? " " + field[1](a[i]) + "→今は" + field[1](b[i]) : ""));
+  });
+  return out.join("、");
 }
 /* the layout the last generation or load replaced, for this
    session only, so an unsaved one is not lost to one press */
@@ -293,7 +309,7 @@ function generateLayout() {
     + (window.matchMedia("(hover: hover)").matches
       ? 'ドラッグで移動、Ctrl＋ホイールで拡大・縮小' : 'ドラッグで移動、2本指で拡大・縮小') + '</p>'
     + '<div class="layout-stale" id="layout-stale" role="status" hidden>'
-    + '<p>計算タブの今の条件とは違う条件で作った配置です。</p>'
+    + '<p id="layout-stale-text"></p>'
     + '<button class="bal-zbtn fit" id="layout-rebuild" type="button">今の条件で作り直す</button>'
     + '<button class="bal-zbtn fit" id="layout-stale-close" type="button">このまま見る</button></div>'
     + '</div></div>';
@@ -1017,6 +1033,16 @@ function finishGeneration(ovr, info) {
   if (doneGoto) doneGoto.hidden = false;
   var body = document.getElementById("done-body");
   if (body) body.innerHTML = lines.map(function (l) { return esc(l); }).join("<br>");
+  /* the quick search has nothing to report that is worth a press each
+     time: its layout is shown at once */
+  if (searchDepth === "small" && Date.now() - info.t0 < 3000) {
+    genBusyDone(function () {
+      switchTab("layout");
+      showToast("配置を生成しました（" + newSteps + "工程" + (newSteps === stdSteps ? ""
+        : "。標準レシピでは" + stdSteps + "工程") + "）。");
+    });
+    return;
+  }
   genBusyDone(function () {
     showModal("done-modal");
     var dg = document.getElementById("done-goto");

@@ -135,9 +135,9 @@ test("配置：条件を変えると知らせが出て、作り直した後に1�
   assert.ok(await page.locator("#layout-stale").isHidden());
   await setConditions(page, motor);
   await tab(page, "layout");
-  assert.ok(await page.locator("#layout-stale").isVisible());
+  assert.match(await page.locator("#layout-stale").innerText(), /条件で作った配置です（.*目標/);
   await page.locator("#layout-rebuild").click();
-  await page.locator("#done-goto").click();
+  await page.locator("#layout-stale").waitFor({ state: "hidden" });
   assert.notEqual(await diagram(page), first);
   assert.ok(await page.locator("#layout-stale").isHidden());
   await page.locator("#layout-back").click();
@@ -306,7 +306,6 @@ test("生成：台数が多いと確かめ、多すぎると断り、途中で�
   await go.click();
   await page.getByText("大きな工場です").waitFor();
   await page.locator("#confirm-yes").click();
-  await page.locator("#done-goto").click();
   await page.locator("#bus-plan").waitFor();
   // 表示の途中でページが落ちたときと同じ、印が残った状態で開き直す。
   await page.evaluate(() => { window.addEventListener("pagehide", () => localStorage.setItem("satisfactory-big-layout", "1")); });
