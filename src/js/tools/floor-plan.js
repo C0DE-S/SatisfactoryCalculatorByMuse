@@ -60,6 +60,7 @@ FP_MACHINES.forEach(function (m) {
   FP_BY_ID[m.id] = m;
 });
 var fpPick = null;   /* palette machine id armed for placement */
+var fpPlacedNow = []; /* the machines placed since it was armed */
 var fpBlockW = 8, fpBlockH = 8; /* no-place area size (m) */
 /* the machine record for an item: a no-place area is a
    pseudo-machine whose size rides on the item itself
@@ -773,6 +774,8 @@ function fpRunName(run) { return run.it.p ? ITEMS[run.it.p].ja : fpMach(run.it.t
 function fpCaptions(items) {
   var f = balState.floor, runs = fpRuns(items);
   return runs.map(function (run) {
+    /* one machine says its own name */
+    if (run.n === 1 && !run.it.p) return "";
     /* room up to the next caption on the same line */
     var end = runs.reduce(function (x, o) {
       return o.l > run.l && Math.abs(o.t - run.t) < 4 ? Math.min(x, o.l) : x;
@@ -813,15 +816,25 @@ function fpMakeByHand() {
   return list;
 }
 /* how many more machines an item needs for all that use it here */
-function fpShortOf(id, make) {
+function fpLack(id, make) {
   var r = ITEMS[id].recipe;
-  if (!r || ITEMS[id].raw) return "";
+  if (!r || ITEMS[id].raw) return null;
   var lack = make.reduce(function (n, m) { return n + (m.i[id] || 0) - (m.o[id] || 0); }, 0);
-  if (!(lack > 1e-6)) return "";
+  if (!(lack > 1e-6)) return null;
   var t = FP_MACHINES.find(function (m) { return fpMaker(m.id) === r.m; });
-  var n = Math.ceil(lack / r.out - 1e-6);
-  return t ? '<button type="button" class="fp-short" data-fp-more="' + n + '" data-fp-row="' + t.id + "/" + id + '">'
-    + t.ja + "を" + n + "台足す</button>" : "";
+  return t ? { t: t, p: id, n: Math.ceil(lack / r.out - 1e-6) } : null;
+}
+function fpShortOf(id, make) {
+  var lack = fpLack(id, make);
+  return lack ? '<button type="button" class="fp-short" data-fp-more="' + lack.n + '" data-fp-row="' + lack.t.id + "/" + id + '">'
+    + lack.t.ja + "を" + lack.n + "台足す</button>" : "";
+}
+/* one press for the whole chain, when the missing machines need
+   more machines themselves */
+function fpShortAllHtml(flow) {
+  return fpByHand() && Object.keys(flow.made.i).some(function (id) {
+    return fpLack(id, flow.make) && Object.keys(ITEMS[id].recipe.in).some(function (k) { return !ITEMS[k].raw; });
+  }) ? '<button type="button" class="fp-short all" data-fp-all>原料からの機械を全部足す</button>' : "";
 }
 /* the choice of what the selected machines make, while there is
    no calculated plan that says so */
@@ -880,7 +893,7 @@ function fpFlowHtml(flow) {
   return "<p>" + esc(ITEMS[flow.made.p].ja) + "の" + fpMach(flow.made.t).ja + " " + flow.n + "台"
     + (flow.made.c ? " ・ " + fmt(flow.made.c * 100) + "%" : "") + "</p><ul class=\"in\">"
     + lines(flow.made.i, flow.from, "入", fpByHand() ? "" : "採掘・抽出から") + '</ul><ul class="out">'
-    + lines(flow.made.o, flow.to, "出", "この工場の完成品・余り") + "</ul>";
+    + lines(flow.made.o, flow.to, "出", "この工場の完成品・余り") + "</ul>" + fpShortAllHtml(flow);
 }
 /* the rows a selection belongs with stand out in the
    colours of their ports */
@@ -935,6 +948,15 @@ function fpFlowLines(flow) {
     + Object.keys(out).join("") + "</svg>";
 }
 function fpR2(v) { return Math.round(v * 100) / 100; }
+/* done placing: what was just placed by hand is selected, so
+   the choice of what it makes is right there */
+function fpEndPlacing() {
+  var items = fpItems(), now = fpPlacedNow;
+  fpPick = null; fpPasteGroup = null; fpNotice = "";
+  fpClearSel();
+  if (fpByHand()) fpSelList = now.map(function (it) { return items.indexOf(it); }).filter(function (i) { return i !== -1; });
+  renderFloor();
+}
 function renderFloor() {
   var grid = document.getElementById("fp-grid");
   if (!grid) return;
@@ -944,6 +966,7 @@ function renderFloor() {
   if (focused && focused.matches("[data-fp-pick], [data-fp-floor]") && focused.matches(":focus-visible"))
     focusSel = focused.dataset.fpPick ? '[data-fp-pick="' + focused.dataset.fpPick + '"]'
       : '[data-fp-floor="' + focused.dataset.fpFloor + '"]';
+  if (!fpPick) fpPlacedNow = [];
   fpGhostCell = null; /* the rebuild below wipes the ghost DOM */
   var ctxEl = document.getElementById("fp-ctx");
   if (ctxEl) ctxEl.hidden = true;
@@ -1601,10 +1624,7 @@ function initFloor() {
     fpNotice = f.cur + "Fと同じ" + fpItems().length + "個を置きました";
     saveState(); renderFloor();
   });
-  document.getElementById("fp-done").addEventListener("click", function () {
-    fpPick = null; fpPasteGroup = null; fpNotice = "";
-    renderFloor();
-  });
+  document.getElementById("fp-done").addEventListener("click", fpEndPlacing);
   document.getElementById("fp-undo").addEventListener("click", function () { historyStep(true); });
   document.getElementById("fp-redo").addEventListener("click", function () { historyStep(false); });
   document.getElementById("fp-multi").addEventListener("click", function () {
@@ -1694,6 +1714,11 @@ function initFloor() {
         renderFloor();
       }
       else if (key === "d" && fpDuplicateSel()) ev.preventDefault();
+      return;
+    }
+    if (key === "escape" && fpPick && !drag) {
+      ev.preventDefault();
+      fpEndPlacing();
       return;
     }
     if (key === "escape") {
@@ -2305,7 +2330,12 @@ function initFloor() {
   function placeRow(list) {
     var t = list[0].t, last = list[list.length - 1], dm = fpDims(t, last.r, last);
     historyCommitPending();
-    list.forEach(function (p) { fpItems().push(Object.assign({}, p, { p: fpNextMake(t) })); });
+    if (fpPlacedNow.length && fpPlacedNow[0].t !== t) fpPlacedNow = [];
+    list.forEach(function (p) {
+      var it = Object.assign({}, p, { p: fpNextMake(t) });
+      fpItems().push(it);
+      if (t !== "blocked") fpPlacedNow.push(it);
+    });
     fpClearSel();
     fpNotice = list.length > 1 ? list.length + "台を並べました" : "";
     fpJustPlaced = { l: last.x - 4 * dm.w, r: last.x + 4 * dm.w, t: last.y - 4 * dm.d, b: last.y + 4 * dm.d };
@@ -2337,8 +2367,7 @@ function initFloor() {
     var landed = !!(at && at.closest("#fp-grid")) && placePick(fpCellAt(ev));
     if (landed || !(at && at.closest("#fp-grid"))) {
       /* one drag, one machine; let go elsewhere places none */
-      fpPick = null;
-      renderFloor();
+      fpEndPlacing();
     }
     grid.dataset.fpSuppressClick = "1";
     setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 50);
@@ -2458,6 +2487,11 @@ function initFloor() {
     var b = e.target.closest("[data-fp-goto]");
     if (e.target.closest(".fp-make")) e.stopPropagation();
     var more = e.target.closest("[data-fp-more]");
+    if (e.target.closest("[data-fp-all]")) {
+      e.stopPropagation();
+      fpAddChain();
+      return;
+    }
     if (more) {
       e.stopPropagation();
       fpAddMakers(more.dataset.fpRow.split("/"), Number(more.dataset.fpMore));

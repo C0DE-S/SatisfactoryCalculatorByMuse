@@ -149,17 +149,90 @@ function fpArrangeFit(want, fixed, floors) {
   }
   return got.left ? fill(cols, rows, FP_MAX_FLOORS) : got;
 }
+/* a row of n machines behind the selected ones, so what it makes
+   runs straight down into them: the free place that is nearest,
+   with everything moved down where the plan has no room above.
+   false when the selected ones face another way or it is full */
+function fpAddBehind(row, n) {
+  var f = balState.floor, items = fpItems(), m = FP_BY_ID[row[0]], w = n * m.mw;
+  var solid = items.map(function (it) {
+    var dm = fpDims(it.t, it.r, it);
+    return { l: it.x - 4 * dm.w, r: it.x + 4 * dm.w, t: it.y - 4 * dm.d, b: it.y + 4 * dm.d };
+  });
+  if (!fpSelList.length || fpSelList.some(function (i) { return items[i].r; })) return false;
+  var on = fpSelList.map(function (i) { return solid[i]; });
+  function edge(list, k, pick) { return pick.apply(null, list.map(function (b) { return b[k]; })); }
+  var low = edge(on, "t", Math.min) - FP_AISLE - m.md, high = Math.min(low, edge(solid, "t", Math.min) - FP_AISLE - m.md);
+  var mid = Math.round((edge(on, "l", Math.min) + edge(on, "r", Math.max) - w) / 2), best = null;
+  var cols = Math.max(f.cols, Math.ceil(w / 8));
+  if (cols > FP_MAX_CELLS) return false;
+  for (var y = low; y >= high; y -= 2) {
+    if (best && low - y >= best.cost) break;
+    for (var x = 0; x + w <= cols * 8; x++) {
+      var cost = low - y + Math.abs(x - mid);
+      if (best && cost >= best.cost) continue;
+      if (!solid.some(function (s) {
+        return s.l < x + w + FP_GROUP_GAP && s.r > x - FP_GROUP_GAP && s.t < y + m.md + FP_AISLE && s.b > y - FP_AISLE;
+      })) best = { x: x, y: y, cost: cost };
+    }
+  }
+  if (!best) return false;
+  var down = Math.max(0, Math.ceil((4 - best.y) / 8) * 8);
+  if (f.rows + down / 8 > FP_MAX_CELLS) return false;
+  f.cols = cols; f.rows += down / 8;
+  if (down) f.floors.forEach(function (fl) { fl.items.forEach(function (it) { it.y += down; }); });
+  for (var i = 0; i < n; i++)
+    items.push({ t: m.id, p: row[1], x: best.x + (i + 0.5) * m.mw, y: best.y + down + m.md / 2, r: 0 });
+  return true;
+}
 /* the machines a hand-drawn plan is short of: on at the end of
-   the row that makes the item already, or in rows of their own
-   below. What was selected stays selected */
+   the row that makes the item already, or in a row of their own
+   behind those that need them, or below everything. What was
+   selected stays selected */
 function fpAddMakers(row, n) {
-  var f = balState.floor, items = fpItems(), m = FP_BY_ID[row[0]], left = n;
   if (!fpHasRoom(n)) return;
   historyCommitPending();
+  n -= fpAddRow(row, n);
+  fpNotice = ITEMS[row[1]].ja + "の" + FP_BY_ID[row[0]].ja + "を" + n + "台足しました";
+  saveState();
+  renderFloor();
+}
+/* everything the selected machines need, back to the raw
+   materials: each missing row goes behind those that use it */
+function fpAddChain() {
+  var chosen = fpSelList.map(function (i) { return fpItems()[i]; }), sum = 0;
+  var todo = [chosen[0].p], seen = Object.create(null);
+  historyCommitPending();
+  while (todo.length) {
+    var p = todo.shift(), items = fpItems();
+    if (seen[p]) continue;
+    seen[p] = true;
+    Object.keys(ITEMS[p].recipe.in).forEach(function (id) {
+      if (ITEMS[id].raw || !ITEMS[id].recipe) return;
+      var lack = fpLack(id, fpMakeByHand());
+      if (lack && fpItems().length + lack.n <= FP_MAX_ITEMS) {
+        fpSelList = [];
+        items.forEach(function (it, i) { if (it.p === p) fpSelList.push(i); });
+        sum += lack.n - fpAddRow([lack.t.id, id], lack.n);
+      }
+      /* used in more places: its own needs are counted anew */
+      if (lack) seen[id] = false;
+      todo.push(id);
+    });
+  }
+  fpSelList = chosen.map(function (it) { return fpItems().indexOf(it); }).filter(function (i) { return i !== -1; });
+  fpNotice = "足りない機械を" + sum + "台足しました";
+  saveState();
+  renderFloor();
+}
+/* puts n machines on the grid, returns how many found no place */
+function fpAddRow(row, n) {
+  var f = balState.floor, items = fpItems(), m = FP_BY_ID[row[0]], left = n;
   fpRuns(items).filter(function (r) { return r.it.t === row[0] && r.it.p === row[1] && r.it.r % 4 === 0; }).forEach(function (r) {
     for (var x = r.r + m.mw / 2; left > 0 && fpFits(row[0], x, r.it.y, r.it.r); x += m.mw, left--)
       items.push({ t: row[0], p: row[1], x: x, y: r.it.y, r: r.it.r });
   });
+  if (left && fpAddBehind(row, left)) left = 0;
   if (left) {
     var got = fpArrangePlan([{ t: row[0], p: row[1], n: left }]);
     f.cols = got.cols; f.rows = got.rows;
@@ -169,9 +242,7 @@ function fpAddMakers(row, n) {
     });
     left = got.left;
   }
-  fpNotice = ITEMS[row[1]].ja + "の" + m.ja + "を" + (n - left) + "台足しました";
-  saveState();
-  renderFloor();
+  return left;
 }
 /* machines that belong to a plan: placed for an item, or of
    a type the count asks for (not a container or the MAM) */
