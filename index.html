@@ -2472,11 +2472,11 @@
               <button class="alt-filter" type="button" data-alt-filter="not" aria-pressed="false">未獲得</button>
               <span class="alt-actions">
                 <button class="alt-action" type="button" id="alt-all">すべて獲得</button>
-                <button class="alt-action" type="button" id="alt-clear">リセット</button>
+                <button class="alt-action" type="button" id="alt-clear">すべて未獲得に戻す</button>
               </span>
             </div>
           </div>
-          <p class="prog-hint">カードを押すと、獲得済みと未獲得が切り替わります。</p>
+          <p class="prog-hint">ゲームで解放した代替レシピのカードを押して、獲得済みにします。獲得済みのレシピは、計算タブの探索で使われます。</p>
           <div id="alt-grid"></div>
           <p class="empty-note" id="alt-empty" hidden>条件に合う代替レシピがありません。</p>
           <div class="legend-panel">
@@ -2497,7 +2497,7 @@
               <div class="alt-progress-top"><span>研究完了</span><span><strong class="num" id="mam-count">0</strong> <span class="num" id="mam-total">/ 0</span></span></div>
               <div class="alt-bar" role="progressbar" aria-label="MAM研究の進捗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="mam-bar-wrap"><i id="mam-bar" style="width:0%"></i></div>
             </div>
-            <p class="prog-hint">カードを押すと、完了と未完了が切り替わります。</p>
+            <p class="prog-hint">ゲームで終えた研究のカードを押して、完了にします。研究で解放されるレシピが、計算タブの探索で使われます。</p>
             <div id="mam-groups"></div>
           </div>
         </div>
@@ -2512,6 +2512,7 @@
           <span class="en">Saved Trees</span>
         </div>
         <div class="panel-body">
+          <p class="prog-hint">「ツリー」は、配置タブで生成した配置図と、その計算条件をまとめて保存したものです。</p>
           <div class="depot-top">
             <p class="depot-usage" id="depot-usage"></p>
             <button class="alt-action" id="depot-refresh" type="button" hidden>一覧を更新</button>
@@ -2520,10 +2521,11 @@
           <div id="depot-list"></div>
           <div class="share-code-box">
             <span class="gh-label">共有コード</span>
-            <textarea class="gh-input share-code-input" id="share-code-input" rows="3" placeholder="SAT1.… のコードを貼り付け" autocomplete="off" spellcheck="false" aria-label="共有コード"></textarea>
+            <p class="prog-hint">今の計算条件と配置図を文字にしたものです。ほかの端末や人に送り、相手がここに貼り付けると同じ内容になります。獲得リストとMAM研究は含みません。</p>
+            <textarea class="gh-input share-code-input" id="share-code-input" rows="3" placeholder="受け取った共有コードか共有リンクを貼り付け" autocomplete="off" spellcheck="false" aria-label="共有コード"></textarea>
             <div class="gh-btns">
-              <button class="alt-action" id="share-code-copy" type="button">今の設定のコードをコピー</button>
-              <button class="alt-action" id="share-code-load" type="button">コードを読み込む</button>
+              <button class="alt-action" id="share-code-copy" type="button">今の設定の共有コードをコピー</button>
+              <button class="alt-action" id="share-code-load" type="button">貼り付けたコードを読み込む</button>
             </div>
             <p class="gh-status" id="share-code-status" aria-live="polite"></p>
           </div>
@@ -2547,7 +2549,7 @@
             <button class="alt-action" id="gh-disconnect" type="button" hidden>接続を解除</button>
           </div>
           <p class="gh-status" id="gh-status" aria-live="polite"></p>
-          <p class="gh-status">接続すると、獲得リストと条件設定（目標・レート・モード・クロック上限・ティア・ノード指定）がリポジトリに保存され、再読み込み時に取り込まれます。複数の端末で獲得リストを変えた場合は、両方の変更を合わせます。条件設定は新しい方を使います。「含める」3種はこの端末だけに保存され、探索の深度は保存されません。</p>
+          <p class="gh-status">接続すると、獲得リストと条件設定（目標・レート・モード・クロック上限・ティア・ノード指定）がリポジトリに保存され、再読み込み時に取り込まれます。複数の端末で獲得リストを変えた場合は、両方の変更を合わせます。条件設定は新しい方を使います。MAM研究、「含める」3種、道具タブの内容、「端末」と表示されたツリーはこの端末だけに保存され、GitHubには送られません。探索の深度は保存されません。</p>
           <p class="gh-status">トークンは暗号化されずにこのブラウザへ保存され、同じドメイン（c0de-s.github.io）で公開しているほかのページからも読み取れます。保存先の非公開リポジトリ1つだけを対象に、Contentsの読み書き権限のみ、有効期限ありで<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">作成</a>してください。共用の端末では「保存する」を外すと、ページを閉じたときに消えます。</p>
         </div>
       </div>
@@ -13332,8 +13334,8 @@
         }
         if (name === "tools") { if (toolsDirty) renderToolsAll(); else if (balState.tool === "gen") renderGen(); }
         if (name === "depot") {
-          renderDepotList();
           if (ghConfigured() && ghTreeIndex === null) ghLoadTreeList();
+          renderDepotList();
         }
       }
       document.getElementById("tabbtn-calc").addEventListener("click", function () { switchTab("calc"); });
@@ -13408,6 +13410,12 @@
         var el = document.querySelector("#" + rootId + ' [data-card="' + cardId + '"]');
         if (el) el.focus({ preventScroll: true });
       }
+      /* search text and names compared without regard to width, case
+         or hiragana / katakana */
+      function searchFold(v) {
+        return v.normalize("NFKC").toLowerCase()
+          .replace(/[\u3041-\u3096]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 0x60); });
+      }
       var altOpen = {}; /* tier -> open, once the person has folded it */
       function renderAlt() {
         if (currentTab !== "alt") { altDirty = true; return; }
@@ -13433,16 +13441,17 @@
         var pct = total ? Math.round(got / total * 100) : 0;
         if (barEl) barEl.style.width = pct + "%";
         if (wrapEl) wrapEl.setAttribute("aria-valuenow", String(pct));
-        var q = altSearch.trim().toLowerCase();
+        var q = searchFold(altSearch).split(/\s+/).filter(Boolean);
         var visible = list.filter(function (r) {
           var isGot = !!altAcquired[r.id];
           if (altFilter === "got" && !isGot) return false;
           if (altFilter === "not" && isGot) return false;
-          if (!q) return true;
+          if (!q.length) return true;
           var outItem = ITEMS[r.out];
-          var hay = [r.ja, r.en, outItem ? outItem.ja : "", outItem ? outItem.en : ""].join(" ").toLowerCase();
-          Object.keys(r.in).forEach(function (k) { if (ITEMS[k]) hay += " " + ITEMS[k].ja.toLowerCase() + " " + ITEMS[k].en.toLowerCase(); });
-          return hay.indexOf(q) !== -1;
+          var hay = [r.ja, r.en, outItem ? outItem.ja : "", outItem ? outItem.en : ""].join(" ");
+          Object.keys(r.in).forEach(function (k) { if (ITEMS[k]) hay += " " + ITEMS[k].ja + " " + ITEMS[k].en; });
+          hay = searchFold(hay);
+          return q.every(function (w) { return hay.indexOf(w) !== -1; });
         });
         grid.innerHTML = "";
         /* the cards are grouped under their required tier, youngest
@@ -13458,7 +13467,7 @@
         altTiers.sort(function (a, b) { return a - b; });
         /* the current tier starts open; a search or a filter shows
            every group it matched */
-        var narrowed = !!q || altFilter !== "all";
+        var narrowed = !!q.length || altFilter !== "all";
         var nowTier = altTiers.filter(function (t) { return t <= state.tier; }).pop();
         altTiers.forEach(function (t) {
           var all = list.filter(function (r) { return (ALT_TIER[r.id] || 0) === t; });
@@ -13487,18 +13496,29 @@
             + '<span class="alt-badge">' + (locked ? LOCK_SVG + "ティア" + ALT_TIER[r.id] : (isGot ? "✓ 獲得済み" : "未獲得")) + '</span></span>'
             + '<span class="alt-card-meta"><span class="mach-tag">' + esc(mc ? mc.ja : r.m) + '</span><span style="font-size:12px;color:var(--muted)">生産物：' + esc(outItem ? outItem.ja : r.out) + '</span></span>'
             + '<span class="alt-card-io">' + inputsHtml + '<span class="arrow">→</span><b>' + esc(outItem ? outItem.ja : "") + "</b> " + fmt(r.outRate) + " " + unit(r.out) + "/台</span>";
-          if (!locked) b.addEventListener("click", function () {
+          b.addEventListener("click", function () {
+            if (locked) {
+              showToast("「" + r.ja + "」はティア" + ALT_TIER[r.id] + "で解放されます。上の「現在のティア」を上げると登録できます。");
+              return;
+            }
             if (altAcquired[r.id]) delete altAcquired[r.id]; else altAcquired[r.id] = true;
             saveState();
             markAltChanged();
             renderAlt();
             refocusCard("alt-grid", r.id);
             render();
+            /* the card leaves a filtered list at once: say where it went */
+            if (altFilter !== "all") showToast("「" + r.ja + "」を" + (altAcquired[r.id] ? "獲得済み" : "未獲得") + "にしました。", true);
           });
           g.appendChild(b);
           });
         });
-        if (empty) empty.hidden = visible.length !== 0;
+        if (empty) {
+          empty.hidden = visible.length !== 0;
+          empty.textContent = q.length ? "条件に合う代替レシピがありません。"
+            : altFilter === "got" ? "獲得済みの代替レシピはまだありません。「すべて」からカードを押して登録します。"
+            : "未獲得の代替レシピはありません。";
+        }
       }
       (function initAlt() {
         var searchEl = document.getElementById("alt-search");
@@ -13516,7 +13536,7 @@
             title: "すべて獲得済みにする",
             bodyHtml: "全ティアの代替レシピを、すべて獲得済みにします。",
             yesLabel: "すべて獲得済みにする",
-            onYes: function () { ALT_RECIPES.forEach(function (r) { altAcquired[r.id] = true; }); saveState(); markAltChanged(); renderAlt(); render(); }
+            onYes: function () { historyCommitPending(); ALT_RECIPES.forEach(function (r) { altAcquired[r.id] = true; }); saveState(); markAltChanged(); renderAlt(); render(); showToast("すべて獲得済みにしました。", true); }
           });
         });
         var clearBtn = document.getElementById("alt-clear");
@@ -13525,7 +13545,7 @@
             title: "獲得リストのリセット",
             bodyHtml: "獲得済みの代替レシピを、すべて未獲得に戻します。",
             yesLabel: "すべて未獲得に戻す",
-            onYes: function () { altAcquired = {}; saveState(); markAltChanged(); renderAlt(); render(); }
+            onYes: function () { historyCommitPending(); altAcquired = {}; saveState(); markAltChanged(); renderAlt(); render(); showToast("すべて未獲得に戻しました。", true); }
           });
         });
         /* the unacquired-alternates switch used to live here; it now
@@ -13604,10 +13624,12 @@
               bodyHtml: "この分野の研究" + nodes.length + "件を、すべて" + (finish ? "完了にします。" : "未完了に戻します。"),
               yesLabel: finish ? "すべて完了にする" : "すべて未完了に戻す",
               onYes: function () {
+                historyCommitPending(); /* its own undo step */
                 nodes.forEach(function (n) { if (finish) researchDone[n.id] = true; else delete researchDone[n.id]; });
                 saveState();
                 renderMam();
                 render();
+                showToast("「" + mamTreeJa(tree) + "」を" + (finish ? "すべて完了にしました。" : "すべて未完了に戻しました。"), true);
               }
             });
           });
@@ -23435,6 +23457,7 @@
         var msg = what + "を同期できませんでした。" + ghErrorText(err) + "。変更はこの端末に保存されています。";
         ghStatus(msg);
         depotStatus(msg);
+        if (!ghSyncAlert && currentTab !== "depot") showToast(what + "をGitHubに同期できませんでした。くわしくは倉庫タブを見てください。");
         ghSyncAlert = true;
       }
       function ghSyncOk(msg) {
@@ -24097,6 +24120,7 @@
       function savedText(v, fallback) { return typeof v === "string" && v ? v : fallback; }
       var ghTreeIndex = null; /* null until the first fetch; then [{file, name, savedAt, target, rate}] */
       var ghTreeLoading = false;
+      var ghTreeFailed = false;
       var ghTreeLoadQueued = false;
       /* Mutations the server has confirmed but a listing fetch may not
          reflect yet (API cache / propagation delay). Applied to the
@@ -24148,6 +24172,7 @@
         if (!ghConfigured()) { ghTreeIndex = []; renderDepotList(); return; }
         if (ghTreeLoading) { ghTreeLoadQueued = true; return; }
         ghTreeLoading = true;
+        ghTreeFailed = false;
         ghGet("trees").then(function (items) {
           if (!items || !Array.isArray(items)) { ghTreeIndex = []; return; }
           var files = items.filter(function (it) { return it.type === "file" && /\.json$/i.test(it.name); });
@@ -24170,7 +24195,7 @@
             });
           })).then(function (trees) { ghTreeIndex = ghApplyTreeOps(trees || []); });
         }).catch(function (err) {
-          if (ghTreeIndex === null) ghTreeIndex = [];
+          ghTreeFailed = true;
           depotStatus("GitHubのツリー一覧を読み込めませんでした。" + ghErrorText(err) + "。");
         }).then(function () {
           ghTreeLoading = false;
@@ -24195,7 +24220,12 @@
         });
         entries.sort(function (a, b) { return (b.savedAt || "").localeCompare(a.savedAt || ""); });
         listEl.innerHTML = "";
-        if (!entries.length) {
+        /* never "none saved" while the GitHub side is not known */
+        if (ghConfigured() && ghTreeIndex === null) {
+          listEl.innerHTML = '<p class="gh-status">' + (ghTreeFailed
+            ? "GitHubのツリーは表示できていません。「一覧を更新」でもう一度読み込みます。"
+            : "GitHubの一覧を読み込んでいます…") + "</p>";
+        } else if (!entries.length) {
           listEl.innerHTML = '<p class="gh-status">保存済みのツリーはまだありません。配置タブの「このツリーを保存」から保存できます。</p>';
           return;
         }
@@ -24287,13 +24317,13 @@
         if (!ghConfigured()) return;
         depotStatus("ツリーを読み込んでいます…");
         ghGet("trees/" + t.key).then(function (cur) {
-          if (!cur || !cur.content) { depotStatus("ツリーが見つかりませんでした。"); return; }
+          if (!cur || !cur.content) { depotStatus("ツリー「" + t.name + "」はGitHubにありません。ほかの端末で削除されたか、名前が変わっています。一覧を更新しました。"); ghLoadTreeList(); return; }
           var data = JSON.parse(ghB64Decode(cur.content));
           var snap = treeToSnapshot(data);
           if (!validSnapshot(snap)) { depotStatus(snap && snap.target && !isTargetId(snap.target) ? "このツリーの目標アイテムは現在の版では扱っていないため、読み込めません。" : "ツリーの形式が正しくありません。"); return; }
           applyTreeSnapshot(snap);
           depotStatus("ツリー「" + (data.name || t.name) + "」を読み込みました。");
-        }).catch(function () { depotStatus("ツリーの読み込みに失敗しました。"); });
+        }).catch(function (err) { depotStatus("ツリーの読み込みに失敗しました。" + (err instanceof SyntaxError || err instanceof URIError ? "ファイルの内容を読み取れません。" : ghErrorText(err) + "。")); });
       }
       function confirmDeleteTree(t) {
         showConfirm({
@@ -24460,7 +24490,7 @@
             renderDepotList();
             ghLoadTreeList();
           } else {
-            renameStatus("名前の変更に失敗しました。通信環境と接続情報を確認してください。");
+            renameStatus("名前の変更に失敗しました。" + ghErrorText(err) + "。");
           }
         });
       }
@@ -24468,6 +24498,7 @@
       /* ---- the save flow (entry point: the layout tab's button) ---- */
       var saveDest = "local";
       var saveDefaultName = "";
+      var saveAttempt = 0;
       function saveStamp() {
         var d = new Date();
         function p2(n) { return (n < 10 ? "0" : "") + n; }
@@ -24492,6 +24523,7 @@
       function openSaveModal(keep) {
         if (!layoutSnapshot) return;
         saveDefaultName = defaultTreeName();
+        saveAttempt++;
         var nameEl = document.getElementById("save-name");
         if (nameEl) {
           nameEl.placeholder = saveDefaultName;
@@ -24529,14 +24561,18 @@
         var st = document.getElementById("save-status");
         if (go) go.disabled = true;
         if (st) st.textContent = "同名のツリーがあるか確認しています…";
+        var modal = document.getElementById("save-modal");
+        var attempt = ++saveAttempt;
         ghGet(path).then(function (cur) {
+          if (attempt !== saveAttempt || modal.hidden) return; /* cancelled meanwhile */
           if (go) go.disabled = false;
           if (st) st.textContent = "";
           if (cur && cur.sha) ghTreeSha[file] = cur.sha;
           showSaveConfirm("github", name, path, !!cur, cur ? cur.sha : null);
-        }).catch(function () {
+        }).catch(function (err) {
+          if (attempt !== saveAttempt) return;
           if (go) go.disabled = false;
-          if (st) st.textContent = "確認できませんでした。通信環境を確認してください。";
+          if (st) st.textContent = "まだ保存していません。" + ghErrorText(err) + "。";
         });
       }
       function showSaveConfirm(dest, name, path, exists, sha, changed) {
@@ -24603,13 +24639,17 @@
         if (cancelBtn) cancelBtn.addEventListener("click", function () { hideModal("save-modal"); });
         var goBtn = document.getElementById("save-go");
         if (goBtn) goBtn.addEventListener("click", requestSaveTree);
+        var saveNameEl = document.getElementById("save-name");
+        if (saveNameEl) saveNameEl.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" && !e.isComposing && !goBtn.disabled) requestSaveTree();
+        });
         var renameCancelBtn = document.getElementById("rename-cancel");
         if (renameCancelBtn) renameCancelBtn.addEventListener("click", function () { hideModal("rename-modal"); });
         var renameGoBtn = document.getElementById("rename-go");
         if (renameGoBtn) renameGoBtn.addEventListener("click", requestRenameTree);
         var renameNameEl = document.getElementById("rename-name");
         if (renameNameEl) renameNameEl.addEventListener("keydown", function (e) {
-          if (e.key === "Enter") requestRenameTree();
+          if (e.key === "Enter" && !e.isComposing && !renameGoBtn.disabled) requestRenameTree();
         });
         var gotoBtn = document.getElementById("save-goto-settings");
         if (gotoBtn) gotoBtn.addEventListener("click", function () {
@@ -28384,6 +28424,13 @@
         }
         return "SAT1." + apiEncode(payload);
       }
+      /* the code inside whatever was pasted: a link, quotes or other
+         text around it, line breaks a chat app put in */
+      function shareCodeFind(text) {
+        var pick = function (v) { return (/SAT1G?\.[A-Za-z0-9_-]+/.exec(v) || [""])[0]; };
+        var found = [pick(text), pick(text.replace(/\s+/g, ""))];
+        return found[0] === found[1] ? found.slice(1) : found;
+      }
       async function shareCodeDecode(code) {
         var text = (code || "").trim();
         if (text.indexOf("SAT1G.") === 0) {
@@ -28396,11 +28443,18 @@
         throw new Error("形式不明");
       }
       async function shareCodeLoad(code) {
-        var payload = await shareCodeDecode(code);
-        if (!payload || payload.v !== 1) throw new Error("形式不明");
+        return sharePayloadApply(await shareCodeDecode(code));
+      }
+      /* throws without having changed anything */
+      function sharePayloadCheck(payload) {
+        if (!payload || payload.v !== 1 || !(payload.tree || payload.cond)) throw new Error("形式不明");
+        if (payload.tree && !validSnapshot(treeToSnapshot(payload.tree))) throw new Error("ツリー形式不正");
+        return payload;
+      }
+      function sharePayloadApply(payload) {
+        sharePayloadCheck(payload);
         if (payload.tree) {
           var snap = treeToSnapshot(payload.tree);
-          if (!validSnapshot(snap)) throw new Error("ツリー形式不正");
           if (payload.cond) apiApplyConditions(payload.cond);
           applyTreeSnapshot(snap);
           return "layout";
@@ -28423,33 +28477,56 @@
         var copyBtn = document.getElementById("share-code-copy");
         var loadBtn = document.getElementById("share-code-load");
         function say(msg) { if (status) status.textContent = msg; }
+        /* read, then ask before replacing a layout: it is not in the
+           undo history */
+        async function openShared(text) {
+          var payload = null, found = shareCodeFind(text);
+          for (var i = 0; i < found.length && !payload; i++) {
+            try { payload = sharePayloadCheck(await shareCodeDecode(found[i])); } catch (e) { payload = null; }
+          }
+          if (!payload) {
+            var msg = found[found.length - 1]
+              ? "このコードは読み込めません。途中で切れていないか確認して、全体を貼り付けてください。"
+              : "共有コードが見つかりません。SAT1. または SAT1G. で始まるコードを貼り付けてください。";
+            say(msg);
+            if (currentTab !== "depot") showToast(msg);
+            return;
+          }
+          var apply = function () {
+            try { sharePayloadApply(payload); }
+            catch (e) { say("このコードは読み込めません。"); return; }
+            say("共有コードを読み込みました。");
+            showToast("共有コードを読み込みました。");
+          };
+          if (!layoutSnapshot) { apply(); return; }
+          showConfirm({
+            title: "共有コードの読み込み",
+            bodyHtml: "今の計算条件と配置図は、共有コードの内容に置き換わります。<br>残しておきたい場合は、先に配置タブで保存してください。",
+            yesLabel: "読み込む",
+            onYes: apply
+          });
+        }
         if (copyBtn) copyBtn.addEventListener("click", async function () {
           try {
             var code = await shareCodeEncode(sharePayload());
             if (input) input.value = code;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              await navigator.clipboard.writeText(code);
-              say("共有コードをコピーしました（" + code.length + "文字）。");
-            } else {
-              if (input) { input.focus(); input.select(); }
-              say("共有コードを表示しました。長押しでコピーしてください（" + code.length + "文字）。");
-            }
+            var copied = false;
+            try { await navigator.clipboard.writeText(code); copied = true; }
+            catch (e) { /* no permission: the code is in the box */ }
+            if (!copied && input) { input.focus(); input.select(); }
+            say(copied ? "共有コードをコピーしました（" + code.length + "文字）。"
+              : "自動ではコピーできませんでした。上の欄のコードを選択してコピーしてください（" + code.length + "文字）。");
           } catch (e) { say("共有コードを作れませんでした。"); }
         });
         if (loadBtn) loadBtn.addEventListener("click", async function () {
           var code = input ? input.value : "";
           if (!code.trim()) { say("共有コードを貼り付けてください。"); return; }
-          try {
-            await shareCodeLoad(code);
-            say("共有コードを読み込みました。");
-          } catch (e) {
-            say("このコードは読み込めません。SAT1. または SAT1G. で始まるコード全体を貼り付けてください。");
-          }
+          openShared(code);
         });
         /* a #s= link carries a share code */
         var m = /[#&]s=(SAT1G?\.[A-Za-z0-9_-]+)/.exec(location.hash || "");
         if (m) {
-          shareCodeLoad(m[1]).catch(function () { /* malformed link: nothing changes */ });
+          openShared(m[1]);
           try {
             history.replaceState(null, "", location.pathname + location.search);
           } catch (e) { /* file:// may refuse */ }

@@ -63,7 +63,7 @@ function device(gh, { alt = [], tier = 1, storage, saved } = {}) {
     fetch: gh.fetch, localStorage: store(storage), sessionStorage: store(session),
     document: { addEventListener() {}, getElementById: () => null },
     window: { addEventListener() {} },
-    ALT_IDS: Object.fromEntries(known.map((id) => [id, true])),
+    currentTab: "depot", showToast() {}, ALT_IDS: Object.fromEntries(known.map((id) => [id, true])),
     altAcquired: Object.fromEntries(alt.map((id) => [id, true])),
     state: { target: "wire", rate: 1, tier }, nodeSpec: {}, settingsSyncGuard: false,
     historyUndoStack: ["old"], historyRedoStack: [], activeTargetIdx: 0, pendingAddTarget: false,
