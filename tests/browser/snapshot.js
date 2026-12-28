@@ -17,13 +17,14 @@ async function describe(page, selectors) {
     return found.map((el) => {
       const copy = el.cloneNode(true);
       copy.querySelectorAll(".cross-gap, .label-gap, .cross-mask, .cross-mask-v").forEach((x) => x.remove());
+      copy.classList.remove("glyph"); // 機械の名前が枠に収まるかどうかも、文字の幅で決まる
       copy.querySelectorAll("img").forEach((x) => { x.removeAttribute("src"); });
       // 読み方の段数も文字の高さで決まる。
       copy.querySelectorAll(".guide").forEach((x) => { x.style.columnCount = ""; });
       const spaced = copy.cloneNode(true);
       spaced.querySelectorAll("*").forEach((x) => { if (!x.children.length) x.append(" "); });
       return {
-        selector, className: el.getAttribute("class") || "", style: el.getAttribute("style") || "",
+        selector, className: copy.getAttribute("class") || "", style: el.getAttribute("style") || "",
         text: spaced.textContent.replace(/\s+/g, " ").trim(), html: copy.outerHTML
       };
     });

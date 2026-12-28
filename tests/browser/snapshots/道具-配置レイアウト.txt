@@ -1,3 +1,3 @@
-fp-mach front-out glyph | --fp-c:#e07a3f;left:73.4375%;top:21.875%;width:3.125%;height:15.625%;transform:rotate(0deg) | 製錬炉 錬 | 58431bbf348b
+fp-mach front-out | --fp-c:#e07a3f;left:73.4375%;top:21.875%;width:3.125%;height:15.625%;transform:rotate(0deg) | 製錬炉 錬 | 4fcbedc1af04
 fp-mach front-out | --fp-c:#d9b23c;left:72.5%;top:61.71875%;width:5%;height:15.625%;transform:rotate(0deg) | 製作機 作 | 220a538030d9
 fp-stats | 土台 20×8 = 160 枚 ・ 機械 2 台（この階 2台） 製錬炉 1 台 ・ 製作機 1 台 | ef68695cc533
