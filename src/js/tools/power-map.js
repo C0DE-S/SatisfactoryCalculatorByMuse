@@ -61,7 +61,7 @@ function powRead() {
     : { rows: balState.powRows, items: balState.powItems };
   var note = document.getElementById("pow-auto-note");
   note.hidden = !powShown.auto;
-  note.textContent = "計算した工場の機械を、作るものごとに並べています。列数や台数は下の「列ごとの台数を変える」で変えられます。"
+  note.textContent = "計算した工場の機械を、作るものごとに並べています。"
     + (powShown.over ? "機械が多いため、最初の" + POW_MAX_ROWS + "列だけです。" : "");
   document.getElementById("pow-from-plan").hidden = !!powShown.auto;
 }
@@ -192,8 +192,7 @@ function renderPowOutput() {
   var W = colX(colsData.length - 1) + BOX_W + 24;
   var H = Y0 + (maxN - 1) * VPITCH + BOX_H + 20;
   var lastLaneX = colsData[colsData.length - 1].lx;
-  /* wider than the card: it scrolls sideways, still readable */
-  var s = '<svg class="pw-svg" style="max-width:' + Math.round(W * 1.4) + 'px;min-width:' + Math.round(Math.min(W, 330) + Math.max(0, W - 330) * 0.7) + 'px" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="配電マップ">';
+  var s = '<svg class="pw-svg" style="max-width:' + W + 'px" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="配電マップ">';
   var icons = {};
   colsData.forEach(function (cd) { if (cd.item) icons[cd.item] = 1; });
   s += "<defs>" + Object.keys(icons).map(function (id) {
@@ -231,8 +230,16 @@ function renderPowOutput() {
   s += '</svg>';
   dg.innerHTML = '<div class="stage"><div class="stage-head"><span class="step">図</span>'
     + '<span class="st-name">配電マップ</span>'
-    + '<span class="st-meta">機械 ' + total + ' 台 ・ 電柱 Mk.' + balState.powMk + '（' + cap + '接続）</span></div>'
-    + '<div class="plate pw-plate">' + s + '</div></div>';
+    + '<span class="st-meta">機械 ' + total + ' 台 ・ 電柱 Mk.' + balState.powMk + '（' + cap + '接続）</span>'
+    + '<span class="bal-zoom" role="group" aria-label="配電マップの表示倍率">'
+    + '<button class="bal-zbtn" type="button" id="pow-zout" aria-label="縮小">−</button>'
+    + '<button class="bal-zbtn" type="button" id="pow-zin" aria-label="拡大">+</button>'
+    + '<button class="bal-zbtn fit" type="button" id="pow-zfit">全体表示</button></span></div>'
+    + '<div class="plate bal-plate"><div class="bal-view" id="pow-view"><div class="bal-canvas" id="pow-canvas">' + s + '</div></div></div></div>';
+  setupDiagramView(document.getElementById("pow-view"), document.getElementById("pow-canvas"),
+    document.getElementById("pow-zin"), document.getElementById("pow-zout"), document.getElementById("pow-zfit"), null,
+    /* the whole map across the card, a small one not blown up */
+    { natWidth: function (viewW) { return Math.max(W, Math.round(viewW / 1.4)); } });
 }
 /* a column is nine letters wide */
 function powLabel(name) {
