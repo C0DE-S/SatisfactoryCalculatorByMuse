@@ -1235,7 +1235,7 @@ function renderFloor() {
         ? fpSelText() + "を選択中"
         : (one >= 0 && fpItems()[one]
         ? fpNameOf(fpItems()[one]) + "を選択中（正面："
-          + fpFrontDir(fpItems()[one].r) + "）" + (fpNarrow() ? "：空きをタップでそこへ移動" : "")
+          + fpFrontDir(fpItems()[one].r) + "）" + (fpNarrow() ? "・空きへタップで移動" : "")
         : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置をタップ"
         : (fpPick ? fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置を" + (fpNarrow() ? "タップ" : "クリック") + "（正面："
             + fpFrontDir(fpRot) + "）。" + (fpNarrow() ? "続けて置けます" : "ドラッグで何台も並べられます")
@@ -1390,7 +1390,10 @@ function initFloor() {
       var dropped = 0, i2;
       historyCommitPending();
       for (i2 = n; i2 < f.floors.length; i2++) dropped += f.floors[i2].items.length;
-      if (dropped && fpUntouched()) {
+      /* a plan nobody has touched is spread over that many
+         floors, each as small as it can be; 「＋階」 adds an
+         empty one */
+      if ((dropped || n > f.floors.length) && fpUntouched()) {
         fpRearrange(null, n);
         return;
       }
