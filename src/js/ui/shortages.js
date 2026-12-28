@@ -515,7 +515,8 @@ function setCalcBar(title, sub, enabled) {
   document.getElementById("calc-bar-gen").disabled = !enabled;
   syncCalcBar();
 }
-/* shown until the result's own generate button is on screen */
+/* shown until the result's own generate button is on screen.
+   On a wide screen that button is not displayed, so the bar stays */
 function syncCalcBar() {
   var gb = document.getElementById("btn-gen");
   var r = gb && gb.getBoundingClientRect();
@@ -526,7 +527,11 @@ window.addEventListener("scroll", syncCalcBar, { passive: true });
 window.addEventListener("resize", syncCalcBar);
 document.getElementById("calc-bar-gen").addEventListener("click", function () { startGeneration(); });
 document.getElementById("calc-bar-info").addEventListener("click", function () {
-  document.getElementById("calc-result").scrollIntoView({ behavior: "smooth", block: "start" });
+  var res = document.getElementById("calc-result"), side = document.getElementById("calc-side-scroll");
+  /* on a wide screen only the pinned column scrolls, not the page */
+  if (getComputedStyle(side).overflowY === "auto")
+    side.scrollTo({ top: res.offsetTop - side.offsetTop, behavior: "smooth" });
+  else res.scrollIntoView({ behavior: "smooth", block: "start" });
 });
 /* the node specification panel at the top of the calc
    tab: filled on every render branch (empty rate,

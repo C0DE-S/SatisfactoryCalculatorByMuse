@@ -762,6 +762,11 @@
       /* the unacquired-alternates setting lives directly under the
          depth slider (moved here from the alt tab): a plain row split
          from the slider by a hairline, not a nested card */
+      /* only the wide screen's short form folds the explanations */
+      .desc-toggle {
+        display: none; appearance: none; cursor: pointer; justify-self: start; min-height: 32px; margin-top: 4px; padding: 4px 0;
+        background: transparent; border: 0; color: var(--orange); font-family: inherit; font-size: 12px; font-weight: 700;
+      }
       .depth-setting { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line-soft); margin-top: 10px; padding-top: 10px; }
       /* search progress bar: same parts as .alt-bar */
       .prog-bar { height: 8px; background: var(--panel-3); border-radius: 99px; overflow: hidden; border: 1px solid var(--line-soft); }
@@ -1497,7 +1502,7 @@
       }
       #layout-save .gen-btn { margin-top: 0; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
       body.save-bar-on #tab-layout { padding-bottom: 117px; }
-      /* ---------- result bar (calc tab, below 1024px) ---------- */
+      /* ---------- result bar (calc tab) ---------- */
       .calc-bar {
         position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
         background: #101114; border-top: 1px solid var(--line);
@@ -1517,6 +1522,7 @@
       .calc-bar-info span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .calc-bar-info .t { font-size: 14.5px; font-weight: 700; color: var(--orange); }
       .calc-bar-info .s { font-size: 12px; color: var(--muted); }
+      .calc-bar .gen-btn .long { display: none; }
       .calc-bar .gen-btn { flex: none; width: auto; min-width: 104px; min-height: 48px; margin: 0; padding: 8px 18px; }
       @media (max-width: 1023px) {
         #tab-calc { padding-bottom: 72px; }
@@ -1809,26 +1815,64 @@
           grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
         }
         #process-fold-body[hidden] { display: none; }
-        /* calc tab: inputs on the left, the result pinned on the
-           right so every change is seen without scrolling. A long
-           step list scrolls inside the result, and the generate
-           button holds its foot */
+        /* calc tab: what to make on the left; the conditions, the
+           result and the generate button pinned on the right. When the
+           window is too short for all of it the conditions and the
+           result scroll above the bar, so the button and the result's
+           headline are always on screen */
         .calc-cols {
           display: grid; align-items: start; column-gap: 14px;
           grid-template-columns: minmax(0, 1fr) clamp(380px, 34vw, 600px);
         }
         .calc-inputs { min-width: 0; }
-        .calc-result {
-          position: sticky; top: 82px; min-width: 0;
-          max-height: calc(100dvh - 134px); overflow-y: auto;
+        .calc-side {
+          position: sticky; top: 82px; min-width: 0; margin-top: 14px;
+          max-height: calc(100dvh - 134px);
+          display: flex; flex-direction: column;
         }
-        .calc-result #btn-gen { position: sticky; bottom: 12px; }
+        .calc-side-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+        .calc-side-scroll > .panel:first-child { margin-top: 0; }
+        .calc-result #btn-gen { display: none; }
+        .calc-bar {
+          position: static; flex: none; margin-top: 10px;
+          border: 1px solid var(--line); border-radius: var(--radius); box-shadow: none;
+        }
+        .calc-bar-inner { max-width: none; padding: 8px; }
+        .calc-bar .gen-btn { flex: 0 1 auto; white-space: nowrap; }
+        .calc-bar .gen-btn .long { display: inline; }
+        /* the conditions in their short form: the switches two across
+           by name, their explanations behind one button */
+        .calc-side .panel-body { padding: 10px 11px; }
+        .calc-side .supply-row { padding: 2px 0; }
+        .calc-side #mode-chips .chip, .calc-side #oc-chips .chip { min-height: 36px; padding: 4px 7px; font-size: 13px; }
+        .calc-side .supply-row { gap: 6px; }
+        .calc-side .supply-chips { gap: 5px; }
+        .calc-side .supply-label { width: 74px; padding-top: 7px; letter-spacing: 0; }
+        .calc-side .mode-hint { margin: 0 0 2px; }
+        .calc-side .depth-box {
+          margin-top: 8px; padding: 8px 10px 10px;
+          display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px;
+        }
+        .calc-side .depth-box > * { grid-column: 1 / -1; }
+        .calc-side .depth-slider { height: 34px; margin: 0; }
+        .calc-side .depth-scale { height: 28px; margin: 0; }
+        .calc-side .depth-scale-btn { min-height: 28px; padding-top: 0; padding-bottom: 0; }
+        .calc-side .depth-hint { margin: 2px 0 0; }
+        .calc-side .depth-box > .tier-head-row { grid-column: 1; align-self: center; margin-top: 6px !important; }
+        .calc-side .depth-box > .tier-step-row { grid-column: 2; margin-top: 6px; }
+        .calc-side .tier-step-row .step-btn { min-height: 36px; }
+        .calc-side .tier-step-val { font-size: 15px; }
+        .calc-side .depth-box > .depth-setting { grid-column: auto; margin-top: 6px; padding-top: 6px; gap: 8px; }
+        .calc-side .depth-setting .alt-setting-name { font-size: 12.5px; line-height: 1.35; }
+        .calc-side .depth-setting .switch { transform: scale(.82); transform-origin: right center; margin: -3px 0 -3px -10px; }
+        .calc-side .depth-box > .desc-toggle { display: block; grid-column: auto; justify-self: end; }
+        .calc-side .depth-box:not(.descs) .alt-setting-desc { display: none; }
+        .calc-side .depth-box.descs > .depth-setting { grid-column: 1 / -1; }
         .calc-result #process-fold-body { grid-template-columns: minmax(0, 1fr); }
         .calc-result .toc-meta { flex: 0 1 auto; min-width: 0; max-width: 52%; white-space: normal; }
         .calc-result .stat { min-width: 0; padding: 8px 10px; }
         .calc-result .stat .v { font-size: 22px; overflow-wrap: anywhere; }
         .calc-result .stat .v .u { font-size: 12px; }
-        .calc-bar { display: none; }
         #process-fold-body .toc-row {
           min-width: 0; border-right: 1px solid var(--line-soft);
         }
@@ -2297,8 +2341,10 @@
       </div>
 
       <div id="tab-calc" role="tabpanel">
-      <!-- the inputs (01-03) and the result (04): one column on a
-           phone, two columns from 1024px with the result pinned -->
+      <!-- one column on a phone. From 1024px two: what to make
+           (01, 02) on the left; on the right, pinned, what is
+           checked when generating: the conditions (03), the result
+           (04) and the bar with the generate button -->
       <div class="calc-cols">
       <div class="calc-inputs">
       <!-- 01 NODES: node specification first, before the targets;
@@ -2346,6 +2392,10 @@
         </div>
       </section>
 
+      </div><!-- /calc-inputs -->
+
+      <div class="calc-side">
+      <div class="calc-side-scroll" id="calc-side-scroll">
       <!-- 03 CONDITIONS -->
       <section class="panel" aria-labelledby="h-rate">
         <div class="panel-head">
@@ -2370,7 +2420,6 @@
           <div id="depth-panel"></div>
         </div>
       </section>
-      </div><!-- /calc-inputs -->
 
       <!-- 04 OUTPUT -->
       <section class="panel calc-result" id="calc-result" aria-labelledby="h-out">
@@ -2384,6 +2433,18 @@
           <div id="output"></div>
         </div>
       </section>
+      </div><!-- /calc-side-scroll -->
+      <!-- the result's headline and the generate button. Below 1024px
+           it is pinned to the screen's foot until the result's own
+           button scrolls into view (see syncCalcBar); from 1024px it
+           is the foot of this column and the one generate button -->
+      <div class="calc-bar" id="calc-bar" hidden>
+        <div class="calc-bar-inner">
+          <button class="calc-bar-info" id="calc-bar-info" type="button"><span class="t" id="calc-bar-title"></span><span class="s" id="calc-bar-sub"></span></button>
+          <button class="gen-btn" id="calc-bar-gen" type="button"><span class="long">生産ツリーを</span>生成</button>
+        </div>
+      </div>
+      </div><!-- /calc-side -->
       </div><!-- /calc-cols -->
 
       <!-- standing explanations live behind one fold: read once,
@@ -2443,15 +2504,6 @@
           </div>
         </div>
       </div>
-      <!-- below 1024px the result sits far under the inputs, so its
-           headline and the generate button stay pinned here until
-           the real button scrolls into view (see syncCalcBar) -->
-      <div class="calc-bar" id="calc-bar" hidden>
-        <div class="calc-bar-inner">
-          <button class="calc-bar-info" id="calc-bar-info" type="button"><span class="t" id="calc-bar-title"></span><span class="s" id="calc-bar-sub"></span></button>
-          <button class="gen-btn" id="calc-bar-gen" type="button">生成</button>
-        </div>
-      </div>
       </div><!-- /tab-calc -->
 
       <div id="tab-layout" role="tabpanel" hidden>
@@ -2465,7 +2517,7 @@
         </div>
         <div class="modal-body">
         <div class="panel-body" id="layout">
-          <p class="empty-note">まだ生産ツリーを生成していません。計算タブでアイテムとレートを決めて、計算結果の下にある「生産ツリーを生成」を押すと、ここに採掘から最終工程までの土台レイアウトが表示されます。</p>
+          <p class="empty-note">まだ生産ツリーを生成していません。計算タブでアイテムとレートを決めて、「生産ツリーを生成」を押すと、ここに採掘から最終工程までの土台レイアウトが表示されます。</p>
           <p style="text-align:center;margin:0 0 6px"><button class="default-rate-btn" id="btn-goto-calc" type="button" style="margin-top:0">計算タブへ</button></p>
         </div>
         <div id="layout-actions"></div>
@@ -11575,10 +11627,11 @@
         for (var i = 0; i < DEPTH_LEVELS.length; i++) if (DEPTH_LEVELS[i].id === searchDepth) return i;
         return 0;
       }
+      var settingDescs = false; /* the switches' explanations, on a wide screen */
       function depthBoxHtml() {
         var idx = depthIndex();
         var tierDis = state.useTierAlt ? " disabled" : "";
-        return '<div class="depth-box">'
+        return '<div class="depth-box' + (settingDescs ? " descs" : "") + '">'
           + '<div class="depth-head"><span class="depth-label" id="depth-label">探索の深度</span><span class="depth-current" id="depth-current">' + esc(DEPTH_LEVELS[idx].ja) + "</span></div>"
           + '<input class="depth-slider" id="depth-slider" type="range" min="0" max="' + (DEPTH_LEVELS.length - 1) + '" step="1" value="' + idx + '" aria-labelledby="depth-label depth-current" />'
           + '<div class="depth-scale" role="group" aria-label="探索の深度の段階">'
@@ -11588,7 +11641,7 @@
             }).join("")
           + "</div>"
           + '<p class="depth-hint" id="depth-hint">' + esc(DEPTH_HINTS[searchDepth]) + "</p>"
-          + '<div class="depth-head" style="margin-top:12px"><span class="depth-label" id="tier-label">現在のティア</span></div>'
+          + '<div class="depth-head tier-head-row" style="margin-top:12px"><span class="depth-label" id="tier-label">現在のティア</span></div>'
           + '<div class="tier-step-row' + (state.useTierAlt ? " off" : "") + '" id="tier-step-row" role="group" aria-labelledby="tier-label tier-current">'
           + '<button class="step-btn" id="tier-minus" type="button" aria-label="ティアを下げる"' + tierDis + ">−</button>"
           + '<span class="tier-step-val" id="tier-current">ティア' + state.tier + "</span>"
@@ -11603,6 +11656,7 @@
           + '<button class="switch" id="alt-node-maximize" type="button" role="switch" aria-checked="' + (state.nodeMaximize ? "true" : "false") + '" aria-label="ノード最大化"><span class="knob" aria-hidden="true"></span></button></div>'
           + '<div class="depth-setting"><div class="alt-setting-txt"><span class="alt-setting-name">レシピの併用</span><span class="alt-setting-desc">ONの間は、指定したノードを使い切るために、同じ品目を複数のレシピで並行して作る組み合わせも選びます（深度「小」以上。生産量が0.1%以上増えるときだけ使います）。SAMのノードを指定すると、変換機での鉱石変換も使います（ティア9）。</span></div>'
           + '<button class="switch" id="alt-recipe-mix" type="button" role="switch" aria-checked="' + (state.recipeMix ? "true" : "false") + '" aria-label="レシピの併用"><span class="knob" aria-hidden="true"></span></button></div>'
+          + '<button class="desc-toggle" id="desc-toggle" type="button" aria-expanded="' + settingDescs + '">' + (settingDescs ? "設定の説明を隠す" : "設定の説明を表示") + "</button>"
           + "</div>";
       }
       /* both tier steppers (this box and the progress tab's copy)
@@ -11664,6 +11718,10 @@
         if (next) next.focus({ preventScroll: true });
       }
       function bindDepthBox() {
+        document.getElementById("desc-toggle").addEventListener("click", function () {
+          settingDescs = !settingDescs;
+          renderDepthPanel();
+        });
         syncTierUI();
         var slider = document.getElementById("depth-slider");
         if (slider) {
@@ -12568,7 +12626,8 @@
         document.getElementById("calc-bar-gen").disabled = !enabled;
         syncCalcBar();
       }
-      /* shown until the result's own generate button is on screen */
+      /* shown until the result's own generate button is on screen.
+         On a wide screen that button is not displayed, so the bar stays */
       function syncCalcBar() {
         var gb = document.getElementById("btn-gen");
         var r = gb && gb.getBoundingClientRect();
@@ -12579,7 +12638,11 @@
       window.addEventListener("resize", syncCalcBar);
       document.getElementById("calc-bar-gen").addEventListener("click", function () { startGeneration(); });
       document.getElementById("calc-bar-info").addEventListener("click", function () {
-        document.getElementById("calc-result").scrollIntoView({ behavior: "smooth", block: "start" });
+        var res = document.getElementById("calc-result"), side = document.getElementById("calc-side-scroll");
+        /* on a wide screen only the pinned column scrolls, not the page */
+        if (getComputedStyle(side).overflowY === "auto")
+          side.scrollTo({ top: res.offsetTop - side.offsetTop, behavior: "smooth" });
+        else res.scrollIntoView({ behavior: "smooth", block: "start" });
       });
       /* the node specification panel at the top of the calc
          tab: filled on every render branch (empty rate,

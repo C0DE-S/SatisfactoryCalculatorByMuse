@@ -50,10 +50,11 @@ function depthIndex() {
   for (var i = 0; i < DEPTH_LEVELS.length; i++) if (DEPTH_LEVELS[i].id === searchDepth) return i;
   return 0;
 }
+var settingDescs = false; /* the switches' explanations, on a wide screen */
 function depthBoxHtml() {
   var idx = depthIndex();
   var tierDis = state.useTierAlt ? " disabled" : "";
-  return '<div class="depth-box">'
+  return '<div class="depth-box' + (settingDescs ? " descs" : "") + '">'
     + '<div class="depth-head"><span class="depth-label" id="depth-label">探索の深度</span><span class="depth-current" id="depth-current">' + esc(DEPTH_LEVELS[idx].ja) + "</span></div>"
     + '<input class="depth-slider" id="depth-slider" type="range" min="0" max="' + (DEPTH_LEVELS.length - 1) + '" step="1" value="' + idx + '" aria-labelledby="depth-label depth-current" />'
     + '<div class="depth-scale" role="group" aria-label="探索の深度の段階">'
@@ -63,7 +64,7 @@ function depthBoxHtml() {
       }).join("")
     + "</div>"
     + '<p class="depth-hint" id="depth-hint">' + esc(DEPTH_HINTS[searchDepth]) + "</p>"
-    + '<div class="depth-head" style="margin-top:12px"><span class="depth-label" id="tier-label">現在のティア</span></div>'
+    + '<div class="depth-head tier-head-row" style="margin-top:12px"><span class="depth-label" id="tier-label">現在のティア</span></div>'
     + '<div class="tier-step-row' + (state.useTierAlt ? " off" : "") + '" id="tier-step-row" role="group" aria-labelledby="tier-label tier-current">'
     + '<button class="step-btn" id="tier-minus" type="button" aria-label="ティアを下げる"' + tierDis + ">−</button>"
     + '<span class="tier-step-val" id="tier-current">ティア' + state.tier + "</span>"
@@ -78,6 +79,7 @@ function depthBoxHtml() {
     + '<button class="switch" id="alt-node-maximize" type="button" role="switch" aria-checked="' + (state.nodeMaximize ? "true" : "false") + '" aria-label="ノード最大化"><span class="knob" aria-hidden="true"></span></button></div>'
     + '<div class="depth-setting"><div class="alt-setting-txt"><span class="alt-setting-name">レシピの併用</span><span class="alt-setting-desc">ONの間は、指定したノードを使い切るために、同じ品目を複数のレシピで並行して作る組み合わせも選びます（深度「小」以上。生産量が0.1%以上増えるときだけ使います）。SAMのノードを指定すると、変換機での鉱石変換も使います（ティア9）。</span></div>'
     + '<button class="switch" id="alt-recipe-mix" type="button" role="switch" aria-checked="' + (state.recipeMix ? "true" : "false") + '" aria-label="レシピの併用"><span class="knob" aria-hidden="true"></span></button></div>'
+    + '<button class="desc-toggle" id="desc-toggle" type="button" aria-expanded="' + settingDescs + '">' + (settingDescs ? "設定の説明を隠す" : "設定の説明を表示") + "</button>"
     + "</div>";
 }
 /* both tier steppers (this box and the progress tab's copy)
@@ -139,6 +141,10 @@ function renderDepthPanel() {
   if (next) next.focus({ preventScroll: true });
 }
 function bindDepthBox() {
+  document.getElementById("desc-toggle").addEventListener("click", function () {
+    settingDescs = !settingDescs;
+    renderDepthPanel();
+  });
   syncTierUI();
   var slider = document.getElementById("depth-slider");
   if (slider) {

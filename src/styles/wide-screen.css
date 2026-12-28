@@ -164,26 +164,64 @@
     grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
   }
   #process-fold-body[hidden] { display: none; }
-  /* calc tab: inputs on the left, the result pinned on the
-     right so every change is seen without scrolling. A long
-     step list scrolls inside the result, and the generate
-     button holds its foot */
+  /* calc tab: what to make on the left; the conditions, the
+     result and the generate button pinned on the right. When the
+     window is too short for all of it the conditions and the
+     result scroll above the bar, so the button and the result's
+     headline are always on screen */
   .calc-cols {
     display: grid; align-items: start; column-gap: 14px;
     grid-template-columns: minmax(0, 1fr) clamp(380px, 34vw, 600px);
   }
   .calc-inputs { min-width: 0; }
-  .calc-result {
-    position: sticky; top: 82px; min-width: 0;
-    max-height: calc(100dvh - 134px); overflow-y: auto;
+  .calc-side {
+    position: sticky; top: 82px; min-width: 0; margin-top: 14px;
+    max-height: calc(100dvh - 134px);
+    display: flex; flex-direction: column;
   }
-  .calc-result #btn-gen { position: sticky; bottom: 12px; }
+  .calc-side-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .calc-side-scroll > .panel:first-child { margin-top: 0; }
+  .calc-result #btn-gen { display: none; }
+  .calc-bar {
+    position: static; flex: none; margin-top: 10px;
+    border: 1px solid var(--line); border-radius: var(--radius); box-shadow: none;
+  }
+  .calc-bar-inner { max-width: none; padding: 8px; }
+  .calc-bar .gen-btn { flex: 0 1 auto; white-space: nowrap; }
+  .calc-bar .gen-btn .long { display: inline; }
+  /* the conditions in their short form: the switches two across
+     by name, their explanations behind one button */
+  .calc-side .panel-body { padding: 10px 11px; }
+  .calc-side .supply-row { padding: 2px 0; }
+  .calc-side #mode-chips .chip, .calc-side #oc-chips .chip { min-height: 36px; padding: 4px 7px; font-size: 13px; }
+  .calc-side .supply-row { gap: 6px; }
+  .calc-side .supply-chips { gap: 5px; }
+  .calc-side .supply-label { width: 74px; padding-top: 7px; letter-spacing: 0; }
+  .calc-side .mode-hint { margin: 0 0 2px; }
+  .calc-side .depth-box {
+    margin-top: 8px; padding: 8px 10px 10px;
+    display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px;
+  }
+  .calc-side .depth-box > * { grid-column: 1 / -1; }
+  .calc-side .depth-slider { height: 34px; margin: 0; }
+  .calc-side .depth-scale { height: 28px; margin: 0; }
+  .calc-side .depth-scale-btn { min-height: 28px; padding-top: 0; padding-bottom: 0; }
+  .calc-side .depth-hint { margin: 2px 0 0; }
+  .calc-side .depth-box > .tier-head-row { grid-column: 1; align-self: center; margin-top: 6px !important; }
+  .calc-side .depth-box > .tier-step-row { grid-column: 2; margin-top: 6px; }
+  .calc-side .tier-step-row .step-btn { min-height: 36px; }
+  .calc-side .tier-step-val { font-size: 15px; }
+  .calc-side .depth-box > .depth-setting { grid-column: auto; margin-top: 6px; padding-top: 6px; gap: 8px; }
+  .calc-side .depth-setting .alt-setting-name { font-size: 12.5px; line-height: 1.35; }
+  .calc-side .depth-setting .switch { transform: scale(.82); transform-origin: right center; margin: -3px 0 -3px -10px; }
+  .calc-side .depth-box > .desc-toggle { display: block; grid-column: auto; justify-self: end; }
+  .calc-side .depth-box:not(.descs) .alt-setting-desc { display: none; }
+  .calc-side .depth-box.descs > .depth-setting { grid-column: 1 / -1; }
   .calc-result #process-fold-body { grid-template-columns: minmax(0, 1fr); }
   .calc-result .toc-meta { flex: 0 1 auto; min-width: 0; max-width: 52%; white-space: normal; }
   .calc-result .stat { min-width: 0; padding: 8px 10px; }
   .calc-result .stat .v { font-size: 22px; overflow-wrap: anywhere; }
   .calc-result .stat .v .u { font-size: 12px; }
-  .calc-bar { display: none; }
   #process-fold-body .toc-row {
     min-width: 0; border-right: 1px solid var(--line-soft);
   }

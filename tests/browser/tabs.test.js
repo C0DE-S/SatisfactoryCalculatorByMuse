@@ -15,6 +15,28 @@ for (const name of ["合流と分岐のある工場", "液体と余剰のある�
   });
 }
 
+test("計算タブ：PCでは条件設定・計算結果・生成ボタンが右側にあり、低い画面でも生成ボタンが見える", async (t) => {
+  const page = await openApp(t, { viewport: { width: 1366, height: 700 }, conditions: cases["合流と分岐のある工場"] });
+  const seen = () => page.evaluate(() => {
+    const at = (el) => el.getBoundingClientRect();
+    const bar = at(document.getElementById("calc-bar-gen"));
+    const left = at(document.getElementById("h-target")).left;
+    return {
+      right: ["h-rate", "h-out", "calc-bar-gen"].every((id) => at(document.getElementById(id)).left > left + 400),
+      button: bar.top >= 0 && bar.bottom <= innerHeight
+    };
+  });
+  assert.deepEqual(await seen(), { right: true, button: true });
+  await page.evaluate(() => scrollTo(0, 400));
+  await page.waitForFunction(() => scrollY > 0);
+  assert.deepEqual(await seen(), { right: true, button: true });
+  // 設定の説明は、押したときだけ出す
+  const desc = page.locator("#depth-panel .alt-setting-desc").first();
+  assert.equal(await desc.isVisible(), false);
+  await page.locator("#desc-toggle").click();
+  assert.equal(await desc.isVisible(), true);
+});
+
 test("進捗：代替レシピとMAM研究の一覧、獲得の登録、絞り込み", async (t) => {
   const page = await openApp(t, { conditions: { targets: [{ id: "motor", rate: 20 }] } });
   await tab(page, "alt");

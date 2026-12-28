@@ -87,8 +87,10 @@
       </div>
 
       <div id="tab-calc" role="tabpanel">
-      <!-- the inputs (01-03) and the result (04): one column on a
-           phone, two columns from 1024px with the result pinned -->
+      <!-- one column on a phone. From 1024px two: what to make
+           (01, 02) on the left; on the right, pinned, what is
+           checked when generating: the conditions (03), the result
+           (04) and the bar with the generate button -->
       <div class="calc-cols">
       <div class="calc-inputs">
       <!-- 01 NODES: node specification first, before the targets;
@@ -136,6 +138,10 @@
         </div>
       </section>
 
+      </div><!-- /calc-inputs -->
+
+      <div class="calc-side">
+      <div class="calc-side-scroll" id="calc-side-scroll">
       <!-- 03 CONDITIONS -->
       <section class="panel" aria-labelledby="h-rate">
         <div class="panel-head">
@@ -160,7 +166,6 @@
           <div id="depth-panel"></div>
         </div>
       </section>
-      </div><!-- /calc-inputs -->
 
       <!-- 04 OUTPUT -->
       <section class="panel calc-result" id="calc-result" aria-labelledby="h-out">
@@ -174,6 +179,18 @@
           <div id="output"></div>
         </div>
       </section>
+      </div><!-- /calc-side-scroll -->
+      <!-- the result's headline and the generate button. Below 1024px
+           it is pinned to the screen's foot until the result's own
+           button scrolls into view (see syncCalcBar); from 1024px it
+           is the foot of this column and the one generate button -->
+      <div class="calc-bar" id="calc-bar" hidden>
+        <div class="calc-bar-inner">
+          <button class="calc-bar-info" id="calc-bar-info" type="button"><span class="t" id="calc-bar-title"></span><span class="s" id="calc-bar-sub"></span></button>
+          <button class="gen-btn" id="calc-bar-gen" type="button"><span class="long">生産ツリーを</span>生成</button>
+        </div>
+      </div>
+      </div><!-- /calc-side -->
       </div><!-- /calc-cols -->
 
       <!-- standing explanations live behind one fold: read once,
@@ -233,15 +250,6 @@
           </div>
         </div>
       </div>
-      <!-- below 1024px the result sits far under the inputs, so its
-           headline and the generate button stay pinned here until
-           the real button scrolls into view (see syncCalcBar) -->
-      <div class="calc-bar" id="calc-bar" hidden>
-        <div class="calc-bar-inner">
-          <button class="calc-bar-info" id="calc-bar-info" type="button"><span class="t" id="calc-bar-title"></span><span class="s" id="calc-bar-sub"></span></button>
-          <button class="gen-btn" id="calc-bar-gen" type="button">生成</button>
-        </div>
-      </div>
       </div><!-- /tab-calc -->
 
       <div id="tab-layout" role="tabpanel" hidden>
@@ -255,7 +263,7 @@
         </div>
         <div class="modal-body">
         <div class="panel-body" id="layout">
-          <p class="empty-note">まだ生産ツリーを生成していません。計算タブでアイテムとレートを決めて、計算結果の下にある「生産ツリーを生成」を押すと、ここに採掘から最終工程までの土台レイアウトが表示されます。</p>
+          <p class="empty-note">まだ生産ツリーを生成していません。計算タブでアイテムとレートを決めて、「生産ツリーを生成」を押すと、ここに採掘から最終工程までの土台レイアウトが表示されます。</p>
           <p style="text-align:center;margin:0 0 6px"><button class="default-rate-btn" id="btn-goto-calc" type="button" style="margin-top:0">計算タブへ</button></p>
         </div>
         <div id="layout-actions"></div>
