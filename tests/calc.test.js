@@ -548,3 +548,20 @@ test("バイオ燃料：葉からの必要量と、地熱発電の平均・変�
   assert.deepEqual(plain(app.balNormalize({ geysers: { impure: 99, pure: -1 } }).geysers),
     { impure: 9, normal: 0, pure: 0 });
 });
+
+test("道具タブ：流量は上限で、配置は1つの階の上限で止める", () => {
+  const app = loadApp();
+  const items = Array.from({ length: 500 }, () => ({ t: "smelter", x: 5, y: 5, r: 0 }));
+  const t = plain(app.balNormalize({ inCount: 2, inputs: [1e308, -5], floor: { cols: 30, rows: 30, floors: [{ items }] } }));
+  assert.deepEqual(t.inputs, [100000, 0]);
+  assert.equal(t.floor.floors[0].items.length, app.FP_MAX_ITEMS);
+});
+
+test("元に戻す：何を戻したかを、変わった場所の名前で伝える", () => {
+  const app = loadApp();
+  const a = { mode: "target", alt: [], tools: { floor: { cur: 0 }, genMw: 1000 } };
+  const diff = (b) => app.historyDiffText(a, { ...a, ...b });
+  assert.equal(diff({ alt: ["x"] }), "進捗");
+  assert.equal(diff({ mode: "limit", tools: { ...a.tools, floor: { cur: 1 } } }), "配置レイアウト、計算の条件");
+  assert.equal(diff({ folds: {} }), "表示の設定");
+});
