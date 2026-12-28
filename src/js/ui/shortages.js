@@ -578,6 +578,12 @@ function setCalcBar(title, sub, enabled) {
   document.getElementById("calc-bar-title").textContent = title;
   document.getElementById("calc-bar-sub").textContent = sub;
   document.getElementById("calc-bar-gen").disabled = !enabled;
+  /* the layout tab before its first layout: the same from there */
+  var here = document.getElementById("btn-gen-here");
+  if (here) {
+    here.hidden = !enabled;
+    here.textContent = title + " の配置図を作る";
+  }
   syncCalcBar();
 }
 /* shown until the result's own generate button is on screen.
@@ -590,7 +596,9 @@ function syncCalcBar() {
 }
 window.addEventListener("scroll", syncCalcBar, { passive: true });
 window.addEventListener("resize", syncCalcBar);
-document.getElementById("calc-bar-gen").addEventListener("click", function () { startGeneration(); });
+["calc-bar-gen", "btn-gen-here"].forEach(function (id) {
+  document.getElementById(id).addEventListener("click", function () { startGeneration(); });
+});
 document.getElementById("calc-bar-info").addEventListener("click", function () {
   var res = document.getElementById("calc-result"), side = document.getElementById("calc-side-scroll");
   /* on a wide screen only the column scrolls, not the page */

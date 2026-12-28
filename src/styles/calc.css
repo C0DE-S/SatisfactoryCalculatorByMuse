@@ -374,6 +374,8 @@
 .toast:empty { display: none; }
 .toast button { pointer-events: auto; flex: none; min-height: 36px; padding: 4px 12px; background: var(--panel-3);
   color: var(--orange); border: 1px solid var(--orange-deep); border-radius: 4px; font: inherit; font-weight: 700; cursor: pointer; }
+/* over the words on how to move the diagram, not on them */
+@media (max-width: 1023px) { body:has(#tab-layout:not([hidden]) .layout-hint:not([hidden])) .toast { bottom: 156px; } }
 @media (min-width: 1024px) {
   .toast { bottom: 28px; }
   /* clear of the result bar at the bottom of the right column */

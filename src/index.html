@@ -266,8 +266,11 @@
         </div>
         <div class="modal-body">
         <div class="panel-body" id="layout">
-          <p class="empty-note">まだ生産ツリーを生成していません。計算タブでアイテムとレートを決めて、「生産ツリーを生成」を押すと、ここに採掘から最終工程までの土台レイアウトが表示されます。</p>
-          <p style="text-align:center;margin:0 0 6px"><button class="default-rate-btn" id="btn-goto-calc" type="button" style="margin-top:0">計算タブへ</button></p>
+          <p class="empty-note">計算した工場の、採掘から最終工程までの機械とベルトの配置図がここに出ます。</p>
+          <div class="empty-actions">
+            <button class="modal-btn primary" id="btn-gen-here" type="button" hidden></button>
+            <button class="default-rate-btn" id="btn-goto-calc" type="button">計算タブで作るものを選ぶ</button>
+          </div>
         </div>
         <div id="layout-actions"></div>
         </div>
