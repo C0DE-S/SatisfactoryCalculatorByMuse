@@ -165,3 +165,36 @@ function planUnits(plan, cond) {
     return units;
   return manifoldUsageOrder(plan, units, cond);
 }
+/* the machines and extractors a plan installs, and the parts that
+   placing them takes, most first */
+function buildCost(plan, groups, cond) {
+  /* no prototype: one machine is named "constructor" */
+  var counts = Object.create(null), sum = {};
+  function add(key, n) { if (n > 0) counts[key] = (counts[key] || 0) + n; }
+  plan.res.rows.forEach(function (r) {
+    var grp = groups[r.itemId || r.id];
+    if (grp && grp.producer === r) grp.groups.forEach(function (g) { add(r.machine, g.count); });
+    else add(r.machine, r.count);
+  });
+  plan.res.raws.forEach(function (r) {
+    var kind = nodeKind(r.id);
+    if (!kind || !(r.rate > 0)) return;
+    var info = extractorInfo(r.id, r.rate, cond, effectiveNodeSpec(r.id, r.rate, cond, layoutNodePin || nodeSpec));
+    if (!info) return;
+    add(kind === "miner" ? "miner" + minerFor(cond).mk : kind, info.total);
+    if (kind === "nitrogen" && info.total) add("pressurizer", 1);
+  });
+  var names = { oil: "原油抽出機", water: "揚水ポンプ", nitrogen: "地下資源抽出機", pressurizer: "資源井加圧機",
+    miner1: "採鉱機 Mk.1", miner2: "採鉱機 Mk.2", miner3: "採鉱機 Mk.3" };
+  Object.keys(counts).forEach(function (key) {
+    var parts = BUILD_COSTS[key];
+    Object.keys(parts).forEach(function (id) { sum[id] = (sum[id] || 0) + parts[id] * counts[key]; });
+  });
+  return {
+    buildings: Object.keys(counts).map(function (key) {
+      return { ja: MACHINES[key] ? MACHINES[key].ja : names[key], count: counts[key] };
+    }),
+    items: Object.keys(sum).map(function (id) { return { id: id, amount: sum[id] }; })
+      .sort(function (a, b) { return b.amount - a.amount || (a.id < b.id ? -1 : 1); })
+  };
+}

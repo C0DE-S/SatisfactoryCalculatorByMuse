@@ -203,6 +203,7 @@
           <div class="guide">
             <h4 class="guide-h">計算の前提</h4>
             <ul>
+              <li>クロックは、ゲームで設定できる1〜250%の範囲で、小数第4位（0.0001%）までの値を出します（出典：<a href="https://satisfactory.wiki.gg/wiki/Clock_speed" target="_blank" rel="noopener">公式Wiki</a>）。パワー・シャードは100%を超えると1個、150%を超えると2個、200%を超えると3個です。1%未満で足りる工程は1%にします。必要量より速く作りますが、出力が満杯になると止まるため、下流へ流れる量は変わりません。</li>
               <li>台数は、採用した構成のクロック上限（選んだ上限100%／150%／200%／250%以下）の中で需要をまかなえる最小の設置台数です。レート・誤差の条件に合う場合は、選んだ上限より低い上限で台数を増やして組む構成を採用することがあります。配置で専用ラインに分けた工程では、消費先グループごとに同じ決め方をします。電力はゲームのクロック曲線（基本電力×クロック^1.321928）を機械ごとの実クロックで合計し、採鉱機・原油抽出機・揚水ポンプ・資源井加圧機の抽出系も含みます。窒素ガスの加圧機は、指定したサブノード全体で1台分として数えます。クロック100%超の機械にはパワー・シャードが必要です。</li>
               <li>全ての生産機械、専用ラインのグループ内機械、採鉱機・原油抽出機・揚水ポンプ・地下資源抽出機のクロックは、ノードが自動指定でも指定済みでも、0.0001%刻みで正確に入力できる値だけを使います。循環するクロックや小数第5位以下が必要なクロックは出しません。</li>
               <li>まず、指定レート（ノード限界モードでは純粋な限界率）のまま、全工程・全グループ・抽出機の合計クロックが同時に0.0001%刻みに乗り、生産と消費がぴったり一致する構成を探します。なければ、工程・グループ・抽出機ごとの合計クロックを0.0001%刻みの最近値に丸め（目標レートや供給量・クロック上限・ベルト／パイプ上限に触れる場合は切り下げ）、全材料の実際の供給量・消費量と最終生産量を再計算します。そのずれが最大で1ppm以下なら、指定レートのまま採用し、レートの横に「最大誤差0.25ppm」のように表示します（1ppm＝100万分の1です。厳密に一致する場合は誤差を表示しません）。ベルト／パイプ上限を超える流量は、誤差として扱わず採用しません。</li>
@@ -366,6 +367,16 @@
           </div>
           <p class="gh-status" id="depot-status" aria-live="polite"></p>
           <div id="depot-list"></div>
+          <div class="share-code-box">
+            <span class="gh-label">バックアップ</span>
+            <p class="prog-hint">この端末に保存している内容を、1つのファイルに書き出します。計算条件、配置図、獲得リスト、MAM研究、道具タブの内容、「端末」のツリーと配置レイアウトが入ります。GitHubのトークンは入りません。ブラウザのデータを消す前や、端末を替えるときに使ってください。</p>
+            <div class="gh-btns">
+              <button class="alt-action" id="backup-save" type="button">バックアップを書き出す</button>
+              <button class="alt-action" id="backup-load" type="button">バックアップを読み込む</button>
+            </div>
+            <input id="backup-file" type="file" accept=".json,application/json" hidden />
+            <p class="gh-status" id="backup-status" aria-live="polite"></p>
+          </div>
           <div class="share-code-box">
             <span class="gh-label">共有コード</span>
             <p class="prog-hint">今の計算条件と配置図を文字にしたものです。ほかの端末や人に送り、相手がここに貼り付けると同じ内容になります。獲得リストとMAM研究は含みません。</p>
@@ -801,6 +812,7 @@
       /* @include js/data/recipes.js */
       /* @include js/data/progress.js */
       /* @include js/data/power.js */
+      /* @include js/data/building-costs.js */
       /* @include js/data/icons.js */
       /* @include js/calc/clock.js */
       /* @include js/calc/targets.js */
@@ -842,6 +854,7 @@
       /* @include js/tools/floor-saves.js */
       /* @include js/ui/startup.js */
       /* @include js/ui/api.js */
+      /* @include js/ui/backup.js */
       /* @include js/ui/share.js */
     </script>
     <script>

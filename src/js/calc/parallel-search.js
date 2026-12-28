@@ -125,7 +125,7 @@ function exactWorkerSource() {
     autoSpecStrategy,
     nodeSupply, specifiedSupplyCap, specifiedNodeSupply, limitRateFor, limitAllowedRaw, limitForbiddenRaws,
     ocResearchDone, effectiveOcCap, groupModeForPlan, capVariants, shardsFor, clockPlan, clockMw,
-    clockToleranceMode, clockFallbackMode, clockScaleTooDeep, roundedClockUnits, clockUnitsFor,
+    clockFloored, clockToleranceMode, clockFallbackMode, clockScaleTooDeep, roundedClockUnits, clockUnitsFor,
     extractorClockUnits, clockErrorLimitFor, clockErrorFor,
     transportTable, topCap, machinesPerLine, stageLineCounts, feedBins,
     inputLineAmounts, outputLineAmounts, clockBundleTol, tapBinAssign, planGroups, planFlowsClocks, boundaryFactors,
@@ -149,7 +149,7 @@ function exactWorkerSource() {
     + "var clockCapPin=null,transportCapTier=9,tapsFitCache={},tapsFitCount=0,autoSpecOverride=null,usedSpecOverride=null,MINED=null;\n"
     + "var difficultyCache={},DIFFICULTY_POWER=" + DIFFICULTY_POWER + ",RECIPE_TIER=" + JSON.stringify(RECIPE_TIER) + ";\n"
     + "var BELTS=" + JSON.stringify(BELTS) + ",PIPES=" + JSON.stringify(PIPES) + ";\n"
-    + "var CLOCK_UNIT=" + CLOCK_UNIT
+    + "var CLOCK_UNIT=" + CLOCK_UNIT + ",CLOCK_MIN=" + CLOCK_MIN
     + ",CLOCK_ERROR_LIMIT_PPM=" + CLOCK_ERROR_LIMIT_PPM
     + ",CLOCK_ERROR_LIMIT_MIX_PPM=" + CLOCK_ERROR_LIMIT_MIX_PPM
     + ",CLOCK_ERROR_FALLBACK_PPM=" + CLOCK_ERROR_FALLBACK_PPM + ";\n"

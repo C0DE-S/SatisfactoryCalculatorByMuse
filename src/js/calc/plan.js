@@ -211,6 +211,9 @@ function planFlowsClocks(plan, lite) {
     if (c != null) { clocks.push(c); totals.push(c); }
   });
   plan.res.surplus.forEach(function (r) { flows.push(r.rate); });
+  /* a machine at the lowest clock waits out the difference, so
+     it asks nothing of the grid */
+  totals = totals.filter(function (t) { return !clockFloored(t); });
   return { flows: flows, clocks: clocks, totals: totals, groups: groups };
 }
 /* the flow error of running one solved chain at the
@@ -282,11 +285,14 @@ function clockErrorFor(res, rate, mode, capVariant, demandsOverride) {
       var iid = row.itemId || row.id;
       var total = demand / row.outRate;
       if (!(total > 0)) return;
-      var units = clockUnitsFor(row, demand, floorOnly, cap);
-      var count = Math.max(1, Math.ceil(total / cap - 1e-9));
-      if (Math.abs(total / CLOCK_UNIT - units) > 0.02) exactSteps = false;
-      if (units < count) { rejected = true; return; }
-      var f = units * CLOCK_UNIT / total;
+      var f = 1;
+      if (!clockFloored(total)) {
+        var units = clockUnitsFor(row, demand, floorOnly, cap);
+        var count = Math.max(1, Math.ceil(total / cap - 1e-9));
+        if (Math.abs(total / CLOCK_UNIT - units) > 0.02) exactSteps = false;
+        if (units < count) { rejected = true; return; }
+        f = units * CLOCK_UNIT / total;
+      }
       add(supplyIdeal, iid, demand);
       add(supplyActual, iid, demand * f);
       var maxFlow = demand, minCap = topCap(!!ITEMS[iid].fluid);
@@ -341,6 +347,11 @@ function clockErrorFor(res, rate, mode, capVariant, demandsOverride) {
         return;
       }
       var idealClock = Math.min(1, r.rate / supply);
+      if (clockFloored(idealClock)) {
+        add(supplyIdeal, r.id, r.rate);
+        add(supplyActual, r.id, r.rate);
+        return;
+      }
       var units = extractorClockUnits(r.id, r.rate, supply,
         spec, cond);
       if (Math.abs(idealClock / CLOCK_UNIT - units) > 0.02) {
@@ -523,7 +534,8 @@ function boundaryFactors(plan, capVariant) {
     });
     if (!layoutClockPin || layoutClockPin === "plate7"
         || layoutClockPin === "plate8"
-        || layoutClockPin === "plate11") {
+        || layoutClockPin === "plate11"
+        || layoutClockPin === "plate12") {
       var editedSrc = layoutNodeEditedPin
         || (layoutNodePin ? {} : nodeSpec);
       plan.res.raws.forEach(function (r) {

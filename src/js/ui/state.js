@@ -50,7 +50,7 @@ var progressView = "alt"; /* the progress tab's inner view: "alt" or "mam" */
    before. The picker fold covers only the tier groups under
    the search box; the target rows and the search box itself
    always stay visible */
-var foldOpen = { picker: true, process: false };
+var foldOpen = { picker: true, process: false, build: false };
 /* the process list defaults closed; only an explicit toggle
    (recorded as folds.processTouched) restores an open state,
    so saves from before this default read as closed */
@@ -152,6 +152,13 @@ function noteStoreResult(ok) {
   storeFailing = !ok;
   renderStoreNotice();
 }
+function downloadBlob(blob, name) {
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+}
 function renderStoreNotice() {
   var box = document.getElementById("store-notice");
   if (!box) return;
@@ -166,11 +173,7 @@ function renderStoreNotice() {
   document.getElementById("store-export").onclick = function () {
     var data = {};
     broken.forEach(function (k) { data[k] = localStorage.getItem(k); });
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-    a.download = "satisfactory-broken-save.json";
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+    downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), "satisfactory-broken-save.json");
   };
   document.getElementById("store-discard").onclick = function () {
     showConfirm({

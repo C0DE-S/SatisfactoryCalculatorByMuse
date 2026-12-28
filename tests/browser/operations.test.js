@@ -2,6 +2,7 @@
 // 計算タブと配置タブを、利用者と同じようにクリックや入力で操作して確かめる。
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const { useBrowser, openApp, setConditions, generate, tab, transform } = require("./app.js");
 const { describe } = require("./snapshot.js");
 
@@ -215,6 +216,54 @@ test("倉庫：共有コードを別の端末で読み込むと、同じ条件�
   const linked = await openApp(t, { hash: "#s=" + code });
   await linked.locator("#bus-plan").waitFor();
   assert.equal(await diagram(linked), await diagram(page));
+});
+
+test("倉庫：バックアップを別の端末で読み込むと、条件・配置・保存が戻る", async (t) => {
+  const page = await openApp(t, { conditions: motor });
+  await page.evaluate(() => localStorage.setItem("satisfactory-calculator-github-v1", '{"token":"secret-token"}'));
+  await generate(page);
+  const drawn = await diagram(page);
+  await page.locator("#btn-save-tree").click();
+  await page.locator("#save-name").fill("モーター工場");
+  await page.locator("#save-go").click();
+  await page.locator("#save-modal").waitFor({ state: "hidden" });
+  if (await page.locator("#confirm-modal").isVisible()) await page.locator("#confirm-yes").click();
+  await tab(page, "depot");
+  const wait = page.waitForEvent("download");
+  await page.locator("#backup-save").click();
+  const file = await (await wait).path();
+  const text = fs.readFileSync(file, "utf8");
+  assert.ok(!text.includes("secret-token"), "GitHubのトークンがバックアップに入っている");
+
+  const other = await openApp(t, { conditions: plate });
+  await tab(other, "depot");
+  const load = (body) => other.locator("#backup-file").setInputFiles({
+    name: "backup.json", mimeType: "application/json", buffer: Buffer.from(body)
+  });
+  await load("{}");
+  await other.locator("#backup-status", { hasText: "読み込めません" }).waitFor();
+  assert.deepEqual((await conditions(other)).targets, plate.targets);
+
+  await load(text);
+  await Promise.all([other.waitForEvent("load"), other.locator("#confirm-yes").click()]);
+  assert.deepEqual((await conditions(other)).targets, motor.targets);
+  await tab(other, "layout");
+  await other.locator("#bus-plan").waitFor();
+  assert.equal(await diagram(other), drawn);
+  await tab(other, "depot");
+  await other.getByText("モーター工場").filter({ visible: true }).first().waitFor();
+});
+
+test("配置：1回の生成で、配置の計算を1回だけ行う", async (t) => {
+  const page = await openApp(t, { conditions: motor });
+  await page.evaluate(() => {
+    const plan = window.layoutPlan;
+    window.planRuns = 0;
+    window.layoutPlan = function () { window.planRuns++; return plan.apply(this, arguments); };
+  });
+  await generate(page);
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => window.planRuns), 1);
 });
 
 test("探索の深度「中」も、生成の操作で最後まで進む", async (t) => {

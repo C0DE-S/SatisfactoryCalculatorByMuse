@@ -2457,6 +2457,7 @@
           <div class="guide">
             <h4 class="guide-h">計算の前提</h4>
             <ul>
+              <li>クロックは、ゲームで設定できる1〜250%の範囲で、小数第4位（0.0001%）までの値を出します（出典：<a href="https://satisfactory.wiki.gg/wiki/Clock_speed" target="_blank" rel="noopener">公式Wiki</a>）。パワー・シャードは100%を超えると1個、150%を超えると2個、200%を超えると3個です。1%未満で足りる工程は1%にします。必要量より速く作りますが、出力が満杯になると止まるため、下流へ流れる量は変わりません。</li>
               <li>台数は、採用した構成のクロック上限（選んだ上限100%／150%／200%／250%以下）の中で需要をまかなえる最小の設置台数です。レート・誤差の条件に合う場合は、選んだ上限より低い上限で台数を増やして組む構成を採用することがあります。配置で専用ラインに分けた工程では、消費先グループごとに同じ決め方をします。電力はゲームのクロック曲線（基本電力×クロック^1.321928）を機械ごとの実クロックで合計し、採鉱機・原油抽出機・揚水ポンプ・資源井加圧機の抽出系も含みます。窒素ガスの加圧機は、指定したサブノード全体で1台分として数えます。クロック100%超の機械にはパワー・シャードが必要です。</li>
               <li>全ての生産機械、専用ラインのグループ内機械、採鉱機・原油抽出機・揚水ポンプ・地下資源抽出機のクロックは、ノードが自動指定でも指定済みでも、0.0001%刻みで正確に入力できる値だけを使います。循環するクロックや小数第5位以下が必要なクロックは出しません。</li>
               <li>まず、指定レート（ノード限界モードでは純粋な限界率）のまま、全工程・全グループ・抽出機の合計クロックが同時に0.0001%刻みに乗り、生産と消費がぴったり一致する構成を探します。なければ、工程・グループ・抽出機ごとの合計クロックを0.0001%刻みの最近値に丸め（目標レートや供給量・クロック上限・ベルト／パイプ上限に触れる場合は切り下げ）、全材料の実際の供給量・消費量と最終生産量を再計算します。そのずれが最大で1ppm以下なら、指定レートのまま採用し、レートの横に「最大誤差0.25ppm」のように表示します（1ppm＝100万分の1です。厳密に一致する場合は誤差を表示しません）。ベルト／パイプ上限を超える流量は、誤差として扱わず採用しません。</li>
@@ -2620,6 +2621,16 @@
           </div>
           <p class="gh-status" id="depot-status" aria-live="polite"></p>
           <div id="depot-list"></div>
+          <div class="share-code-box">
+            <span class="gh-label">バックアップ</span>
+            <p class="prog-hint">この端末に保存している内容を、1つのファイルに書き出します。計算条件、配置図、獲得リスト、MAM研究、道具タブの内容、「端末」のツリーと配置レイアウトが入ります。GitHubのトークンは入りません。ブラウザのデータを消す前や、端末を替えるときに使ってください。</p>
+            <div class="gh-btns">
+              <button class="alt-action" id="backup-save" type="button">バックアップを書き出す</button>
+              <button class="alt-action" id="backup-load" type="button">バックアップを読み込む</button>
+            </div>
+            <input id="backup-file" type="file" accept=".json,application/json" hidden />
+            <p class="gh-status" id="backup-status" aria-live="polite"></p>
+          </div>
           <div class="share-code-box">
             <span class="gh-label">共有コード</span>
             <p class="prog-hint">今の計算条件と配置図を文字にしたものです。ほかの端末や人に送り、相手がここに貼り付けると同じ内容になります。獲得リストとMAM研究は含みません。</p>
@@ -4174,6 +4185,33 @@
         { key: "normal", ja: "中純度", mw: 200, count: 13, storage: 1 },
         { key: "pure", ja: "高純度", mw: 400, count: 9, storage: 2 }
       ];
+      /* ================= building costs =================
+         What placing one machine takes, as item id -> amount.
+         Values: SatisfactoryTools' 1.0 data (recipes marked
+         forBuilding in data/data1.0.json). The portable miner is
+         the one part that is no production item here. */
+      var PORTABLE_MINER = "portable_miner";
+      var BUILD_COSTS = {
+        smelter: { iron_rod: 5, wire: 8 },
+        constructor: { reinforced_iron_plate: 2, cable: 8 },
+        assembler: { reinforced_iron_plate: 8, rotor: 4, cable: 10 },
+        manufacturer: { motor: 10, modular_frame: 20, plastic: 50, cable: 50 },
+        foundry: { modular_frame: 10, rotor: 10, concrete: 20 },
+        refinery: { motor: 10, encased_industrial_beam: 10, steel_pipe: 30, copper_sheet: 20 },
+        blender: { computer: 10, heavy_modular_frame: 10, motor: 20, aluminum_casing: 50 },
+        packager: { steel_beam: 20, rubber: 10, plastic: 10 },
+        particle_accelerator: { turbo_motor: 10, supercomputer: 10, fused_modular_frame: 25, cooling_system: 50, quickwire: 500 },
+        converter: { fused_modular_frame: 10, cooling_system: 25, radio_control_unit: 50, sam_fluctuator: 100 },
+        quantum_encoder: { turbo_motor: 20, supercomputer: 20, cooling_system: 50, time_crystal: 50, ficsite_trigon: 100 },
+        nuclear_power_plant: { supercomputer: 10, heavy_modular_frame: 25, alclad_aluminum_sheet: 100, cable: 200, concrete: 250 },
+        miner1: { portable_miner: 1, iron_plate: 10, concrete: 10 },
+        miner2: { portable_miner: 2, encased_industrial_beam: 10, steel_pipe: 20, modular_frame: 10 },
+        miner3: { portable_miner: 3, steel_pipe: 50, supercomputer: 5, fused_modular_frame: 10, turbo_motor: 3 },
+        oil: { motor: 15, encased_industrial_beam: 20, cable: 60 },
+        water: { copper_sheet: 20, reinforced_iron_plate: 10, rotor: 10 },
+        nitrogen: { steel_beam: 10, aluminum_casing: 10 },
+        pressurizer: { radio_control_unit: 10, heavy_modular_frame: 25, motor: 50, alclad_aluminum_sheet: 50, rubber: 100 }
+      };
       var ICON_DATA = {
         "adaptive_control_unit": "data:image/webp;base64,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",
         "ai_expansion_server": "data:image/webp;base64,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",
@@ -4445,8 +4483,13 @@
          0.01%, the rounded clocks stand at the nominal rate
          as long as the imbalance is at most 0.01% (long late
          chains have so coarse a common grid that exact scaling
-         cost up to 7% to remove an error of a few ppm). Fresh
-         plans use marker 11; older markers keep scaling. */
+         cost up to 7% to remove an error of a few ppm). Marker 12
+         is marker 11 plus the game's lowest clock: a machine cannot
+         be set below 1%, so one that needs less runs at 1% and
+         waits whenever its output is full. Its average is then
+         exactly the need, whatever the grid, so it neither counts
+         toward the error nor scales the plan down. Fresh plans use
+         marker 12; older markers restore as generated. */
       var OC_RESEARCH = "Overclock Production";
       function ocResearchDone() { return researchNameDone(OC_RESEARCH); }
       function effectiveOcCap() {
@@ -4461,6 +4504,12 @@
       }
       /* one clock grid step: 0.0001% as a fraction */
       var CLOCK_UNIT = 0.000001;
+      /* the lowest clock the game accepts (1%); see marker 12 */
+      var CLOCK_MIN = 0.01;
+      function clockFloored(total) {
+        return (!layoutClockPin || layoutClockPin === "plate12")
+          && total > 0 && total < CLOCK_MIN - 1e-9;
+      }
       /* the largest flow imbalance a nearest-grid clock plan
          may carry at the nominal rate: 1ppm = 0.0001% (see
          the section note) */
@@ -4472,7 +4521,8 @@
          note) */
       var CLOCK_ERROR_FALLBACK_PPM = 100;
       function clockFallbackMode() {
-        return !layoutClockPin || layoutClockPin === "plate11";
+        return !layoutClockPin || layoutClockPin === "plate11"
+          || layoutClockPin === "plate12";
       }
       /* is an exact scale (relative to the nominal rate) too deep
          to be preferred over the rounded clocks? */
@@ -4497,7 +4547,8 @@
         return !layoutClockPin || layoutClockPin === "plate8"
           || layoutClockPin === "plate9"
           || layoutClockPin === "plate10"
-          || layoutClockPin === "plate11";
+          || layoutClockPin === "plate11"
+          || layoutClockPin === "plate12";
       }
       /* a total clock in whole grid units: the nearest unit,
          or the unit at or below it when floorOnly (the final
@@ -4615,6 +4666,7 @@
       function extractorClockUnits(rawId, need, supply, spec, cond) {
         if (!(need > 0) || !(supply > 0)) return null;
         var idealClock = Math.min(1, need / supply);
+        if (clockFloored(idealClock)) return Math.round(CLOCK_MIN / CLOCK_UNIT);
         var units = Math.min(roundedClockUnits(idealClock, false),
           Math.round(1 / CLOCK_UNIT));
         if (!clockToleranceMode()
@@ -4657,6 +4709,7 @@
         if (mode === "plate9") return "plate9";
         if (mode === "plate10") return "plate10";
         if (mode === "plate11") return "plate11";
+        if (mode === "plate12") return "plate12";
         return "plate8";
       }
       /* the grouping planGroups actually builds: plate7,
@@ -4678,15 +4731,16 @@
          count and power shown are the drawn plates' */
       function displayCapBinGrouping() {
         return !layoutClockPin || layoutClockPin === "plate10"
-          || layoutClockPin === "plate11";
+          || layoutClockPin === "plate11"
+          || layoutClockPin === "plate12";
       }
       function groupingModeForPlan(plan) {
         var mode = groupModeForPlan(plan);
         return mode === "plate7" || mode === "plate8"
           || mode === "plate9" || mode === "plate10"
-          || mode === "plate11" ? "plate" : mode;
+          || mode === "plate11" || mode === "plate12" ? "plate" : mode;
       }
-      /* fresh plans record marker 11; a restored snapshot keeps its own marker, so
+      /* fresh plans record marker 12; a restored snapshot keeps its own marker, so
          re-saving it does not upgrade its STEP order */
       function clockMarkerForMode(mode) {
         if (layoutClockPin) {
@@ -4696,10 +4750,11 @@
             : layoutClockPin === "plate7" ? 7
             : layoutClockPin === "plate9" ? 9
             : layoutClockPin === "plate10" ? 10
-            : layoutClockPin === "plate11" ? 11 : 8;
+            : layoutClockPin === "plate11" ? 11
+            : layoutClockPin === "plate12" ? 12 : 8;
         }
         return mode === "bundle" ? 4 : mode === "manifold" ? 6
-          : mode === "plate" ? 5 : mode === "plate7" ? 7 : 11;
+          : mode === "plate" ? 5 : mode === "plate7" ? 7 : 12;
       }
       function clockPinForMarker(marker) {
         return marker === 4 ? "bundle"
@@ -4709,12 +4764,13 @@
           : marker === 8 ? "plate8"
           : marker === 9 ? "plate9"
           : marker === 10 ? "plate10"
-          : marker === 11 ? "plate11" : "legacy";
+          : marker === 11 ? "plate11"
+          : marker === 12 ? "plate12" : "legacy";
       }
       function validClockMarker(marker) {
         return marker === 4 || marker === 5 || marker === 6
           || marker === 7 || marker === 8 || marker === 9
-          || marker === 10 || marker === 11
+          || marker === 10 || marker === 11 || marker === 12
           ? marker : undefined;
       }
       /* the manifold usage order applies to fresh plans and
@@ -4723,7 +4779,8 @@
       function manifoldOrderEnabled() {
         return !layoutClockPin || layoutClockPin === "plate9"
           || layoutClockPin === "plate10"
-          || layoutClockPin === "plate11";
+          || layoutClockPin === "plate11"
+          || layoutClockPin === "plate12";
       }
       /* a configuration may build at a lower clock cap than the
          selected one — more machines at a lower clock, a
@@ -4779,6 +4836,14 @@
         var cp = { count: count, each: each, clock: each, total: total,
           units: null, hiCount: 0, hi: each, lo: each,
           shards: count * shardsFor(each) };
+        /* an older layout keeps its rate, but no layout may ask for a
+           clock the game refuses */
+        if (layoutClockPin !== "legacy" && total > 0 && total < CLOCK_MIN - 1e-9) {
+          cp.units = Math.round(CLOCK_MIN / CLOCK_UNIT);
+          cp.clock = cp.hi = cp.lo = CLOCK_MIN;
+          cp.floored = true;
+          return cp;
+        }
         if (layoutClockPin !== "legacy" && total > 0) {
           var units = flowRow
             ? clockUnitsFor(flowRow, rate, floorOnly, cap)
@@ -5050,7 +5115,8 @@
       function extractorGridClock(rawId, need, cond) {
         if (layoutClockPin && layoutClockPin !== "plate7"
             && layoutClockPin !== "plate8"
-            && layoutClockPin !== "plate11") {
+            && layoutClockPin !== "plate11"
+            && layoutClockPin !== "plate12") {
           var src = layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec);
           if (!src[rawId]) return null;
           return extractorClock(rawId, need, cond, src[rawId]);
@@ -5201,7 +5267,35 @@
         }
         if (Math.abs(cp.each - 1) <= 1e-9) return null;
         return clockPct(cp.units != null ? cp.lo : cp.each)
+          + (cp.floored ? "（下限）" : "")
           + (cp.count > 1 ? "×" + cp.count : "");
+      }
+      /* the note for the steps that run at the game's lowest clock, or
+         "" where none does */
+      function clockFloorNote(plan, groups, cond) {
+        var names = [], least = 1, targets = [];
+        function see(id, total, rate) {
+          if (!(total > 0) || total >= CLOCK_MIN - 1e-9) return;
+          if (names.indexOf(ITEMS[id].ja) === -1) names.push(ITEMS[id].ja);
+          least = Math.min(least, total);
+          if (isTargetDemand(id)) targets.push(ITEMS[id].ja + " " + fmt(rate) + " " + unit(id));
+        }
+        if (!(plan.rate > 0) || layoutClockPin === "legacy") return "";
+        plan.res.raws.forEach(function (r) {
+          if (!nodeKind(r.id) || !(r.rate > 0)) return;
+          var info = extractorInfo(r.id, r.rate, cond, effectiveNodeSpec(r.id, r.rate, cond, layoutNodePin || nodeSpec));
+          if (info && info.supply > 0) see(r.id, r.rate / info.supply, 0);
+        });
+        plan.res.rows.forEach(function (r) {
+          var id = r.itemId || r.id, grp = groups[id];
+          if (grp && grp.producer === r) grp.groups.forEach(function (g) { see(id, g.demand / r.outRate, r.outRate * CLOCK_MIN); });
+          else see(id, r.machines, r.outRate * CLOCK_MIN);
+        });
+        if (!names.length) return "";
+        return names.join("・") + "は、必要なクロックがゲームで設定できる下限の1%を下回るため、1%で表示しています。"
+          + "1%では必要量より速く作りますが、出力が満杯になると止まるので、次の工程へ流れる量は変わりません。"
+          + (targets.length ? "完成品は、取り出し続けると" + targets.join("、") + "まで増えます。" : "")
+          + "生産数を約" + fmt(Math.ceil(CLOCK_MIN / least * 10 - 1e-6) / 10) + "倍にすると、すべて1%以上になります。";
       }
       /* ================= solver =================
          Processes items deepest-first. Byproducts are credited to a surplus pool
@@ -6482,6 +6576,9 @@
           if (c != null) { clocks.push(c); totals.push(c); }
         });
         plan.res.surplus.forEach(function (r) { flows.push(r.rate); });
+        /* a machine at the lowest clock waits out the difference, so
+           it asks nothing of the grid */
+        totals = totals.filter(function (t) { return !clockFloored(t); });
         return { flows: flows, clocks: clocks, totals: totals, groups: groups };
       }
       /* the flow error of running one solved chain at the
@@ -6553,11 +6650,14 @@
             var iid = row.itemId || row.id;
             var total = demand / row.outRate;
             if (!(total > 0)) return;
-            var units = clockUnitsFor(row, demand, floorOnly, cap);
-            var count = Math.max(1, Math.ceil(total / cap - 1e-9));
-            if (Math.abs(total / CLOCK_UNIT - units) > 0.02) exactSteps = false;
-            if (units < count) { rejected = true; return; }
-            var f = units * CLOCK_UNIT / total;
+            var f = 1;
+            if (!clockFloored(total)) {
+              var units = clockUnitsFor(row, demand, floorOnly, cap);
+              var count = Math.max(1, Math.ceil(total / cap - 1e-9));
+              if (Math.abs(total / CLOCK_UNIT - units) > 0.02) exactSteps = false;
+              if (units < count) { rejected = true; return; }
+              f = units * CLOCK_UNIT / total;
+            }
             add(supplyIdeal, iid, demand);
             add(supplyActual, iid, demand * f);
             var maxFlow = demand, minCap = topCap(!!ITEMS[iid].fluid);
@@ -6612,6 +6712,11 @@
               return;
             }
             var idealClock = Math.min(1, r.rate / supply);
+            if (clockFloored(idealClock)) {
+              add(supplyIdeal, r.id, r.rate);
+              add(supplyActual, r.id, r.rate);
+              return;
+            }
             var units = extractorClockUnits(r.id, r.rate, supply,
               spec, cond);
             if (Math.abs(idealClock / CLOCK_UNIT - units) > 0.02) {
@@ -6794,7 +6899,8 @@
           });
           if (!layoutClockPin || layoutClockPin === "plate7"
               || layoutClockPin === "plate8"
-              || layoutClockPin === "plate11") {
+              || layoutClockPin === "plate11"
+              || layoutClockPin === "plate12") {
             var editedSrc = layoutNodeEditedPin
               || (layoutNodePin ? {} : nodeSpec);
             plan.res.raws.forEach(function (r) {
@@ -9780,7 +9886,7 @@
           autoSpecStrategy,
           nodeSupply, specifiedSupplyCap, specifiedNodeSupply, limitRateFor, limitAllowedRaw, limitForbiddenRaws,
           ocResearchDone, effectiveOcCap, groupModeForPlan, capVariants, shardsFor, clockPlan, clockMw,
-          clockToleranceMode, clockFallbackMode, clockScaleTooDeep, roundedClockUnits, clockUnitsFor,
+          clockFloored, clockToleranceMode, clockFallbackMode, clockScaleTooDeep, roundedClockUnits, clockUnitsFor,
           extractorClockUnits, clockErrorLimitFor, clockErrorFor,
           transportTable, topCap, machinesPerLine, stageLineCounts, feedBins,
           inputLineAmounts, outputLineAmounts, clockBundleTol, tapBinAssign, planGroups, planFlowsClocks, boundaryFactors,
@@ -9804,7 +9910,7 @@
           + "var clockCapPin=null,transportCapTier=9,tapsFitCache={},tapsFitCount=0,autoSpecOverride=null,usedSpecOverride=null,MINED=null;\n"
           + "var difficultyCache={},DIFFICULTY_POWER=" + DIFFICULTY_POWER + ",RECIPE_TIER=" + JSON.stringify(RECIPE_TIER) + ";\n"
           + "var BELTS=" + JSON.stringify(BELTS) + ",PIPES=" + JSON.stringify(PIPES) + ";\n"
-          + "var CLOCK_UNIT=" + CLOCK_UNIT
+          + "var CLOCK_UNIT=" + CLOCK_UNIT + ",CLOCK_MIN=" + CLOCK_MIN
           + ",CLOCK_ERROR_LIMIT_PPM=" + CLOCK_ERROR_LIMIT_PPM
           + ",CLOCK_ERROR_LIMIT_MIX_PPM=" + CLOCK_ERROR_LIMIT_MIX_PPM
           + ",CLOCK_ERROR_FALLBACK_PPM=" + CLOCK_ERROR_FALLBACK_PPM + ";\n"
@@ -10266,8 +10372,9 @@
       }
       function fmtMw(n) {
         if (n >= 1000) return String(Math.round(n));
-        if (n >= 100) return (Math.round(n * 10) / 10).toString();
-        return fmt(n);
+        /* four digits, like the lines above: seven decimals of a tiny
+           plant ran out of the power box on a phone */
+        return String(Number(n.toPrecision(4)));
       }
       /* a rate that does not terminate (the pure node limit)
          still needs enough decimals to sit next to the actual
@@ -10566,7 +10673,7 @@
          before. The picker fold covers only the tier groups under
          the search box; the target rows and the search box itself
          always stay visible */
-      var foldOpen = { picker: true, process: false };
+      var foldOpen = { picker: true, process: false, build: false };
       /* the process list defaults closed; only an explicit toggle
          (recorded as folds.processTouched) restores an open state,
          so saves from before this default read as closed */
@@ -10668,6 +10775,13 @@
         storeFailing = !ok;
         renderStoreNotice();
       }
+      function downloadBlob(blob, name) {
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+      }
       function renderStoreNotice() {
         var box = document.getElementById("store-notice");
         if (!box) return;
@@ -10682,11 +10796,7 @@
         document.getElementById("store-export").onclick = function () {
           var data = {};
           broken.forEach(function (k) { data[k] = localStorage.getItem(k); });
-          var a = document.createElement("a");
-          a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-          a.download = "satisfactory-broken-save.json";
-          a.click();
-          setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+          downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), "satisfactory-broken-save.json");
         };
         document.getElementById("store-discard").onclick = function () {
           showConfirm({
@@ -12891,7 +13001,8 @@
               + '</span><span class="en">' + esc(it.en) + '</span></span>'
               + '<span class="toc-meta">' + esc(mc.ja) + ' ×' + v.count + '台'
               + (clockLine ? '<br>' + clockLine : '')
-              + '<br>生産 ' + fmt(v.produced) + ' ' + unit(iid) + '</span></div>';
+              + '<br>生産 ' + fmt(v.produced) + ' ' + unit(iid)
+              + (v.count > 1 ? '（1台 ' + fmt(v.produced / v.count) + '）' : '') + '</span></div>';
           });
         });
         html += '<div class="legend-panel" style="margin-top:14px">'
@@ -12901,6 +13012,8 @@
           + '<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>'
           + '<div class="toc" id="process-fold-body"' + (foldOpen.process ? "" : " hidden") + '>'
           + procRows + "</div></div>";
+
+        if (plan.rate > 0) html += buildCostHtml(plan, totals, displayCond);
 
         if (res.surplus.length) {
           html += '<p class="sub-head green"><span class="tick" aria-hidden="true"></span>副産物・余剰</p><div class="raw-grid">';
@@ -12946,6 +13059,8 @@
             notes.push("この低下率は、探索した構成（マニホールド基本・専用ライン例外のグループ分け、クロック上限以下の各上限、グループ分けが変わる開始レート）の中で一番高い実レートです。台数をさらに増やす組み方、並行ラインを増やす組み方、消費先を専用ラインと幹線で分け合う組み方は探索していないため、全体の最大である保証はありません。");
           }
         }
+        var floorNote = clockFloorNote(plan, totals.groups, displayCond);
+        if (floorNote) notes.push(floorNote);
         if (quickSearchCut) notes.push("計算の規模が大きいため、代替レシピの探索を時間で打ち切りました。もっと多く作れる組み合わせが残っている可能性があります。");
         if (plan.limitFallback) notes.push("指定した資源を使わないチェーンのため、限界率ではなく目標生産数で計算しています。");
         if (state.ocCap > 1 && effectiveOcCap() <= 1) notes.push("クロック上限" + Math.round(state.ocCap * 100) + "%が選ばれていますが、MAM研究「生産のオーバークロック」が未完了のため、上限100%で計算しています。「未研究のレシピを含める」をONにすると上限を使って計算し、前提条件に研究が表示されます。");
@@ -12972,6 +13087,12 @@
         bindGenButton();
         setCalcBar(calcBarTitle(plan), fmtMw(totals.mw) + " MW・" + totals.machines + "台",
           genEnabled(plan));
+        var bcHead = document.getElementById("build-cost-head");
+        if (bcHead) bcHead.addEventListener("click", function () {
+          foldOpen.build = !foldOpen.build;
+          bcHead.setAttribute("aria-expanded", foldOpen.build ? "true" : "false");
+          document.getElementById("build-cost-body").hidden = !foldOpen.build;
+        });
         var pfHead = document.getElementById("process-fold-head");
         if (pfHead) pfHead.addEventListener("click", function () {
           foldOpen.process = !foldOpen.process;
@@ -12981,6 +13102,25 @@
           var pfBody = document.getElementById("process-fold-body");
           if (pfBody) pfBody.hidden = !foldOpen.process;
         });
+      }
+      /* what has to be carried to the site to place this plan's machines
+         and extractors */
+      function buildCostHtml(plan, totals, cond) {
+        var cost = buildCost(plan, totals.groups, cond);
+        var cells = cost.items.map(function (c) {
+          var own = ITEMS[c.id];
+          return '<div class="raw-cell"><div class="n">' + (own ? iconImg(c.id, own.ja) + esc(own.ja) : "携帯式採鉱機")
+            + '</div><div class="v num">' + fmtInt(c.amount) + ' <span class="u">個</span></div></div>';
+        }).join("");
+        if (totals.shards) cells += '<div class="raw-cell"><div class="n">' + iconImg("power_shard", ITEMS.power_shard.ja)
+          + esc(ITEMS.power_shard.ja) + '</div><div class="v num">' + fmtInt(totals.shards) + ' <span class="u">個</span></div></div>';
+        return '<div class="legend-panel" style="margin-top:14px"><button class="legend-head" id="build-cost-head" type="button" aria-expanded="'
+          + (foldOpen.build ? "true" : "false") + '" aria-controls="build-cost-body"><span class="tick" aria-hidden="true"></span>建設に必要な素材'
+          + '<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>'
+          + '<div class="legend-body" id="build-cost-body"' + (foldOpen.build ? "" : " hidden") + '><p class="prog-hint">'
+          + cost.buildings.map(function (b) { return esc(b.ja) + " " + fmtInt(b.count) + "台"; }).join("、")
+          + "を建てる分です。ベルト、パイプ、分配器、合流器、土台、電線は含みません。</p>"
+          + '<div class="raw-grid">' + cells + "</div></div></div>";
       }
       /* ================= layout tab （配置） =================
          Algorithm: take the solver's per-item rates, order stages upstream-first
@@ -13126,7 +13266,8 @@
          path and the measurement the check on entry / resize */
       function layoutAvailW() {
         var view = document.getElementById("layout-view");
-        if (view && view.clientWidth) return view.clientWidth;
+        /* with its own scrollbar, as the estimate below cannot tell */
+        if (view && view.offsetWidth) return view.offsetWidth;
         var w = document.documentElement.clientWidth || window.innerWidth;
         if (w < 1024) return Math.min(w, 920) - 20;
         return w - 34; /* full width: wrap padding + card borders */
@@ -13403,6 +13544,7 @@
         plan.classList.remove("measuring");
         plan.parentElement.style.transform = zoomed;
       }
+      var SCROLLBAR_W = 20;
       function relayoutDiagram() {
         if (!layoutCache) return false;
         var canvas = document.getElementById("layout-canvas");
@@ -13413,7 +13555,9 @@
            re-entry at an unchanged width keeps the placed diagram
            (and the reader's zoom / pan) exactly as it was */
         var availW = layoutAvailW();
-        if (layoutCache.availW === availW) return false;
+        /* the tabs differ by the page's scrollbar where one of them
+           needs none: that much is no other width */
+        if (Math.abs(layoutCache.availW - availW) <= SCROLLBAR_W) return false;
         var layout = layoutPlan(layoutCache.models, layoutCache.bus,
           availW);
         layoutCache.availW = availW;
@@ -13639,7 +13783,7 @@
       }
       /* rounded up to what the game takes, so the generators never
          fall short of the MW they are meant to give */
-      function generatorClockText(clock) { return fmt(Math.ceil(clock * 1e6 - 1e-4) / 1e4) + "%"; }
+      function generatorClockText(clock) { return fmt(Math.max(CLOCK_MIN * 100, Math.ceil(clock * 1e6 - 1e-4) / 1e4)) + "%"; }
       function fmtSignedMw(n) { return n < 0 ? "−" + fmtMw(-n) : fmtMw(n); }
       function switchTab(name) {
         currentTab = name;
@@ -14046,8 +14190,8 @@
         var clock = extractorClock(rawId, need, cond, spec);
         if (clock == null && supply > 0 && need > supply + 1e-9) clock = 1;
         if (clock != null && clockToleranceMode()) {
-          clock = extractorClockUnits(rawId, need, supply, spec, cond)
-            * CLOCK_UNIT;
+          clock = Math.max(CLOCK_MIN,
+            extractorClockUnits(rawId, need, supply, spec, cond) * CLOCK_UNIT);
         }
         return { kind: kind, total: total, supply: supply,
           actual: total > 0 ? Math.min(need, supply) : 0,
@@ -14128,7 +14272,9 @@
             units: [{ label: "外部から供給", rate: need, clock: null }] };
         }
         var rates = nodeRates(rawId, cond);
-        var clock = info.clock == null ? 1 : info.clock;
+        /* at the lowest clock a unit still only gives what is used */
+        var clock = info.clock == null ? 1
+          : info.clock <= CLOCK_MIN ? Math.min(info.clock, need / info.supply) : info.clock;
         var units = [];
         if (info.kind === "miner" || info.kind === "oil"
             || info.kind === "nitrogen") {
@@ -17638,6 +17784,39 @@
           return units;
         return manifoldUsageOrder(plan, units, cond);
       }
+      /* the machines and extractors a plan installs, and the parts that
+         placing them takes, most first */
+      function buildCost(plan, groups, cond) {
+        /* no prototype: one machine is named "constructor" */
+        var counts = Object.create(null), sum = {};
+        function add(key, n) { if (n > 0) counts[key] = (counts[key] || 0) + n; }
+        plan.res.rows.forEach(function (r) {
+          var grp = groups[r.itemId || r.id];
+          if (grp && grp.producer === r) grp.groups.forEach(function (g) { add(r.machine, g.count); });
+          else add(r.machine, r.count);
+        });
+        plan.res.raws.forEach(function (r) {
+          var kind = nodeKind(r.id);
+          if (!kind || !(r.rate > 0)) return;
+          var info = extractorInfo(r.id, r.rate, cond, effectiveNodeSpec(r.id, r.rate, cond, layoutNodePin || nodeSpec));
+          if (!info) return;
+          add(kind === "miner" ? "miner" + minerFor(cond).mk : kind, info.total);
+          if (kind === "nitrogen" && info.total) add("pressurizer", 1);
+        });
+        var names = { oil: "原油抽出機", water: "揚水ポンプ", nitrogen: "地下資源抽出機", pressurizer: "資源井加圧機",
+          miner1: "採鉱機 Mk.1", miner2: "採鉱機 Mk.2", miner3: "採鉱機 Mk.3" };
+        Object.keys(counts).forEach(function (key) {
+          var parts = BUILD_COSTS[key];
+          Object.keys(parts).forEach(function (id) { sum[id] = (sum[id] || 0) + parts[id] * counts[key]; });
+        });
+        return {
+          buildings: Object.keys(counts).map(function (key) {
+            return { ja: MACHINES[key] ? MACHINES[key].ja : names[key], count: counts[key] };
+          }),
+          items: Object.keys(sum).map(function (id) { return { id: id, amount: sum[id] }; })
+            .sort(function (a, b) { return b.amount - a.amount || (a.id < b.id ? -1 : 1); })
+        };
+      }
       /* Manifold usage order: where one item is shared by two
          or more consumer steps on a manifold spine, the bigger
          consumer taps first (upstream), so the line fills and
@@ -18332,7 +18511,12 @@
           if (n <= 1) return 0;
           return (opening ? (n - 1 - dist) : dist) / (n - 1);
         }
-        function allocOrder(phase, sides, mode, flows) {
+        function sideDists(sides) {
+          var out = [];
+          for (var v = 0; v < n; v++) out.push(weightedDist(v, sides));
+          return out;
+        }
+        function allocOrder(phase, dists, mode, flows) {
           var opening = phase === "fill" || phase === "draw";
           var order = flows.map(function (f, v) { return v; });
           function balanceKey(v) {
@@ -18344,8 +18528,8 @@
               return mode.perm[a] - mode.perm[b];
             }
             var pref = opening
-              ? weightedDist(b, sides) - weightedDist(a, sides)
-              : weightedDist(a, sides) - weightedDist(b, sides);
+              ? dists[b] - dists[a]
+              : dists[a] - dists[b];
             var bal = balanceKey(a) - balanceKey(b);
             if (mode.name === "nested" || mode.name === "reverse") {
               if (mode.name === "reverse") pref = -pref;
@@ -18378,30 +18562,31 @@
             flows[0] += net; delta[0] = net;
             return { delta: delta, flowBelow: flows };
           }
+          var dists = sideDists(sides);
           var rest = net;
           while (Math.abs(rest) > EPS) {
             var chunk = Math.sign(rest)
               * Math.min(cap, Math.abs(rest));
             var left = chunk;
             if (chunk > 0) {
-              allocOrder("raise", sides, mode, flows).forEach(function (v) {
+              allocOrder("raise", dists, mode, flows).forEach(function (v) {
                 if (left <= EPS || flows[v] >= -EPS) return;
                 var take = Math.min(left, -flows[v]);
                 flows[v] += take; delta[v] += take; left -= take;
               });
-              allocOrder("fill", sides, mode, flows).forEach(function (v) {
+              allocOrder("fill", dists, mode, flows).forEach(function (v) {
                 if (left <= EPS) return;
                 var take = Math.min(left, cap - flows[v]);
                 if (take <= EPS) return;
                 flows[v] += take; delta[v] += take; left -= take;
               });
             } else {
-              allocOrder("drain", sides, mode, flows).forEach(function (v) {
+              allocOrder("drain", dists, mode, flows).forEach(function (v) {
                 if (left >= -EPS || flows[v] <= EPS) return;
                 var take = Math.max(left, -flows[v]);
                 flows[v] += take; delta[v] += take; left -= take;
               });
-              allocOrder("draw", sides, mode, flows).forEach(function (v) {
+              allocOrder("draw", dists, mode, flows).forEach(function (v) {
                 if (left >= -EPS) return;
                 var take = Math.max(left, -cap - flows[v]);
                 if (take >= -EPS) return;
@@ -18585,6 +18770,29 @@
            for the exact whole-lane scoring */
         function groupCandidates(flowAbove, usedBefore, g, gi,
                                  modes, biasName, biasDeal) {
+          var stateKey = gi + "|" + flowAbove.join(",") + "|" + usedBefore.join(",") + "|";
+          var candidates = [], seen = {};
+          modes.forEach(function (mode) {
+            var key = stateKey + mode.name + (mode.perm ? mode.perm.join(",") : "");
+            var deals = dealt[key]
+              || (dealt[key] = modeDeals(flowAbove, usedBefore, g, gi, mode));
+            deals.forEach(function (d) {
+              if (seen[d.sig]) return;
+              seen[d.sig] = true;
+              var judged = d.judged || (d.judged = d.judge());
+              candidates.push({ partsOf: d.partsOf, junctions: judged.junctions,
+                mergeAlloc: d.mergeAlloc, tapAlloc: d.tapAlloc,
+                delta: d.delta, flowBelow: d.flowBelow,
+                score: judged.score - (mode.name === biasName ? 500 : 0)
+                  - (d.deal === biasDeal ? 200 : 0) });
+            });
+          });
+          return candidates;
+        }
+        /* the orderings try the same modes from the same flow states
+           over and over, so each mode's deals are kept per state */
+        var dealt = {};
+        function modeDeals(flowAbove, usedBefore, g, gi, mode) {
           var net = 0, mergeItems = [], tapItems = [];
           var mergeTotal = 0;
           g.items.forEach(function (it) {
@@ -18606,8 +18814,8 @@
             flowBelowSum, mergeTotal);
           var hasBelow = gi + 1 < rawGroups.length
             || L.exit > EPS || L.surplus > EPS;
-          var candidates = [], seen = {};
-          function addCandidate(mode, deal, delta, flowBelow,
+          var out = [];
+          function addCandidate(deal, delta, flowBelow,
                                 mergeAlloc, tapAlloc, partsOf) {
             /* clock-grid slivers are absorbed into the branch's
                main part before scoring: parallel lines sized to
@@ -18669,8 +18877,12 @@
                 return p.v + ":" + p.amt.toFixed(6);
               }).join(",");
             }).join("|");
-            if (seen[sig]) return;
-            seen[sig] = true;
+            out.push({ sig: sig, deal: deal, partsOf: partsOf,
+              mergeAlloc: mergeAlloc, tapAlloc: tapAlloc,
+              delta: delta, flowBelow: flowBelow, judged: null,
+              judge: function () { return judgeDeal(flowBelow, partsOf); } });
+          }
+          function judgeDeal(flowBelow, partsOf) {
             var junctions = [], devTotal = 0, v;
             for (v = 0; v < n; v++) {
               var j = junctionAt(g.items, partsOf, v,
@@ -18734,88 +18946,82 @@
             if (n > 0) balance /= n;
             var score = invalid * 100000 + cross * 10000
               + devTotal * 100 + pref * 2 + balance
-              + length * 0.01
-              - (mode.name === biasName ? 500 : 0)
-              - (deal === biasDeal ? 200 : 0);
-            candidates.push({ partsOf: partsOf, junctions: junctions,
-              mergeAlloc: mergeAlloc, tapAlloc: tapAlloc,
-              delta: delta, flowBelow: flowBelow, score: score });
+              + length * 0.01;
+            return { junctions: junctions, score: score };
           }
-          modes.forEach(function (mode) {
-            var deals = mode.deals || ["net", "branch"];
-            if (deals.indexOf("net") >= 0) {
-              var deal = mode.name === "even"
-                ? allocateEven(net, flowAbove)
-                : allocate(net, sides, mode, flowAbove);
-              var delta = deal.delta, flowBelow = deal.flowBelow;
-              var posDelta = 0;
-              delta.forEach(function (d) {
-                if (d > 0) posDelta += d;
+          var deals = mode.deals || ["net", "branch"];
+          if (deals.indexOf("net") >= 0) {
+            var deal = mode.name === "even"
+              ? allocateEven(net, flowAbove)
+              : allocate(net, sides, mode, flowAbove);
+            var delta = deal.delta, flowBelow = deal.flowBelow;
+            var posDelta = 0;
+            delta.forEach(function (d) {
+              if (d > 0) posDelta += d;
+            });
+            var through = mergeTotal - posDelta;
+            var hosts = through > EPS
+              ? delta.map(function (_, v) { return v; }) : [-1];
+            hosts.forEach(function (host) {
+              var mergeAlloc = delta.map(function (d, v) {
+                return Math.max(d, 0) + (v === host ? through : 0);
               });
-              var through = mergeTotal - posDelta;
-              var hosts = through > EPS
-                ? delta.map(function (_, v) { return v; }) : [-1];
-              hosts.forEach(function (host) {
-                var mergeAlloc = delta.map(function (d, v) {
-                  return Math.max(d, 0) + (v === host ? through : 0);
-                });
-                var tapAlloc = delta.map(function (d, v) {
-                  return Math.max(-d, 0) + (v === host ? through : 0);
-                });
-                var partsOf = {};
-                var mp = decompose(mergeItems, mergeAlloc,
-                  mergeOpening, mode);
-                var tp = decompose(tapItems, tapAlloc,
-                  tapOpening, mode);
-                Object.keys(mp).forEach(function (k) {
-                  partsOf[k] = mp[k];
-                });
-                Object.keys(tp).forEach(function (k) {
-                  partsOf[k] = tp[k];
-                });
-                addCandidate(mode, "net", delta, flowBelow,
-                  mergeAlloc, tapAlloc, partsOf);
+              var tapAlloc = delta.map(function (d, v) {
+                return Math.max(-d, 0) + (v === host ? through : 0);
               });
-            }
-            if (n === 1 || deals.indexOf("branch") < 0) return;
-            /* branch deals, merges first and taps first */
-            ["merge", "tap"].forEach(function (firstKind) {
-              var flows = flowAbove.slice();
               var partsOf = {};
-              var mergeAlloc = flows.map(function () { return 0; });
-              var tapAlloc = flows.map(function () { return 0; });
-              var ordered = g.items.slice().sort(function (a, b) {
-                return (a.ev.kind === firstKind ? 0 : 1)
-                  - (b.ev.kind === firstKind ? 0 : 1);
+              var mp = decompose(mergeItems, mergeAlloc,
+                mergeOpening, mode);
+              var tp = decompose(tapItems, tapAlloc,
+                tapOpening, mode);
+              Object.keys(mp).forEach(function (k) {
+                partsOf[k] = mp[k];
               });
-              ordered.forEach(function (it) {
-                var isMerge = it.ev.kind === "merge";
-                var signed = isMerge ? it.ev.rate : -it.ev.rate;
-                var branchDeal = mode.name === "even"
-                  ? allocateEven(signed, flows)
-                  : allocate(signed,
-                      [{ side: it.pt.side, rate: it.ev.rate }],
-                      mode, flows);
-                flows = branchDeal.flowBelow.slice();
-                var parts = [];
-                branchDeal.delta.forEach(function (d, v) {
-                  var amt = isMerge ? d : -d;
-                  if (amt > EPS) {
-                    parts.push({ v: v, amt: amt });
-                    if (isMerge) mergeAlloc[v] += amt;
-                    else tapAlloc[v] += amt;
-                  }
-                });
-                partsOf[it.ev.anchor] = parts;
+              Object.keys(tp).forEach(function (k) {
+                partsOf[k] = tp[k];
               });
-              var deltaB = flows.map(function (f, v) {
-                return f - flowAbove[v];
-              });
-              addCandidate(mode, "branch", deltaB, flows,
+              addCandidate("net", delta, flowBelow,
                 mergeAlloc, tapAlloc, partsOf);
             });
+          }
+          if (n === 1 || deals.indexOf("branch") < 0) return out;
+          /* branch deals, merges first and taps first */
+          ["merge", "tap"].forEach(function (firstKind) {
+            var flows = flowAbove.slice();
+            var partsOf = {};
+            var mergeAlloc = flows.map(function () { return 0; });
+            var tapAlloc = flows.map(function () { return 0; });
+            var ordered = g.items.slice().sort(function (a, b) {
+              return (a.ev.kind === firstKind ? 0 : 1)
+                - (b.ev.kind === firstKind ? 0 : 1);
+            });
+            ordered.forEach(function (it) {
+              var isMerge = it.ev.kind === "merge";
+              var signed = isMerge ? it.ev.rate : -it.ev.rate;
+              var branchDeal = mode.name === "even"
+                ? allocateEven(signed, flows)
+                : allocate(signed,
+                    [{ side: it.pt.side, rate: it.ev.rate }],
+                    mode, flows);
+              flows = branchDeal.flowBelow.slice();
+              var parts = [];
+              branchDeal.delta.forEach(function (d, v) {
+                var amt = isMerge ? d : -d;
+                if (amt > EPS) {
+                  parts.push({ v: v, amt: amt });
+                  if (isMerge) mergeAlloc[v] += amt;
+                  else tapAlloc[v] += amt;
+                }
+              });
+              partsOf[it.ev.anchor] = parts;
+            });
+            var deltaB = flows.map(function (f, v) {
+              return f - flowAbove[v];
+            });
+            addCandidate("branch", deltaB, flows,
+              mergeAlloc, tapAlloc, partsOf);
           });
-          return candidates;
+          return out;
         }
         function initialState() {
           var flows = [], merged = [], tapped = [], usedBefore = [];
@@ -20011,31 +20217,36 @@
               pair[a][b] = cost;
             });
           });
-          var cur = order.slice(), guard = 0;
+          /* gain[a * n + b]: what standing a left of b costs over the
+             other way round, by place in the given order */
+          var gain = new Float64Array(n * n), cur = [], i, j;
+          for (i = 0; i < n; i++) {
+            cur.push(i);
+            for (j = 0; j < n; j++) {
+              gain[i * n + j] = pair[order[i]][order[j]] - pair[order[j]][order[i]];
+            }
+          }
+          var guard = 0;
           while (guard++ < 200 + n * 4) {
-            var bestDelta = 0, bestMove = null, i, j;
+            var bestDelta = 0, from = -1, to = -1;
             for (i = 0; i < n; i++) {
               /* each slot farther out adds one lane passed */
-              var x = cur[i], delta = 0;
+              var row = cur[i] * n, delta = 0;
               for (j = i - 1; j >= 0; j--) {
-                delta += pair[x][cur[j]] - pair[cur[j]][x];
-                if (delta < bestDelta) {
-                  bestDelta = delta; bestMove = [i, j];
-                }
+                delta += gain[row + cur[j]];
+                if (delta < bestDelta) { bestDelta = delta; from = i; to = j; }
               }
               delta = 0;
               for (j = i + 1; j < n; j++) {
-                delta += pair[cur[j]][x] - pair[x][cur[j]];
-                if (delta < bestDelta) {
-                  bestDelta = delta; bestMove = [i, j];
-                }
+                delta -= gain[row + cur[j]];
+                if (delta < bestDelta) { bestDelta = delta; from = i; to = j; }
               }
             }
-            if (!bestMove) break;
-            var moved = cur.splice(bestMove[0], 1)[0];
-            cur.splice(bestMove[1], 0, moved);
+            if (from < 0) break;
+            var moved = cur.splice(from, 1)[0];
+            cur.splice(to, 0, moved);
           }
-          return cur;
+          return cur.map(function (at) { return order[at]; });
         }
 
         /* the left-top to right-bottom reading charge, shared
@@ -22516,6 +22727,9 @@
            edge, the other tail tag, a head chip). Covering its
            own tail is the point, so only other lanes' runs
            charge against it */
+        /* how far inside the tag's edge the tail must still enter:
+           the drawn tag is narrower than its estimated box */
+        var TAG_EDGE = 24;
         exitLabs.forEach(function (el) {
           function pickTag(box) {
           var cands = [];
@@ -22559,7 +22773,18 @@
             lineRects.filter(function (r) {
               return !(r.tail && r.lane === el.lane);
             }), 0.1, function () {
-              var more = [], step, dy;
+              var more = [], step, dy, slide;
+              /* slid sideways with the tail still entering the
+                 tag's own edge, so it needs no elbow */
+              for (slide = 6; slide <= box.w / 2 - TAG_EDGE; slide += 6) {
+                [-slide, slide].forEach(function (dx) {
+                  [0, 22, 44].forEach(function (d) {
+                    more.push({ x: el.cx - box.w / 2 + dx,
+                      y: el.cy - box.h / 2 + (el.top ? -d : d),
+                      score: 20 + slide + d });
+                  });
+                });
+              }
               for (step = 1; step <= 40; step++) {
                 dy = step * (el.top ? -11 : 11);
                 more.push({ x: el.cx - box.w / 2, y: el.cy - box.h / 2 + dy,
@@ -22577,7 +22802,7 @@
           var got = pickForm(el.box, el.short, pickTag);
           var box = got.form, rect = got.rect;
           var rectCx = rect.x + box.w / 2, rectCy = rect.y + box.h / 2;
-          var centred = Math.abs(rectCx - el.cx) <= 1;
+          var centred = Math.abs(rectCx - el.cx) <= box.w / 2 - TAG_EDGE;
           renderLab(box, rect,
             centred ? "center" : rectCx > el.cx ? "left" : "right");
           /* the connecting belt itself, always: from the spine
@@ -22975,6 +23200,8 @@
         if (plan.rate > 0 && planErrorText(plan)) {
           notesHtml += '<div class="calc-notes"><p>全機械・抽出機のクロックは0.0001%刻みの最近値に丸めています（目標レート・供給量・ベルト／パイプ上限に触れる場合は切り下げ）。名目レートとの流量のずれは' + esc(planErrorText(plan)) + 'です。</p></div>';
         }
+        var floorNote = clockFloorNote(plan, groupsMap, cond);
+        if (floorNote) notesHtml += '<div class="calc-notes"><p>' + esc(floorNote) + "</p></div>";
         if (plan.rate > 0 && plan.clockGridOk !== false && layoutClockPin !== "legacy"
             && plan.cleanScale < 0.99) {
           notesHtml += '<div class="calc-notes"><p>この生産率は、探索した構成（マニホールド基本・専用ライン例外のグループ分け、クロック上限以下の各上限、グループ分けが変わる開始レート）の中で一番高い実レートです。台数をさらに増やす組み方、並行ラインを増やす組み方、消費先を専用ラインと幹線で分け合う組み方は探索していないため、全体の最大である保証はありません。</p></div>';
@@ -28819,6 +29046,110 @@
           return location.origin + location.pathname + "#c=" + apiEncode(c);
         }
       };
+      /* ---- backup file: everything this browser keeps, in one file ----
+         The calc conditions, progress, tools and generated layout, the
+         saved trees and the saved floor plans. The GitHub connection is
+         left out: the token must not travel in a file. Reading one back
+         replaces the first group and adds the saves, so no save on this
+         device is lost to it. */
+      var BACKUP_KIND = "satisfactory-calculator-backup";
+      function backupData() {
+        saveState();
+        return { kind: BACKUP_KIND, version: 1, savedAt: new Date().toISOString(),
+          main: parseStored(localStorage.getItem(SAVE_KEY)),
+          trees: Object.assign({}, rereadNamed(LOCAL_TREES_KEY, localTrees)),
+          floorPlans: Object.assign({}, rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans)) };
+      }
+      function isPlainRecord(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
+      /* throws unless the text is a whole backup */
+      function backupParse(text) {
+        var b = JSON.parse(text);
+        if (!isPlainRecord(b) || b.kind !== BACKUP_KIND || b.version !== 1
+            || !isPlainRecord(b.main) || !isPlainRecord(b.trees) || !isPlainRecord(b.floorPlans)) {
+          throw new Error("形式不明");
+        }
+        return b;
+      }
+      /* the saves of a backup added to the stored ones: an identical one
+         is already there, and one that differs under a taken name gets a
+         number after it */
+      function mergeSaves(stored, added) {
+        var out = namedStore(stored), count = 0;
+        var body = function (p) { return JSON.stringify(Object.assign({}, p, { name: "" })); };
+        Object.keys(added).forEach(function (key) {
+          var save = added[key];
+          if (!isPlainRecord(save)) return;
+          var name = savedText(save.name, key), at = key, n = 2;
+          while (out[at] && body(out[at]) !== body(save)) at = key + " (" + n++ + ")";
+          if (out[at]) return;
+          out[at] = Object.assign({}, save, { name: at === key ? name : name + at.slice(key.length) });
+          count++;
+        });
+        return { saves: out, count: count };
+      }
+      /* writes all three records, or puts the old ones back */
+      function backupRestore(b) {
+        var next = {};
+        next[LOCAL_TREES_KEY] = JSON.stringify(mergeSaves(rereadNamed(LOCAL_TREES_KEY, localTrees), b.trees).saves);
+        next[LOCAL_FLOORPLANS_KEY] = JSON.stringify(mergeSaves(rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans), b.floorPlans).saves);
+        next[SAVE_KEY] = JSON.stringify(b.main);
+        var old = {};
+        Object.keys(next).forEach(function (k) { old[k] = localStorage.getItem(k); });
+        try {
+          Object.keys(next).forEach(function (k) { localStorage.setItem(k, next[k]); });
+        } catch (e) {
+          Object.keys(old).forEach(function (k) { localStorage.removeItem(k); });
+          Object.keys(old).forEach(function (k) { if (old[k] !== null) localStorage.setItem(k, old[k]); });
+          throw e;
+        }
+      }
+      (function initBackup() {
+        var status = document.getElementById("backup-status");
+        var fileInput = document.getElementById("backup-file");
+        function say(msg) { status.textContent = msg; }
+        document.getElementById("backup-save").addEventListener("click", async function () {
+          var data;
+          try { data = backupData(); } catch (e) { say("この端末の保存データを読み取れませんでした。"); return; }
+          if (!data.main) { say("この端末に保存できていないため、バックアップを作れません。"); return; }
+          var name = "satisfactory-backup_" + saveStamp() + ".json";
+          var blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+          /* on a phone the share sheet is the way to a file */
+          var file = window.File && window.matchMedia("(pointer: coarse)").matches
+            ? new File([blob], name, { type: "application/json" }) : null;
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            try { await navigator.share({ files: [file] }); say("バックアップを書き出しました。"); return; }
+            catch (e) { if (e && e.name === "AbortError") { say("書き出しを中止しました。"); return; } }
+          }
+          downloadBlob(blob, name);
+          say("バックアップを書き出しました（" + name + "）。");
+        });
+        document.getElementById("backup-load").addEventListener("click", function () { fileInput.click(); });
+        fileInput.addEventListener("change", async function () {
+          var file = fileInput.files[0];
+          if (!file) return;
+          var b = null;
+          try { b = backupParse(await file.text()); } catch (e) { b = null; }
+          fileInput.value = "";
+          if (!b) { say("このファイルは読み込めません。「バックアップを書き出す」で作ったファイルを選んでください。"); return; }
+          var made = new Date(b.savedAt);
+          showConfirm({
+            title: "バックアップの読み込み",
+            bodyHtml: (isNaN(made.getTime()) ? "" : esc(made.toLocaleString("ja-JP")) + " に書き出したバックアップです。<br>")
+              + "計算条件、今の配置図、獲得リスト、MAM研究、道具タブの内容は、バックアップの内容に置き換わります。<br>"
+              + "保存済みのツリー（" + Object.keys(b.trees).length + "件）と配置レイアウト（" + Object.keys(b.floorPlans).length
+              + "件）は、この端末の保存に追加します。",
+            yesLabel: "読み込む",
+            onYes: function () {
+              /* the page starts again from the stored data, and must not
+                 write its own state over it on the way out */
+              adoptingSave = true;
+              try { backupRestore(b); }
+              catch (e) { adoptingSave = false; say("保存領域が足りないため、読み込めませんでした。元のデータは変えていません。"); return; }
+              location.reload();
+            }
+          });
+        });
+      })();
       /* ---- share code: the conditions + generated layout, embedded
          in the code itself (gzip + base64url when available).
          No server: a short random token alone could not restore

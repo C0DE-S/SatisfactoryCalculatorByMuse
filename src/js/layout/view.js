@@ -142,7 +142,8 @@ if (document.fonts && document.fonts.ready) {
    path and the measurement the check on entry / resize */
 function layoutAvailW() {
   var view = document.getElementById("layout-view");
-  if (view && view.clientWidth) return view.clientWidth;
+  /* with its own scrollbar, as the estimate below cannot tell */
+  if (view && view.offsetWidth) return view.offsetWidth;
   var w = document.documentElement.clientWidth || window.innerWidth;
   if (w < 1024) return Math.min(w, 920) - 20;
   return w - 34; /* full width: wrap padding + card borders */
@@ -419,6 +420,7 @@ function applyCrossGaps() {
   plan.classList.remove("measuring");
   plan.parentElement.style.transform = zoomed;
 }
+var SCROLLBAR_W = 20;
 function relayoutDiagram() {
   if (!layoutCache) return false;
   var canvas = document.getElementById("layout-canvas");
@@ -429,7 +431,9 @@ function relayoutDiagram() {
      re-entry at an unchanged width keeps the placed diagram
      (and the reader's zoom / pan) exactly as it was */
   var availW = layoutAvailW();
-  if (layoutCache.availW === availW) return false;
+  /* the tabs differ by the page's scrollbar where one of them
+     needs none: that much is no other width */
+  if (Math.abs(layoutCache.availW - availW) <= SCROLLBAR_W) return false;
   var layout = layoutPlan(layoutCache.models, layoutCache.bus,
     availW);
   layoutCache.availW = availW;

@@ -143,8 +143,13 @@
    0.01%, the rounded clocks stand at the nominal rate
    as long as the imbalance is at most 0.01% (long late
    chains have so coarse a common grid that exact scaling
-   cost up to 7% to remove an error of a few ppm). Fresh
-   plans use marker 11; older markers keep scaling. */
+   cost up to 7% to remove an error of a few ppm). Marker 12
+   is marker 11 plus the game's lowest clock: a machine cannot
+   be set below 1%, so one that needs less runs at 1% and
+   waits whenever its output is full. Its average is then
+   exactly the need, whatever the grid, so it neither counts
+   toward the error nor scales the plan down. Fresh plans use
+   marker 12; older markers restore as generated. */
 var OC_RESEARCH = "Overclock Production";
 function ocResearchDone() { return researchNameDone(OC_RESEARCH); }
 function effectiveOcCap() {
@@ -159,6 +164,12 @@ function shardsFor(clock) {
 }
 /* one clock grid step: 0.0001% as a fraction */
 var CLOCK_UNIT = 0.000001;
+/* the lowest clock the game accepts (1%); see marker 12 */
+var CLOCK_MIN = 0.01;
+function clockFloored(total) {
+  return (!layoutClockPin || layoutClockPin === "plate12")
+    && total > 0 && total < CLOCK_MIN - 1e-9;
+}
 /* the largest flow imbalance a nearest-grid clock plan
    may carry at the nominal rate: 1ppm = 0.0001% (see
    the section note) */
@@ -170,7 +181,8 @@ var CLOCK_ERROR_LIMIT_MIX_PPM = 100; /* see clockErrorLimitFor */
    note) */
 var CLOCK_ERROR_FALLBACK_PPM = 100;
 function clockFallbackMode() {
-  return !layoutClockPin || layoutClockPin === "plate11";
+  return !layoutClockPin || layoutClockPin === "plate11"
+    || layoutClockPin === "plate12";
 }
 /* is an exact scale (relative to the nominal rate) too deep
    to be preferred over the rounded clocks? */
@@ -195,7 +207,8 @@ function clockToleranceMode() {
   return !layoutClockPin || layoutClockPin === "plate8"
     || layoutClockPin === "plate9"
     || layoutClockPin === "plate10"
-    || layoutClockPin === "plate11";
+    || layoutClockPin === "plate11"
+    || layoutClockPin === "plate12";
 }
 /* a total clock in whole grid units: the nearest unit,
    or the unit at or below it when floorOnly (the final
@@ -313,6 +326,7 @@ function clockUnitsFor(row, demand, floorOnly, cap) {
 function extractorClockUnits(rawId, need, supply, spec, cond) {
   if (!(need > 0) || !(supply > 0)) return null;
   var idealClock = Math.min(1, need / supply);
+  if (clockFloored(idealClock)) return Math.round(CLOCK_MIN / CLOCK_UNIT);
   var units = Math.min(roundedClockUnits(idealClock, false),
     Math.round(1 / CLOCK_UNIT));
   if (!clockToleranceMode()
@@ -355,6 +369,7 @@ function groupModeForPlan(plan) {
   if (mode === "plate9") return "plate9";
   if (mode === "plate10") return "plate10";
   if (mode === "plate11") return "plate11";
+  if (mode === "plate12") return "plate12";
   return "plate8";
 }
 /* the grouping planGroups actually builds: plate7,
@@ -376,15 +391,16 @@ function groupModeForPlan(plan) {
    count and power shown are the drawn plates' */
 function displayCapBinGrouping() {
   return !layoutClockPin || layoutClockPin === "plate10"
-    || layoutClockPin === "plate11";
+    || layoutClockPin === "plate11"
+    || layoutClockPin === "plate12";
 }
 function groupingModeForPlan(plan) {
   var mode = groupModeForPlan(plan);
   return mode === "plate7" || mode === "plate8"
     || mode === "plate9" || mode === "plate10"
-    || mode === "plate11" ? "plate" : mode;
+    || mode === "plate11" || mode === "plate12" ? "plate" : mode;
 }
-/* fresh plans record marker 11; a restored snapshot keeps its own marker, so
+/* fresh plans record marker 12; a restored snapshot keeps its own marker, so
    re-saving it does not upgrade its STEP order */
 function clockMarkerForMode(mode) {
   if (layoutClockPin) {
@@ -394,10 +410,11 @@ function clockMarkerForMode(mode) {
       : layoutClockPin === "plate7" ? 7
       : layoutClockPin === "plate9" ? 9
       : layoutClockPin === "plate10" ? 10
-      : layoutClockPin === "plate11" ? 11 : 8;
+      : layoutClockPin === "plate11" ? 11
+      : layoutClockPin === "plate12" ? 12 : 8;
   }
   return mode === "bundle" ? 4 : mode === "manifold" ? 6
-    : mode === "plate" ? 5 : mode === "plate7" ? 7 : 11;
+    : mode === "plate" ? 5 : mode === "plate7" ? 7 : 12;
 }
 function clockPinForMarker(marker) {
   return marker === 4 ? "bundle"
@@ -407,12 +424,13 @@ function clockPinForMarker(marker) {
     : marker === 8 ? "plate8"
     : marker === 9 ? "plate9"
     : marker === 10 ? "plate10"
-    : marker === 11 ? "plate11" : "legacy";
+    : marker === 11 ? "plate11"
+    : marker === 12 ? "plate12" : "legacy";
 }
 function validClockMarker(marker) {
   return marker === 4 || marker === 5 || marker === 6
     || marker === 7 || marker === 8 || marker === 9
-    || marker === 10 || marker === 11
+    || marker === 10 || marker === 11 || marker === 12
     ? marker : undefined;
 }
 /* the manifold usage order applies to fresh plans and
@@ -421,7 +439,8 @@ function validClockMarker(marker) {
 function manifoldOrderEnabled() {
   return !layoutClockPin || layoutClockPin === "plate9"
     || layoutClockPin === "plate10"
-    || layoutClockPin === "plate11";
+    || layoutClockPin === "plate11"
+    || layoutClockPin === "plate12";
 }
 /* a configuration may build at a lower clock cap than the
    selected one — more machines at a lower clock, a
@@ -477,6 +496,14 @@ function clockPlan(rate, outRate, floorOnly, flowRow) {
   var cp = { count: count, each: each, clock: each, total: total,
     units: null, hiCount: 0, hi: each, lo: each,
     shards: count * shardsFor(each) };
+  /* an older layout keeps its rate, but no layout may ask for a
+     clock the game refuses */
+  if (layoutClockPin !== "legacy" && total > 0 && total < CLOCK_MIN - 1e-9) {
+    cp.units = Math.round(CLOCK_MIN / CLOCK_UNIT);
+    cp.clock = cp.hi = cp.lo = CLOCK_MIN;
+    cp.floored = true;
+    return cp;
+  }
   if (layoutClockPin !== "legacy" && total > 0) {
     var units = flowRow
       ? clockUnitsFor(flowRow, rate, floorOnly, cap)
@@ -748,7 +775,8 @@ function extractorClock(rawId, need, cond, spec) {
 function extractorGridClock(rawId, need, cond) {
   if (layoutClockPin && layoutClockPin !== "plate7"
       && layoutClockPin !== "plate8"
-      && layoutClockPin !== "plate11") {
+      && layoutClockPin !== "plate11"
+      && layoutClockPin !== "plate12") {
     var src = layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec);
     if (!src[rawId]) return null;
     return extractorClock(rawId, need, cond, src[rawId]);
@@ -899,5 +927,33 @@ function clockBreakdown(cp) {
   }
   if (Math.abs(cp.each - 1) <= 1e-9) return null;
   return clockPct(cp.units != null ? cp.lo : cp.each)
+    + (cp.floored ? "（下限）" : "")
     + (cp.count > 1 ? "×" + cp.count : "");
+}
+/* the note for the steps that run at the game's lowest clock, or
+   "" where none does */
+function clockFloorNote(plan, groups, cond) {
+  var names = [], least = 1, targets = [];
+  function see(id, total, rate) {
+    if (!(total > 0) || total >= CLOCK_MIN - 1e-9) return;
+    if (names.indexOf(ITEMS[id].ja) === -1) names.push(ITEMS[id].ja);
+    least = Math.min(least, total);
+    if (isTargetDemand(id)) targets.push(ITEMS[id].ja + " " + fmt(rate) + " " + unit(id));
+  }
+  if (!(plan.rate > 0) || layoutClockPin === "legacy") return "";
+  plan.res.raws.forEach(function (r) {
+    if (!nodeKind(r.id) || !(r.rate > 0)) return;
+    var info = extractorInfo(r.id, r.rate, cond, effectiveNodeSpec(r.id, r.rate, cond, layoutNodePin || nodeSpec));
+    if (info && info.supply > 0) see(r.id, r.rate / info.supply, 0);
+  });
+  plan.res.rows.forEach(function (r) {
+    var id = r.itemId || r.id, grp = groups[id];
+    if (grp && grp.producer === r) grp.groups.forEach(function (g) { see(id, g.demand / r.outRate, r.outRate * CLOCK_MIN); });
+    else see(id, r.machines, r.outRate * CLOCK_MIN);
+  });
+  if (!names.length) return "";
+  return names.join("・") + "は、必要なクロックがゲームで設定できる下限の1%を下回るため、1%で表示しています。"
+    + "1%では必要量より速く作りますが、出力が満杯になると止まるので、次の工程へ流れる量は変わりません。"
+    + (targets.length ? "完成品は、取り出し続けると" + targets.join("、") + "まで増えます。" : "")
+    + "生産数を約" + fmt(Math.ceil(CLOCK_MIN / least * 10 - 1e-6) / 10) + "倍にすると、すべて1%以上になります。";
 }

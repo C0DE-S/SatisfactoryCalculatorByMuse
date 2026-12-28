@@ -158,7 +158,7 @@ function powerNoteHtml(plan, totals) {
 }
 /* rounded up to what the game takes, so the generators never
    fall short of the MW they are meant to give */
-function generatorClockText(clock) { return fmt(Math.ceil(clock * 1e6 - 1e-4) / 1e4) + "%"; }
+function generatorClockText(clock) { return fmt(Math.max(CLOCK_MIN * 100, Math.ceil(clock * 1e6 - 1e-4) / 1e4)) + "%"; }
 function fmtSignedMw(n) { return n < 0 ? "−" + fmtMw(-n) : fmtMw(n); }
 function switchTab(name) {
   currentTab = name;

@@ -309,6 +309,8 @@ function generateLayout() {
   if (plan.rate > 0 && planErrorText(plan)) {
     notesHtml += '<div class="calc-notes"><p>全機械・抽出機のクロックは0.0001%刻みの最近値に丸めています（目標レート・供給量・ベルト／パイプ上限に触れる場合は切り下げ）。名目レートとの流量のずれは' + esc(planErrorText(plan)) + 'です。</p></div>';
   }
+  var floorNote = clockFloorNote(plan, groupsMap, cond);
+  if (floorNote) notesHtml += '<div class="calc-notes"><p>' + esc(floorNote) + "</p></div>";
   if (plan.rate > 0 && plan.clockGridOk !== false && layoutClockPin !== "legacy"
       && plan.cleanScale < 0.99) {
     notesHtml += '<div class="calc-notes"><p>この生産率は、探索した構成（マニホールド基本・専用ライン例外のグループ分け、クロック上限以下の各上限、グループ分けが変わる開始レート）の中で一番高い実レートです。台数をさらに増やす組み方、並行ラインを増やす組み方、消費先を専用ラインと幹線で分け合う組み方は探索していないため、全体の最大である保証はありません。</p></div>';
