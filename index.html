@@ -4248,7 +4248,6 @@
       function iconImg(id, alt) {
         return '<img src="' + (ICON_DATA[id] || "data:,") + '" alt="' + esc(alt) + '" loading="lazy" />';
       }
-
       /* ================= clock / overclock =================
          A step's installed count is the smallest that covers its
          produced rate within the clock cap the user allows
@@ -5152,7 +5151,6 @@
         return clockPct(cp.units != null ? cp.lo : cp.each)
           + (cp.count > 1 ? "×" + cp.count : "");
       }
-
       /* ================= solver =================
          Processes items deepest-first. Byproducts are credited to a surplus pool
          that offsets later demand for the same item (e.g. silica from alumina
@@ -6219,7 +6217,6 @@
         });
         return out;
       }
-
       /* ================= alternate recipe gates ================= */
       /* an alternate recipe is usable in the calculation when it
          passes all three gates: its required tier is at or below the
@@ -7483,7 +7480,6 @@
         return { res: res, rate: rate, demands: demands, mw: mw,
           groupMode: groupModeForPlan(null) };
       }
-
       /* ================= alternate recipe auto-selection =================
          When alternate recipes are usable (acquired, or the setting
          under the depth slider allows unacquired ones), the chain's recipes are chosen
@@ -9605,8 +9601,6 @@
           }
         };
       }
-
-
       /* ===== parallel exact search (Web Workers) =====
          The 中 / 大 / 最大 search runs on several workers when the
          environment allows it: the main thread prepares the search
@@ -10202,7 +10196,6 @@
         });
         return ids;
       }
-
       /* ================= formatting ================= */
       /* enough decimals that the printed per-machine rate
          multiplies back to the printed total: a repeating
@@ -13423,7 +13416,6 @@
           }
         }, 150);
       });
-
       /* the save button belongs to the layout tab alone, and only
          once a tree exists; every place that changes either fact
          (tab switch, generation, restore) funnels through here */
@@ -13649,7 +13641,6 @@
       document.querySelectorAll('.tab-btn[aria-selected="false"]').forEach(function (b) { b.tabIndex = -1; });
       var gotoCalcBtn = document.getElementById("btn-goto-calc");
       if (gotoCalcBtn) gotoCalcBtn.addEventListener("click", function () { switchTab("calc"); });
-
       /* standing explanations folded behind a head button (calc /
          alt tabs): same toggle behaviour as the layout legend */
       document.querySelectorAll(".fold-head").forEach(function (btn) {
@@ -13959,7 +13950,6 @@
         renderProgressView();
         renderMam();
       })();
-
       /* one raw resource's extractor facts under a node
          specification: family, unit count, 100% supply
          capacity, the actual supply at the clock every unit
@@ -15074,7 +15064,6 @@
           + (sub ? '<span class="et-sub num">' + esc(sub) + '</span>' : "")
           + '</span>';
       }
-
       /* ---- plate models ---- */
       function extractionModel(raws, cond, specMap, ratesMap) {
         /* one group per raw resource, in the production plate's
@@ -16544,8 +16533,6 @@
           }
         };
       }
-
-
       /* ---------- item buses （幹線） ----------
          Between steps, flow rides one vertical spine per item in
          the gutter — never an exact-ratio split, which the game's
@@ -21493,7 +21480,6 @@
         fullDeal = true;
         return best.redo();
       }
-
       /* ---- routing: spines, connectors, markers, labels, all
          from the placed coordinates ---- */
       function busOverlayHtml(layout, bus) {
@@ -22615,8 +22601,6 @@
         transportCapTier = 9;
         return html;
       }
-
-
       /* the items the generated layout's process passes through
          (production rows and raw inputs), kept for the
          required-actions list below */
@@ -23678,7 +23662,6 @@
         var dc = document.getElementById("done-close");
         if (dc) dc.addEventListener("click", function () { hideModal("done-modal"); });
       })();
-
       /* ================= GitHub save =================
          Optional backup to a private data repository through the
          GitHub Contents API. The connection info (owner/repo plus a
@@ -24290,7 +24273,6 @@
         ghLoadTreeList();
         ghLoadFloorList();
       }
-
       /* ---- saved trees （倉庫 DEPOT） ----
          One payload format for both destinations: only the minimal
          inputs a layout is regenerated from — target, rate, the
@@ -25122,7 +25104,6 @@
         if (ghConfigured()) ghStatus("GitHub接続は設定済みです。");
         else if (ghConfig.repo) ghStatus("同期を再開するには、トークンを入力してください。");
       })();
-
       /* ================= tools tab: load balancer =================
          A standalone designer, independent of the calc / layout data.
          Shape of the build, top to bottom, drawn with the layout
@@ -25653,6 +25634,16 @@
           + '<div class="plate bal-plate"><div class="bal-view" id="bal-view"><div class="bal-canvas" id="bal-canvas" style="width:' + natW + 'px">' + html + '</div></div></div></div>';
         setupBalView();
       }
+      function setupBalView() {
+        var view = document.getElementById("bal-view");
+        var canvas = document.getElementById("bal-canvas");
+        if (!view || !canvas) return;
+        setupDiagramView(view, canvas,
+          document.getElementById("bal-zin"),
+          document.getElementById("bal-zout"),
+          document.getElementById("bal-zfit"),
+          document.getElementById("bal-zhome"), null);
+      }
       /* the diagram viewport's zoom and pan, shared by the balancer
          and the layout plan. The scale starts at the fit (the whole
          canvas inside the viewport), the zoom buttons step it
@@ -26052,16 +26043,6 @@
           }
         };
       }
-      function setupBalView() {
-        var view = document.getElementById("bal-view");
-        var canvas = document.getElementById("bal-canvas");
-        if (!view || !canvas) return;
-        setupDiagramView(view, canvas,
-          document.getElementById("bal-zin"),
-          document.getElementById("bal-zout"),
-          document.getElementById("bal-zfit"),
-          document.getElementById("bal-zhome"), null);
-      }
       /* ================= tools tab: power map =================
          A standalone designer, independent of the calc / layout
          data. Machines sit packed in columns on an abstract grid —
@@ -26248,7 +26229,6 @@
           + '<span class="st-meta">機械 ' + total + ' 台 ・ 電柱 Mk.' + balState.powMk + '（' + cap + '接続）</span></div>'
           + '<div class="plate">' + s + '</div></div>';
       }
-
       /* ================= tools tab: power generation =================
          Two questions: how many generators and how much fuel a MW
          figure takes, per fuel, and which fuel gives the most from
@@ -26415,7 +26395,6 @@
           if (b) useFuelAsTarget(b.dataset.genFuel, b.dataset.genMode);
         });
       }
-
       /* ================= tools tab: floor plan =================
          A foundation-grid sketch pad, independent of the calc /
          layout data like the other two tools. One cell is one
@@ -28202,8 +28181,6 @@
         if (balResizeTimer) clearTimeout(balResizeTimer);
         balResizeTimer = setTimeout(renderBalOutput, 150);
       });
-
-
       /* ================= floor plan named saves =================
          The depot trees' treatment, applied to the floor plan:
          one payload for both destinations ({version, kind:
@@ -28540,7 +28517,6 @@
         });
         renderFpSaveList();
       })();
-
       render();
       /* restore a layout generated before the page was closed / reloaded:
          regenerate it from its saved inputs, with the overrides pinned
@@ -28780,7 +28756,6 @@
           return location.origin + location.pathname + "#c=" + apiEncode(c);
         }
       };
-
       /* ---- share code: the conditions + generated layout, embedded
          in the code itself (gzip + base64url when available).
          No server: a short random token alone could not restore
@@ -28956,7 +28931,7 @@
       if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
         window.addEventListener("load", function () {
           navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
-            .then(function (reg) { reg.update(); })
+            .then(function (reg) { return reg.update(); })
             .catch(function () {});
         });
       }

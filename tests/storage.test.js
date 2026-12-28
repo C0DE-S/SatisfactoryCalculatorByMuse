@@ -1,16 +1,11 @@
 "use strict";
-// 端末の保存データを読む部分だけを index.html から取り出して動かす。
+// 端末の保存データを読む部分（src/js/ui/stored-data.js）だけを動かす。
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const vm = require("node:vm");
-const { ROOT } = require("./load-app.js");
+const { srcScript } = require("./load-app.js");
 
-const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-const from = html.indexOf('      var BROKEN_SUFFIX = ');
-const to = html.indexOf("      var layoutSnapshot = null;", from);
-assert.ok(from > 0 && to > from, "保存データの読み取り部分が見つかりません");
+const STORED_DATA = srcScript("js/ui/stored-data.js");
 
 function store(entries, { full = false } = {}) {
   const data = new Map(Object.entries(entries));
@@ -21,7 +16,7 @@ function store(entries, { full = false } = {}) {
       removeItem: (k) => data.delete(k)
     }
   });
-  vm.runInContext(html.slice(from, to), app);
+  STORED_DATA.runInContext(app);
   return Object.assign(app, { data });
 }
 

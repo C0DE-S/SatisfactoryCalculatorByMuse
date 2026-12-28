@@ -1,0 +1,166 @@
+/* ================= tools tab: power generation =================
+   Two questions: how many generators and how much fuel a MW
+   figure takes, per fuel, and which fuel gives the most from
+   the nodes specified on the calc tab. The second runs one
+   node-limit plan per fuel, a fuel per timer tick so the page
+   keeps answering; its result is dropped once a condition it
+   was calculated under changes */
+var genBest = null, genRun = 0;
+function genConditionKey() {
+  return JSON.stringify([Object.keys(nodeSpec).sort().map(function (id) { return [id, specifiedSupplyCap(id, nodeSpec[id], state)]; }),
+    state.tier, state.ocCap, state.useTierAlt, state.useUnacquiredAlt,
+    state.useUnresearchedAlt, state.recipeMix, searchDepth === "off", Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }).sort(),
+    Object.keys(researchDone).filter(function (id) { return researchDone[id]; }).sort()]);
+}
+function genCardHtml(f, value, lines, button, off) {
+  return '<div class="gen-card' + (off ? " off" : "") + '">' + iconImg(f.id, "")
+    + '<div><div class="gen-name">' + esc(ITEMS[f.id].ja) + (value ? "<b>" + esc(value) + "</b>" : "") + "</div>"
+    + lines.map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("") + "</div>"
+    + (button && !ITEMS[f.id].raw
+      ? '<button class="alt-action" type="button" data-gen-fuel="' + f.id + '" data-gen-mode="' + button
+        + '" aria-label="' + esc(ITEMS[f.id].ja) + 'を生産目標にする">目標にする</button>' : "<span></span>")
+    + "</div>";
+}
+/* the MW left for the fuel generators once the geysers gave
+   their average */
+function genFuelNeed() {
+  return Math.max(0, balState.genMw - geothermalPlan(balState.geysers).mw);
+}
+function geoCardHtml(geo, left) {
+  return '<div class="gen-card"><img src="' + ICON_DATA.geothermal + '" alt="" />'
+    + '<div><div class="gen-name">地熱発電機<b>' + geo.count + "台</b></div>"
+    + "<p>平均 " + fmtMw(geo.mw) + " MW（" + fmtMw(geo.min) + "〜" + fmtMw(geo.max) + " MWで変動）、燃料なし</p>"
+    + "<p>変動をならす蓄電装置 " + geo.storage + "台</p>"
+    + "<p>" + (left > 0 ? "残り " + fmtMw(left) + " MWを燃料で補う場合は、次のとおりです。"
+      : "必要な電力を平均で賄えます。") + "</p></div><span></span></div>";
+}
+function renderGenNeed() {
+  var geo = geothermalPlan(balState.geysers), mw = genFuelNeed();
+  document.getElementById("gen-need").innerHTML = !(balState.genMw > 0)
+    ? '<p class="gh-status">必要な電力を入力すると、燃料ごとの台数と量が出ます。</p>'
+    : (geo.count ? geoCardHtml(geo, mw) : "") + (mw > 0 ? POWER_FUELS : []).map(function (f) {
+    var g = GENERATORS[f.gen], p = generatorPlan(f, mw, balState.genClock);
+    return genCardHtml(f, p.count + "台", [
+      g.ja + "（" + generatorClockText(p.clock) + "）、燃料 " + fmt(p.rate) + " " + unit(f.id)
+        + (p.water > 0 ? "、水 " + fmt(p.water) + " m³/分" : "")
+        + (p.waste > 0 ? "、" + ITEMS[f.waste].ja + " " + fmt(p.waste) + " 個/分" : "")].concat(!f.biomass ? [] :
+      "原料：" + BIOMASS_SOURCES.map(function (b) {
+        return b.ja + " " + fmt(Math.ceil(p.rate * f.biomass * b.per * 100 - 1e-6) / 100);
+      }).join("、") + " 個/分のどれか1種類"), "target");
+  }).join("");
+}
+function renderGenBest() {
+  var el = document.getElementById("gen-best"), status = document.getElementById("gen-status");
+  var btn = document.getElementById("gen-compare");
+  btn.disabled = !!(genBest && !genBest.done);
+  if (genBest && genBest.done && genBest.key !== genConditionKey()) {
+    genBest = null;
+    status.textContent = "条件が変わったため、もう一度比べてください。";
+  }
+  if (!genBest) { el.innerHTML = ""; return; }
+  var list = genBest.list.slice().sort(function (a, b) {
+    return (b.rate > 0) - (a.rate > 0) || b.net - a.net;
+  });
+  el.innerHTML = list.map(function (r) {
+    if (!(r.rate > 0)) return genCardHtml(r.fuel, "", [r.reason], "", true);
+    return genCardHtml(r.fuel, "差引 " + fmtSignedMw(r.net) + " MW", [
+      "発電 " + fmtMw(r.gross) + " MW − 消費 " + fmtMw(r.used) + " MW、燃料 " + fmt(r.rate) + " " + unit(r.fuel.id)
+        + (r.waterShort ? "（水の指定量まで減らした値）" : "")], r.waterShort ? "" : "limit");
+  }).join("");
+}
+function renderGen() {
+  var input = document.getElementById("gen-mw");
+  if (document.activeElement !== input) input.value = fmt(balState.genMw);
+  document.getElementById("gen-clock").value = String(balState.genClock);
+  GEYSERS.forEach(function (g) {
+    document.getElementById("gen-geyser-" + g.key).value = String(balState.geysers[g.key] || 0);
+  });
+  renderGenNeed();
+  renderGenBest();
+}
+function compareFuels() {
+  var status = document.getElementById("gen-status");
+  if (!specifiedNodeSupply()) {
+    genBest = null;
+    status.textContent = "計算タブの「ノード指定」で、使うノードを指定してください。";
+    renderGenBest();
+    return;
+  }
+  var run = ++genRun, i = 0;
+  genBest = { key: genConditionKey(), list: [], done: false };
+  (function step() {
+    if (run !== genRun) return;
+    if (genBest.key !== genConditionKey()) {
+      genBest.done = true;
+      renderGenBest();
+      return;
+    }
+    if (i) genBest.list.push(powerFromNodes(POWER_FUELS[i - 1]));
+    genBest.done = i === POWER_FUELS.length;
+    status.textContent = genBest.done ? "" : "計算中 " + (i + 1) + "/" + POWER_FUELS.length + "（" + ITEMS[POWER_FUELS[i].id].ja + "）";
+    renderGenBest();
+    if (i++ < POWER_FUELS.length) setTimeout(step, 20);
+  })();
+}
+/* the chosen fuel becomes the calc tab's one target; the undo
+   button brings the replaced targets back */
+function useFuelAsTarget(id, mode) {
+  historyCommitPending(); /* its own undo step, for the toast's button */
+  var f = powerFuel(id);
+  var rate = mode === "target" ? fuelRateFor(f, genFuelNeed()) : ITEMS[id].recipe.out;
+  state.targets = normTargets([{ id: id, rate: rate }], true);
+  state.mode = mode;
+  activeTargetIdx = 0;
+  pendingAddTarget = false;
+  syncTargetMirror();
+  syncModeUI();
+  renderTargetRows();
+  syncPickerPressed();
+  render();
+  switchTab("calc");
+  showToast("生産目標を「" + ITEMS[id].ja + "」に置き換えました。", true);
+}
+function initGen() {
+  var input = document.getElementById("gen-mw");
+  input.addEventListener("input", function () {
+    var text = input.value.replace(/[,，](?=[0-9０-９]{3})/g, "");
+    var v = parseRateText(text);
+    if (!v && text.trim()) return; /* not a number: the last value stays */
+    if (v && v.value > GEN_MAX_MW) showToast("必要な電力は" + fmtInt(GEN_MAX_MW) + " MWまでです。");
+    balState.genMw = v ? Math.min(GEN_MAX_MW, v.value) : 0;
+    saveState();
+    renderGenNeed();
+  });
+  input.addEventListener("blur", function () { input.value = fmt(balState.genMw); });
+  document.getElementById("gen-clock").addEventListener("change", function (e) {
+    balState.genClock = Number(e.target.value);
+    saveState();
+    renderGenNeed();
+  });
+  var geyserRow = document.getElementById("gen-geysers");
+  GEYSERS.forEach(function (g) {
+    var sel = document.createElement("select");
+    sel.className = "bal-select";
+    sel.id = "gen-geyser-" + g.key;
+    sel.setAttribute("aria-label", g.ja + "の間欠泉の数");
+    for (var n = 0; n <= g.count; n++) sel.add(new Option(g.ja + " " + n, String(n)));
+    sel.addEventListener("change", function () {
+      balState.geysers[g.key] = Number(sel.value);
+      saveState();
+      renderGenNeed();
+    });
+    geyserRow.appendChild(sel);
+  });
+  document.getElementById("gen-from-plan").addEventListener("click", function () {
+    var plan = computePlan();
+    balState.genMw = Math.min(GEN_MAX_MW, Math.ceil(planTotals(plan,
+      { tier: state.tier, useTierAlt: state.useTierAlt }).mw * 10) / 10);
+    saveState();
+    renderGen();
+  });
+  document.getElementById("gen-compare").addEventListener("click", compareFuels);
+  document.getElementById("tool-gen").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-gen-fuel]");
+    if (b) useFuelAsTarget(b.dataset.genFuel, b.dataset.genMode);
+  });
+}
