@@ -2271,13 +2271,13 @@
               <li>台数は、採用した構成のクロック上限（選んだ上限100%／150%／200%／250%以下）の中で需要をまかなえる最小の設置台数です。レート・誤差の条件に合う場合は、選んだ上限より低い上限で台数を増やして組む構成を採用することがあります。配置で専用ラインに分けた工程では、消費先グループごとに同じ決め方をします。電力はゲームのクロック曲線（基本電力×クロック^1.321928）を機械ごとの実クロックで合計し、採鉱機・原油抽出機・揚水ポンプ・資源井加圧機の抽出系も含みます。窒素ガスの加圧機は、指定したサブノード全体で1台分として数えます。クロック100%超の機械にはパワー・シャードが必要です。</li>
               <li>全ての生産機械、専用ラインのグループ内機械、採鉱機・原油抽出機・揚水ポンプ・地下資源抽出機のクロックは、ノードが自動指定でも指定済みでも、0.0001%刻みで正確に入力できる値だけを使います。循環するクロックや小数第5位以下が必要なクロックは出しません。</li>
               <li>まず、指定レート（ノード限界モードでは純粋な限界率）のまま、全工程・全グループ・抽出機の合計クロックが同時に0.0001%刻みに乗り、生産と消費がぴったり一致する構成を探します。なければ、工程・グループ・抽出機ごとの合計クロックを0.0001%刻みの最近値に丸め（目標レートや供給量・クロック上限・ベルト／パイプ上限に触れる場合は切り下げ）、全材料の実際の供給量・消費量と最終生産量を再計算します。そのずれが最大で1ppm以下なら、指定レートのまま採用し、レートの横に「最大誤差0.25ppm」のように表示します（1ppm＝100万分の1です。厳密に一致する場合は誤差を表示しません）。ベルト／パイプ上限を超える流量は、誤差として扱わず採用しません。</li>
-              <li>誤差が1ppmを超える場合は、台数・グループ分け・代替レシピ・クロック上限より低い構成などを変えて探し、それでも入らなければ、ライン全体の生産率を同じ比率で下げて厳密に釣り合わせます。その分、生産率は理想値より少し下がることがあります。実レートと低下率は計算結果に表示します。</li>
+              <li>誤差が1ppmを超える場合は、台数・グループ分け・代替レシピ・クロック上限より低い構成などを変えて探し、それでも入らなければ、ライン全体の生産率を同じ比率で下げて厳密に釣り合わせます。ただし、0.01%を超えて下げる必要があるときは、ずれが100ppm（0.01%）以下なら下げずに指定レートのまま採用し、最大誤差を表示します。ずれも100ppmを超える場合だけ、生産率が理想値より下がります。実レートと低下率は計算結果に表示します。</li>
               <li>構成は、マニホールドを基本とし、並行ラインの残量へタップを割り当てられない所だけ専用ライン（消費先プレートごとのグループ）にします。その上で、選んだクロック上限以下の各上限で組む構成（上限より低いクロックで台数を増やす組み方）と、グループ分けが変わる開始レートを探索し、見つかった中で条件に合う一番高いレートを選びます。クロック上限を上げてもレートが下がることはありません（低い上限の構成も候補に入ります）。ただし、台数をさらに増やす組み方、並行ラインを上限本数より増やす組み方、消費先を専用ラインと幹線で分け合う組み方までは探索していないため、全体の最大である保証はありません。低下率が大きい場合は計算結果にもその旨を表示します。</li>
               <li>合計クロックが0.0001%刻みに乗っていれば、同一工程・同一グループ内では最大0.0001%差の配分を許します（例：合計114.8849%を2台で57.4424%＋57.4425%）。均等に割れる場合は均等にします。</li>
               <li>オーバークロックはMAM研究「生産のオーバークロック」で解放されます。未完了の間は、「未研究のレシピを含める」がOFFなら上限100%で計算し、ONなら上限を使った上で配置の前提条件に研究が表示されます。</li>
               <li>計算モードは2つあります。「目標生産数」は指定した流量を上限に計算します。ノードを指定した資源はその供給量の合計も上限になり、目標を達成できるかどうかを計算結果に表示します。達成できない場合は、不足する資源と到達できる上限を表示し、生産ツリーは到達上限の範囲で生成します。目標は複数指定でき、共通の中間素材は合流して計算します。達成できない場合は、目標同士の比率を保ったまま全体を下げた到達上限を表示します。優先チェックはノード限界モードだけのもので、目標生産数モードでは全ての目標に数を設定します。未指定の資源は自動でまかないます。指定したノードは全部使うのではなく、必要量を満たせる一番少ない個数だけを使います（同じ個数なら高純度を優先します）。</li>
               <li>「ノード限界」は、指定した資源だけで作るモードです。計算タブ一番上のノード指定で供給を指定した資源だけが使え、その供給量が上限になります。限界の生産率と、ボトルネックの資源を表示します。目標の「優先」にチェックすると、その目標だけ数を設定でき、設定した数を上から順に先に確保します。優先目標同士で資源が足りない場合は、上から確保して、足りない目標は到達できる分まで下げ、それより下は0になります。チェックをはずした目標は数を設定できず（入力欄は無効になります）、優先目標を確保した後の残り資源を使い切る割合を探します。各目標の生産数は、「その目標だけを作る場合の最大数×難度の2乗」の比を目安に決めます。難度は標準レシピのティア＋工程の種類数で、難しい目標ほど資源を多く配分し、簡単な目標にも一部を残します。余った資源は、まだ増やせる目標に同じ比で割り振ります。入力欄に表示されている数は参照しません。未指定の資源が必要なチェックなし目標や、供給が0の資源を使うチェックなし目標は、その目標だけ0になり理由を表示し、他の目標は続けます。目標の並びは各行の左端の上下ボタンで変えられます。上にある目標ほど優先されます。</li>
-              <li>採鉱機・抽出機は、自動指定でも指定したノードでも、クロックを0.0001%刻みにそろえるために容量未満へアンダークロックしてよいものとして計算します。誤差が1ppm以内なら指定レート・限界率のまま採用し、超える場合だけ全体を下げて厳密に釣り合わせるため、実レートが少し下がることがあります。何％低いかを表示します。自動指定は通常、高純度で足りる個数のまま変えません。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ、容量の小さい純度構成を選ぶことがあり、その構成はノード指定とSTEP 0に表示します（実ノードの純度に合わせたい場合はノードを指定してください）。</li>
+              <li>採鉱機・抽出機は、自動指定でも指定したノードでも、クロックを0.0001%刻みにそろえるために容量未満へアンダークロックしてよいものとして計算します。誤差が許容範囲（通常1ppm以内。全体を0.01%より大きく下げる必要があるときは100ppm以内）なら指定レート・限界率のまま採用し、超える場合だけ全体を下げて厳密に釣り合わせるため、実レートが少し下がることがあります。何％低いかを表示します。自動指定は通常、高純度で足りる個数のまま変えません。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ、容量の小さい純度構成を選ぶことがあり、その構成はノード指定とSTEP 0に表示します（実ノードの純度に合わせたい場合はノードを指定してください）。</li>
               <li>資源が1つも指定されていない場合は生産不可として、「使う資源を指定してください」と表示します。指定した資源だけでは作れない場合も、必要な資源を表示します。手動供給の素材は指定できないため、ノード限界モードでは使えません。</li>
               <li>指定したノードの供給が0の資源を使う目標は0になります（チェックなし目標では、その資源を使わない目標は続けます）。ノード指定は計算タブの一番上にあり、全資源が固定の並びで表示され、使っていない資源は折りたたみの中から指定できます。</li>
             </ul>
@@ -4167,10 +4167,16 @@
          (see manifoldUsageOrder); everything generated fresh
          uses marker 9, and marker 8 and older restore in
          their generated STEP order. Marker 10 is marker 9
-         plus cap-sized parallel-line bins (see planGroups):
-         fresh plans use marker 10, and marker 9 and older
-         restore with the equal-share tap fit they were
-         generated under. */
+         plus cap-sized parallel-line bins (see planGroups);
+         marker 9 and older restore with the equal-share tap
+         fit they were generated under. Marker 11 is marker 10
+         plus the 0.01% fallback tolerance: when nothing stands
+         within 1ppm and exact scaling would cut more than
+         0.01%, the rounded clocks stand at the nominal rate
+         as long as the imbalance is at most 0.01% (long late
+         chains have so coarse a common grid that exact scaling
+         cost up to 7% to remove an error of a few ppm). Fresh
+         plans use marker 11; older markers keep scaling. */
       var OC_RESEARCH = "Overclock Production";
       function ocResearchDone() { return researchNameDone(OC_RESEARCH); }
       function effectiveOcCap() {
@@ -4190,6 +4196,19 @@
          the section note) */
       var CLOCK_ERROR_LIMIT_PPM = 1;
       var CLOCK_ERROR_LIMIT_MIX_PPM = 100; /* see clockErrorLimitFor */
+      /* the largest imbalance the rounded clocks may stand with
+         instead of an exact scale that would cut more than this
+         same share of the rate (see marker 11 in the section
+         note) */
+      var CLOCK_ERROR_FALLBACK_PPM = 100;
+      function clockFallbackMode() {
+        return !layoutClockPin || layoutClockPin === "plate11";
+      }
+      /* is an exact scale (relative to the nominal rate) too deep
+         to be preferred over the rounded clocks? */
+      function clockScaleTooDeep(scale) {
+        return !(scale >= 1 - CLOCK_ERROR_FALLBACK_PPM * 1e-6);
+      }
       /* the clock / grouping rule a restored layout snapshot
          pins: "legacy" (pre-clock-grid, 1/16 flow), "bundle",
          "plate" or "manifold" (the markers from when only
@@ -4207,7 +4226,8 @@
       function clockToleranceMode() {
         return !layoutClockPin || layoutClockPin === "plate8"
           || layoutClockPin === "plate9"
-          || layoutClockPin === "plate10";
+          || layoutClockPin === "plate10"
+          || layoutClockPin === "plate11";
       }
       /* a total clock in whole grid units: the nearest unit,
          or the unit at or below it when floorOnly (the final
@@ -4366,6 +4386,7 @@
         if (mode === "plate7") return "plate7";
         if (mode === "plate9") return "plate9";
         if (mode === "plate10") return "plate10";
+        if (mode === "plate11") return "plate11";
         return "plate8";
       }
       /* the grouping planGroups actually builds: plate7,
@@ -4373,7 +4394,7 @@
          number only records which clock rule the plan runs
          under (see the note) */
       /* the display tap-fit rule (see planGroups): the layout
-         diagram of a fresh plan or a marker-10 snapshot sizes
+         diagram of a fresh plan or a marker-10 / 11 snapshot sizes
          each parallel line to its taps' bin sum up to the belt /
          pipe cap; older pins keep the equal-share lines they
          were generated with. Evaluation — the alternate
@@ -4386,15 +4407,16 @@
          and the calc tab's totals / process list, so the machine
          count and power shown are the drawn plates' */
       function displayCapBinGrouping() {
-        return !layoutClockPin || layoutClockPin === "plate10";
+        return !layoutClockPin || layoutClockPin === "plate10"
+          || layoutClockPin === "plate11";
       }
       function groupingModeForPlan(plan) {
         var mode = groupModeForPlan(plan);
         return mode === "plate7" || mode === "plate8"
-          || mode === "plate9" || mode === "plate10" ? "plate" : mode;
+          || mode === "plate9" || mode === "plate10"
+          || mode === "plate11" ? "plate" : mode;
       }
-      /* fresh plans record marker 9 (the manifold usage
-         order); a restored snapshot keeps its own marker, so
+      /* fresh plans record marker 11; a restored snapshot keeps its own marker, so
          re-saving it does not upgrade its STEP order */
       function clockMarkerForMode(mode) {
         if (layoutClockPin) {
@@ -4403,10 +4425,11 @@
             : layoutClockPin === "plate" ? 5
             : layoutClockPin === "plate7" ? 7
             : layoutClockPin === "plate9" ? 9
-            : layoutClockPin === "plate10" ? 10 : 8;
+            : layoutClockPin === "plate10" ? 10
+            : layoutClockPin === "plate11" ? 11 : 8;
         }
         return mode === "bundle" ? 4 : mode === "manifold" ? 6
-          : mode === "plate" ? 5 : mode === "plate7" ? 7 : 10;
+          : mode === "plate" ? 5 : mode === "plate7" ? 7 : 11;
       }
       function clockPinForMarker(marker) {
         return marker === 4 ? "bundle"
@@ -4415,12 +4438,13 @@
           : marker === 7 ? "plate7"
           : marker === 8 ? "plate8"
           : marker === 9 ? "plate9"
-          : marker === 10 ? "plate10" : "legacy";
+          : marker === 10 ? "plate10"
+          : marker === 11 ? "plate11" : "legacy";
       }
       function validClockMarker(marker) {
         return marker === 4 || marker === 5 || marker === 6
           || marker === 7 || marker === 8 || marker === 9
-          || marker === 10
+          || marker === 10 || marker === 11
           ? marker : undefined;
       }
       /* the manifold usage order applies to fresh plans and
@@ -4428,7 +4452,8 @@
          restore in their generated order */
       function manifoldOrderEnabled() {
         return !layoutClockPin || layoutClockPin === "plate9"
-          || layoutClockPin === "plate10";
+          || layoutClockPin === "plate10"
+          || layoutClockPin === "plate11";
       }
       /* a configuration may build at a lower clock cap than the
          selected one — more machines at a lower clock, a
@@ -4754,7 +4779,8 @@
          the shortfall figure says it is not enough */
       function extractorGridClock(rawId, need, cond) {
         if (layoutClockPin && layoutClockPin !== "plate7"
-            && layoutClockPin !== "plate8") {
+            && layoutClockPin !== "plate8"
+            && layoutClockPin !== "plate11") {
           var src = layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec);
           if (!src[rawId]) return null;
           return extractorClock(rawId, need, cond, src[rawId]);
@@ -6492,7 +6518,8 @@
             for (k = 1; k * capClock < r.machines; k++) add(k * capClock / r.machines);
           });
           if (!layoutClockPin || layoutClockPin === "plate7"
-              || layoutClockPin === "plate8") {
+              || layoutClockPin === "plate8"
+              || layoutClockPin === "plate11") {
             var editedSrc = layoutNodeEditedPin
               || (layoutNodePin ? {} : nodeSpec);
             plan.res.raws.forEach(function (r) {
@@ -6709,7 +6736,16 @@
           var tolCaps = layoutClockPin
             ? [layoutCapPin != null ? layoutCapPin : effectiveOcCap()]
             : capVariants().slice().reverse();
-          var tolBest = null, tolStepsExact = false;
+          var tolBest = null, tolStepsExact = false, fallback = null;
+          /* the best configuration within the 0.01% fallback,
+             adopted only after the exact scale proved too deep */
+          function considerFallback(err, capVariant, autoSpecs, usedSpecs) {
+            if (!clockFallbackMode()
+                || err.ppm > CLOCK_ERROR_FALLBACK_PPM + 1e-9
+                || (fallback && err.ppm > fallback.err.ppm + 1e-9)) return;
+            var cand = nominalCandidate(err, capVariant, autoSpecs, usedSpecs);
+            if (betterNominal(cand, fallback)) fallback = cand;
+          }
           tolCaps.forEach(function (capVariant) {
             var err = clockErrorFor(plan.res, pureRate, "plate8", capVariant,
               plan.demands || null);
@@ -6718,7 +6754,7 @@
             if (err.ppm <= clockErrorLimitFor(plan.res) + 1e-9) {
               var cand = nominalCandidate(err, capVariant, null, null);
               if (betterNominal(cand, tolBest)) tolBest = cand;
-            }
+            } else considerFallback(err, capVariant, null, null);
           });
           if (tolBest && tolBest.err.exact) return finishNominal(tolBest);
           if (!layoutClockPin && (tolStepsExact || !tolBest)) {
@@ -6753,7 +6789,9 @@
                 }
               }
             });
-            var exactBest = null;
+            /* another node composition is a fallback only when the
+               plan's own nodes have none */
+            var exactBest = null, ownNodesFallback = !!fallback;
             function tryExactComposition(autoSpecs, usedSpecs) {
               autoSpecOverride = autoSpecs;
               usedSpecOverride = usedSpecs;
@@ -6767,6 +6805,8 @@
                     var cand = nominalCandidate(err, capVariant,
                       autoSpecs, usedSpecs);
                     if (betterNominal(cand, exactBest)) exactBest = cand;
+                  } else if (err && !tolBest && !ownNodesFallback) {
+                    considerFallback(err, capVariant, autoSpecs, usedSpecs);
                   }
                 });
               } finally {
@@ -6822,6 +6862,10 @@
             if (exactBest) return finishNominal(exactBest);
           }
           if (tolBest) return finishNominal(tolBest);
+          if (fallback && tolCaps.every(function (capVariant) {
+            var scaled = applyClockGrid(plan, ovr, 1, "plate8", capVariant);
+            return !scaled.ok || clockScaleTooDeep(scaled.total);
+          })) return finishNominal(fallback);
         }
         var modesTried = [];
         var best = null;
@@ -7618,7 +7662,7 @@
           var tolCapsO = layoutClockPin
             ? [layoutCapPin != null ? layoutCapPin : effectiveOcCap()]
             : capVariants().slice().reverse();
-          var tolBestO = null;
+          var tolBestO = null, fallbackO = null;
           tolCapsO.forEach(function (capVariant) {
             var sr = scaledRes(pureFactor, capVariant);
             var err = clockErrorFor(sr, pureRate, "plate8", capVariant,
@@ -7633,15 +7677,21 @@
                       || (cand.cnt === prioErrO.cnt
                         && cand.found < prioErrO.found)))))
               prioErrO = cand;
-            if (err.ppm > clockErrorLimitFor(res) + 1e-9) return;
-            if (!tolBestO
-                || (cand.err.exact !== tolBestO.err.exact ? cand.err.exact
-                  : Math.abs(cand.err.ppm - tolBestO.err.ppm) > 1e-9
-                    ? cand.err.ppm < tolBestO.err.ppm
-                    : cand.cnt !== tolBestO.cnt ? cand.cnt < tolBestO.cnt
-                    : cand.found < tolBestO.found)) {
-              tolBestO = cand;
+            function betterThan(b) {
+              return !b
+                || (cand.err.exact !== b.err.exact ? cand.err.exact
+                  : Math.abs(cand.err.ppm - b.err.ppm) > 1e-9
+                    ? cand.err.ppm < b.err.ppm
+                    : cand.cnt !== b.cnt ? cand.cnt < b.cnt
+                    : cand.found < b.found);
             }
+            if (err.ppm > clockErrorLimitFor(res) + 1e-9) {
+              if (clockFallbackMode()
+                  && err.ppm <= CLOCK_ERROR_FALLBACK_PPM + 1e-9
+                  && betterThan(fallbackO)) fallbackO = cand;
+              return;
+            }
+            if (betterThan(tolBestO)) tolBestO = cand;
           });
           if (tolBestO) {
             return objVector(pureFactor, tolBestO.err.exact ? 0 : 1,
@@ -7696,6 +7746,12 @@
           var cand = gridFactor(cfg.mode, pureFactor, cfg.capVariant);
           if (betterCand(cand, best)) best = cand;
         });
+        /* the rounded clocks within the 0.01% fallback, over an
+           exact scale that cuts more, as in applyCleanFlows */
+        if (fallbackO && (!best || clockScaleTooDeep(best.factor / pureFactor))) {
+          return objVector(pureFactor, 1, fallbackO.err.ppm,
+            fallbackO.cnt, fallbackO.found);
+        }
         if (!best || best.factor < pureFactor * 0.99) {
           /* boundary starting rates, as in applyCleanFlows,
              bounded per configuration for search speed */
@@ -9391,7 +9447,7 @@
           autoSpecStrategy,
           nodeSupply, specifiedSupplyCap, specifiedNodeSupply, limitRateFor, limitAllowedRaw, limitForbiddenRaws,
           ocResearchDone, effectiveOcCap, groupModeForPlan, capVariants, shardsFor, clockPlan, clockMw,
-          clockToleranceMode, roundedClockUnits, clockUnitsFor,
+          clockToleranceMode, clockFallbackMode, clockScaleTooDeep, roundedClockUnits, clockUnitsFor,
           extractorClockUnits, clockErrorLimitFor, clockErrorFor,
           transportTable, topCap, machinesPerLine, stageLineCounts, feedBins,
           inputLineAmounts, outputLineAmounts, clockBundleTol, tapBinAssign, planGroups, planFlowsClocks, boundaryFactors,
@@ -9417,7 +9473,8 @@
           + "var BELTS=" + JSON.stringify(BELTS) + ",PIPES=" + JSON.stringify(PIPES) + ";\n"
           + "var CLOCK_UNIT=" + CLOCK_UNIT
           + ",CLOCK_ERROR_LIMIT_PPM=" + CLOCK_ERROR_LIMIT_PPM
-          + ",CLOCK_ERROR_LIMIT_MIX_PPM=" + CLOCK_ERROR_LIMIT_MIX_PPM + ";\n"
+          + ",CLOCK_ERROR_LIMIT_MIX_PPM=" + CLOCK_ERROR_LIMIT_MIX_PPM
+          + ",CLOCK_ERROR_FALLBACK_PPM=" + CLOCK_ERROR_FALLBACK_PPM + ";\n"
           + "var SEARCH_NODE_BUDGET=800000;\n"
           + "var FLOW_UNIT=" + FLOW_UNIT + ",FLOW_QUANTA=" + JSON.stringify(FLOW_QUANTA)
           + ",FLOW_MIN_SCALE=" + FLOW_MIN_SCALE + ",FLOW_CLOCK_WINDOW=" + FLOW_CLOCK_WINDOW + ";\n"
@@ -10224,7 +10281,7 @@
               /* layouts generated under the 0.0001% clock grid
                  carry a clockGrid marker naming their grouping
                  and clock rule (4 bundle, 5 plate, 6 manifold,
-                 7 plate exact, 8 plate with the 1ppm tolerance)
+                 7 plate exact, 8 to 11 plate with a tolerance)
                  and the clock cap they built at; older ones have
                  no marker and restore under the legacy 1/16-flow
                  rule */
