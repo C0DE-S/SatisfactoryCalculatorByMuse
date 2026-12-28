@@ -445,3 +445,22 @@ test("道具：配置レイアウトはキーボードだけで置いて動か�
     [["smelter", 40.5, 32], ["smelter", 35.5, 32]]);
   assert.match(await page.locator("#fp-sel-lab").innerText(), /製錬炉を置きました。矢印キーで動かし/);
 });
+
+test("配置レイアウト：列を選ぶと、入出力の量とつながる列が分かる", async (t) => {
+  const page = await openApp(t, { conditions: { targets: [{ id: "reinforced_iron_plate", rate: 5 }] } });
+  await generate(page);
+  await page.locator("#btn-to-floor").click();
+  const row = (name) => page.locator("#fp-grid .fp-cap", { hasText: name }).first();
+  await row("鉄板").click();
+  const flow = page.locator("#fp-flow");
+  assert.match(await flow.locator(".in").textContent(), /鉄のインゴット 45 個\/分/);
+  assert.match(await flow.locator(".out").textContent(), /鉄板 30 個\/分.*強化鉄板へ/);
+  assert.equal(await page.locator("#fp-grid .flow-to").count(), 1);
+  assert.ok(await page.locator("#fp-grid .flow-from").count() > 0);
+  // 1台だけ選ぶとその台数分。再読み込みのあとも出る
+  await page.reload();
+  await page.locator('#fp-grid .fp-mach[aria-label="製作機（鉄板）"]').first().click();
+  assert.match(await flow.textContent(), /製作機 1台/);
+  await page.keyboard.press("Escape");
+  assert.equal(await flow.isVisible(), false);
+});
