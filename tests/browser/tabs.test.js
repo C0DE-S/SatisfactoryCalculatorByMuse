@@ -830,3 +830,23 @@ test("配置レイアウト：獲得した代替レシピも作るものに選�
   await page.reload();
   assert.deepEqual(await made(), want);
 });
+
+test("配置レイアウト：スマホで土台が広がっても、説明の窓は並んだ機械を隠さない隅に出る", async (t) => {
+  const page = await openApp(t, { viewport: { width: 390, height: 844 } });
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  await page.evaluate(() => {
+    fpStarted = true;
+    fpItems().push({ t: "constructor", p: "steel_beam", x: 30, y: 30, r: 0 });
+    fpSelList = [0];
+    renderFloor();
+  });
+  await page.locator("[data-fp-more]").click();
+  assert.ok(await page.evaluate(() => {
+    const b = document.getElementById("fp-flow").getBoundingClientRect();
+    return [...document.querySelectorAll("#fp-grid .fp-mach")].every((el) => {
+      const m = el.getBoundingClientRect();
+      return m.right <= b.left || m.left >= b.right || m.bottom <= b.top || m.top >= b.bottom;
+    });
+  }));
+});
