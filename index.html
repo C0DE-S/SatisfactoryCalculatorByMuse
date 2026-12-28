@@ -27,7 +27,7 @@
         --line-soft: #262a30;
         --ink: #edeae4;
         --muted: #9aa1ab;
-        --faint: #6d747e;
+        --faint: #8b929c;
         --orange: #fa9549;
         --orange-deep: #e87722;
         --orange-ink: #1a1208;
@@ -260,14 +260,14 @@
          wrap raggedly and strand a separator at a line head */
       .target-echo.layout-target { display: block; }
       .layout-target .lt-head { display: block; margin-bottom: 2px; }
-      .layout-target .lt-row {
+      :is(.layout-target, .out-rates) .lt-row {
         display: flex; align-items: center; gap: 8px;
         min-height: 34px; min-width: 0;
       }
-      .layout-target .lt-row .lt-name {
+      :is(.layout-target, .out-rates) .lt-row .lt-name {
         min-width: 0; line-height: 1.25; overflow-wrap: anywhere;
       }
-      .layout-target .lt-row .lt-rate { margin-left: auto; flex: none; white-space: nowrap; }
+      :is(.layout-target, .out-rates) .lt-row .lt-rate { margin-left: auto; flex: none; white-space: nowrap; }
       .layout-target .lt-foot { display: block; margin-top: 2px; }
 
       /* ---------- target rows (multiple fixed targets) ---------- */
@@ -395,6 +395,8 @@
       .add-target-btn[aria-pressed="true"] { background: var(--orange); color: var(--orange-ink); border-style: solid; }
       .item-btn.active-target { border-left-width: 6px; }
       .target-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+      .target-tools[hidden] { display: none; }
+      .rate-lock-note { margin: 0 0 12px; font-size: 12px; color: var(--muted); line-height: 1.6; }
       .target-tools .chips { flex: 1 1 220px; }
       .target-tools .default-rate-btn { margin-top: 0; flex: none;
         min-width: 12.5em; justify-content: center; }
@@ -434,6 +436,10 @@
       }
 
       /* ---------- summary ---------- */
+      .out-rates { margin: 0 0 10px; }
+      .out-rates img { width: 28px; height: 28px; object-fit: contain; flex: none; }
+      .out-rates .lt-rate { color: var(--orange); font-size: 18px; }
+      .limit-diag + .out-rates { margin-top: 12px; }
       .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
       .stat {
         background: #101114; border: 1px solid var(--line); border-radius: 4px;
@@ -491,7 +497,13 @@
       .alt-tag { display: inline-block; font-size: 10.5px; font-weight: 900; color: var(--orange-ink); background: var(--orange); border-radius: 3px; padding: 1px 6px; margin-left: 7px; vertical-align: 2px; white-space: nowrap; }
       .mini-tag { margin-left: auto; flex: none; font-size: 10px; font-weight: 700; color: var(--orange); border: 1px solid rgba(250,149,73,.5); border-radius: 99px; padding: 0 6px; line-height: 1.8; }
       .mini-tag.ext { color: var(--fluid); border-color: rgba(121,184,216,.5); }
-      @media (max-width: 560px) { .supply-label { width: 64px; } }
+      /* on a phone the label takes its own line, so neither it nor
+         the chips beside it are squeezed */
+      @media (max-width: 560px) {
+        .supply-row { flex-direction: column; gap: 4px; }
+        .supply-label { width: auto; padding-top: 4px; }
+        .tier-head .tname { white-space: normal; line-height: 1.35; text-align: left; }
+      }
 
       /* ---------- chain table ---------- */
       .chain { margin-top: 14px; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
@@ -1425,6 +1437,40 @@
       }
       #layout-save .gen-btn { margin-top: 0; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
       body.save-bar-on #tab-layout { padding-bottom: 117px; }
+      /* ---------- result bar (calc tab, below 1024px) ---------- */
+      .calc-bar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+        background: #101114; border-top: 1px solid var(--line);
+        box-shadow: 0 -6px 18px rgba(0,0,0,.45);
+      }
+      .calc-bar[hidden] { display: none; }
+      .calc-bar-inner {
+        max-width: 920px; margin: 0 auto; display: flex; align-items: center; gap: 10px;
+        padding: 8px 9px calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      .calc-bar-info {
+        appearance: none; cursor: pointer; flex: 1 1 0; min-width: 0; min-height: 48px;
+        display: flex; flex-direction: column; justify-content: center; gap: 1px;
+        padding: 2px 4px; background: transparent; border: 0; color: var(--ink);
+        font-family: inherit; text-align: left;
+      }
+      .calc-bar-info span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .calc-bar-info .t { font-size: 14.5px; font-weight: 700; color: var(--orange); }
+      .calc-bar-info .s { font-size: 12px; color: var(--muted); }
+      .calc-bar .gen-btn { flex: none; width: auto; min-width: 104px; min-height: 48px; margin: 0; padding: 8px 18px; }
+      @media (max-width: 1023px) {
+        #tab-calc { padding-bottom: 72px; }
+        #calc-result { scroll-margin-top: 78px; }
+      }
+      /* pointer and keyboard feedback shared by the controls */
+      @media (hover: hover) {
+        .tab-btn:hover, .chip:not(:disabled):hover, .alt-filter:hover, .alt-action:hover,
+        .default-rate-btn:not(:disabled):hover, .bal-zbtn:not(:disabled):hover,
+        .tier-head:hover, .legend-head:hover { border-color: #5a616c; }
+        .gen-btn:not([disabled]):hover, .step-btn:not(:disabled):hover,
+        .add-target-btn:not(:disabled):hover { filter: brightness(1.12); }
+      }
+      button:focus-visible, a:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
       /* ---------- layout tab: big diagram + plan window ----------
          The diagram takes the whole width below the tab bar and
          most of the viewport height; the plan (targets, step
@@ -1682,6 +1728,26 @@
           grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
         }
         #process-fold-body[hidden] { display: none; }
+        /* calc tab: inputs on the left, the result pinned on the
+           right so every change is seen without scrolling. A long
+           step list scrolls inside the result, and the generate
+           button holds its foot */
+        .calc-cols {
+          display: grid; align-items: start; column-gap: 14px;
+          grid-template-columns: minmax(0, 1fr) clamp(380px, 34vw, 600px);
+        }
+        .calc-inputs { min-width: 0; }
+        .calc-result {
+          position: sticky; top: 82px; min-width: 0;
+          max-height: calc(100dvh - 134px); overflow-y: auto;
+        }
+        .calc-result #btn-gen { position: sticky; bottom: 12px; }
+        .calc-result #process-fold-body { grid-template-columns: minmax(0, 1fr); }
+        .calc-result .toc-meta { flex: 0 1 auto; min-width: 0; max-width: 52%; white-space: normal; }
+        .calc-result .stat { min-width: 0; padding: 8px 10px; }
+        .calc-result .stat .v { font-size: 22px; overflow-wrap: anywhere; }
+        .calc-result .stat .v .u { font-size: 12px; }
+        .calc-bar { display: none; }
         #process-fold-body .toc-row {
           min-width: 0; border-right: 1px solid var(--line-soft);
         }
@@ -2107,6 +2173,10 @@
       </div>
 
       <div id="tab-calc" role="tabpanel">
+      <!-- the inputs (01-03) and the result (04): one column on a
+           phone, two columns from 1024px with the result pinned -->
+      <div class="calc-cols">
+      <div class="calc-inputs">
       <!-- 01 NODES: node specification first, before the targets;
            the cells are filled by render() with the chain's raw
            inputs and every specified resource, the rest folded
@@ -2136,7 +2206,8 @@
           <p class="rate-cap-note" id="rate-cap-note" role="status"></p>
           <p class="target-summary" id="target-summary"></p>
           <button class="add-target-btn" id="btn-add-target" type="button" aria-pressed="false">＋ 目標を追加</button>
-          <div class="target-tools">
+          <p class="rate-lock-note" id="rate-lock-note" hidden>指定したノードで作れる最大数を自動で計算します。数を決めたい目標は「優先」にチェックしてください。</p>
+          <div class="target-tools" id="target-tools">
             <div class="chips" id="chips" role="group" aria-label="よく使うレート"></div>
             <button class="default-rate-btn" id="btn-default-rate" type="button">1台分に戻す</button>
           </div>
@@ -2167,11 +2238,15 @@
             <button class="chip" type="button" data-oc="2" aria-pressed="false">2個 200%</button>
             <button class="chip" type="button" data-oc="2.5" aria-pressed="false">3個 250%</button>
           </div></div>
+          <!-- search depth, tier and the recipe switches, filled by
+               renderDepthPanel() -->
+          <div id="depth-panel"></div>
         </div>
       </section>
+      </div><!-- /calc-inputs -->
 
       <!-- 04 OUTPUT -->
-      <section class="panel" aria-labelledby="h-out">
+      <section class="panel calc-result" id="calc-result" aria-labelledby="h-out">
         <div class="panel-head">
           <span class="no">04</span>
           <h2 id="h-out">計算結果</h2>
@@ -2181,6 +2256,7 @@
           <div id="output"></div>
         </div>
       </section>
+      </div><!-- /calc-cols -->
 
       <!-- standing explanations live behind one fold: read once,
            they stay out of the way (same pattern as the layout
@@ -2211,7 +2287,7 @@
               <li>探索では、どちらのモードでも、名目レートが最も高い組み合わせを先に選び（ノード限界モードでは、優先目標の確保量、チェックなし目標の割合の合計、割合の小さい順に比べます）、次に厳密に釣り合う組み合わせ、最大誤差が小さい組み合わせ、工程数・機械台数・土台枚数が少ない組み合わせの順に選びます。工程数が最小の組み合わせを探しているわけではなく、工程数はレートの後の評価です。「ノード最大化」をONにすると、優先目標の確保量の次に、指定したノードのうち実際に使う資源の種類数、各資源の使用率（使用量÷指定供給量、上限100%）の合計、一番使えていない資源の使用率の順に多い組み合わせを優先し、そのうえで目標レート、工程数・機械台数・土台枚数の順に比べます。ノードを多く使う組み合わせは、目標レートが少し下がったり工程数が増えたりしても選ばれることがあります。目標生産数モードでノードを指定した場合は、指定した供給で目標を達成できる組み合わせを、達成できない組み合わせより優先します（達成できない組み合わせ同士では、到達できる実レートが高い方を優先します）。ノード限界モードでは、指定した資源だけで作れる組み合わせの中から選びます。使った代替は、工程ごとにレシピ名のタグで表示します。</li>
               <li>リサイクル・プラスチックとリサイクル・ゴムのように、互いを材料にする循環レシピも使います。使うのは、作る量が戻す量を上回る循環だけです。工程の生産量には、循環で戻る分を含みます。循環の外から供給がない場合は、最初の稼働時に投入が必要な品目を計算結果に表示します。</li>
               <li>候補は、現在のチェーンに出る品目だけでなく、代替レシピの入力品目まで広げます。広げる範囲は、通常は獲得済みの代替レシピだけです。「未獲得の代替レシピを含める」がONの間は、未獲得を含む全範囲へ広げます。ティアとMAM研究の条件は、別に効きます。</li>
-              <li>深度は「生産ツリーを生成」ボタンの近くで選べます。設定は保存されず、開くたびに「小」に戻ります。</li>
+              <li>深度は「条件設定」で選べます。設定は保存されず、開くたびに「小」に戻ります。</li>
               <li><b>オフ</b>：代替レシピを使わず、標準レシピで計算します。</li>
               <li><b>小</b>：1品目ずつ入れ替える速い探索です。代替レシピで新たに必要になる品目も、続けて入れ替えを試します。計算タブの表示にも反映されますが、最良の保証はありません。</li>
               <li><b>中</b>：分枝限定探索です（上限の目安は5万ノード／10秒）。上限の中で探索が終われば、探索した構成の範囲で最良の組み合わせが保証されます。</li>
@@ -2236,6 +2312,15 @@
               <li>アイテム画像はゲーム内のアイコンで、<a href="https://satisfactory.wiki.gg/" target="_blank" rel="noopener">公式Wiki（satisfactory.wiki.gg）</a>から取得したものです。名称は実ゲーム（Docs/ja.json）表記に統一しています。</li>
             </ul>
           </div>
+        </div>
+      </div>
+      <!-- below 1024px the result sits far under the inputs, so its
+           headline and the generate button stay pinned here until
+           the real button scrolls into view (see syncCalcBar) -->
+      <div class="calc-bar" id="calc-bar" hidden>
+        <div class="calc-bar-inner">
+          <button class="calc-bar-info" id="calc-bar-info" type="button"><span class="t" id="calc-bar-title"></span><span class="s" id="calc-bar-sub"></span></button>
+          <button class="gen-btn" id="calc-bar-gen" type="button">生成</button>
         </div>
       </div>
       </div><!-- /tab-calc -->
@@ -10314,6 +10399,7 @@
       });
       var pickerEl = document.getElementById("picker");
       var outEl = document.getElementById("output");
+      var depthPanelEl = document.getElementById("depth-panel");
       var nodePanelEl = document.getElementById("node-panel-body");
       var summaryEl = document.getElementById("target-summary");
       /* the last per-row results render() computed, reapplied
@@ -10353,6 +10439,10 @@
           c.disabled = locked;
         });
         if (defaultRateBtn) defaultRateBtn.disabled = locked;
+        /* a locked row has no number to set: the shortcuts give
+           way to one line saying how to unlock it */
+        document.getElementById("target-tools").hidden = locked;
+        document.getElementById("rate-lock-note").hidden = !locked;
       }
       function syncAddTargetBtn() {
         if (!addTargetBtn) return;
@@ -10820,13 +10910,10 @@
         });
       });
       /* the depth slider and, directly under it, the tier stepper and
-         the three "include" settings for the alternate gates. All sit
-         with the generate button they belong to. The depth is NOT
-         saved (every load starts back at 小); the tier and the
-         settings ARE saved. This box is rendered by render() —
-         including on the empty-rate branch — so there is exactly one
-         copy of each control in the calc tab, bound fresh by
-         bindDepthBox() each time. */
+         the settings for the alternate gates, in the conditions
+         panel. The depth is NOT saved (every load starts back at
+         小); the tier and the settings ARE saved. render() redraws
+         the box on every branch through renderDepthPanel(). */
       function depthIndex() {
         for (var i = 0; i < DEPTH_LEVELS.length; i++) if (DEPTH_LEVELS[i].id === searchDepth) return i;
         return 0;
@@ -10891,6 +10978,19 @@
         renderAlt();
         render();
       }
+      /* redrawing replaces the control that was just used, so focus
+         is handed to its successor and keyboard use can go on */
+      function renderDepthPanel() {
+        var act = document.activeElement, sel = null;
+        if (act && depthPanelEl.contains(act)) {
+          sel = act.id ? "#" + act.id
+            : '[data-depth-idx="' + act.getAttribute("data-depth-idx") + '"]';
+        }
+        depthPanelEl.innerHTML = depthBoxHtml();
+        bindDepthBox();
+        var next = sel && depthPanelEl.querySelector(sel);
+        if (next) next.focus({ preventScroll: true });
+      }
       function bindDepthBox() {
         syncTierUI();
         var slider = document.getElementById("depth-slider");
@@ -10906,14 +11006,14 @@
             if (cur) cur.textContent = DEPTH_LEVELS[idx].ja;
             var hint = document.getElementById("depth-hint");
             if (hint) hint.textContent = DEPTH_HINTS[searchDepth];
-            outEl.querySelectorAll("[data-depth-idx]").forEach(function (b, bi) {
+            depthPanelEl.querySelectorAll("[data-depth-idx]").forEach(function (b, bi) {
               b.classList.toggle("active", bi === idx);
               b.setAttribute("aria-pressed", bi === idx ? "true" : "false");
             });
           });
           slider.addEventListener("change", function () { render(); });
         }
-        outEl.querySelectorAll("[data-depth-idx]").forEach(function (b) {
+        depthPanelEl.querySelectorAll("[data-depth-idx]").forEach(function (b) {
           b.addEventListener("click", function () {
             var idx = parseInt(b.getAttribute("data-depth-idx"), 10);
             if (isNaN(idx) || idx < 0 || idx >= DEPTH_LEVELS.length) idx = 0;
@@ -11708,9 +11808,12 @@
          of 0 at a depth whose search already ran. At an exact
          depth a forbidden / zero-rate small result can still be
          searched properly, so the button stays live there. */
-      function genButtonHtml(plan) {
+      function genEnabled(plan) {
         var exact = searchDepth === "mid" || searchDepth === "large" || searchDepth === "max";
-        var enabled = plan.rate > 0 || (exact && plan.limitDiag !== "no-spec");
+        return plan.rate > 0 || (exact && plan.limitDiag !== "no-spec");
+      }
+      function genButtonHtml(plan) {
+        var enabled = genEnabled(plan);
         return '<button class="gen-btn" id="btn-gen" type="button"'
           + (enabled ? "" : " disabled") + ">生産ツリーを生成</button>";
       }
@@ -11718,6 +11821,33 @@
         var gb = document.getElementById("btn-gen");
         if (gb) gb.addEventListener("click", function () { startGeneration(); });
       }
+      /* the pinned result bar: the first target's rate (and how many
+         more there are) over the power and machine count */
+      function calcBarTitle(plan) {
+        var list = targetList(), t = list[0];
+        var rate = plan.demands ? plan.demands[t.id] || 0 : targetRateAt(t.id, plan.rate);
+        return ITEMS[t.id].ja + " " + fmtFine(rate) + " " + unit(t.id)
+          + (list.length > 1 ? " ほか" + (list.length - 1) + "件" : "");
+      }
+      function setCalcBar(title, sub, enabled) {
+        document.getElementById("calc-bar-title").textContent = title;
+        document.getElementById("calc-bar-sub").textContent = sub;
+        document.getElementById("calc-bar-gen").disabled = !enabled;
+        syncCalcBar();
+      }
+      /* shown until the result's own generate button is on screen */
+      function syncCalcBar() {
+        var gb = document.getElementById("btn-gen");
+        var r = gb && gb.getBoundingClientRect();
+        document.getElementById("calc-bar").hidden =
+          !!r && r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight;
+      }
+      window.addEventListener("scroll", syncCalcBar, { passive: true });
+      window.addEventListener("resize", syncCalcBar);
+      document.getElementById("calc-bar-gen").addEventListener("click", function () { startGeneration(); });
+      document.getElementById("calc-bar-info").addEventListener("click", function () {
+        document.getElementById("calc-result").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
       /* the node specification panel at the top of the calc
          tab: filled on every render branch (empty rate,
          diagnosis, normal plan) so nodes can be specified
@@ -11740,9 +11870,9 @@
           summaryEl.innerHTML = "";
           var emptyCond = { tier: state.tier, useTierAlt: state.useTierAlt };
           renderNodePanel([], emptyCond);
-          outEl.innerHTML = '<p class="empty-note">レートを入力すると、必要な機械・原材料・電力がここに表示されます。</p>'
-            + depthBoxHtml();
-          bindDepthBox();
+          outEl.innerHTML = '<p class="empty-note">レートを入力すると、必要な機械・原材料・電力がここに表示されます。</p>';
+          renderDepthPanel();
+          setCalcBar("レートを入力してください", "", false);
           return;
         }
         var plan = computePlan();
@@ -11756,9 +11886,10 @@
           var diagRaws = res.raws.map(function (r) { return { id: r.id, rate: 0 }; });
           renderNodePanel(diagRaws, nodeCond);
           outEl.innerHTML = '<div class="limit-diag">' + diag.body + "</div>"
-            + depthBoxHtml() + genButtonHtml(plan);
-          bindDepthBox();
+            + genButtonHtml(plan);
+          renderDepthPanel();
           bindGenButton();
+          setCalcBar("生産不可", diag.echo, genEnabled(plan));
           return;
         }
         if (plan.modeEff === "limit" && (plan.limit || plan.priorityInfo)) {
@@ -11831,6 +11962,9 @@
         var html = targetShortHtml(plan);
         html += priorityPanelHtml(plan, refRes);
         if (!html) html = shortagePanelHtml(plan, refRes);
+        /* what this plan makes, first: beside the inputs on a wide
+           screen this panel has to stand on its own */
+        html += '<div class="out-rates">' + targetsEchoHtml(plan.rate, plan.demands || null) + "</div>";
         html += '<div class="stats">'
           + '<div class="stat hero"><div class="k">合計電力</div><div class="v num">' + fmtMw(totals.mw) + '<span class="u">MW</span></div>'
           + '<div class="note">生産 ' + fmtMw(totals.productionMw) + '／抽出 ' + fmtMw(totals.extractorMw) + ' MW</div></div>'
@@ -11949,16 +12083,13 @@
           html += '<div class="calc-notes">' + notes.map(function (n) { return "<p>" + esc(n) + "</p>"; }).join("") + "</div>";
         }
 
-        /* the depth slider sits with the generate button it belongs
-           to: it only affects what the button does, it is not saved,
-           and every load starts back at 小. The unacquired-alternates
-           switch rides directly under the slider, inside the same box. */
-        html += depthBoxHtml();
         html += genButtonHtml(plan);
         renderNodePanel(displayRaws, nodeCond);
         outEl.innerHTML = html;
-        bindDepthBox();
+        renderDepthPanel();
         bindGenButton();
+        setCalcBar(calcBarTitle(plan), fmtMw(totals.mw) + " MW・" + totals.machines + "台",
+          genEnabled(plan));
         var pfHead = document.getElementById("process-fold-head");
         if (pfHead) pfHead.addEventListener("click", function () {
           foldOpen.process = !foldOpen.process;
