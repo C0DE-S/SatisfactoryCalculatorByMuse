@@ -189,8 +189,9 @@ function fpNameOf(it) {
    whenever the acquired alts or settings have moved since
    generation (the smelter read 7 against the layout's 2).
    With no generated layout yet, the current conditions
-   are counted, as before */
-function fpImport() {
+   are counted, as before. In building order: { t: machine,
+   p: item, n: count, c: clock, 0 when it is not one figure } */
+function planMachineList() {
   var snap = layoutSnapshot, keep = null;
   if (snap) {
     keep = { target: state.target, rate: state.rate, rateText: state.rateText,
@@ -255,22 +256,31 @@ function fpImport() {
        calc tab's own conditions */
     planCache = { key: "", plan: null };
   }
-  var need = Object.create(null);
+  var make = [];
+  units.forEach(function (u) {
+    var item = u.itemId || u.id;
+    var g = groups[item], own = g && g.producer === u;
+    var n = own ? g.groups.reduce(function (sum, gr) { return sum + gr.count; }, 0) : u.count;
+    if (!(n > 0)) return;
+    var same = make.find(function (m) { return m.t === u.machine && m.p === item; });
+    /* two recipes, or lines at their own clocks: no one figure */
+    if (same) { same.n += n; same.c = 0; }
+    else make.push({ t: u.machine, p: item, n: n, c: own ? 0 : u.clock });
+  });
+  return make;
+}
+function fpImport() {
+  var snap = layoutSnapshot, need = Object.create(null);
   var idMap = Object.create(null);
   idMap.particle_accelerator = "accelerator";
   idMap.quantum_encoder = "quantum";
-  var make = [];
-  units.forEach(function (u) {
-    var id = idMap[u.machine] || u.machine, item = u.itemId || u.id;
-    var g = groups[item], own = g && g.producer === u;
-    var n = own ? g.groups.reduce(function (sum, gr) { return sum + gr.count; }, 0) : u.count;
-    if (!FP_BY_ID[id] || !(n > 0)) return;
-    need[id] = (need[id] || 0) + n;
-    var same = make.find(function (m) { return m.t === id && m.p === item; });
-    /* two recipes, or lines at their own clocks: no one figure */
-    if (same) { same.n += n; same.c = 0; }
-    else make.push({ t: id, p: item, n: n, c: own ? 0 : u.clock });
+  var make = planMachineList();
+  make.forEach(function (m) {
+    m.t = idMap[m.t] || m.t;
+    need[m.t] = (need[m.t] || 0) + m.n;
   });
+  make = make.filter(function (m) { return FP_BY_ID[m.t]; });
+  Object.keys(need).forEach(function (t) { if (!FP_BY_ID[t]) delete need[t]; });
   balState.floor.need = need;
   balState.floor.make = make;
   var needSum = Object.keys(need).reduce(function (n, k) { return n + need[k]; }, 0);
@@ -2037,6 +2047,7 @@ function initFloor() {
       var n = Number(prc.value);
       while (balState.powRows.length < n) balState.powRows.push(6);
       balState.powRows.length = n;
+      balState.powItems.length = Math.min(n, balState.powItems.length);
       saveState();
       renderPowSettings();
       renderPowOutput();

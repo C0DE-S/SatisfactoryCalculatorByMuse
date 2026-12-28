@@ -84,9 +84,14 @@ function balLabels(segs, side, caption, natW) {
   var h = stagger ? rowH * 2 : rowH;
   var html = '<div class="mani-labels ' + side + (stagger ? " stagger" : "")
     + (showChip ? "" : " flat") + (tall ? " tall" : "") + '">'
-    + (caption ? '<span class="bal-cap-in">' + caption + '</span>' : "")
     + segs.map(function (s, i) {
-      return '<span class="lab' + (stagger && i % 2 === 1 ? " alt" : "") + '" style="left:' + s.from + '%;width:' + (s.to - s.from) + '%"><span class="srate num">' + fmt(s.rate)
+      /* wider than its own short bar at the spine: starts beside
+         the spine's belt instead of lying across it */
+      var beside = i === 0 && (s.to - s.from) * plateW / 100
+        < Math.max(fmt(s.rate).length * digitW, estTextW(breakdowns[i], charW, charW * 2)) + 24;
+      return '<span class="lab' + (stagger && i % 2 === 1 ? " alt" : "") + (beside ? " beside" : "")
+        + '" style="left:' + s.from + '%;width:' + (s.to - s.from) + '%"><span class="srate num">'
+        + (caption ? '<span class="bal-cap-in">' + caption + '</span> ' : "") + fmt(s.rate)
         + '</span>' + (showChip ? '<span class="smk">' + labels[i] + '</span>'
           : breakdowns[i] ? '<span class="sbundle">' + breakdowns[i] + '</span>' : "") + '</span>';
     }).join("") + '</div>';
