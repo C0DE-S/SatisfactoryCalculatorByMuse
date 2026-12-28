@@ -37,7 +37,10 @@ function apiApplyConditions(c) {
       changed = true;
     }
   }
-  if (c.mode === "limit" || c.mode === "target") { state.mode = c.mode; changed = true; }
+  if (c.mode === "limit" || c.mode === "target") {
+    state.mode = c.mode; changed = true;
+    if (!c.nodeSpec) dropSampleNode();
+  }
   if (typeof c.tier === "number" && isFinite(c.tier)) {
     state.tier = Math.min(9, Math.max(1, Math.floor(c.tier))); changed = true;
   }

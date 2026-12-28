@@ -28,6 +28,7 @@ function syncModeUI() {
 }
 function setMode(mode) {
   state.mode = mode;
+  dropSampleNode();
   saveState(); syncModeUI(); renderTargetRows(); renderSoon();
 }
 document.querySelectorAll("#mode-chips .chip").forEach(function (b) {
@@ -445,6 +446,7 @@ function bindResourceCells(displayRaws, cond) {
      neighbour would slide under the finger and take the
      next tap */
   function commitSpec(id, spec) {
+    sampleNode = false;
     if (spec) {
       if (unusedResourcesOpen && !nodeSpec[id] && !nodePanelTop[id]) foldHeld[id] = true;
       nodeSpec[id] = spec;

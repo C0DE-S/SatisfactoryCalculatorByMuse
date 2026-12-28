@@ -98,6 +98,7 @@ try {
     /* edited node counts; saves from before they existed have
        none and every resource reads as automatic */
     nodeSpec = normNodeSpec(saved.nodeSpec);
+    sampleNode = saved.sampleNode === true;
     if (saved.layout && isTargetId(saved.layout.target)
         && typeof saved.layout.rate === "number" && isFinite(saved.layout.rate)
         && (saved.layout.rate > 0 || saved.layout.mode === "limit")) {
@@ -150,6 +151,7 @@ try {
        change instead of 「生産不可」 */
     state.target = "iron_plate"; state.rate = ITEMS.iron_plate.recipe.out;
     state.targets = [{ id: state.target, rate: state.rate, rateText: null }];
+    sampleNode = true;
     nodeSpec.iron_ore = { pure: 0, normal: 1, impure: 0, flow: nodeRates("iron_ore", { tier: state.tier, useTierAlt: false }).normal };
   }
 } catch (e) { /* storage unavailable: run without persistence */ }
@@ -265,7 +267,7 @@ function saveState() {
       progressView: progressView,
       folds: { picker: foldOpen.picker, process: foldOpen.process,
         processTouched: processFoldTouched },
-      nodeSpec: nodeSpec,
+      nodeSpec: nodeSpec, sampleNode: sampleNode || undefined,
       research: Object.keys(researchDone).filter(function (id) { return researchDone[id]; }),
       layout: layoutSnapshot, tab: currentTab, layoutSwapped: layoutSwapped,
       alt: Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }),

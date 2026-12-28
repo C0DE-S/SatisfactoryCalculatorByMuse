@@ -148,9 +148,17 @@ function namesText(ids) {
     + (ids.length > 3 ? "など" + ids.length + "種" : "");
 }
 document.getElementById("tab-calc").addEventListener("click", function (e) {
-  var b = e.target.closest("[data-tier-to],[data-node-fix]");
+  var b = e.target.closest("[data-tier-to],[data-node-fix],[data-node-free]");
   if (!b) return;
   if (b.hasAttribute("data-tier-to")) { commitTier(+b.getAttribute("data-tier-to")); return; }
+  if (b.hasAttribute("data-node-free")) {
+    var free = b.getAttribute("data-node-free").split(",");
+    free.forEach(function (id) { delete nodeSpec[id]; });
+    saveState();
+    renderSoon();
+    showToast(namesText(free) + "は、必要な分だけ使う「自動」にしました。", true);
+    return;
+  }
   var cond = { tier: state.tier, useTierAlt: state.useTierAlt };
   var ids = b.getAttribute("data-node-fix").split(",");
   ids.forEach(function (id) {
@@ -524,6 +532,7 @@ function targetShortHtml(plan) {
   }).concat(planShortageLines(
     plan.compositionRes ? { res: plan.compositionRes } : plan));
   var multi = targetList().filter(function (t) { return t.rate > 0; }).length > 1;
+  var free = check.shortages.map(function (sh) { return sh.id; }).filter(function (id) { return nodeSpec[id]; });
   return '<div class="limit-diag"><strong>指定したノードでは目標 '
     + (multi ? esc(targetsRateText(state.rate))
       : fmtFine(state.rate) + " " + unit(state.target))
@@ -535,7 +544,9 @@ function targetShortHtml(plan) {
     + esc(ITEMS[check.bottleneck].ja) + " 容量 " + fmt(check.supply)
     + " " + unit(check.bottleneck) + "）です。"
     + shortageListHtml(lines)
-    + "生産ツリーは到達上限の範囲で生成します。</div>";
+    + "生産ツリーは到達上限の範囲で生成します。"
+    + (free.length ? '<p class="mode-switch"><button class="default-rate-btn" type="button" data-node-free="' + free.join(",") + '">'
+      + esc(namesText(free)) + "の上限をなくして目標どおり作る</button></p>" : "") + "</div>";
 }
 /* the generate button, disabled while there is nothing to
    generate: a diagnosis with nothing specified, or a rate
