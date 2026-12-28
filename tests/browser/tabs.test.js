@@ -142,6 +142,13 @@ test("スマホの配置レイアウト：図の中は図だけが動き、外�
   const wrap = await page.locator("#fp-grid-wrap").boundingBox();
   assert.ok(wrap.height > 300, "図の高さ " + wrap.height);
 
+  const open = page.locator("#fp-open"), panel = page.locator("#floor-window");
+  await open.click();
+  const button = await open.boundingBox(), box = await panel.boundingBox();
+  assert.ok(Math.abs(box.y - (button.y + button.height)) < 12, "設定はボタンのすぐ下に開く");
+  await open.click();
+  assert.equal(await panel.isVisible(), false);
+
   const touch = await page.context().newCDPSession(page);
   const send = (type, touchPoints) => touch.send("Input.dispatchTouchEvent", { type, touchPoints });
   const swipeUp = async (x, y) => {
@@ -156,7 +163,7 @@ test("スマホの配置レイアウト：図の中は図だけが動き、外�
   const inside = await read();
   assert.equal(inside[0], start[0]);
   assert.notEqual(inside[1], start[1]);
-  await swipeUp(200, wrap.y - 62);
+  await swipeUp(200, wrap.y - 108);
   const outside = await read();
   assert.ok(outside[0] > inside[0]);
   assert.equal(outside[1], inside[1]);
