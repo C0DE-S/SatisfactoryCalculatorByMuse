@@ -384,6 +384,7 @@
          search's weight, greyed and locked, so toggling the
          priority check never shifts the row */
       .target-rate.locked input { color: var(--muted); }
+      .target-rate.locked input::placeholder { color: var(--muted); font-size: 15px; opacity: 1; }
       .target-rate.locked .step-btn { opacity: .3; cursor: default; }
       .target-rate.locked .rate-unit { opacity: .55; }
       .add-target-btn {
@@ -592,6 +593,19 @@
       .flow-row { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
       .flow-in { flex: 1 1 auto; min-width: 0; width: 100%; box-sizing: border-box; min-height: 44px; padding: 4px 8px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 16px; font-weight: 700; outline: none; }
       .flow-in:focus { border-color: var(--orange-deep); }
+      .flow-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+      .flow-sub { appearance: none; cursor: pointer; min-height: 36px; padding: 2px 10px; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 99px; font-family: inherit; font-size: 12.5px; font-weight: 700; }
+      .flow-sub span { margin-left: 8px; color: var(--orange); font-size: 15px; }
+      .flow-sub:active { border-color: var(--orange); }
+      .node-hint { margin: 0 0 10px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+      .node-note { margin: 8px 0 0; font-size: 12.5px; font-weight: 700; color: var(--orange); line-height: 1.5; }
+      .node-note:empty { display: none; }
+      .mode-switch { margin: 10px 0 0; }
+      .mode-switch button { display: block; margin-top: 6px; }
+      .mode-hint { margin: 0 0 6px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+      .calc-busy { display: none; margin: 0 0 10px; font-size: 13.5px; font-weight: 700; color: var(--orange); }
+      .calc-result.busy .calc-busy { display: block; }
+      .calc-result.busy #output { opacity: .4; }
       .flow-unit { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
 
       /* ---------- alt recipes tab ---------- */
@@ -2233,7 +2247,9 @@
           <span class="en">Node Specification</span>
         </div>
         <div class="panel-body">
+          <p class="node-hint">低・中・高は鉱脈などの純度です。押すたびに1つ分の供給を足します。合計の数を直接入力することもできます。</p>
           <div id="node-panel-body"></div>
+          <p class="node-note" id="node-note" role="status"></p>
         </div>
       </section>
 
@@ -2275,6 +2291,7 @@
             <button class="chip" type="button" data-mode="limit" aria-pressed="true">ノード限界</button>
             <button class="chip" type="button" data-mode="target" aria-pressed="false">目標生産数</button>
           </div></div>
+          <p class="mode-hint" id="mode-hint"></p>
           <div class="supply-row"><span class="supply-label">クロック上限</span><div class="supply-chips" id="oc-chips" role="group" aria-label="オーバークロック上限">
             <button class="chip" type="button" data-oc="1" aria-pressed="true">なし 100%</button>
             <button class="chip" type="button" data-oc="1.5" aria-pressed="false">シャード1個 150%</button>
@@ -2296,6 +2313,7 @@
           <span class="en">Production Plan</span>
         </div>
         <div class="panel-body">
+          <p class="calc-busy" role="status" id="calc-busy"></p>
           <div id="output"></div>
         </div>
       </section>
@@ -3375,6 +3393,13 @@
       /* validate a node-count map coming from storage / a snapshot:
          known node resources only, counts clamped to whole numbers,
          each resource keeping only its own fields */
+      /* one resource's supply ceiling per minute: more than the
+         whole map yields of any ore. Without it a slip of the
+         finger (99999999) ran the page into minutes of work, and
+         again at every reload */
+      var NODE_FLOW_CAP = 100000;
+      var NODE_FLOW_CAP_NOTE = "供給は1資源あたり合計"
+        + NODE_FLOW_CAP.toLocaleString("ja-JP") + "/分までです。";
       function normNodeSpec(src) {
         var out = {};
         if (!src || typeof src !== "object") return out;
@@ -3388,7 +3413,7 @@
             spec[f] = isFinite(n) ? Math.min(999, Math.max(0, n)) : 0;
           });
           if (typeof s.flow === "number" && isFinite(s.flow)) {
-            spec.flow = Math.min(999999, Math.max(0, s.flow));
+            spec.flow = Math.min(NODE_FLOW_CAP, Math.max(0, s.flow));
           }
           out[id] = spec;
         });
@@ -8562,7 +8587,9 @@
            stands only where it makes more */
         var runs = trials.map(function (t) { return [program].concat(t); });
         if (converting.converts) runs = runs.concat(trials.map(function (t) { return [converting].concat(t); }));
-        runs.forEach(function (run) {
+        var deadline = Date.now() + QUICK_SEARCH_MS / 2;
+        runs.forEach(function (run, runIdx) {
+          if (runIdx && Date.now() > deadline) { quickSearchCut = true; return; }
           var mixed = lpMixedOverrides(run[0], run[1], run[2]);
           if (!mixed || (!hasRecipeMix(mixed) && !hasConversion(mixed))) return;
           var ev = evalAssignmentSoft(mixed, demands);
@@ -8606,7 +8633,14 @@
           : -ev.obj[1] / (state.mode !== "limit" ? state.rate : 1);
         return Math.min(1, reached / top.values[0]);
       }
+      /* the quick search runs on the page itself, which cannot be
+         used meanwhile. A supply of tens of thousands per minute
+         makes each trial slow enough to add up to minutes, so it
+         stops here; ordinary conditions finish well before */
+      var QUICK_SEARCH_MS = 8000;
+      var quickSearchCut = false;
       function chooseAltOverrides() {
+        quickSearchCut = false;
         var ovr = {};
         if (state.mode !== "limit" && !(state.rate > 0)) return ovr;
         if (!ALT_RECIPES.some(function (r) { return altUsable(r.id); })) return ovr;
@@ -8637,11 +8671,19 @@
            The evaluation to beat only ever improves, so a trial
            cut short against it (see objectiveOf's bar) stays cut */
         var memo = {}, evalCount = 0;
+        var deadline = Date.now() + QUICK_SEARCH_MS;
         function evalChosen(ch, toBeat) {
           var key = Object.keys(ch).sort().map(function (id) {
             return id + "=" + ch[id].id;
           }).join(",");
           if (key in memo) return memo[key];
+          /* out of time: nothing further is tried, so the descent
+             ends on the best assignment it has */
+          if (evalCount && Date.now() > deadline) {
+            quickSearchCut = true;
+            return { feasible: false, obj: null, res: null, forbidden: [],
+                     penalty: [Infinity, Infinity, Infinity] };
+          }
           evalCount++;
           var ev = evalAssignmentSoft(mergedOvr(ch), demands,
             toBeat && toBeat.feasible ? toBeat.obj : null);
@@ -9627,7 +9669,7 @@
           + "ALT_BY_ID={},ALT_BY_OUT={};\n"
           + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,layoutLegacyTargetPin=false,"
           + "layoutAllocPin=null,layoutWeightPin=null,layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
-          + "var clockCapPin=null,transportCapTier=9,tapsFitCache={},autoSpecOverride=null,usedSpecOverride=null,MINED=null;\n"
+          + "var clockCapPin=null,transportCapTier=9,tapsFitCache={},tapsFitCount=0,autoSpecOverride=null,usedSpecOverride=null,MINED=null;\n"
           + "var difficultyCache={},DIFFICULTY_POWER=" + DIFFICULTY_POWER + ",RECIPE_TIER=" + JSON.stringify(RECIPE_TIER) + ";\n"
           + "var BELTS=" + JSON.stringify(BELTS) + ",PIPES=" + JSON.stringify(PIPES) + ";\n"
           + "var CLOCK_UNIT=" + CLOCK_UNIT
@@ -9952,9 +9994,10 @@
           state.nodeMaximize ? "1" : "0", state.recipeMix ? "1" : "0",
           Object.keys(researchDone).filter(function (id) { return researchDone[id]; }).sort().join("+"),
           Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }).sort().join("+")].join("|");
-        if (optCache.key === key && optCache.ovr) return optCache.ovr;
+        if (optCache.key === key && optCache.ovr) { quickSearchCut = optCache.cut; return optCache.ovr; }
+        quickSearchCut = false;
         var ovr = searchDepth === "off" ? {} : withRecipeMix(chooseAltOverrides());
-        optCache = { key: key, ovr: ovr };
+        optCache = { key: key, ovr: ovr, cut: quickSearchCut };
         return ovr;
       }
       /* a cheap pre-estimate of one exact search's scale: how many
@@ -10149,10 +10192,12 @@
          as typed. */
       function parseRateText(s) {
         if (typeof s !== "string") return null;
-        var t = s.trim().replace(/[０-９．／＋－−]/g, function (c) {
+        var t = s.trim().replace(/[０-９．／＋－−，]/g, function (c) {
           if (c >= "０" && c <= "９") return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
-          return { "．": ".", "／": "/", "＋": "+", "－": "-", "−": "-" }[c];
+          return { "．": ".", "／": "/", "＋": "+", "－": "-", "−": "-", "，": "," }[c];
         });
+        /* thousands separators, only where they stand as such */
+        if (/^\+?\d{1,3}(?:,\d{3})+(?:\.\d*)?$/.test(t)) t = t.replace(/,/g, "");
         var num = "[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?";
         var m = new RegExp("^(" + num + ")(?:\\s*/\\s*(" + num + "))?$").exec(t);
         if (!m) return null;
@@ -10905,12 +10950,11 @@
             + (locked ? " disabled" : "")
             + ' aria-label="レートを下げる">−</button>'
             + '<input type="text" data-act="rate" value="'
-            + esc(t.rateText || String(locked && !(t.rate > 0)
-                ? targetDifficulty(t.id) : t.rate))
-            + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"'
+            + (locked ? "" : esc(t.rateText || String(t.rate)))
+            + '"' + (locked ? ' placeholder="自動"' : "") + ' autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"'
             + (locked ? " disabled" : "")
             + ' aria-label="' + esc(it.ja)
-            + (locked ? 'は優先チェックなしのため数を設定できません（難度 ' + fmt(targetDifficulty(t.id)) + '、残り資源を難度に応じて分け合います。表示されている数は参照しません）'
+            + (locked ? 'は優先チェックなしのため数を設定できません（難度 ' + fmt(targetDifficulty(t.id)) + '、残り資源を難度に応じて分け合います）'
                       : 'の目標レート（毎分）') + '" />'
             + '<span class="rate-unit">' + unit(t.id) + "</span>"
             + '<button class="step-btn" type="button" data-act="plus"'
@@ -10930,7 +10974,7 @@
             syncAddTargetBtn();
             renderTargetRows();
             syncPickerPressed();
-            render();
+            renderSoon();
           });
           var prioBox = rowEl.querySelector('[data-act="priority"]');
           if (prioBox) prioBox.addEventListener("change", function () {
@@ -10955,7 +10999,7 @@
                same check */
             renderTargetRows();
             syncPickerPressed();
-            render();
+            renderSoon();
             var rows = targetRowsEl.querySelectorAll(".target-row");
             var box = rows[idx]
               && rows[idx].querySelector('[data-act="priority"]');
@@ -10982,14 +11026,18 @@
             } else {
               t.rate = p ? p.value : 0;
               t.rateText = p && p.fraction ? input.value.trim() : null;
-              if (p && rateCapNotice) { rateCapNotice = null; syncRateCapNote(); }
+              rateCapNotice = p || !input.value.trim() ? null : badNumberText(input.value.trim());
+              syncRateCapNote();
             }
             syncTargetMirror();
-            render();
+            renderSoon();
           });
           function stepRow(dir) {
             var t = targetList()[idx];
-            var size = t.rate >= 60 ? 10 : (t.rate >= 10 ? 5 : 1);
+            /* going down takes the size of the range below, so that
+               − undoes ＋ */
+            var from = t.rate + (dir < 0 ? -1e-9 : 0);
+            var size = from >= 60 ? 10 : (from >= 10 ? 5 : 1);
             setTargetRate(idx,
               Math.max(0, Math.round((t.rate + dir * size) * 100) / 100));
             t.rateText = null;
@@ -10998,7 +11046,10 @@
             syncTargetMirror();
             renderTargetRows();
             syncPickerPressed();
-            render();
+            renderSoon();
+            var btn = targetRowsEl.querySelectorAll(".target-row")[idx]
+              .querySelector('[data-act="' + (dir < 0 ? "minus" : "plus") + '"]');
+            btn.focus({ preventScroll: true });
           }
           rowEl.querySelector('[data-act="minus"]').addEventListener("click", function () { stepRow(-1); });
           rowEl.querySelector('[data-act="plus"]').addEventListener("click", function () { stepRow(1); });
@@ -11019,7 +11070,7 @@
               syncAddTargetBtn();
               renderTargetRows();
               syncPickerPressed();
-              render();
+              renderSoon();
               /* keep focus on the moved row's button so repeated
                  presses (tap or keyboard) keep moving the same
                  row; at the end, focus the opposite button */
@@ -11041,7 +11092,7 @@
             syncAddTargetBtn();
             renderTargetRows();
             syncPickerPressed();
-            render();
+            renderSoon();
           });
         });
         syncAddTargetBtn();
@@ -11071,12 +11122,15 @@
           /* no duplicate rows: choosing an existing target
              just makes its row active */
           activeTargetIdx = existing;
+          if (pendingAddTarget) showToast("「" + ITEMS[id].ja + "」はすでに目標にあります。");
         } else if (pendingAddTarget) {
           if (list.length >= TARGET_MAX) return;
           list.push({ id: id, rate: ITEMS[id].recipe.out, rateText: null });
           activeTargetIdx = list.length - 1;
           setTargetRate(activeTargetIdx, ITEMS[id].recipe.out);
+          showToast("「" + ITEMS[id].ja + "」を目標に追加しました。");
         } else {
+          showToast("目標を「" + ITEMS[activeTarget().id].ja + "」から「" + ITEMS[id].ja + "」に変えました。");
           activeTarget().id = id;
         }
         pendingAddTarget = false;
@@ -11086,7 +11140,7 @@
         renderTargetRows();
         syncPickerPressed();
         if (pickerSearchEl && pickerSearchEl.value) { pickerSearchEl.value = ""; applyPickerSearch(); }
-        render();
+        renderSoon();
       }
       TIERS.forEach(function (tier) {
         var sec = document.createElement("div");
@@ -11214,7 +11268,7 @@
           setTargetRate(activeTargetIdx, v); t.rateText = null;
           syncTargetMirror();
           renderTargetRows();
-          render();
+          renderSoon();
         });
         chipsEl.appendChild(c);
       });
@@ -11229,7 +11283,7 @@
           t.rateText = null;
           syncTargetMirror();
           renderTargetRows();
-          render();
+          renderSoon();
         });
       }
       /* the parent fold over every tier group (Tier 0 .. MAM),
@@ -11277,18 +11331,24 @@
           if (box) box.disabled = off;
           lab.classList.toggle("off", off);
         });
+        document.getElementById("mode-hint").textContent = state.mode === "limit"
+          ? "指定した資源だけを使い、作れる最大の数を計算します。"
+          : "決めた数を作るのに必要な資源と機械を計算します。資源の指定はなくてもかまいません。";
         syncRateTools();
+      }
+      function setMode(mode) {
+        state.mode = mode;
+        saveState(); syncModeUI(); renderTargetRows(); renderSoon();
       }
       document.querySelectorAll("#mode-chips .chip").forEach(function (b) {
         b.addEventListener("click", function () {
-          state.mode = b.getAttribute("data-mode") === "limit" ? "limit" : "target";
-          saveState(); syncModeUI(); renderTargetRows(); render();
+          setMode(b.getAttribute("data-mode") === "limit" ? "limit" : "target");
         });
       });
       document.querySelectorAll("#oc-chips .chip").forEach(function (b) {
         b.addEventListener("click", function () {
           state.ocCap = parseFloat(b.getAttribute("data-oc")) || 1;
-          saveState(); syncModeUI(); render();
+          saveState(); syncModeUI(); renderSoon();
         });
       });
       /* the depth slider and, directly under it, the tier stepper and
@@ -11358,7 +11418,7 @@
         saveState();
         syncTierUI();
         renderAlt();
-        render();
+        renderSoon();
       }
       /* redrawing replaces the control that was just used, so focus
          is handed to its successor and keyboard use can go on */
@@ -11393,14 +11453,14 @@
               b.setAttribute("aria-pressed", bi === idx ? "true" : "false");
             });
           });
-          slider.addEventListener("change", function () { render(); });
+          slider.addEventListener("change", function () { renderSoon(); });
         }
         depthPanelEl.querySelectorAll("[data-depth-idx]").forEach(function (b) {
           b.addEventListener("click", function () {
             var idx = parseInt(b.getAttribute("data-depth-idx"), 10);
             if (isNaN(idx) || idx < 0 || idx >= DEPTH_LEVELS.length) idx = 0;
             searchDepth = DEPTH_LEVELS[idx].id;
-            render();
+            renderSoon();
           });
         });
         /* the tier stepper: the same − / ＋ buttons as the rate
@@ -11422,7 +11482,7 @@
             saveState();
             syncTierUI();
             renderAlt();
-            render();
+            renderSoon();
           });
         }
         /* setting: let unacquired alternates be used in calculations —
@@ -11438,7 +11498,7 @@
             useUnEl.setAttribute("aria-checked", state.useUnacquiredAlt ? "true" : "false");
             saveState();
             renderAlt();
-            render();
+            renderSoon();
           });
         }
         /* setting: let alternates and base items whose prerequisite
@@ -11450,7 +11510,7 @@
             state.useUnresearchedAlt = !state.useUnresearchedAlt;
             useUnresEl.setAttribute("aria-checked", state.useUnresearchedAlt ? "true" : "false");
             saveState();
-            render();
+            renderSoon();
           });
         }
         /* setting: node maximization — the alternate search then
@@ -11465,7 +11525,7 @@
             state.nodeMaximize = !state.nodeMaximize;
             nodeMaxEl.setAttribute("aria-checked", state.nodeMaximize ? "true" : "false");
             saveState();
-            render();
+            renderSoon();
           });
         }
         var recipeMixEl = document.getElementById("alt-recipe-mix");
@@ -11474,7 +11534,7 @@
             state.recipeMix = !state.recipeMix;
             recipeMixEl.setAttribute("aria-checked", state.recipeMix ? "true" : "false");
             saveState();
-            render();
+            renderSoon();
           });
         }
       }
@@ -11488,6 +11548,16 @@
         "nitrogen_gas", "sulfur", "uranium", "sam_ore", "leaves", "wood",
         "mycelia"];
       var unusedResourcesOpen = false;
+      var foldHeld = {};     /* specified inside the open fold, still shown there */
+      var nodePanelTop = {}; /* the resources last drawn above the fold */
+      var nodeFocusKeep = false;
+      function setNodeNote(text) {
+        document.getElementById("node-note").textContent = text;
+      }
+      function badNumberText(text) {
+        return "「" + (text.length > 20 ? text.slice(0, 20) + "…" : text)
+          + "」は数として読めません。120、2.5、10/3 のように入力してください。";
+      }
       /* one raw-resource cell of the calc tab. Node resources carry
          their node specification under the need: the extractor and
          per-node rates, supply against need (a shortfall flagged),
@@ -11592,6 +11662,16 @@
           + (limitMode ? "未指定" : "自動 " + fmt(nodeSupply(r.id, spec, cond)))
           + '" aria-label="' + esc(it.ja) + 'の供給流量">'
           + '<span class="flow-unit">' + unit(r.id) + "</span></div>";
+        /* what the taps above added up to, each with its way back */
+        var picked = edited ? btns.filter(function (b) { return editSpec[b.field] > 0; }) : [];
+        if (picked.length) {
+          html += '<div class="flow-picked">' + picked.map(function (b) {
+            var name = kind === "water" ? "ポンプ" : b.label.charAt(0);
+            return '<button class="flow-sub" type="button" data-flow-sub="' + r.id + ":" + b.field
+              + '" aria-label="' + esc(it.ja) + "の" + esc(b.label) + 'を1つ減らす（今は' + editSpec[b.field] + '）">'
+              + esc(name) + "×" + editSpec[b.field] + '<span aria-hidden="true">−</span></button>';
+          }).join("") + "</div>";
+        }
         return html + "</div>";
       }
       /* the resource section: the chain's raw inputs and every
@@ -11604,13 +11684,16 @@
         var rateById = {}, top = [], folded = [];
         displayRaws.forEach(function (r) { rateById[r.id] = r.rate; });
         RESOURCE_IDS.forEach(function (id) {
-          if (id in rateById) top.push({ id: id, rate: rateById[id] });
+          if (foldHeld[id]) folded.push({ id: id, rate: rateById[id] || 0 });
+          else if (id in rateById) top.push({ id: id, rate: rateById[id] });
           else if (nodeSpec[id]) top.push({ id: id, rate: 0 });
           else folded.push({ id: id, rate: 0 });
         });
         displayRaws.forEach(function (r) {
           if (RESOURCE_IDS.indexOf(r.id) === -1) top.push(r);
         });
+        nodePanelTop = {};
+        top.forEach(function (r) { nodePanelTop[r.id] = true; });
         /* no sub-head: the panel head (01 ノード指定) names the
            section, and the same cells are never repeated in the
            results panel */
@@ -11623,7 +11706,7 @@
           html += '<div class="legend-panel" style="margin-top:8px">'
             + '<button class="legend-head" id="unused-res-head" type="button" aria-expanded="'
             + (unusedResourcesOpen ? "true" : "false")
-            + '"><span class="tick" aria-hidden="true"></span>使っていない資源（' + folded.length + '種）'
+            + '"><span class="tick" aria-hidden="true"></span>ほかの資源を指定する（' + folded.length + '種）'
             + '<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>'
             + '<div class="legend-body" id="unused-res-body"' + (unusedResourcesOpen ? "" : " hidden") + '>'
             + '<div class="raw-grid nodes">'
@@ -11640,40 +11723,61 @@
          the edit. Editing never starts from the used subset, so
          specified nodes not currently in use survive a tap */
       function bindResourceCells(displayRaws, cond) {
-        var rateById = {};
-        RESOURCE_IDS.forEach(function (id) { rateById[id] = 0; });
-        displayRaws.forEach(function (r) { rateById[r.id] = r.rate; });
-        nodePanelEl.querySelectorAll("[data-flow-add]").forEach(function (b) {
-          b.addEventListener("click", function () {
-            var parts = b.getAttribute("data-flow-add").split(":");
-            var id = parts[0], field = parts[1];
-            if (!(id in rateById)) return;
-            var rates = nodeRates(id, cond);
-            var spec = nodeSpec[id]
-              ? JSON.parse(JSON.stringify(nodeSpec[id]))
-              : (nodeKind(id) === "water" ? { count: 0 }
-                 : { pure: 0, normal: 0, impure: 0 });
-            var base = nodeSpec[id] ? specifiedSupplyCap(id, spec, cond) : 0;
-            spec[field] = Math.min(999, (spec[field] || 0) + 1);
-            spec.flow = base + rates[field];
+        var ids = {};
+        RESOURCE_IDS.forEach(function (id) { ids[id] = true; });
+        displayRaws.forEach(function (r) { ids[r.id] = true; });
+        /* a resource first specified inside the open fold stays
+           there until the fold is closed: moved up at once, its
+           neighbour would slide under the finger and take the
+           next tap */
+        function commitSpec(id, spec) {
+          if (spec) {
+            if (unusedResourcesOpen && !nodeSpec[id] && !nodePanelTop[id]) foldHeld[id] = true;
             nodeSpec[id] = spec;
-            saveState();
-            render();
+          } else delete nodeSpec[id];
+          saveState();
+          renderSoon();
+        }
+        function addNodes(id, field, n) {
+          var rates = nodeRates(id, cond);
+          var spec = nodeSpec[id]
+            ? JSON.parse(JSON.stringify(nodeSpec[id]))
+            : (nodeKind(id) === "water" ? { count: 0 }
+               : { pure: 0, normal: 0, impure: 0 });
+          var base = nodeSpec[id] ? specifiedSupplyCap(id, spec, cond) : 0;
+          var flow = base + rates[field] * n;
+          setNodeNote(flow > NODE_FLOW_CAP ? NODE_FLOW_CAP_NOTE : "");
+          if (flow > NODE_FLOW_CAP) return;
+          spec[field] = Math.min(999, Math.max(0, (spec[field] || 0) + n));
+          spec.flow = Math.max(0, flow);
+          var left = Object.keys(spec).some(function (k) { return k !== "flow" && spec[k] > 0; });
+          commitSpec(id, n < 0 && !left ? null : spec);
+        }
+        nodePanelEl.querySelectorAll("[data-flow-add],[data-flow-sub]").forEach(function (b) {
+          var add = b.hasAttribute("data-flow-add");
+          b.addEventListener("click", function () {
+            var parts = b.getAttribute(add ? "data-flow-add" : "data-flow-sub").split(":");
+            if (ids[parts[0]]) addNodes(parts[0], parts[1], add ? 1 : -1);
           });
         });
         nodePanelEl.querySelectorAll("[data-flow-input]").forEach(function (inp) {
-          inp.addEventListener("change", function () {
-            var id = inp.getAttribute("data-flow-input");
-            if (!(id in rateById)) return;
+          var id = inp.getAttribute("data-flow-input");
+          function commit() {
+            if (!ids[id] || inp.value === inp.defaultValue) return;
             var text = inp.value.trim();
             if (text === "") {
-              delete nodeSpec[id];
-              saveState();
-              render();
+              setNodeNote("");
+              commitSpec(id, null);
               return;
             }
-            var flow = Number(text.replace(/,/g, ""));
-            if (!isFinite(flow) || flow < 0) { render(); return; }
+            var p = parseRateText(text);
+            if (!p) {
+              setNodeNote(badNumberText(text) + "供給は元の値に戻しました。");
+              inp.value = inp.defaultValue;
+              return;
+            }
+            var flow = Math.min(NODE_FLOW_CAP, p.value);
+            setNodeNote(p.value > NODE_FLOW_CAP ? NODE_FLOW_CAP_NOTE : "");
             var rates = nodeRates(id, cond), spec;
             if (nodeKind(id) === "water") {
               spec = { count: flow > 0 ? Math.ceil(flow / rates.count - 1e-9) : 0 };
@@ -11682,21 +11786,35 @@
                 normal: 0, impure: 0 };
             }
             spec.flow = flow;
-            nodeSpec[id] = spec;
-            saveState();
-            render();
+            /* so that the same text is not taken twice */
+            inp.defaultValue = inp.value;
+            commitSpec(id, spec);
+          }
+          inp.addEventListener("change", commit);
+          inp.addEventListener("keydown", function (e) {
+            if ((e.key !== "Enter" && e.key !== "Tab") || e.isComposing) return;
+            /* Tab goes on from the redrawn box; Enter stays in it,
+               except on a touch screen, where it puts the keyboard
+               away */
+            nodeFocusKeep = e.key === "Tab" || window.matchMedia("(hover: hover)").matches;
+            commit();
+            nodeFocusKeep = false;
           });
         });
         nodePanelEl.querySelectorAll("[data-node-reset]").forEach(function (b) {
           b.addEventListener("click", function () {
-            delete nodeSpec[b.getAttribute("data-node-reset")];
-            saveState();
-            render();
+            setNodeNote("");
+            commitSpec(b.getAttribute("data-node-reset"), null);
           });
         });
         var head = document.getElementById("unused-res-head");
         if (head) head.addEventListener("click", function () {
           unusedResourcesOpen = !unusedResourcesOpen;
+          if (!unusedResourcesOpen && Object.keys(foldHeld).length) {
+            foldHeld = {};
+            renderSoon();
+            return;
+          }
           head.setAttribute("aria-expanded", unusedResourcesOpen ? "true" : "false");
           var body = document.getElementById("unused-res-body");
           if (body) body.hidden = !unusedResourcesOpen;
@@ -12236,12 +12354,85 @@
          tab: filled on every render branch (empty rate,
          diagnosis, normal plan) so nodes can be specified
          before any target computes */
+      var lastNodeRaws = [];
       function renderNodePanel(displayRaws, cond) {
         if (!nodePanelEl) return;
+        lastNodeRaws = displayRaws;
+        /* the rebuilt panel hands focus to the same control, so
+           repeated presses by keyboard go on. A text box only gets
+           it back after Enter: on leaving it, focus is on its way
+           elsewhere */
+        var act = document.activeElement, sel = null, typed = null;
+        if (act && nodePanelEl.contains(act)) {
+          /* a number half typed when a delayed calculation lands */
+          if (act.value !== undefined && act.value !== act.defaultValue && act.tagName === "INPUT") typed = act.value;
+          if (act.id) sel = "#" + act.id;
+          ["data-flow-add", "data-flow-sub", "data-flow-input", "data-node-reset"].forEach(function (k) {
+            if (act.hasAttribute(k) && (k !== "data-flow-input" || nodeFocusKeep || typed !== null))
+              sel = "[" + k + '="' + act.getAttribute(k) + '"]';
+          });
+        }
         nodePanelEl.innerHTML = resourceSectionHtml(displayRaws, cond);
         bindResourceCells(displayRaws, cond);
+        var next = sel && nodePanelEl.querySelector(sel);
+        /* the control is gone (the last node taken off, the reset
+           used): the same resource's box or first button */
+        if (sel && !next && act.getAttribute) {
+          var id = (act.getAttribute("data-flow-sub") || act.getAttribute("data-node-reset") || "").split(":")[0];
+          if (id) next = nodePanelEl.querySelector('[data-flow-add^="' + id + ':"]');
+        }
+        if (next) {
+          if (typed !== null) next.value = typed;
+          next.focus({ preventScroll: true });
+        }
+      }
+      /* render() for the calc tab's own controls. It waits
+         - while a mouse button or tap is down: leaving a text box
+           by pressing a button fires the box's change first, and a
+           redraw there would replace the button before its click;
+         - for a paint and a short pause when the last calculation
+           was slow, so that the press shows at once and a run of
+           presses is calculated only once.
+         The state itself is already saved either way. */
+      var RENDER_SLOW_MS = 250;
+      var lastRenderMs = 0, renderTimer = null;
+      var pressHeld = false, renderAfterPress = false;
+      function renderSoon() {
+        if (pressHeld) { renderAfterPress = true; return; }
+        if (lastRenderMs < RENDER_SLOW_MS) { render(); return; }
+        saveState();
+        renderNodePanel(lastNodeRaws, { tier: state.tier, useTierAlt: state.useTierAlt });
+        renderDepthPanel();
+        document.getElementById("calc-result").classList.add("busy");
+        document.getElementById("calc-busy").textContent = "計算中…";
+        document.getElementById("calc-bar-title").textContent = "計算中…";
+        clearTimeout(renderTimer);
+        renderTimer = setTimeout(render, 300);
+      }
+      function releasePress() {
+        pressHeld = false;
+        if (renderAfterPress) { renderAfterPress = false; renderSoon(); }
+      }
+      document.addEventListener("mousedown", function () { pressHeld = true; }, true);
+      /* the click comes right after the mouseup, before the timer */
+      window.addEventListener("mouseup", function () { setTimeout(releasePress, 0); }, true);
+      window.addEventListener("dragend", releasePress, true);
+      window.addEventListener("blur", releasePress);
+      /* no target has a number to calculate from */
+      function noRateYet() {
+        return state.mode !== "limit" ? !(state.rate > 0)
+          : targetList().every(function (t) { return isPriorityRow(t) && !(t.rate > 0); });
       }
       function render() {
+        clearTimeout(renderTimer);
+        renderAfterPress = false;
+        var t0 = Date.now();
+        renderNow();
+        lastRenderMs = Date.now() - t0;
+        document.getElementById("calc-result").classList.remove("busy");
+        document.getElementById("calc-busy").textContent = "";
+      }
+      function renderNow() {
         saveState();
         syncModeUI();
         var t = ITEMS[state.target];
@@ -12249,14 +12440,15 @@
         if (defaultRateBtn && ITEMS[actT.id] && ITEMS[actT.id].recipe) {
           defaultRateBtn.textContent = "1台分に戻す（" + fmt(ITEMS[actT.id].recipe.out) + " " + unit(actT.id) + "）";
         }
-        if (state.mode !== "limit" && !(state.rate > 0)) {
+        if (noRateYet()) {
           updateTargetResults(null, 0);
           summaryEl.innerHTML = "";
           var emptyCond = { tier: state.tier, useTierAlt: state.useTierAlt };
-          renderNodePanel([], emptyCond);
-          outEl.innerHTML = '<p class="empty-note">レートを入力すると、必要な機械・原材料・電力がここに表示されます。</p>';
+          /* the same cells stay while the number is being retyped */
+          renderNodePanel(lastNodeRaws.map(function (r) { return { id: r.id, rate: 0 }; }), emptyCond);
+          outEl.innerHTML = '<p class="empty-note">目標の数を入力すると、必要な機械・原材料・電力がここに表示されます。</p>';
           renderDepthPanel();
-          setCalcBar("レートを入力してください", "", false);
+          setCalcBar("目標の数を入力してください", "", false);
           return;
         }
         var plan = computePlan();
@@ -12269,10 +12461,13 @@
             + esc(diag.echo) + "）";
           var diagRaws = res.raws.map(function (r) { return { id: r.id, rate: 0 }; });
           renderNodePanel(diagRaws, nodeCond);
-          outEl.innerHTML = '<div class="limit-diag">' + diag.body + "</div>"
+          outEl.innerHTML = '<div class="limit-diag">' + diag.body
+            + '<p class="mode-switch">作りたい数が決まっているときは、資源を指定しなくても計算できます。'
+            + '<button class="default-rate-btn" id="btn-to-target" type="button">目標生産数モードにする</button></p></div>'
             + genButtonHtml(plan);
           renderDepthPanel();
           bindGenButton();
+          document.getElementById("btn-to-target").addEventListener("click", function () { setMode("target"); });
           setCalcBar("生産不可", diag.echo, genEnabled(plan));
           return;
         }
@@ -12449,6 +12644,7 @@
             notes.push("この低下率は、探索した構成（マニホールド基本・専用ライン例外のグループ分け、クロック上限以下の各上限、グループ分けが変わる開始レート）の中で一番高い実レートです。台数をさらに増やす組み方、並行ラインを増やす組み方、消費先を専用ラインと幹線で分け合う組み方は探索していないため、全体の最大である保証はありません。");
           }
         }
+        if (quickSearchCut) notes.push("計算の規模が大きいため、代替レシピの探索を時間で打ち切りました。もっと多く作れる組み合わせが残っている可能性があります。");
         if (plan.limitFallback) notes.push("指定した資源を使わないチェーンのため、限界率ではなく目標生産数で計算しています。");
         if (state.ocCap > 1 && effectiveOcCap() <= 1) notes.push("クロック上限" + Math.round(state.ocCap * 100) + "%が選ばれていますが、MAM研究「生産のオーバークロック」が未完了のため、上限100%で計算しています。「未研究のレシピを含める」をONにすると上限を使って計算し、前提条件に研究が表示されます。");
         var varNames = [];
@@ -16560,6 +16756,7 @@
          search regroups hundreds of similar plans, and the
          exact assignment proof is the expensive part */
       var tapsFitCache = {};
+      var tapsFitCount = 0; /* its size: counting the keys on every miss is slow */
       /* ---------- dedicated-line grouping ----------
          The manifold is the default between steps, drawn as
          parallel lines when its flow exceeds one line's cap
@@ -16681,14 +16878,21 @@
              its clock-grid tolerance (see clockBundleTol and
              tapBinAssign)? */
           function tapsFit(taps, lineFlow, nLines, tols) {
-            var cacheKey = nLines + "|" + lineFlow.toFixed(6) + "|"
-              + taps.map(function (t, i) {
-                return t.toFixed(6) + "-"
-                  + (tols ? tols[i] || 0 : 0).toExponential(4);
-              }).join(",");
+            /* runs of equal taps are written once with their count:
+               a large supply has thousands of identical ones, and
+               spelling each out took most of the search's time */
+            var cacheKey = nLines + "|" + lineFlow.toFixed(6) + "|";
+            for (var ti = 0, run; ti < taps.length; ti += run) {
+              var tol = tols ? tols[ti] || 0 : 0;
+              run = 1;
+              while (ti + run < taps.length && taps[ti + run] === taps[ti]
+                  && (tols ? tols[ti + run] || 0 : 0) === tol) run++;
+              cacheKey += taps[ti].toFixed(6) + "-" + tol.toExponential(4)
+                + "x" + run + ",";
+            }
             if (cacheKey in tapsFitCache) return tapsFitCache[cacheKey];
             var result = !!tapBinAssign(taps, lineFlow, nLines, tols);
-            if (Object.keys(tapsFitCache).length > 20000) tapsFitCache = {};
+            if (++tapsFitCount > 20000) { tapsFitCache = {}; tapsFitCount = 1; }
             tapsFitCache[cacheKey] = result;
             return result;
           }
@@ -22721,7 +22925,7 @@
 
       function startGeneration() {
         if (genSession || genBusy) return;
-        if (state.mode !== "limit" && !(state.rate > 0)) return;
+        if (noRateYet()) return;
         /* nothing to generate while the plan is a diagnosis with
            no resource specified, or a zero rate the current depth
            already searched; at an exact depth a forbidden or
