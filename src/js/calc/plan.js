@@ -288,7 +288,7 @@ function clockErrorFor(res, rate, mode, capVariant, demandsOverride) {
       var f = 1;
       if (!clockFloored(total)) {
         var units = clockUnitsFor(row, demand, floorOnly, cap);
-        var count = Math.max(1, Math.ceil(total / cap - 1e-9));
+        var count = Math.max(1, Math.ceil(total / lineClockCap(row, cap) - 1e-9));
         if (Math.abs(total / CLOCK_UNIT - units) > 0.02) exactSteps = false;
         if (units < count) { rejected = true; return; }
         f = units * CLOCK_UNIT / total;
@@ -529,13 +529,14 @@ function boundaryFactors(plan, capVariant) {
       var k;
       for (k = 1; k * cap < r.produced; k++) add(k * cap / r.produced);
       for (k = 1; k < r.machines; k++) add(k / r.machines);
-      var capClock = capVariant != null ? capVariant : effectiveOcCap();
+      var capClock = lineClockCap(r, capVariant != null ? capVariant : effectiveOcCap());
       for (k = 1; k * capClock < r.machines; k++) add(k * capClock / r.machines);
     });
     if (!layoutClockPin || layoutClockPin === "plate7"
         || layoutClockPin === "plate8"
         || layoutClockPin === "plate11"
-        || layoutClockPin === "plate12") {
+        || layoutClockPin === "plate12"
+        || layoutClockPin === "plate13") {
       var editedSrc = layoutNodeEditedPin
         || (layoutNodePin ? {} : nodeSpec);
       plan.res.raws.forEach(function (r) {

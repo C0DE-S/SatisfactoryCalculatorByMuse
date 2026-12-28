@@ -51,7 +51,7 @@ function syncAddTargetBtn() {
   addTargetBtn.disabled = full && !pendingAddTarget;
   addTargetBtn.setAttribute("aria-pressed", pendingAddTarget ? "true" : "false");
   addTargetBtn.textContent = pendingAddTarget
-    ? "追加するアイテムを選んでください（もう一度押すと取消）"
+    ? "追加するアイテムを選択（押すと取消）"
     : "＋ 目標を追加";
 }
 /* the target rows: rebuilt only on structural changes
@@ -430,24 +430,29 @@ function applyPickerSearch() {
   });
   renderPickerSuggest(q);
 }
-/* on a wide screen the targets scroll in their own column: bring the
-   search box to its upper part, so the items to pick show below it */
+/* the targets scroll in their own column on a wide screen and with
+   the page on a phone, there between the tab bar and the result bar:
+   the scroller, and where its visible part starts and ends */
 function targetPane() {
   var pane = document.querySelector(".calc-inputs");
-  return getComputedStyle(pane).overflowY === "auto" ? pane : null;
+  if (getComputedStyle(pane).overflowY === "auto") {
+    var box = pane.getBoundingClientRect();
+    return { el: pane, top: box.top, height: box.height };
+  }
+  var top = Math.max(0, document.querySelector(".tabbar").getBoundingClientRect().bottom);
+  return { el: document.scrollingElement, top: top, height: window.innerHeight - top };
 }
+/* bring the search box to its upper part, so the items to pick show below it */
 function showPickerMatches() {
-  var pane = targetPane();
-  if (!pane) return;
-  var box = pane.getBoundingClientRect(), y = pickerSearchEl.getBoundingClientRect().top - box.top;
-  if (y > box.height * 0.3) pane.scrollTop += y - 8;
+  var pane = targetPane(), y = pickerSearchEl.getBoundingClientRect().top - pane.top;
+  if (y < 0 || y > pane.height * 0.3) pane.el.scrollTop += y - 8;
 }
 /* and once one is picked, back to its row if that is out of sight above */
 function showActiveTarget() {
   var pane = targetPane(), row = targetRowsEl && targetRowsEl.querySelector(".target-row.active");
-  if (!pane || !row) return;
-  var y = row.getBoundingClientRect().top - pane.getBoundingClientRect().top;
-  if (y < 0) pane.scrollTop += y - 8;
+  if (!row) return;
+  var y = row.getBoundingClientRect().top - pane.top;
+  if (y < 0) pane.el.scrollTop += y - 8;
 }
 if (pickerSearchEl) pickerSearchEl.addEventListener("input", function () {
   applyPickerSearch();

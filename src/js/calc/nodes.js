@@ -64,6 +64,12 @@ function nodeKind(id) {
   if (id === "crude_oil") return "oil";
   return "miner";
 }
+/* what the best belt of a tier condition carries */
+function beltCapFor(cond) {
+  var tier = cond && !cond.useTierAlt && typeof cond.tier === "number" ? cond.tier : 9;
+  return Math.max.apply(null, BELTS.filter(function (b) { return b.tier <= tier; })
+    .map(function (b) { return b.cap; }));
+}
 /* per-node extraction rates under a tier condition:
    { pure, normal, impure } for purity resources (miner,
    oil, nitrogen), { count } for water */
@@ -71,7 +77,12 @@ function nodeRates(id, cond) {
   var kind = nodeKind(id), out = {};
   if (kind === "miner" || kind === "oil" || kind === "nitrogen") {
     var mult = kind === "miner" ? minerFor(cond).mult : 1;
-    PURITIES.forEach(function (p) { out[p.key] = p[kind === "miner" ? "solid" : kind] * mult; });
+    /* a node's miner empties onto one belt: before the Mk.2 belt
+       a pure node gives what the Mk.1 belt carries (60), not 120 */
+    var lineCap = kind === "miner" && lineLimitMode() ? beltCapFor(cond) : Infinity;
+    PURITIES.forEach(function (p) {
+      out[p.key] = Math.min(lineCap, p[kind === "miner" ? "solid" : kind] * mult);
+    });
   } else if (kind) {
     out.count = 120;
   }
@@ -234,6 +245,13 @@ function effectiveNodeSpec(id, need, cond, srcMap) {
       });
       return oc2;
     }
+    /* a typed total names no purities: where a lower tier leaves
+       its pure nodes short of it, more of them stand for it */
+    if (edited.typed && nodeKind(id) !== "water"
+        && edited.flow > nodeSupply(id, edited, cond) + 1e-9) {
+      edited = { pure: Math.ceil(edited.flow / nodeRates(id, cond).pure - 1e-9),
+        normal: 0, impure: 0 };
+    }
     return usedNodeSpec(id, need, cond, edited);
   }
   if (autoSpecOverride && autoSpecOverride[id]
@@ -311,8 +329,11 @@ function nodeSupply(id, spec, cond) {
    composition's capacity caps the plan without pretending
    the extractors run flat out */
 function specifiedSupplyCap(id, spec, cond) {
-  return spec && typeof spec.flow === "number" && isFinite(spec.flow)
-    ? Math.max(0, spec.flow) : nodeSupply(id, spec, cond);
+  var supply = nodeSupply(id, spec, cond);
+  if (!spec || typeof spec.flow !== "number" || !isFinite(spec.flow)) return supply;
+  /* nodes picked by purity never give more than their capacity,
+     also where a save or a link brings another tier with it */
+  return Math.max(0, spec.typed || !lineLimitMode() ? spec.flow : Math.min(spec.flow, supply));
 }
 /* the node specifications after a change of miner Mk: supplies
    built from whole nodes give what the new miner digs from
@@ -325,7 +346,13 @@ function rescaledNodeSpec(src, before, after) {
     var spec = out[id] = Object.assign({}, src[id]);
     if (nodeKind(id) !== "miner" || spec.typed || !(spec.flow > 0)) return;
     var full = nodeSupply(id, spec, before);
-    if (Math.abs(spec.flow - full) > 1e-6 * full) return;
+    /* a save from before nodes stopped at their belt holds what
+       the nodes would give without one */
+    var unbelted = PURITIES.reduce(function (sum, p) {
+      return sum + (spec[p.key] || 0) * p.solid * minerFor(before).mult;
+    }, 0);
+    if (Math.abs(spec.flow - full) > 1e-6 * full
+        && Math.abs(spec.flow - unbelted) > 1e-6 * unbelted) return;
     spec.flow = Math.min(NODE_FLOW_CAP, nodeSupply(id, spec, after));
   });
   return out;

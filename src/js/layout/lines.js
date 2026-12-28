@@ -543,3 +543,63 @@ function byproductSegments(rowLike, item) {
    exact assignment proof is the expensive part */
 var tapsFitCache = {};
 var tapsFitCount = 0; /* its size: counting the keys on every miss is slow */
+/* orderLanesNoCross's search: from the order 0..n-1, apply the
+   insertion move that cuts the cost most (of equal ones the first
+   lane's, nearest slot first, left before right) until none does.
+   A move only changes the sums inside the stretch it passes over,
+   so each lane keeps its own best move and rereads that stretch
+   alone: a gutter of 600 lanes takes hundreds of moves, and
+   scanning every lane against every slot each time took seconds */
+function bestInsertions(gain, n) {
+  var cur = [], i, p, guard = 0;
+  /* by lane: sum[a * n + p] is the cost change of moving a to slot
+     p; best / slot are a's best move (0 and -1 where none helps) */
+  var sum = new Float64Array(n * n), best = new Float64Array(n), slot = new Int32Array(n);
+  for (i = 0; i < n; i++) cur.push(i);
+  function scan(a, at) {
+    var row = a * n, d = 0, b = 0, t = -1, q;
+    for (q = at - 1; q >= 0; q--) {
+      d += gain[row + cur[q]]; sum[row + q] = d;
+      if (d < b) { b = d; t = q; }
+    }
+    sum[row + at] = d = 0;
+    for (q = at + 1; q < n; q++) {
+      d -= gain[row + cur[q]]; sum[row + q] = d;
+      if (d < b) { b = d; t = q; }
+    }
+    best[a] = b; slot[a] = t;
+  }
+  /* reread slots lo..hi of a lane standing outside them */
+  function rescan(a, at, lo, hi) {
+    if (slot[a] >= lo && slot[a] <= hi) { scan(a, at); return; }
+    var row = a * n, b = best[a], t = slot[a], d, q;
+    if (at < lo) {
+      d = sum[row + lo - 1];
+      for (q = lo; q <= hi; q++) {
+        d -= gain[row + cur[q]]; sum[row + q] = d;
+        if (d < b || (d === b && t > hi)) { b = d; t = q; }
+      }
+    } else {
+      d = sum[row + hi + 1];
+      for (q = hi; q >= lo; q--) {
+        d += gain[row + cur[q]]; sum[row + q] = d;
+        if (d < b || (d === b && t >= 0 && (t < lo || t > at))) { b = d; t = q; }
+      }
+    }
+    best[a] = b; slot[a] = t;
+  }
+  for (i = 0; i < n; i++) scan(i, i);
+  while (guard++ < 200 + n * 4) {
+    var from = -1, delta = 0;
+    for (p = 0; p < n; p++) if (best[cur[p]] < delta) { delta = best[cur[p]]; from = p; }
+    if (from < 0) break;
+    var moved = cur[from], to = slot[moved], lo = Math.min(from, to), hi = Math.max(from, to);
+    cur.splice(from, 1);
+    cur.splice(to, 0, moved);
+    for (p = 0; p < n; p++) {
+      if (p >= lo && p <= hi) scan(cur[p], p);
+      else rescan(cur[p], p, lo, hi);
+    }
+  }
+  return cur;
+}

@@ -111,10 +111,12 @@ function changeTier(tier, useTierAlt) {
   var old = nodeSpec;
   state.tier = tier;
   state.useTierAlt = useTierAlt;
-  if (minerFor(before).mk === minerFor(state).mk) return;
+  var minerMoved = minerFor(before).mk !== minerFor(state).mk;
+  if (!minerMoved && beltCapFor(before) >= 120 && beltCapFor(state) >= 120) return;
   nodeSpec = rescaledNodeSpec(old, before, state);
   var moved = Object.keys(nodeSpec).filter(function (id) { return nodeSpec[id].flow !== old[id].flow; });
-  if (moved.length) showToast("採鉱機がMk." + minerFor(state).mk + "になるため、純度ボタンで足した供給を変えました（"
+  if (moved.length) showToast((minerMoved ? "採鉱機がMk." + minerFor(state).mk + "になる"
+      : "ベルトの上限が" + beltCapFor(state) + "/分になる") + "ため、純度ボタンで足した供給を変えました（"
     + moved.slice(0, 2).map(function (id) {
         return ITEMS[id].ja + " " + fmt(old[id].flow) + "→" + fmt(nodeSpec[id].flow);
       }).join("、") + (moved.length > 2 ? "など" + moved.length + "種" : "") + "）。");
@@ -316,6 +318,7 @@ function rawCellHtml(r, cond) {
   else if (kind === "oil") meta = "原油抽出機";
   else if (kind === "water") meta = "揚水ポンプ";
   else meta = "加圧機×1台分";  // full names in STEP 0 / prerequisites; the cell keeps the pressurizer count note
+  if (kind === "miner" && rates.pure === rates.normal) meta += "・ベルト上限" + rates.pure;
   html += '</div><div class="node-head"><div class="v num">' + fmt(r.rate)
     + ' <span class="u">' + unit(r.id) + '</span></div>'
     + '<div class="node-meta">' + esc(meta) + "</div></div>";

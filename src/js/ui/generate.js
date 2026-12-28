@@ -49,6 +49,7 @@ function generateLayout() {
   var replaced = layoutSnapshot;
   var plan = computePlan();
   var res = plan.res;
+  markBigLayout(res.totalCeil);
   layoutItemSet = {};
   layoutMachineSet = {};
   res.rows.forEach(function (r) {
@@ -392,7 +393,7 @@ function generateLayout() {
     + '<h4 class="guide-h">採掘・抽出とノード指定</h4>'
     + '<ul>'
     + '<li>採鉱機のMk.はティアで決まります（Mk.2＝ティア4、Mk.3＝ティア8。「未解放ティアを含める」ONではMk.3です）。</li>'
-    + '<li>1ノード（100%）：固体は高120・中60・低30×Mk.倍率（×1／×2／×4）、原油は高240・中120・低60、水は120m³/分（揚水ポンプ1台）、窒素は高120・中60・低30m³/分（サブノード1基）です。</li>'
+    + '<li>1ノード（100%）：固体は高120・中60・低30×Mk.倍率（×1／×2／×4）、原油は高240・中120・低60、水は120m³/分（揚水ポンプ1台）、窒素は高120・中60・低30m³/分（サブノード1基）です。1ノードの供給は、解放済みのベルト1本の上限（ティア1では60/分）までです。</li>'
     + '<li>純度・個数は計算タブ一番上のノード指定で指定します。指定したノードのうち、必要量を満たせる一番少ない個数だけを使い（同じ個数なら高純度を優先）、使わない指定ノードはSTEP 0に表示しません。目標生産数モードの初期値は高純度で足りる個数で、通常はこの構成のまま計算します。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ容量の小さい純度構成を選ぶことがあり、STEP 0にその構成を表示します。ノード限界モードでは、指定した資源だけを使います。</li>'
     + '<li>採掘・抽出は、使うノード1台ごとにタイルで表示します。タイルには純度とその台の流量、右上にクロックのバッジ（100%も表示）が出ます。純度が混ざる場合も全台同じクロック設定で、必要量だけを出す値です。各タイルの出力は他の工程と同じ合流バーで集まって幹線へつながります。見出し右の「容量」は使うノードの100%時の供給容量です（供給量そのものは出力行の流量です）。</li>'
     + '<li>目標生産数モードで指定した供給が足りない場合は、達成できないことと不足量を表示し、プランは到達できる上限の範囲で生成します。</li>'
@@ -746,6 +747,10 @@ function showToast(msg, undoable) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () { el.textContent = ""; }, undoable ? 10000 : 4000);
 }
+function dropUndoToast() {
+  var el = document.getElementById("toast");
+  if (el && el.querySelector("button")) { clearTimeout(toastTimer); el.textContent = ""; }
+}
 function fmtInt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 function fmtElapsed(ms) {
   var s = ms / 1000;
@@ -755,7 +760,34 @@ function fmtElapsed(ms) {
   return m + "分" + (r ? r + "秒" : "");
 }
 
-function startGeneration() {
+/* a diagram draws every machine. From LAYOUT_BIG machines it takes
+   seconds and a phone's browser may close the page for want of
+   memory; past LAYOUT_MAX a computer's does too */
+var LAYOUT_BIG = 3000, LAYOUT_MAX = 10000;
+var LAYOUT_BIG_KEY = "satisfactory-big-layout"; /* set while a big one is drawn */
+function confirmBigLayout(count) {
+  var over = count > LAYOUT_MAX;
+  showConfirm({
+    title: over ? "台数が多すぎます" : "大きな工場です",
+    bodyHtml: "この条件の工場は約" + count.toLocaleString("ja-JP") + "台です。<br>"
+      + (over
+        ? "配置図にできるのは" + LAYOUT_MAX.toLocaleString("ja-JP") + "台までです。目標の数や供給を減らしてください。計算結果はこのまま使えます。"
+        : "配置図の表示に時間がかかり、スマホではページが閉じることがあります。生成しますか？"),
+    yesLabel: over ? "閉じる" : "生成する",
+    cancelLabel: over ? null : undefined,
+    onYes: over ? null : function () { startGeneration(true); }
+  });
+}
+/* the mark is taken off once the page has survived the drawing; one
+   found at the next start means it did not (see startup.js) */
+function markBigLayout(count) {
+  if (!(count > LAYOUT_BIG)) return;
+  try {
+    localStorage.setItem(LAYOUT_BIG_KEY, "1");
+    setTimeout(function () { localStorage.removeItem(LAYOUT_BIG_KEY); }, 3000);
+  } catch (e) { /* no storage: nothing is restored either */ }
+}
+function startGeneration(sized) {
   if (genSession || genBusy) return true;
   if (noRateYet()) return false;
   /* nothing to generate while the plan is a diagnosis with
@@ -766,6 +798,11 @@ function startGeneration() {
   var exactDepth = searchDepth === "mid" || searchDepth === "large" || searchDepth === "max";
   if (plan0.limitDiag === "no-spec") return false;
   if (!(plan0.rate > 0) && !exactDepth) return false;
+  var count = plan0.res.totalCeil;
+  if (count > LAYOUT_BIG && !sized) {
+    confirmBigLayout(count);
+    return true;
+  }
   var t0 = Date.now();
   showGenBusy();
   afterGenBusyPaint(function () { startGenerationWork(t0); });

@@ -363,9 +363,10 @@
   width: max-content; max-width: min(440px, calc(100vw - 32px)); padding: 10px 16px;
   background: #101114; color: var(--ink); border: 1px solid var(--orange-deep); border-radius: 4px;
   box-shadow: 0 6px 20px rgba(0,0,0,.5); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere;
+  display: flex; align-items: center; gap: 12px;
 }
 .toast:empty { display: none; }
-.toast button { pointer-events: auto; margin-left: 12px; min-height: 36px; padding: 4px 12px; background: var(--panel-3);
+.toast button { pointer-events: auto; flex: none; min-height: 36px; padding: 4px 12px; background: var(--panel-3);
   color: var(--orange); border: 1px solid var(--orange-deep); border-radius: 4px; font: inherit; font-weight: 700; cursor: pointer; }
 @media (min-width: 1024px) { .toast { bottom: 28px; } }
 .modal-btn { appearance: none; cursor: pointer; min-height: 40px; padding: 6px 14px; background: var(--panel-3); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 600; font-size: 15px; }

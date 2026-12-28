@@ -244,7 +244,13 @@ function renderNow() {
   }
 
   html += genButtonHtml(plan);
-  renderNodePanel(displayRaws, nodeCond);
+  /* the resources a target stands at 0 for want of come out of the
+     fold, so that they can be specified where the others are */
+  var shown = {};
+  displayRaws.forEach(function (r) { shown[r.id] = true; });
+  renderNodePanel(displayRaws.concat(missingNodeIds(plan.priorityInfo)
+    .filter(function (id) { return !shown[id]; })
+    .map(function (id) { return { id: id, rate: 0 }; })), nodeCond);
   outEl.innerHTML = html;
   renderDepthPanel();
   bindGenButton();

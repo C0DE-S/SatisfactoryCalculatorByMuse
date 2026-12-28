@@ -148,8 +148,12 @@
    be set below 1%, so one that needs less runs at 1% and
    waits whenever its output is full. Its average is then
    exactly the need, whatever the grid, so it neither counts
-   toward the error nor scales the plan down. Fresh plans use
-   marker 12; older markers restore as generated. */
+   toward the error nor scales the plan down. Marker 13 is
+   marker 12 plus the belt / pipe limit of a single machine
+   and node (lineClockCap, nodeRates): one machine is fed and
+   emptied by one line per item, so its clock stops where that
+   line is full and more machines take the rest. Fresh plans
+   use marker 13; older markers restore as generated. */
 var OC_RESEARCH = "Overclock Production";
 function ocResearchDone() { return researchNameDone(OC_RESEARCH); }
 function effectiveOcCap() {
@@ -167,8 +171,43 @@ var CLOCK_UNIT = 0.000001;
 /* the lowest clock the game accepts (1%); see marker 12 */
 var CLOCK_MIN = 0.01;
 function clockFloored(total) {
-  return (!layoutClockPin || layoutClockPin === "plate12")
+  return (!layoutClockPin || layoutClockPin === "plate12"
+    || layoutClockPin === "plate13")
     && total > 0 && total < CLOCK_MIN - 1e-9;
+}
+/* does one machine's / node's own line limit apply? (marker 13) */
+function lineLimitMode() {
+  return !layoutClockPin || layoutClockPin === "plate13";
+}
+/* the highest clock one machine of a recipe can run at: the clock
+   cap, or lower where one of its flows would fill the best belt /
+   pipe the tier has unlocked (a rotor's 100 screws a minute do not
+   fit a 60/min belt, so its assembler stops at 60%). A whole
+   number of grid units, never below the game's 1% */
+var lineClockCaps = new WeakMap(); /* recipe inputs -> { tier: clock } */
+function lineClockCap(row, cap) {
+  if (!row || !row.inputs || !lineLimitMode()) return cap;
+  var cond = layoutTransportPin || state;
+  var tier = cond.useTierAlt ? 9 : cond.tier;
+  var known = lineClockCaps.get(row.inputs);
+  if (!known) lineClockCaps.set(row.inputs, known = {});
+  if (!known[tier]) {
+    var prevCapTier = transportCapTier, limit = Infinity;
+    transportCapTier = tier;
+    try {
+      [row.inputs, row.by || {}].forEach(function (flows) {
+        Object.keys(flows).forEach(function (k) {
+          if (flows[k] > 0) limit = Math.min(limit, topCap(!!ITEMS[k].fluid) / flows[k]);
+        });
+      });
+      limit = Math.min(limit, topCap(!!ITEMS[row.itemId || row.id].fluid) / row.outRate);
+    } finally {
+      transportCapTier = prevCapTier;
+    }
+    known[tier] = Math.max(CLOCK_MIN,
+      Math.floor(limit / CLOCK_UNIT + 1e-6) * CLOCK_UNIT);
+  }
+  return Math.min(cap, known[tier]);
 }
 /* the largest flow imbalance a nearest-grid clock plan
    may carry at the nominal rate: 1ppm = 0.0001% (see
@@ -182,7 +221,8 @@ var CLOCK_ERROR_LIMIT_MIX_PPM = 100; /* see clockErrorLimitFor */
 var CLOCK_ERROR_FALLBACK_PPM = 100;
 function clockFallbackMode() {
   return !layoutClockPin || layoutClockPin === "plate11"
-    || layoutClockPin === "plate12";
+    || layoutClockPin === "plate12"
+    || layoutClockPin === "plate13";
 }
 /* is an exact scale (relative to the nominal rate) too deep
    to be preferred over the rounded clocks? */
@@ -208,7 +248,8 @@ function clockToleranceMode() {
     || layoutClockPin === "plate9"
     || layoutClockPin === "plate10"
     || layoutClockPin === "plate11"
-    || layoutClockPin === "plate12";
+    || layoutClockPin === "plate12"
+    || layoutClockPin === "plate13";
 }
 /* a total clock in whole grid units: the nearest unit,
    or the unit at or below it when floorOnly (the final
@@ -245,6 +286,7 @@ function roundedClockUnits(total, floorOnly) {
    as generated */
 function clockUnitsFor(row, demand, floorOnly, cap) {
   var total = demand / row.outRate;
+  cap = lineClockCap(row, cap);
   var units = roundedClockUnits(total, floorOnly);
   var count = Math.max(1, Math.ceil(total / cap - 1e-9));
   var capUnits = count * Math.round(cap / CLOCK_UNIT);
@@ -370,6 +412,7 @@ function groupModeForPlan(plan) {
   if (mode === "plate10") return "plate10";
   if (mode === "plate11") return "plate11";
   if (mode === "plate12") return "plate12";
+  if (mode === "plate13") return "plate13";
   return "plate8";
 }
 /* the grouping planGroups actually builds: plate7,
@@ -392,15 +435,17 @@ function groupModeForPlan(plan) {
 function displayCapBinGrouping() {
   return !layoutClockPin || layoutClockPin === "plate10"
     || layoutClockPin === "plate11"
-    || layoutClockPin === "plate12";
+    || layoutClockPin === "plate12"
+    || layoutClockPin === "plate13";
 }
 function groupingModeForPlan(plan) {
   var mode = groupModeForPlan(plan);
   return mode === "plate7" || mode === "plate8"
     || mode === "plate9" || mode === "plate10"
-    || mode === "plate11" || mode === "plate12" ? "plate" : mode;
+    || mode === "plate11" || mode === "plate12"
+    || mode === "plate13" ? "plate" : mode;
 }
-/* fresh plans record marker 12; a restored snapshot keeps its own marker, so
+/* fresh plans record marker 13; a restored snapshot keeps its own marker, so
    re-saving it does not upgrade its STEP order */
 function clockMarkerForMode(mode) {
   if (layoutClockPin) {
@@ -411,10 +456,11 @@ function clockMarkerForMode(mode) {
       : layoutClockPin === "plate9" ? 9
       : layoutClockPin === "plate10" ? 10
       : layoutClockPin === "plate11" ? 11
-      : layoutClockPin === "plate12" ? 12 : 8;
+      : layoutClockPin === "plate12" ? 12
+      : layoutClockPin === "plate13" ? 13 : 8;
   }
   return mode === "bundle" ? 4 : mode === "manifold" ? 6
-    : mode === "plate" ? 5 : mode === "plate7" ? 7 : 12;
+    : mode === "plate" ? 5 : mode === "plate7" ? 7 : 13;
 }
 function clockPinForMarker(marker) {
   return marker === 4 ? "bundle"
@@ -425,12 +471,14 @@ function clockPinForMarker(marker) {
     : marker === 9 ? "plate9"
     : marker === 10 ? "plate10"
     : marker === 11 ? "plate11"
-    : marker === 12 ? "plate12" : "legacy";
+    : marker === 12 ? "plate12"
+    : marker === 13 ? "plate13" : "legacy";
 }
 function validClockMarker(marker) {
   return marker === 4 || marker === 5 || marker === 6
     || marker === 7 || marker === 8 || marker === 9
     || marker === 10 || marker === 11 || marker === 12
+    || marker === 13
     ? marker : undefined;
 }
 /* the manifold usage order applies to fresh plans and
@@ -440,7 +488,8 @@ function manifoldOrderEnabled() {
   return !layoutClockPin || layoutClockPin === "plate9"
     || layoutClockPin === "plate10"
     || layoutClockPin === "plate11"
-    || layoutClockPin === "plate12";
+    || layoutClockPin === "plate12"
+    || layoutClockPin === "plate13";
 }
 /* a configuration may build at a lower clock cap than the
    selected one — more machines at a lower clock, a
@@ -489,7 +538,7 @@ function capVariants() {
    restore) the split is the plain even one and units
    stays null */
 function clockPlan(rate, outRate, floorOnly, flowRow) {
-  var cap = clockCapPin != null ? clockCapPin : effectiveOcCap();
+  var cap = lineClockCap(flowRow, clockCapPin != null ? clockCapPin : effectiveOcCap());
   var total = rate / outRate;
   var count = Math.max(1, Math.ceil(total / cap - 1e-9));
   var each = total / count;

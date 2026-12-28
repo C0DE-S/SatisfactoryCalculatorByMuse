@@ -295,3 +295,23 @@ test("スマホ：横にはみ出さず、生成した図を指で動かせる",
     assert.ok(await overflow() <= 0, name + "タブが横にはみ出している");
   }
 });
+
+test("生成：台数が多いと確かめ、多すぎると断り、途中で落ちた配置は次から復元しない", async (t) => {
+  const page = await openApp(t, { conditions: { targets: [{ id: "motor", rate: 5000 }] } });
+  const go = page.locator("#calc-bar-gen");
+  await go.click();
+  await page.getByText("台数が多すぎます").waitFor();
+  await page.locator("#confirm-yes").click();
+  await setConditions(page, { targets: [{ id: "iron_plate", rate: 32000 }] });
+  await go.click();
+  await page.getByText("大きな工場です").waitFor();
+  await page.locator("#confirm-yes").click();
+  await page.locator("#done-goto").click();
+  await page.locator("#bus-plan").waitFor();
+  // 表示の途中でページが落ちたときと同じ、印が残った状態で開き直す。
+  await page.evaluate(() => { window.addEventListener("pagehide", () => localStorage.setItem("satisfactory-big-layout", "1")); });
+  await page.reload();
+  await page.getByText("復元しませんでした").waitFor();
+  await page.reload();
+  assert.equal(await page.locator("#bus-plan").count(), 0);
+});

@@ -847,34 +847,13 @@ function layoutPlan(models, bus, availW) {
     });
     /* gain[a * n + b]: what standing a left of b costs over the
        other way round, by place in the given order */
-    var gain = new Float64Array(n * n), cur = [], i, j;
+    var gain = new Float64Array(n * n), i, j;
     for (i = 0; i < n; i++) {
-      cur.push(i);
       for (j = 0; j < n; j++) {
         gain[i * n + j] = pair[order[i]][order[j]] - pair[order[j]][order[i]];
       }
     }
-    var guard = 0;
-    while (guard++ < 200 + n * 4) {
-      var bestDelta = 0, from = -1, to = -1;
-      for (i = 0; i < n; i++) {
-        /* each slot farther out adds one lane passed */
-        var row = cur[i] * n, delta = 0;
-        for (j = i - 1; j >= 0; j--) {
-          delta += gain[row + cur[j]];
-          if (delta < bestDelta) { bestDelta = delta; from = i; to = j; }
-        }
-        delta = 0;
-        for (j = i + 1; j < n; j++) {
-          delta -= gain[row + cur[j]];
-          if (delta < bestDelta) { bestDelta = delta; from = i; to = j; }
-        }
-      }
-      if (from < 0) break;
-      var moved = cur.splice(from, 1)[0];
-      cur.splice(to, 0, moved);
-    }
-    return cur.map(function (at) { return order[at]; });
+    return bestInsertions(gain, n).map(function (at) { return order[at]; });
   }
 
   /* the left-top to right-bottom reading charge, shared

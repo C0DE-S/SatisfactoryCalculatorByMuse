@@ -486,9 +486,10 @@
         width: max-content; max-width: min(440px, calc(100vw - 32px)); padding: 10px 16px;
         background: #101114; color: var(--ink); border: 1px solid var(--orange-deep); border-radius: 4px;
         box-shadow: 0 6px 20px rgba(0,0,0,.5); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere;
+        display: flex; align-items: center; gap: 12px;
       }
       .toast:empty { display: none; }
-      .toast button { pointer-events: auto; margin-left: 12px; min-height: 36px; padding: 4px 12px; background: var(--panel-3);
+      .toast button { pointer-events: auto; flex: none; min-height: 36px; padding: 4px 12px; background: var(--panel-3);
         color: var(--orange); border: 1px solid var(--orange-deep); border-radius: 4px; font: inherit; font-weight: 700; cursor: pointer; }
       @media (min-width: 1024px) { .toast { bottom: 28px; } }
       .modal-btn { appearance: none; cursor: pointer; min-height: 40px; padding: 6px 14px; background: var(--panel-3); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 600; font-size: 15px; }
@@ -2365,7 +2366,7 @@
           <span class="en">Node Specification</span>
         </div>
         <div class="panel-body">
-          <p class="node-hint">低・中・高は鉱脈などの純度です。押すたびに1つ分の供給を足します。合計の数を直接入力することもできます。ボタンで足した分は、採鉱機のMk.が変わると一緒に変わります。</p>
+          <p class="node-hint">低・中・高は鉱脈などの純度です。押すたびに1つ分の供給を足します。合計の数を直接入力することもできます。ボタンで足した分は、ティアを変えて採鉱機のMk.やベルトの上限が変わると一緒に変わります。</p>
           <div id="node-panel-body"></div>
           <p class="node-note" id="node-note" role="status"></p>
         </div>
@@ -2450,7 +2451,7 @@
             <h4 class="guide-h">計算の前提</h4>
             <ul>
               <li>クロックは、ゲームで設定できる1〜250%の範囲で、小数第4位（0.0001%）までの値を出します（出典：<a href="https://satisfactory.wiki.gg/wiki/Clock_speed" target="_blank" rel="noopener">公式Wiki</a>）。パワー・シャードは100%を超えると1個、150%を超えると2個、200%を超えると3個です。1%未満で足りる工程は1%にします。必要量より速く作りますが、出力が満杯になると止まるため、下流へ流れる量は変わりません。</li>
-              <li>台数は、採用した構成のクロック上限（選んだ上限100%／150%／200%／250%以下）の中で需要をまかなえる最小の設置台数です。レート・誤差の条件に合う場合は、選んだ上限より低い上限で台数を増やして組む構成を採用することがあります。配置で専用ラインに分けた工程では、消費先グループごとに同じ決め方をします。電力はゲームのクロック曲線（基本電力×クロック^1.321928）を機械ごとの実クロックで合計し、採鉱機・原油抽出機・揚水ポンプ・資源井加圧機の抽出系も含みます。窒素ガスの加圧機は、指定したサブノード全体で1台分として数えます。クロック100%超の機械にはパワー・シャードが必要です。</li>
+              <li>台数は、採用した構成のクロック上限（選んだ上限100%／150%／200%／250%以下）の中で需要をまかなえる最小の設置台数です。1台の機械に品目ごとにつなげるベルト／パイプは1本なので、その1本が上限に達する機械は、そこでクロックを止めて台数を増やします（例：ティア1のローターは、ネジ100個/分がベルトの60/分に収まらないため、1台60%まで）。レート・誤差の条件に合う場合は、選んだ上限より低い上限で台数を増やして組む構成を採用することがあります。配置で専用ラインに分けた工程では、消費先グループごとに同じ決め方をします。電力はゲームのクロック曲線（基本電力×クロック^1.321928）を機械ごとの実クロックで合計し、採鉱機・原油抽出機・揚水ポンプ・資源井加圧機の抽出系も含みます。窒素ガスの加圧機は、指定したサブノード全体で1台分として数えます。クロック100%超の機械にはパワー・シャードが必要です。</li>
               <li>全ての生産機械、専用ラインのグループ内機械、採鉱機・原油抽出機・揚水ポンプ・地下資源抽出機のクロックは、ノードが自動指定でも指定済みでも、0.0001%刻みで正確に入力できる値だけを使います。循環するクロックや小数第5位以下が必要なクロックは出しません。</li>
               <li>まず、指定レート（ノード限界モードでは純粋な限界率）のまま、全工程・全グループ・抽出機の合計クロックが同時に0.0001%刻みに乗り、生産と消費がぴったり一致する構成を探します。なければ、工程・グループ・抽出機ごとの合計クロックを0.0001%刻みの最近値に丸め（目標レートや供給量・クロック上限・ベルト／パイプ上限に触れる場合は切り下げ）、全材料の実際の供給量・消費量と最終生産量を再計算します。そのずれが最大で1ppm以下なら、指定レートのまま採用し、レートの横に「最大誤差0.25ppm」のように表示します（1ppm＝100万分の1です。厳密に一致する場合は誤差を表示しません）。ベルト／パイプ上限を超える流量は、誤差として扱わず採用しません。</li>
               <li>誤差が1ppmを超える場合は、台数・グループ分け・代替レシピ・クロック上限より低い構成などを変えて探し、それでも入らなければ、ライン全体の生産率を同じ比率で下げて厳密に釣り合わせます。ただし、0.01%を超えて下げる必要があるときは、ずれが100ppm（0.01%）以下なら下げずに指定レートのまま採用し、最大誤差を表示します。ずれも100ppmを超える場合だけ、生産率が理想値より下がります。実レートと低下率は計算結果に表示します。</li>
@@ -3277,6 +3278,12 @@
         if (id === "crude_oil") return "oil";
         return "miner";
       }
+      /* what the best belt of a tier condition carries */
+      function beltCapFor(cond) {
+        var tier = cond && !cond.useTierAlt && typeof cond.tier === "number" ? cond.tier : 9;
+        return Math.max.apply(null, BELTS.filter(function (b) { return b.tier <= tier; })
+          .map(function (b) { return b.cap; }));
+      }
       /* per-node extraction rates under a tier condition:
          { pure, normal, impure } for purity resources (miner,
          oil, nitrogen), { count } for water */
@@ -3284,7 +3291,12 @@
         var kind = nodeKind(id), out = {};
         if (kind === "miner" || kind === "oil" || kind === "nitrogen") {
           var mult = kind === "miner" ? minerFor(cond).mult : 1;
-          PURITIES.forEach(function (p) { out[p.key] = p[kind === "miner" ? "solid" : kind] * mult; });
+          /* a node's miner empties onto one belt: before the Mk.2 belt
+             a pure node gives what the Mk.1 belt carries (60), not 120 */
+          var lineCap = kind === "miner" && lineLimitMode() ? beltCapFor(cond) : Infinity;
+          PURITIES.forEach(function (p) {
+            out[p.key] = Math.min(lineCap, p[kind === "miner" ? "solid" : kind] * mult);
+          });
         } else if (kind) {
           out.count = 120;
         }
@@ -3447,6 +3459,13 @@
             });
             return oc2;
           }
+          /* a typed total names no purities: where a lower tier leaves
+             its pure nodes short of it, more of them stand for it */
+          if (edited.typed && nodeKind(id) !== "water"
+              && edited.flow > nodeSupply(id, edited, cond) + 1e-9) {
+            edited = { pure: Math.ceil(edited.flow / nodeRates(id, cond).pure - 1e-9),
+              normal: 0, impure: 0 };
+          }
           return usedNodeSpec(id, need, cond, edited);
         }
         if (autoSpecOverride && autoSpecOverride[id]
@@ -3524,8 +3543,11 @@
          composition's capacity caps the plan without pretending
          the extractors run flat out */
       function specifiedSupplyCap(id, spec, cond) {
-        return spec && typeof spec.flow === "number" && isFinite(spec.flow)
-          ? Math.max(0, spec.flow) : nodeSupply(id, spec, cond);
+        var supply = nodeSupply(id, spec, cond);
+        if (!spec || typeof spec.flow !== "number" || !isFinite(spec.flow)) return supply;
+        /* nodes picked by purity never give more than their capacity,
+           also where a save or a link brings another tier with it */
+        return Math.max(0, spec.typed || !lineLimitMode() ? spec.flow : Math.min(spec.flow, supply));
       }
       /* the node specifications after a change of miner Mk: supplies
          built from whole nodes give what the new miner digs from
@@ -3538,7 +3560,13 @@
           var spec = out[id] = Object.assign({}, src[id]);
           if (nodeKind(id) !== "miner" || spec.typed || !(spec.flow > 0)) return;
           var full = nodeSupply(id, spec, before);
-          if (Math.abs(spec.flow - full) > 1e-6 * full) return;
+          /* a save from before nodes stopped at their belt holds what
+             the nodes would give without one */
+          var unbelted = PURITIES.reduce(function (sum, p) {
+            return sum + (spec[p.key] || 0) * p.solid * minerFor(before).mult;
+          }, 0);
+          if (Math.abs(spec.flow - full) > 1e-6 * full
+              && Math.abs(spec.flow - unbelted) > 1e-6 * unbelted) return;
           spec.flow = Math.min(NODE_FLOW_CAP, nodeSupply(id, spec, after));
         });
         return out;
@@ -4493,8 +4521,12 @@
          be set below 1%, so one that needs less runs at 1% and
          waits whenever its output is full. Its average is then
          exactly the need, whatever the grid, so it neither counts
-         toward the error nor scales the plan down. Fresh plans use
-         marker 12; older markers restore as generated. */
+         toward the error nor scales the plan down. Marker 13 is
+         marker 12 plus the belt / pipe limit of a single machine
+         and node (lineClockCap, nodeRates): one machine is fed and
+         emptied by one line per item, so its clock stops where that
+         line is full and more machines take the rest. Fresh plans
+         use marker 13; older markers restore as generated. */
       var OC_RESEARCH = "Overclock Production";
       function ocResearchDone() { return researchNameDone(OC_RESEARCH); }
       function effectiveOcCap() {
@@ -4512,8 +4544,43 @@
       /* the lowest clock the game accepts (1%); see marker 12 */
       var CLOCK_MIN = 0.01;
       function clockFloored(total) {
-        return (!layoutClockPin || layoutClockPin === "plate12")
+        return (!layoutClockPin || layoutClockPin === "plate12"
+          || layoutClockPin === "plate13")
           && total > 0 && total < CLOCK_MIN - 1e-9;
+      }
+      /* does one machine's / node's own line limit apply? (marker 13) */
+      function lineLimitMode() {
+        return !layoutClockPin || layoutClockPin === "plate13";
+      }
+      /* the highest clock one machine of a recipe can run at: the clock
+         cap, or lower where one of its flows would fill the best belt /
+         pipe the tier has unlocked (a rotor's 100 screws a minute do not
+         fit a 60/min belt, so its assembler stops at 60%). A whole
+         number of grid units, never below the game's 1% */
+      var lineClockCaps = new WeakMap(); /* recipe inputs -> { tier: clock } */
+      function lineClockCap(row, cap) {
+        if (!row || !row.inputs || !lineLimitMode()) return cap;
+        var cond = layoutTransportPin || state;
+        var tier = cond.useTierAlt ? 9 : cond.tier;
+        var known = lineClockCaps.get(row.inputs);
+        if (!known) lineClockCaps.set(row.inputs, known = {});
+        if (!known[tier]) {
+          var prevCapTier = transportCapTier, limit = Infinity;
+          transportCapTier = tier;
+          try {
+            [row.inputs, row.by || {}].forEach(function (flows) {
+              Object.keys(flows).forEach(function (k) {
+                if (flows[k] > 0) limit = Math.min(limit, topCap(!!ITEMS[k].fluid) / flows[k]);
+              });
+            });
+            limit = Math.min(limit, topCap(!!ITEMS[row.itemId || row.id].fluid) / row.outRate);
+          } finally {
+            transportCapTier = prevCapTier;
+          }
+          known[tier] = Math.max(CLOCK_MIN,
+            Math.floor(limit / CLOCK_UNIT + 1e-6) * CLOCK_UNIT);
+        }
+        return Math.min(cap, known[tier]);
       }
       /* the largest flow imbalance a nearest-grid clock plan
          may carry at the nominal rate: 1ppm = 0.0001% (see
@@ -4527,7 +4594,8 @@
       var CLOCK_ERROR_FALLBACK_PPM = 100;
       function clockFallbackMode() {
         return !layoutClockPin || layoutClockPin === "plate11"
-          || layoutClockPin === "plate12";
+          || layoutClockPin === "plate12"
+          || layoutClockPin === "plate13";
       }
       /* is an exact scale (relative to the nominal rate) too deep
          to be preferred over the rounded clocks? */
@@ -4553,7 +4621,8 @@
           || layoutClockPin === "plate9"
           || layoutClockPin === "plate10"
           || layoutClockPin === "plate11"
-          || layoutClockPin === "plate12";
+          || layoutClockPin === "plate12"
+          || layoutClockPin === "plate13";
       }
       /* a total clock in whole grid units: the nearest unit,
          or the unit at or below it when floorOnly (the final
@@ -4590,6 +4659,7 @@
          as generated */
       function clockUnitsFor(row, demand, floorOnly, cap) {
         var total = demand / row.outRate;
+        cap = lineClockCap(row, cap);
         var units = roundedClockUnits(total, floorOnly);
         var count = Math.max(1, Math.ceil(total / cap - 1e-9));
         var capUnits = count * Math.round(cap / CLOCK_UNIT);
@@ -4715,6 +4785,7 @@
         if (mode === "plate10") return "plate10";
         if (mode === "plate11") return "plate11";
         if (mode === "plate12") return "plate12";
+        if (mode === "plate13") return "plate13";
         return "plate8";
       }
       /* the grouping planGroups actually builds: plate7,
@@ -4737,15 +4808,17 @@
       function displayCapBinGrouping() {
         return !layoutClockPin || layoutClockPin === "plate10"
           || layoutClockPin === "plate11"
-          || layoutClockPin === "plate12";
+          || layoutClockPin === "plate12"
+          || layoutClockPin === "plate13";
       }
       function groupingModeForPlan(plan) {
         var mode = groupModeForPlan(plan);
         return mode === "plate7" || mode === "plate8"
           || mode === "plate9" || mode === "plate10"
-          || mode === "plate11" || mode === "plate12" ? "plate" : mode;
+          || mode === "plate11" || mode === "plate12"
+          || mode === "plate13" ? "plate" : mode;
       }
-      /* fresh plans record marker 12; a restored snapshot keeps its own marker, so
+      /* fresh plans record marker 13; a restored snapshot keeps its own marker, so
          re-saving it does not upgrade its STEP order */
       function clockMarkerForMode(mode) {
         if (layoutClockPin) {
@@ -4756,10 +4829,11 @@
             : layoutClockPin === "plate9" ? 9
             : layoutClockPin === "plate10" ? 10
             : layoutClockPin === "plate11" ? 11
-            : layoutClockPin === "plate12" ? 12 : 8;
+            : layoutClockPin === "plate12" ? 12
+            : layoutClockPin === "plate13" ? 13 : 8;
         }
         return mode === "bundle" ? 4 : mode === "manifold" ? 6
-          : mode === "plate" ? 5 : mode === "plate7" ? 7 : 12;
+          : mode === "plate" ? 5 : mode === "plate7" ? 7 : 13;
       }
       function clockPinForMarker(marker) {
         return marker === 4 ? "bundle"
@@ -4770,12 +4844,14 @@
           : marker === 9 ? "plate9"
           : marker === 10 ? "plate10"
           : marker === 11 ? "plate11"
-          : marker === 12 ? "plate12" : "legacy";
+          : marker === 12 ? "plate12"
+          : marker === 13 ? "plate13" : "legacy";
       }
       function validClockMarker(marker) {
         return marker === 4 || marker === 5 || marker === 6
           || marker === 7 || marker === 8 || marker === 9
           || marker === 10 || marker === 11 || marker === 12
+          || marker === 13
           ? marker : undefined;
       }
       /* the manifold usage order applies to fresh plans and
@@ -4785,7 +4861,8 @@
         return !layoutClockPin || layoutClockPin === "plate9"
           || layoutClockPin === "plate10"
           || layoutClockPin === "plate11"
-          || layoutClockPin === "plate12";
+          || layoutClockPin === "plate12"
+          || layoutClockPin === "plate13";
       }
       /* a configuration may build at a lower clock cap than the
          selected one — more machines at a lower clock, a
@@ -4834,7 +4911,7 @@
          restore) the split is the plain even one and units
          stays null */
       function clockPlan(rate, outRate, floorOnly, flowRow) {
-        var cap = clockCapPin != null ? clockCapPin : effectiveOcCap();
+        var cap = lineClockCap(flowRow, clockCapPin != null ? clockCapPin : effectiveOcCap());
         var total = rate / outRate;
         var count = Math.max(1, Math.ceil(total / cap - 1e-9));
         var each = total / count;
@@ -6658,7 +6735,7 @@
             var f = 1;
             if (!clockFloored(total)) {
               var units = clockUnitsFor(row, demand, floorOnly, cap);
-              var count = Math.max(1, Math.ceil(total / cap - 1e-9));
+              var count = Math.max(1, Math.ceil(total / lineClockCap(row, cap) - 1e-9));
               if (Math.abs(total / CLOCK_UNIT - units) > 0.02) exactSteps = false;
               if (units < count) { rejected = true; return; }
               f = units * CLOCK_UNIT / total;
@@ -6899,13 +6976,14 @@
             var k;
             for (k = 1; k * cap < r.produced; k++) add(k * cap / r.produced);
             for (k = 1; k < r.machines; k++) add(k / r.machines);
-            var capClock = capVariant != null ? capVariant : effectiveOcCap();
+            var capClock = lineClockCap(r, capVariant != null ? capVariant : effectiveOcCap());
             for (k = 1; k * capClock < r.machines; k++) add(k * capClock / r.machines);
           });
           if (!layoutClockPin || layoutClockPin === "plate7"
               || layoutClockPin === "plate8"
               || layoutClockPin === "plate11"
-              || layoutClockPin === "plate12") {
+              || layoutClockPin === "plate12"
+              || layoutClockPin === "plate13") {
             var editedSrc = layoutNodeEditedPin
               || (layoutNodePin ? {} : nodeSpec);
             plan.res.raws.forEach(function (r) {
@@ -9887,11 +9965,11 @@
         send({ type: "ready" });
       }
       function exactWorkerSource() {
-        var fns = [minerFor, nodeKind, nodeRates, autoNodeSpec, usedNodeSpec, effectiveNodeSpec,
+        var fns = [minerFor, beltCapFor, nodeKind, nodeRates, autoNodeSpec, usedNodeSpec, effectiveNodeSpec,
           autoSpecStrategy,
           nodeSupply, specifiedSupplyCap, specifiedNodeSupply, limitRateFor, limitAllowedRaw, limitForbiddenRaws,
           ocResearchDone, effectiveOcCap, groupModeForPlan, capVariants, shardsFor, clockPlan, clockMw,
-          clockFloored, clockToleranceMode, clockFallbackMode, clockScaleTooDeep, roundedClockUnits, clockUnitsFor,
+          clockFloored, lineLimitMode, lineClockCap, clockToleranceMode, clockFallbackMode, clockScaleTooDeep, roundedClockUnits, clockUnitsFor,
           extractorClockUnits, clockErrorLimitFor, clockErrorFor,
           transportTable, topCap, machinesPerLine, stageLineCounts, feedBins,
           inputLineAmounts, outputLineAmounts, clockBundleTol, tapBinAssign, planGroups, planFlowsClocks, boundaryFactors,
@@ -9912,7 +9990,7 @@
           + "ALT_BY_ID={},ALT_BY_OUT={};\n"
           + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,layoutLegacyTargetPin=false,"
           + "layoutAllocPin=null,layoutWeightPin=null,layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
-          + "var clockCapPin=null,transportCapTier=9,tapsFitCache={},tapsFitCount=0,autoSpecOverride=null,usedSpecOverride=null,MINED=null;\n"
+          + "var clockCapPin=null,lineClockCaps=new WeakMap(),transportCapTier=9,tapsFitCache={},tapsFitCount=0,autoSpecOverride=null,usedSpecOverride=null,MINED=null;\n"
           + "var difficultyCache={},DIFFICULTY_POWER=" + DIFFICULTY_POWER + ",RECIPE_TIER=" + JSON.stringify(RECIPE_TIER) + ";\n"
           + "var BELTS=" + JSON.stringify(BELTS) + ",PIPES=" + JSON.stringify(PIPES) + ";\n"
           + "var CLOCK_UNIT=" + CLOCK_UNIT + ",CLOCK_MIN=" + CLOCK_MIN
@@ -11255,7 +11333,7 @@
         addTargetBtn.disabled = full && !pendingAddTarget;
         addTargetBtn.setAttribute("aria-pressed", pendingAddTarget ? "true" : "false");
         addTargetBtn.textContent = pendingAddTarget
-          ? "追加するアイテムを選んでください（もう一度押すと取消）"
+          ? "追加するアイテムを選択（押すと取消）"
           : "＋ 目標を追加";
       }
       /* the target rows: rebuilt only on structural changes
@@ -11634,24 +11712,29 @@
         });
         renderPickerSuggest(q);
       }
-      /* on a wide screen the targets scroll in their own column: bring the
-         search box to its upper part, so the items to pick show below it */
+      /* the targets scroll in their own column on a wide screen and with
+         the page on a phone, there between the tab bar and the result bar:
+         the scroller, and where its visible part starts and ends */
       function targetPane() {
         var pane = document.querySelector(".calc-inputs");
-        return getComputedStyle(pane).overflowY === "auto" ? pane : null;
+        if (getComputedStyle(pane).overflowY === "auto") {
+          var box = pane.getBoundingClientRect();
+          return { el: pane, top: box.top, height: box.height };
+        }
+        var top = Math.max(0, document.querySelector(".tabbar").getBoundingClientRect().bottom);
+        return { el: document.scrollingElement, top: top, height: window.innerHeight - top };
       }
+      /* bring the search box to its upper part, so the items to pick show below it */
       function showPickerMatches() {
-        var pane = targetPane();
-        if (!pane) return;
-        var box = pane.getBoundingClientRect(), y = pickerSearchEl.getBoundingClientRect().top - box.top;
-        if (y > box.height * 0.3) pane.scrollTop += y - 8;
+        var pane = targetPane(), y = pickerSearchEl.getBoundingClientRect().top - pane.top;
+        if (y < 0 || y > pane.height * 0.3) pane.el.scrollTop += y - 8;
       }
       /* and once one is picked, back to its row if that is out of sight above */
       function showActiveTarget() {
         var pane = targetPane(), row = targetRowsEl && targetRowsEl.querySelector(".target-row.active");
-        if (!pane || !row) return;
-        var y = row.getBoundingClientRect().top - pane.getBoundingClientRect().top;
-        if (y < 0) pane.scrollTop += y - 8;
+        if (!row) return;
+        var y = row.getBoundingClientRect().top - pane.top;
+        if (y < 0) pane.el.scrollTop += y - 8;
       }
       if (pickerSearchEl) pickerSearchEl.addEventListener("input", function () {
         applyPickerSearch();
@@ -11826,10 +11909,12 @@
         var old = nodeSpec;
         state.tier = tier;
         state.useTierAlt = useTierAlt;
-        if (minerFor(before).mk === minerFor(state).mk) return;
+        var minerMoved = minerFor(before).mk !== minerFor(state).mk;
+        if (!minerMoved && beltCapFor(before) >= 120 && beltCapFor(state) >= 120) return;
         nodeSpec = rescaledNodeSpec(old, before, state);
         var moved = Object.keys(nodeSpec).filter(function (id) { return nodeSpec[id].flow !== old[id].flow; });
-        if (moved.length) showToast("採鉱機がMk." + minerFor(state).mk + "になるため、純度ボタンで足した供給を変えました（"
+        if (moved.length) showToast((minerMoved ? "採鉱機がMk." + minerFor(state).mk + "になる"
+            : "ベルトの上限が" + beltCapFor(state) + "/分になる") + "ため、純度ボタンで足した供給を変えました（"
           + moved.slice(0, 2).map(function (id) {
               return ITEMS[id].ja + " " + fmt(old[id].flow) + "→" + fmt(nodeSpec[id].flow);
             }).join("、") + (moved.length > 2 ? "など" + moved.length + "種" : "") + "）。");
@@ -12031,6 +12116,7 @@
         else if (kind === "oil") meta = "原油抽出機";
         else if (kind === "water") meta = "揚水ポンプ";
         else meta = "加圧機×1台分";  // full names in STEP 0 / prerequisites; the cell keeps the pressurizer count note
+        if (kind === "miner" && rates.pure === rates.normal) meta += "・ベルト上限" + rates.pure;
         html += '</div><div class="node-head"><div class="v num">' + fmt(r.rate)
           + ' <span class="u">' + unit(r.id) + '</span></div>'
           + '<div class="node-meta">' + esc(meta) + "</div></div>";
@@ -12330,6 +12416,14 @@
           }
           return it.ja + "：レシピが使えないため、外部供給として扱われます。";
         });
+      }
+      /* the unspecified node resources that hold a target at 0 or short */
+      function missingNodeIds(prio) {
+        if (!prio) return [];
+        var ids = {};
+        prio.short.concat(prio.apportion ? prio.apportion.zero : [], [{ forbidden: prio.nonForbidden }])
+          .forEach(function (x) { (x.forbidden || []).forEach(function (id) { ids[id] = true; }); });
+        return Object.keys(ids).filter(function (id) { return nodeKind(id) && !nodeSpec[id]; });
       }
       /* one note per recipe loop in a result. A loop none of whose
          items comes from anywhere else stands still until someone
@@ -13109,7 +13203,13 @@
         }
 
         html += genButtonHtml(plan);
-        renderNodePanel(displayRaws, nodeCond);
+        /* the resources a target stands at 0 for want of come out of the
+           fold, so that they can be specified where the others are */
+        var shown = {};
+        displayRaws.forEach(function (r) { shown[r.id] = true; });
+        renderNodePanel(displayRaws.concat(missingNodeIds(plan.priorityInfo)
+          .filter(function (id) { return !shown[id]; })
+          .map(function (id) { return { id: id, rate: 0 }; })), nodeCond);
         outEl.innerHTML = html;
         renderDepthPanel();
         bindGenButton();
@@ -13814,6 +13914,8 @@
       function generatorClockText(clock) { return fmt(Math.max(CLOCK_MIN * 100, Math.ceil(clock * 1e6 - 1e-4) / 1e4)) + "%"; }
       function fmtSignedMw(n) { return n < 0 ? "−" + fmtMw(-n) : fmtMw(n); }
       function switchTab(name) {
+        /* 「元に戻す」 belongs to the tab where the change was made */
+        if (name !== currentTab) dropUndoToast();
         currentTab = name;
         saveState();
         document.getElementById("tab-calc").hidden = name !== "calc";
@@ -17315,6 +17417,66 @@
          exact assignment proof is the expensive part */
       var tapsFitCache = {};
       var tapsFitCount = 0; /* its size: counting the keys on every miss is slow */
+      /* orderLanesNoCross's search: from the order 0..n-1, apply the
+         insertion move that cuts the cost most (of equal ones the first
+         lane's, nearest slot first, left before right) until none does.
+         A move only changes the sums inside the stretch it passes over,
+         so each lane keeps its own best move and rereads that stretch
+         alone: a gutter of 600 lanes takes hundreds of moves, and
+         scanning every lane against every slot each time took seconds */
+      function bestInsertions(gain, n) {
+        var cur = [], i, p, guard = 0;
+        /* by lane: sum[a * n + p] is the cost change of moving a to slot
+           p; best / slot are a's best move (0 and -1 where none helps) */
+        var sum = new Float64Array(n * n), best = new Float64Array(n), slot = new Int32Array(n);
+        for (i = 0; i < n; i++) cur.push(i);
+        function scan(a, at) {
+          var row = a * n, d = 0, b = 0, t = -1, q;
+          for (q = at - 1; q >= 0; q--) {
+            d += gain[row + cur[q]]; sum[row + q] = d;
+            if (d < b) { b = d; t = q; }
+          }
+          sum[row + at] = d = 0;
+          for (q = at + 1; q < n; q++) {
+            d -= gain[row + cur[q]]; sum[row + q] = d;
+            if (d < b) { b = d; t = q; }
+          }
+          best[a] = b; slot[a] = t;
+        }
+        /* reread slots lo..hi of a lane standing outside them */
+        function rescan(a, at, lo, hi) {
+          if (slot[a] >= lo && slot[a] <= hi) { scan(a, at); return; }
+          var row = a * n, b = best[a], t = slot[a], d, q;
+          if (at < lo) {
+            d = sum[row + lo - 1];
+            for (q = lo; q <= hi; q++) {
+              d -= gain[row + cur[q]]; sum[row + q] = d;
+              if (d < b || (d === b && t > hi)) { b = d; t = q; }
+            }
+          } else {
+            d = sum[row + hi + 1];
+            for (q = hi; q >= lo; q--) {
+              d += gain[row + cur[q]]; sum[row + q] = d;
+              if (d < b || (d === b && t >= 0 && (t < lo || t > at))) { b = d; t = q; }
+            }
+          }
+          best[a] = b; slot[a] = t;
+        }
+        for (i = 0; i < n; i++) scan(i, i);
+        while (guard++ < 200 + n * 4) {
+          var from = -1, delta = 0;
+          for (p = 0; p < n; p++) if (best[cur[p]] < delta) { delta = best[cur[p]]; from = p; }
+          if (from < 0) break;
+          var moved = cur[from], to = slot[moved], lo = Math.min(from, to), hi = Math.max(from, to);
+          cur.splice(from, 1);
+          cur.splice(to, 0, moved);
+          for (p = 0; p < n; p++) {
+            if (p >= lo && p <= hi) scan(cur[p], p);
+            else rescan(cur[p], p, lo, hi);
+          }
+        }
+        return cur;
+      }
       /* ---------- dedicated-line grouping ----------
          The manifold is the default between steps, drawn as
          parallel lines when its flow exceeds one line's cap
@@ -20297,34 +20459,13 @@
           });
           /* gain[a * n + b]: what standing a left of b costs over the
              other way round, by place in the given order */
-          var gain = new Float64Array(n * n), cur = [], i, j;
+          var gain = new Float64Array(n * n), i, j;
           for (i = 0; i < n; i++) {
-            cur.push(i);
             for (j = 0; j < n; j++) {
               gain[i * n + j] = pair[order[i]][order[j]] - pair[order[j]][order[i]];
             }
           }
-          var guard = 0;
-          while (guard++ < 200 + n * 4) {
-            var bestDelta = 0, from = -1, to = -1;
-            for (i = 0; i < n; i++) {
-              /* each slot farther out adds one lane passed */
-              var row = cur[i] * n, delta = 0;
-              for (j = i - 1; j >= 0; j--) {
-                delta += gain[row + cur[j]];
-                if (delta < bestDelta) { bestDelta = delta; from = i; to = j; }
-              }
-              delta = 0;
-              for (j = i + 1; j < n; j++) {
-                delta -= gain[row + cur[j]];
-                if (delta < bestDelta) { bestDelta = delta; from = i; to = j; }
-              }
-            }
-            if (from < 0) break;
-            var moved = cur.splice(from, 1)[0];
-            cur.splice(to, 0, moved);
-          }
-          return cur.map(function (at) { return order[at]; });
+          return bestInsertions(gain, n).map(function (at) { return order[at]; });
         }
 
         /* the left-top to right-bottom reading charge, shared
@@ -23025,6 +23166,7 @@
         var replaced = layoutSnapshot;
         var plan = computePlan();
         var res = plan.res;
+        markBigLayout(res.totalCeil);
         layoutItemSet = {};
         layoutMachineSet = {};
         res.rows.forEach(function (r) {
@@ -23368,7 +23510,7 @@
           + '<h4 class="guide-h">採掘・抽出とノード指定</h4>'
           + '<ul>'
           + '<li>採鉱機のMk.はティアで決まります（Mk.2＝ティア4、Mk.3＝ティア8。「未解放ティアを含める」ONではMk.3です）。</li>'
-          + '<li>1ノード（100%）：固体は高120・中60・低30×Mk.倍率（×1／×2／×4）、原油は高240・中120・低60、水は120m³/分（揚水ポンプ1台）、窒素は高120・中60・低30m³/分（サブノード1基）です。</li>'
+          + '<li>1ノード（100%）：固体は高120・中60・低30×Mk.倍率（×1／×2／×4）、原油は高240・中120・低60、水は120m³/分（揚水ポンプ1台）、窒素は高120・中60・低30m³/分（サブノード1基）です。1ノードの供給は、解放済みのベルト1本の上限（ティア1では60/分）までです。</li>'
           + '<li>純度・個数は計算タブ一番上のノード指定で指定します。指定したノードのうち、必要量を満たせる一番少ない個数だけを使い（同じ個数なら高純度を優先）、使わない指定ノードはSTEP 0に表示しません。目標生産数モードの初期値は高純度で足りる個数で、通常はこの構成のまま計算します。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ容量の小さい純度構成を選ぶことがあり、STEP 0にその構成を表示します。ノード限界モードでは、指定した資源だけを使います。</li>'
           + '<li>採掘・抽出は、使うノード1台ごとにタイルで表示します。タイルには純度とその台の流量、右上にクロックのバッジ（100%も表示）が出ます。純度が混ざる場合も全台同じクロック設定で、必要量だけを出す値です。各タイルの出力は他の工程と同じ合流バーで集まって幹線へつながります。見出し右の「容量」は使うノードの100%時の供給容量です（供給量そのものは出力行の流量です）。</li>'
           + '<li>目標生産数モードで指定した供給が足りない場合は、達成できないことと不足量を表示し、プランは到達できる上限の範囲で生成します。</li>'
@@ -23722,6 +23864,10 @@
         clearTimeout(toastTimer);
         toastTimer = setTimeout(function () { el.textContent = ""; }, undoable ? 10000 : 4000);
       }
+      function dropUndoToast() {
+        var el = document.getElementById("toast");
+        if (el && el.querySelector("button")) { clearTimeout(toastTimer); el.textContent = ""; }
+      }
       function fmtInt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
       function fmtElapsed(ms) {
         var s = ms / 1000;
@@ -23731,7 +23877,34 @@
         return m + "分" + (r ? r + "秒" : "");
       }
 
-      function startGeneration() {
+      /* a diagram draws every machine. From LAYOUT_BIG machines it takes
+         seconds and a phone's browser may close the page for want of
+         memory; past LAYOUT_MAX a computer's does too */
+      var LAYOUT_BIG = 3000, LAYOUT_MAX = 10000;
+      var LAYOUT_BIG_KEY = "satisfactory-big-layout"; /* set while a big one is drawn */
+      function confirmBigLayout(count) {
+        var over = count > LAYOUT_MAX;
+        showConfirm({
+          title: over ? "台数が多すぎます" : "大きな工場です",
+          bodyHtml: "この条件の工場は約" + count.toLocaleString("ja-JP") + "台です。<br>"
+            + (over
+              ? "配置図にできるのは" + LAYOUT_MAX.toLocaleString("ja-JP") + "台までです。目標の数や供給を減らしてください。計算結果はこのまま使えます。"
+              : "配置図の表示に時間がかかり、スマホではページが閉じることがあります。生成しますか？"),
+          yesLabel: over ? "閉じる" : "生成する",
+          cancelLabel: over ? null : undefined,
+          onYes: over ? null : function () { startGeneration(true); }
+        });
+      }
+      /* the mark is taken off once the page has survived the drawing; one
+         found at the next start means it did not (see startup.js) */
+      function markBigLayout(count) {
+        if (!(count > LAYOUT_BIG)) return;
+        try {
+          localStorage.setItem(LAYOUT_BIG_KEY, "1");
+          setTimeout(function () { localStorage.removeItem(LAYOUT_BIG_KEY); }, 3000);
+        } catch (e) { /* no storage: nothing is restored either */ }
+      }
+      function startGeneration(sized) {
         if (genSession || genBusy) return true;
         if (noRateYet()) return false;
         /* nothing to generate while the plan is a diagnosis with
@@ -23742,6 +23915,11 @@
         var exactDepth = searchDepth === "mid" || searchDepth === "large" || searchDepth === "max";
         if (plan0.limitDiag === "no-spec") return false;
         if (!(plan0.rate > 0) && !exactDepth) return false;
+        var count = plan0.res.totalCeil;
+        if (count > LAYOUT_BIG && !sized) {
+          confirmBigLayout(count);
+          return true;
+        }
         var t0 = Date.now();
         showGenBusy();
         afterGenBusyPaint(function () { startGenerationWork(t0); });
@@ -28899,6 +29077,16 @@
          exactly (snapshots saved before alt maps were kept have none
          and simply re-run the deterministic search), then put the
          current inputs back for the calc tab */
+      try {
+        if (layoutSnapshot && localStorage.getItem(LAYOUT_BIG_KEY)) {
+          layoutSnapshot = null;
+          localStorage.removeItem(LAYOUT_BIG_KEY);
+          settingsSyncGuard = true;
+          saveState();
+          settingsSyncGuard = false;
+          showToast("前回の配置は台数が多く、表示の途中でページが閉じたため、復元しませんでした。");
+        }
+      } catch (e) { /* no storage */ }
       if (layoutSnapshot) {
         /* the snapshot's conditions are swapped in only for the
            regeneration; they are not a user change, so the
