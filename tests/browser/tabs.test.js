@@ -729,7 +729,7 @@ test("配置レイアウト：手で置いた機械は、作るものを選ぶ�
   });
   const runs = () => page.evaluate(() => Object.fromEntries(fpRuns(fpItems()).map((r) => [fpRunName(r), r.n])));
   await page.locator("#fp-grid .fp-cap", { hasText: /^組立機/ }).first().click();
-  await page.locator("#fp-make").selectOption("reinforced_iron_plate");
+  await page.locator("#fp-make").selectOption("reinforced_iron_plate/");
   assert.deepEqual(await runs(), { 強化鉄板: 2 });
   const more = page.locator("#fp-flow [data-fp-more]");
   assert.deepEqual(await more.allTextContents(), ["製作機を3台足す", "製作機を3台足す"]);
@@ -766,7 +766,7 @@ test("配置レイアウト：置き終わると、置いた機械の作るも�
   assert.equal(await page.locator("#fp-undo").isDisabled(), false);
   await page.locator("#fp-done").click();
   assert.match(await page.locator("#fp-sel-lab").textContent(), /製作機2台を選択中/);
-  await page.locator("#fp-make").selectOption("iron_plate");
+  await page.locator("#fp-make").selectOption("iron_plate/");
   await page.locator("#fp-flow [data-fp-more]").click();
   // 建てる素材は、置いてある機械の分
   await page.locator("#fp-cost .fold-head").click();
@@ -804,4 +804,29 @@ test("配置レイアウト：計算を変えると、今の計算で並べ直�
   assert.equal(await box.isVisible(), false);
   await calc(40);
   assert.equal(await box.isVisible(), true);
+});
+
+test("配置レイアウト：獲得した代替レシピも作るものに選べ、材料の機械もそのレシピで足りる", async (t) => {
+  const page = await openApp(t);
+  await page.evaluate(() => {
+    altAcquired.steel_screw = true;
+    switchTab("tools");
+  });
+  await page.locator("#toolsw-floor").click();
+  await page.evaluate(() => {
+    fpStarted = true;
+    fpItems().push({ t: "constructor", x: 30, y: 30, r: 0 });
+    fpSelList = [0];
+    renderFloor();
+  });
+  assert.deepEqual(await page.locator("#fp-make optgroup option").allTextContents(), ["鋼鉄のネジ"]);
+  await page.locator("#fp-make").selectOption("screw/steel_screw");
+  assert.match(await page.locator("#fp-flow .in").textContent(), /鋼梁 5 個/);
+  assert.match(await page.locator("#fp-flow .out").textContent(), /ネジ 260 個/);
+  await page.locator("[data-fp-all]").click();
+  const made = () => page.evaluate(() => fpItems().map((i) => [i.t, i.p, i.a || ""].join("/")).sort());
+  const want = ["constructor/screw/steel_screw", "constructor/steel_beam/", "foundry/steel_ingot/", "foundry/steel_ingot/"];
+  assert.deepEqual(await made(), want);
+  await page.reload();
+  assert.deepEqual(await made(), want);
 });

@@ -182,7 +182,7 @@ function fpAddBehind(row, n) {
   f.cols = cols; f.rows += down / 8;
   if (down) f.floors.forEach(function (fl) { fl.items.forEach(function (it) { it.y += down; }); });
   for (var i = 0; i < n; i++)
-    items.push({ t: m.id, p: row[1], x: best.x + (i + 0.5) * m.mw, y: best.y + down + m.md / 2, r: 0 });
+    items.push({ t: m.id, p: row[1], a: row[2] || undefined, x: best.x + (i + 0.5) * m.mw, y: best.y + down + m.md / 2, r: 0 });
   return true;
 }
 /* the machines a hand-drawn plan is short of: on at the end of
@@ -201,19 +201,21 @@ function fpAddMakers(row, n) {
    materials: each missing row goes behind those that use it */
 function fpAddChain() {
   var chosen = fpSelList.map(function (i) { return fpItems()[i]; }), sum = 0;
-  var todo = [chosen[0].p], seen = Object.create(null);
+  var todo = [chosen[0].p], seen = Object.create(null), turns = 0;
   historyCommitPending();
-  while (todo.length) {
+  /* recipes can feed each other in a ring */
+  while (todo.length && turns++ < 200) {
     var p = todo.shift(), items = fpItems();
     if (seen[p]) continue;
     seen[p] = true;
-    Object.keys(ITEMS[p].recipe.in).forEach(function (id) {
-      if (ITEMS[id].raw || !ITEMS[id].recipe) return;
+    var made = fpMakeByHand().filter(function (m) { return m.p === p; });
+    Object.keys(Object.assign.apply(null, [{}].concat(made.map(function (m) { return m.i; })))).forEach(function (id) {
+      if (ITEMS[id].raw) return;
       var lack = fpLack(id, fpMakeByHand());
       if (lack && fpItems().length + lack.n <= FP_MAX_ITEMS) {
         fpSelList = [];
         items.forEach(function (it, i) { if (it.p === p) fpSelList.push(i); });
-        sum += lack.n - fpAddRow([lack.t.id, id], lack.n);
+        sum += lack.n - fpAddRow([lack.t.id, id, lack.a], lack.n);
       }
       /* used in more places: its own needs are counted anew */
       if (lack) seen[id] = false;
@@ -228,9 +230,9 @@ function fpAddChain() {
 /* puts n machines on the grid, returns how many found no place */
 function fpAddRow(row, n) {
   var f = balState.floor, items = fpItems(), m = FP_BY_ID[row[0]], left = n;
-  fpRuns(items).filter(function (r) { return r.it.t === row[0] && r.it.p === row[1] && r.it.r % 4 === 0; }).forEach(function (r) {
+  fpRuns(items).filter(function (r) { return r.it.t === row[0] && r.it.p === row[1] && (r.it.a || "") === (row[2] || "") && r.it.r % 4 === 0; }).forEach(function (r) {
     for (var x = r.r + m.mw / 2; left > 0 && fpFits(row[0], x, r.it.y, r.it.r); x += m.mw, left--)
-      items.push({ t: row[0], p: row[1], x: x, y: r.it.y, r: r.it.r });
+      items.push({ t: row[0], p: row[1], a: row[2] || undefined, x: x, y: r.it.y, r: r.it.r });
   });
   if (left && fpAddBehind(row, left)) left = 0;
   if (left) {
@@ -238,6 +240,7 @@ function fpAddRow(row, n) {
     f.cols = got.cols; f.rows = got.rows;
     got.floors.forEach(function (more, i) {
       if (!f.floors[f.cur + i]) f.floors.push({ items: [] });
+      if (row[2]) more.forEach(function (it) { it.a = row[2]; });
       f.floors[f.cur + i].items = f.floors[f.cur + i].items.concat(more);
     });
     left = got.left;
