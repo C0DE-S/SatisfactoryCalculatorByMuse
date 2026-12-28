@@ -47,16 +47,11 @@ function fpPlanPayload(name) {
   };
 }
 /* the name used when none is typed: what the plan makes, or
-   the date on a plan with no known product, numbered past
-   the ones already saved */
+   numbered past the ones already saved */
 function fpDefaultName() {
-  var last = null, taken = {};
+  var last = null;
   balState.floor.make.forEach(function (m) { if (m.p) last = m.p; });
-  var base = last ? ITEMS[last].ja + "の工場" : "配置レイアウト_" + saveStamp();
-  Object.keys(localFloorPlans || {}).forEach(function (key) { taken[key] = true; });
-  (ghFloorIndex || []).forEach(function (f) { taken[f.file.replace(/\.json$/i, "")] = true; });
-  for (var n = 1, name = base; taken[ghSafeName(name)]; name = base + ++n);
-  return name;
+  return freeSaveName(last ? ITEMS[last].ja + "の工場" : "配置レイアウト", localFloorPlans, ghFloorIndex);
 }
 function fpSyncSaveName() {
   var nameEl = document.getElementById("fp-save-name");
@@ -341,12 +336,24 @@ function doSaveFpPlan(dest, name, safe, sha) {
   if (go) go.addEventListener("click", requestSaveFpPlan);
   var nameEl = document.getElementById("fp-save-name");
   if (nameEl) nameEl.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") requestSaveFpPlan();
+    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); requestSaveFpPlan(); }
   });
   var memoEl = document.getElementById("fp-memo");
   if (memoEl) memoEl.addEventListener("input", function () {
     balState.floor.memo = memoEl.value.slice(0, 4000);
     saveState();
+  });
+  document.getElementById("fp-share").addEventListener("click", function () {
+    if (!balState.floor.floors.some(function (fl) { return fl.items.length; })) {
+      fpSaveStatus("機械を置くと共有できます。");
+      return;
+    }
+    var name = document.getElementById("fp-save-name");
+    var floor = JSON.parse(JSON.stringify(balState.floor));
+    delete floor.memo;
+    shareOut({ v: 1, name: name.value.trim() || fpDefaultName(), floor: floor }, function (msg) {
+      fpSaveStatus(msg && msg + (/コピーしました/.test(msg) ? "メモは含みません。" : ""));
+    }, function (url) { name.value = url; name.focus(); name.select(); });
   });
   var refresh = document.getElementById("fp-save-refresh");
   if (refresh) refresh.addEventListener("click", function () {

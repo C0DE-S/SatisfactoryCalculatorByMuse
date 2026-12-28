@@ -585,9 +585,19 @@ function defaultTreeName() {
   if (!layoutSnapshot) return "";
   var it = ITEMS[layoutSnapshot.target];
   var list = normTargets(layoutSnapshot.targets);
-  return (it ? it.ja : layoutSnapshot.target)
+  var name = (it ? it.ja : layoutSnapshot.target)
     + (list && list.length > 1 ? "_他" + (list.length - 1) + "件" : "")
-    + "_" + fmt(layoutSnapshot.rate) + "_" + saveStamp();
+    + "_" + fmt(layoutSnapshot.rate);
+  return freeSaveName(name, localTrees, ghTreeIndex);
+}
+/* the name itself, or numbered past the ones already saved here
+   or on GitHub */
+function freeSaveName(base, local, index) {
+  var taken = {};
+  Object.keys(local || {}).forEach(function (key) { taken[key] = true; });
+  (index || []).forEach(function (f) { taken[f.file.replace(/\.json$/i, "")] = true; });
+  for (var n = 2, name = base; taken[ghSafeName(name)]; n++) name = base + "（" + n + "）";
+  return name;
 }
 function setSaveDest(dest) {
   saveDest = dest;
@@ -717,7 +727,9 @@ function doSaveTree(dest, name, path, sha) {
   if (goBtn) goBtn.addEventListener("click", requestSaveTree);
   var saveNameEl = document.getElementById("save-name");
   if (saveNameEl) saveNameEl.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && !e.isComposing && !goBtn.disabled) requestSaveTree();
+    /* the dialog closes and focus goes back to the button that
+       opened it, which this same Enter must not press */
+    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!goBtn.disabled) requestSaveTree(); }
   });
   var renameCancelBtn = document.getElementById("rename-cancel");
   if (renameCancelBtn) renameCancelBtn.addEventListener("click", function () { hideModal("rename-modal"); });
@@ -725,7 +737,7 @@ function doSaveTree(dest, name, path, sha) {
   if (renameGoBtn) renameGoBtn.addEventListener("click", requestRenameTree);
   var renameNameEl = document.getElementById("rename-name");
   if (renameNameEl) renameNameEl.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && !e.isComposing && !renameGoBtn.disabled) requestRenameTree();
+    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!renameGoBtn.disabled) requestRenameTree(); }
   });
   var gotoBtn = document.getElementById("save-goto-settings");
   if (gotoBtn) gotoBtn.addEventListener("click", function () {
