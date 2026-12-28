@@ -1,0 +1,90 @@
+stage | left:380px;top:44px;width:360px;height:496px | STEP 0 採掘・抽出 鉄鉱石 採鉱機 Mk.3 容量 480 個/分 1 70.3125% 高純度 337.5/分 出力 ：337.5 個/分 原油 原油抽出機 1 100% 高純度 240/分 出力 ：240 m³/分 銅鉱石 採鉱機 Mk.3 容量 480 個/分 1 25% 高純度 120/分 出力 ：120 個/分 | 6ac07ab718f4
+stage | left:0px;top:554px;width:740px;height:363px | STEP 1 鉄のインゴット 鉄鉱石 337.5 個/分 1 93.75% 製錬炉 28.125/分 2 93.75% 製錬炉 28.125/分 3 93.75% 製錬炉 28.125/分 4 93.75% 製錬炉 28.125/分 5 93.75% 製錬炉 28.125/分 6 93.75% 製錬炉 28.125/分 7 93.75% 製錬炉 28.125/分 8 93.75% 製錬炉 28.125/分 9 93.75% 製錬炉 28.125/分 10 93.75% 製錬炉 28.125/分 11 93.75% 製錬炉 28.125/分 12 93.75% 製錬炉 28.125/分 出力 ：鉄のインゴット 337.5 個/分 | 8bbccf1d5bf6
+stage | left:0px;top:931px;width:740px;height:393px | STEP 2 プラスチック 原油 240 m³/分 1 精製機 20/分 2 精製機 20/分 3 精製機 20/分 4 精製機 20/分 5 精製機 20/分 6 精製機 20/分 7 精製機 20/分 8 精製機 20/分 出力 ：プラスチック 160 個/分副産物 廃重油 80 m³/分 | d64d6278b5e4
+stage | left:260px;top:1338px;width:480px;height:249px | STEP 3 銅のインゴット 銅鉱石 120 個/分 1 製錬炉 30/分 2 製錬炉 30/分 3 製錬炉 30/分 4 製錬炉 30/分 出力 ：銅のインゴット 120 個/分 | 8439217c381f
+stage | left:0px;top:1601px;width:740px;height:591px | STEP 4 鉄のロッド 鉄のインゴット 337.5 個/分 1 97.826% 製作機 14.6739/分 2 97.826% 製作機 14.6739/分 3 97.826% 製作機 14.6739/分 4 97.8261% 製作機 14.6739/分 5 97.8261% 製作機 14.6739/分 6 97.8261% 製作機 14.6739/分 7 97.8261% 製作機 14.6739/分 8 97.8261% 製作機 14.6739/分 9 97.8261% 製作機 14.6739/分 10 97.8261% 製作機 14.6739/分 11 97.8261% 製作機 14.6739/分 12 97.8261% 製作機 14.6739/分 13 97.8261% 製作機 14.6739/分 14 97.8261% 製作機 14.6739/分 15 97.8261% 製作機 14.6739/分 16 97.8261% 製作機 14.6739/分 17 97.8261% 製作機 14.6739/分 18 97.8261% 製作機 14.6739/分 19 97.8261% 製作機 14.6739/分 20 97.8261% 製作機 14.6739/分 21 97.8261% 製作機 14.6739/分 22 97.8261% 製作機 14.6739/分 23 97.8261% 製作機 14.6739/分 出力 ：鉄のロッド 337.5 個/分 | 1b77e1673226
+stage | left:260px;top:2206px;width:480px;height:249px | STEP 5 銅板 銅のインゴット 80 個/分 1 製作機 10/分 2 製作機 10/分 3 製作機 10/分 4 製作機 10/分 出力 ：銅板 40 個/分 | f1b880fc9c54
+stage | left:1076px;top:193px;width:364px;height:249px | STEP 6 ワイヤー 銅のインゴット 40 個/分 1 88.8889% 製作機 26.6667/分 2 88.8889% 製作機 26.6667/分 3 88.8889% 製作機 26.6667/分 出力 ：ワイヤー 80 個/分 | 92b7611ddef6
+stage | left:1076px;top:456px;width:740px;height:591px | STEP 7 ネジ 鉄のロッド 187.5 個/分 1 98.6842% 製作機 39.4737/分 2 98.6842% 製作機 39.4737/分 3 98.6842% 製作機 39.4737/分 4 98.6842% 製作機 39.4737/分 5 98.6842% 製作機 39.4737/分 6 98.6842% 製作機 39.4737/分 7 98.6842% 製作機 39.4737/分 8 98.6842% 製作機 39.4737/分 9 98.6842% 製作機 39.4737/分 10 98.6842% 製作機 39.4737/分 11 98.6842% 製作機 39.4737/分 12 98.6842% 製作機 39.4737/分 13 98.6842% 製作機 39.4737/分 14 98.6842% 製作機 39.4737/分 15 98.6842% 製作機 39.4737/分 16 98.6842% 製作機 39.4737/分 17 98.6842% 製作機 39.4737/分 18 98.6843% 製作機 39.4737/分 19 98.6843% 製作機 39.4737/分 出力 ：ネジ 750 個/分 | 0e9a6013d890
+stage | left:1076px;top:1061px;width:360px;height:249px | STEP 8 ケーブル ワイヤー 80 個/分 1 66.6666% 製作機 20/分 2 66.6667% 製作機 20/分 出力 ：ケーブル 40 個/分 | 1a8084f382c7
+stage | left:1076px;top:1324px;width:364px;height:301px | STEP 9 回路基板 銅板 40 個/分 プラスチック 80 個/分 1 88.8889% 組立機 6.66667/分 2 88.8889% 組立機 6.66667/分 3 88.8889% 組立機 6.66667/分 出力 ：回路基板 20 個/分 | d7d1c1ecfa7c
+stage | left:1076px;top:1639px;width:768px;height:441px | STEP 10 ローター 鉄のロッド 150 個/分 ネジ 750 個/分 1 93.75% 組立機 3.75/分 2 93.75% 組立機 3.75/分 3 93.75% 組立機 3.75/分 4 93.75% 組立機 3.75/分 5 93.75% 組立機 3.75/分 6 93.75% 組立機 3.75/分 7 93.75% 組立機 3.75/分 8 93.75% 組立機 3.75/分 出力 ローター 30 個/分 | 9644070c4267
+stage | left:1076px;top:2094px;width:360px;height:353px | STEP 11 コンピューター 回路基板 20 個/分 ケーブル 40 個/分 プラスチック 80 個/分 1 製造機 2.5/分 2 製造機 2.5/分 出力 コンピューター 5 個/分 | 8c755246745e
+bus-hbar bbg-4 | left:731px;top:195px;width:38px | d581fb6a69a4
+bus-hbar bbg-4 | left:717px;top:649px;width:52px | 8ed4559d78f0
+bus-hbar pipe pbg-1 | left:731px;top:344px;width:64px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 27px,transparent 27px,transparent 41px,#000 41px,#000 64px);mask-image:linear-gradient(90deg,#000 0px,#000 27px,transparent 27px,transparent 41px,#000 41px,#000 64px) | 69f05307e8e4
+bus-hbar pipe pbg-1 | left:717px;top:1026px;width:78px | 661f49b3b4ea
+bus-hbar bbg-2 | left:731px;top:493px;width:90px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 27px,transparent 27px,transparent 41px,#000 41px,#000 53px,transparent 53px,transparent 67px,#000 67px,#000 90px);mask-image:linear-gradient(90deg,#000 0px,#000 27px,transparent 27px,transparent 41px,#000 41px,#000 53px,transparent 53px,transparent 67px,#000 67px,#000 90px) | 1497894607dc
+bus-hbar bbg-2 | left:731px;top:1433px;width:90px | 56b6c0eed21b
+bus-hbar bbg-4 | left:717px;top:849px;width:130px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 67px,transparent 67px,transparent 81px,#000 81px,#000 93px,transparent 93px,transparent 107px,#000 107px,#000 130px);mask-image:linear-gradient(90deg,#000 0px,#000 67px,transparent 67px,transparent 81px,#000 81px,#000 93px,transparent 93px,transparent 107px,#000 107px,#000 130px) | fe6a6cbc19aa
+bus-hbar bbg-4 | left:717px;top:1696px;width:130px | f53ed5caefaa
+bus-hbar bbg-2 | left:731px;top:1519px;width:142px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 105px,transparent 105px,transparent 119px,#000 119px,#000 142px);mask-image:linear-gradient(90deg,#000 0px,#000 105px,transparent 105px,transparent 119px,#000 119px,#000 142px) | 5e4a42e5d7ec
+bus-hbar bbg-2 | left:731px;top:2301px;width:142px | ddab0faef244
+bus-hbar bbg-1 | left:865px;top:288px;width:220px | 2e898b075726
+bus-hbar bbg-4 | left:717px;top:2124px;width:182px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 145px,transparent 145px,transparent 159px,#000 159px,#000 182px);mask-image:linear-gradient(90deg,#000 0px,#000 145px,transparent 145px,transparent 159px,#000 159px,#000 182px) | 46dc856baa34
+bus-hbar bbg-3 | left:891px;top:551px;width:208px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 75px,transparent 75px,transparent 89px,#000 89px,#000 208px);mask-image:linear-gradient(90deg,#000 0px,#000 75px,transparent 75px,transparent 89px,#000 89px,#000 208px) | a38079aea9a5
+bus-hbar bbg-3 | left:891px;top:1734px;width:222px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 23px,transparent 23px,transparent 37px,#000 37px,#000 49px,transparent 49px,transparent 63px,#000 63px,#000 101px,transparent 101px,transparent 115px,#000 115px,#000 127px,transparent 127px,transparent 141px,#000 141px,#000 153px,transparent 153px,transparent 167px,#000 167px,#000 222px);mask-image:linear-gradient(90deg,#000 0px,#000 23px,transparent 23px,transparent 37px,#000 37px,#000 49px,transparent 49px,transparent 63px,#000 63px,#000 101px,transparent 101px,transparent 115px,#000 115px,#000 127px,transparent 127px,transparent 141px,#000 141px,#000 153px,transparent 153px,transparent 167px,#000 167px,#000 222px) | 20392474b75f
+bus-hbar bbg-1 | left:731px;top:2387px;width:194px | 755ef6cd62de
+bus-hbar bbg-1 | left:917px;top:1419px;width:168px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 23px,transparent 23px,transparent 37px,#000 37px,#000 75px,transparent 75px,transparent 89px,#000 89px,#000 101px,transparent 101px,transparent 115px,#000 115px,#000 168px);mask-image:linear-gradient(90deg,#000 0px,#000 23px,transparent 23px,transparent 37px,#000 37px,#000 75px,transparent 75px,transparent 89px,#000 89px,#000 101px,transparent 101px,transparent 115px,#000 115px,#000 168px) | ff72a0ece96b
+bus-hbar bbg-3 | left:717px;top:1226px;width:234px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 93px,transparent 93px,transparent 107px,#000 107px,#000 119px,transparent 119px,transparent 133px,#000 133px,#000 145px,transparent 145px,transparent 159px,#000 159px,#000 171px,transparent 171px,transparent 185px,#000 185px,#000 234px);mask-image:linear-gradient(90deg,#000 0px,#000 93px,transparent 93px,transparent 107px,#000 107px,#000 119px,transparent 119px,transparent 133px,#000 133px,#000 145px,transparent 145px,transparent 159px,#000 159px,#000 171px,transparent 171px,transparent 185px,#000 185px,#000 234px) | 6d5030b48d0f
+bus-hbar bbg-2 | left:943px;top:1471px;width:142px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 49px,transparent 49px,transparent 63px,#000 63px,#000 75px,transparent 75px,transparent 89px,#000 89px,#000 142px);mask-image:linear-gradient(90deg,#000 0px,#000 49px,transparent 49px,transparent 63px,#000 63px,#000 75px,transparent 75px,transparent 89px,#000 89px,#000 142px) | 24c1e0156cb1
+bus-hbar bbg-2 | left:943px;top:2293px;width:142px | 401fe7a232c1
+bus-hbar bbg-2 | left:969px;top:374px;width:116px | 8db14d2b07de
+bus-hbar bbg-2 | left:969px;top:1156px;width:116px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 23px,transparent 23px,transparent 37px,#000 37px,#000 116px);mask-image:linear-gradient(90deg,#000 0px,#000 23px,transparent 23px,transparent 37px,#000 37px,#000 116px) | f2b8c9f122ef
+bus-hbar bbg-5 | left:995px;top:979px;width:104px | b191f34ab9f7
+bus-hbar bbg-5 | left:995px;top:1786px;width:118px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 23px,transparent 23px,transparent 37px,#000 37px,#000 49px,transparent 49px,transparent 63px,#000 63px,#000 118px);mask-image:linear-gradient(90deg,#000 0px,#000 23px,transparent 23px,transparent 37px,#000 37px,#000 49px,transparent 49px,transparent 63px,#000 63px,#000 118px) | 9ab7e944255e
+bus-hbar bbg-1 | left:1021px;top:1242px;width:64px | a39fd1ffb4c3
+bus-hbar bbg-1 | left:1021px;top:2241px;width:64px | 1223fb2ea15e
+bus-hbar bbg-1 | left:1047px;top:1557px;width:38px | ba14abf8da86
+bus-hbar bbg-1 | left:1047px;top:2189px;width:38px | db6eae0e4011
+bus-vrun | left:765px;top:195px;width:12px;height:454px | e94820f7cf39
+bus-vrun | left:791px;top:344px;width:12px;height:682px | 2d378e929ec8
+bus-vrun | left:817px;top:493px;width:12px;height:940px | a7e2556e8738
+bus-vrun | left:843px;top:849px;width:12px;height:847px | 15665b4079d6
+bus-vrun | left:869px;top:288px;width:12px;height:2013px | f0ab2c441fbc
+nd split-r | left:869px;top:1519px | a612322e435c
+bus-vrun | left:895px;top:551px;width:12px;height:1573px | 8767f196c6a6
+nd split-v-up | left:895px;top:1734px | 280bcf6349c4
+bus-vrun | left:921px;top:1419px;width:12px;height:968px | 6b089f47f84c
+bus-vrun | left:947px;top:1226px;width:12px;height:1067px | da8527591cfe
+nd split-v | left:947px;top:1471px | 29795d6dd59b
+bus-vrun | left:973px;top:374px;width:12px;height:782px | ee07594cad17
+bus-vrun | left:999px;top:979px;width:12px;height:807px | 7943cf417710
+bus-vrun | left:1025px;top:1242px;width:12px;height:999px | 3a4e38a64cfd
+bus-vrun | left:1051px;top:1557px;width:12px;height:632px | 55d82c7d2d32
+bus-head-leader | left:765px;top:181px;height:14px | 3c0cecb50633
+bus-head-leader-h | left:765px;top:180px;width:40px | 70107e33a391
+bus-head | left:805px;top:157px | 鉄鉱石337.5/分 | 796d811ca4e6
+bus-head-leader | left:791px;top:276px;height:68px | 4da0e4ac201d
+bus-head-leader-h | left:791px;top:275px;width:44px | f8146079e6a5
+bus-head | left:835px;top:252px | 原油240 m³/分 | edef961780e6
+bus-head-leader | left:817px;top:236px;height:257px | 7537c5533138
+bus-head-leader-h | left:817px;top:235px;width:16px | 0e338c476a48
+bus-head | left:833px;top:212px | 銅鉱石120/分 | 9c2cad14d0d1
+bus-head-leader | left:843px;top:322px;height:527px | 36bf9249ae52
+bus-head-leader-h | left:843px;top:321px;width:120px | 1da33cbcfbe1
+bus-head | left:963px;top:298px | 鉄のインゴット337.5/分 | 21e494c13182
+bus-head-leader | left:869px;top:2301px;height:14px | 824d1fe21ac7
+bus-head-leader-h | left:833px;top:2315px;width:36px | d570a3519c22
+bus-head | left:833px;top:2315px | 銅のインゴット120/分 | f412a4852c71
+bus-head-leader | left:895px;top:2124px;height:230px | d52f52a146a9
+bus-head-leader-h | left:835px;top:2354px;width:60px | d7fd80ad569b
+bus-head | left:835px;top:2354px | 鉄のロッド337.5/分 | ea3140c1ac04
+bus-head-leader | left:921px;top:2387px;height:14px | fda46c529046
+bus-head | left:921px;top:2401px | 銅板40/分 | 05aabe6f1f81
+bus-head-leader | left:947px;top:1212px;height:14px | 11ee5de20f42
+bus-head-leader-h | left:947px;top:1211px;width:32px | d231eda3c813
+bus-head | left:979px;top:1188px | プラスチック160/分 | b56cbc151d55
+bus-head-leader | left:973px;top:360px;height:14px | de149d7f851a
+bus-head | left:973px;top:336px | ワイヤー80/分 | 91a6d651d238
+bus-head-leader | left:999px;top:965px;height:14px | 882b74c107ba
+bus-head-leader-h | left:999px;top:964px;width:24px | 91f8b81a0dfc
+bus-head | left:1023px;top:941px | ネジ750/分 | 96f6cc3d50f7
+bus-head-leader | left:1025px;top:1242px;height:499px | 0751c6ad27ec
+bus-head-leader-h | left:801px;top:1740px;width:224px | e5702e7873cc
+bus-head | left:801px;top:1717px | ケーブル40/分 | e5353a1c8a1c
+bus-head-leader | left:1051px;top:1557px;height:229px | 77159ef30bd5
+bus-head-leader-h | left:803px;top:1785px;width:248px | 3f9aeab4df5a
+bus-head | left:803px;top:1762px | 回路基板20/分 | 94e905776591
+panel-body | 目標： コンピューター 5 個/分 ローター 30 個/分 で生産する工場ライン（最大誤差0.38ppm） 1つ前の配置に戻す STEP 0 採掘・抽出 EXTRACTION STEP 1 鉄のインゴット Iron Ingot STEP 2 プラスチック Plastic STEP 3 銅のインゴット Copper Ingot STEP 4 鉄のロッド Iron Rod STEP 5 銅板 Copper Sheet STEP 6 ワイヤー Wire STEP 7 ネジ Screw STEP 8 ケーブル Cable STEP 9 回路基板 Circuit Board STEP 10 ローター Rotor STEP 11 コンピューター Computer 必要土台 約578枚 分配器 84個 合流器 77個 凡例 ベルト 分岐 合流 Mk.1 60/分 Mk.2 120/分 Mk.3 270/分 Mk.4 480/分 Mk.5 780/分 Mk.6 1200/分 パイプ ＝液体・気体 パイプ分岐 Mk.1 300 m³/分 Mk.2 600 m³/分50% アンダークロック 150% オーバークロック 生産機械タイルのバッジなし＝100%（STEP 0の抽出タイルは100%も表示） 縦線＝アイテムごとの幹線 （上限を超える幹線は並行ラインとして複数本並び、各ラインの流量は幹線タグの下の小タグです。専用ラインは1本ごとに別の縦線、プレート端の縦線はライン間の分配・合流です） ⚠ 上限超過 1台の機械（または1ノード）の流量がベルト／パイプ上限を超え、そのままでは建てられない区間です | 34095231dff3
+#layout-notes | 全機械・抽出機のクロックは0.0001%刻みの最近値に丸めています（目標レート・供給量・ベルト／パイプ上限に触れる場合は切り下げ）。名目レートとの流量のずれは最大誤差0.38ppmです。 余剰（行き場のない副産物） 廃重油80 m³/分 読み方・補足 読み方プレートと幹線の並び プレートはSTEP順に左上から右下へ、列に並びます。スマホ幅でも2列に折り返し、画面が広いほど列が増えます。 幹線（アイテムごとの縦線）は列のすき間を通ります。使う工程に近いすき間を通るため、ラインが左端へ戻ることはありません。離れた列へはプレートのすき間を通ります。 幹線の読み方 幹線 ：アイテムごとに1本です。採掘・抽出と生産（副産物を含みます）が、上限に収まるラインごとに合流します。分岐・合流 ：分岐で消費STEPへ取り出し、生産物は合流して戻ります。丸＝分配器、三角＝合流器です（曲がり角には付きません）。生産が消費より下にある幹線は上向きに流れ、流量は取り出すと減り、合流すると増えます。終端タグ ：ラインの終わりのアイコンと流量です。橙色は完成品、緑色は余剰・副産物です。並行ライン ：流量が1本の上限を超える幹線は、複数本の縦線として並びます。各ラインの流量は幹線タグの下の小タグ、終端タグもラインごとです。合流・分岐は分配器・合流器の印の所でラインへ分かれて入ります。合計流量を1本で運ぶ区間はありません。流量のない区間は描かれないため、縦線が途中で終わって次の合流・分岐から始まることがあります。プレート内の本線 入口（上の本線） ：分配器で1台ずつ機械へ分岐します。進むほど残量が減ります。出力（下の本線） ：合流器で集めます。進むほど流量が増えます。終端の出力は下のタグへつなぎます。合計が1本の上限に収まる流量は、行の折り返しや出力ラインの数によらず、1本の本線で全台を順につなぎます。見出しの数字はその合計です。 本線は行の端で折り返して次の行へ続きます。折り返しの縦線がその接続です。 数字とバー タグの数字 ：幹線タグは合流する合計流量（/分）、その下の小タグは各並行ラインの流量です。専用ラインはその流量です。バー ：色と数字は、必要なベルト／パイプのMk.です（凡例を参照してください）。前提 分岐はマニフォールド方式です。比率分割はしません。 台数・クロックの決め方は計算タブ「補足・出典」のとおりです。クロックは機械カードのバッジ（100%はバッジなし）、パワー・シャード数は計算タブで確認できます。 土台は設置面積＋前後のライン幅からの概算です（1列8台で折り返します）。 採掘・抽出とノード指定 採鉱機のMk.はティアで決まります（Mk.2＝ティア4、Mk.3＝ティア8。「未解放ティアを含める」ONではMk.3です）。 1ノード（100%）：固体は高120・中60・低30×Mk.倍率（×1／×2／×4）、原油は高240・中120・低60、水は120m³/分（揚水ポンプ1台）、窒素は高120・中60・低30m³/分（サブノード1基）です。 純度・個数は計算タブ一番上のノード指定で指定します。指定したノードのうち、必要量を満たせる一番少ない個数だけを使い（同じ個数なら高純度を優先）、使わない指定ノードはSTEP 0に表示しません。目標生産数モードの初期値は高純度で足りる個数で、通常はこの構成のまま計算します。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ容量の小さい純度構成を選ぶことがあり、STEP 0にその構成を表示します。ノード限界モードでは、指定した資源だけを使います。 採掘・抽出は、使うノード1台ごとにタイルで表示します。タイルには純度とその台の流量、右上にクロックのバッジ（100%も表示）が出ます。純度が混ざる場合も全台同じクロック設定で、必要量だけを出す値です。各タイルの出力は他の工程と同じ合流バーで集まって幹線へつながります。見出し右の「容量」は使うノードの100%時の供給容量です（供給量そのものは出力行の流量です）。 目標生産数モードで指定した供給が足りない場合は、達成できないことと不足量を表示し、プランは到達できる上限の範囲で生成します。 パイプ分岐 ジャンクションは延べ 16 か所です。 | fe2ed446ff54

@@ -11300,6 +11300,7 @@
           });
           var del = rowEl.querySelector('[data-act="del"]');
           if (del) del.addEventListener("click", function () {
+            historyCommitPending(); /* its own undo step, for the toast's button */
             var gone = state.targets.splice(idx, 1)[0];
             if (activeTargetIdx >= state.targets.length)
               activeTargetIdx = state.targets.length - 1;
@@ -11331,6 +11332,7 @@
       /* choosing an item, from a tier group or from the search
          candidates under the search box: one shared manner */
       function pickPickerItem(id, rec) {
+        historyCommitPending(); /* its own undo step, for the toast's button */
         var list = targetList(), done = "";
         var existing = -1;
         list.forEach(function (t, i) { if (t.id === id) existing = i; });
@@ -13779,6 +13781,7 @@
               showToast("「" + r.ja + "」はティア" + ALT_TIER[r.id] + "で解放されます。上の「現在のティア」を上げると登録できます。");
               return;
             }
+            if (altFilter !== "all") historyCommitPending(); /* the toast below undoes this alone */
             if (altAcquired[r.id]) delete altAcquired[r.id]; else altAcquired[r.id] = true;
             saveState();
             markAltChanged();
@@ -21643,7 +21646,9 @@
           lineRects.push({ x: sb2.x - 6, y: sb2.y0, w: 12,
             h: sb2.y1 - sb2.y0, lane: -1 });
         });
-        function pickRect(cands, w, h, softRects, coverWeight) {
+        /* finer() offers the in-between spots, tried only when no
+           regular candidate is clear of plates and labels */
+        function pickRect(cands, w, h, softRects, coverWeight, finer) {
           var soft = softRects || [];
           var taken = placedRects, plates = plateRects;
           if (cands.length) {
@@ -21705,6 +21710,7 @@
               bestBad = { rect: r, badScore: badScore };
             }
           });
+          if (!best && finer) return pickRect(cands.concat(finer()), w, h, softRects, coverWeight);
           var chosen = (best || bestBad).rect;
           placedRects.push(chosen);
           return chosen;
@@ -21864,25 +21870,33 @@
                       && (L.exit > 1e-9 || L.surplus > 1e-9) ? 40 : 0)
                     + 14) /* leader */
               : laneGeo[li].topY - (L.nLines > 1 ? 96 : 38);
-            var cands = [], row, d;
             var dxMax = Math.max(368, L.width / 2 + 280);
-            for (row = -24; row <= 24; row++) {
-              var dxs = [0];
-              for (d = 4; d <= dxMax; d += 4) { dxs.push(d); dxs.push(-d); }
-              dxs.forEach(function (dx) {
-                /* rows stagger away from the spine end first;
-                   the inward rows are the fallback for a spine
-                   end too near the canvas edge to stagger out */
-                cands.push({ x: cx + dx - w / 2,
-                  y: baseTop + (bottom ? row * 27 : -row * 27),
-                  score: Math.abs(row) * 27 + (row < 0 ? 40 : 0)
-                    + Math.abs(dx) * 1.6 + (dx ? 6 : 0) });
-              });
+            function rowsAt(shift) {
+              var cands = [], row, d;
+              for (row = -24; row <= 24; row++) {
+                var dxs = [0];
+                for (d = 4; d <= dxMax; d += 4) { dxs.push(d); dxs.push(-d); }
+                dxs.forEach(function (dx) {
+                  /* rows stagger away from the spine end first;
+                     the inward rows are the fallback for a spine
+                     end too near the canvas edge to stagger out */
+                  var dy = row * 27 + shift;
+                  cands.push({ x: cx + dx - w / 2,
+                    y: baseTop + (bottom ? dy : -dy),
+                    score: Math.abs(dy) + (dy < 0 ? 40 : 0)
+                      + Math.abs(dx) * 1.6 + (dx ? 6 : 0) });
+                });
+              }
+              return cands;
             }
             /* its own spine counts too: the chip belongs
                beyond the spine end, and a spot over the spine
                itself hides the very line it names */
-            headRects[li] = pickRect(cands, w, 24, lineRects);
+            headRects[li] = pickRect(rowsAt(0), w, 24, lineRects, null, function () {
+              return [4.5, 9, 13.5, 18, 22.5].reduce(function (all, shift) {
+                return all.concat(rowsAt(shift));
+              }, []);
+            });
           });
 
         var html = "";
@@ -22262,30 +22276,10 @@
           geo.verticals.forEach(function (vt) {
             var vx = laneVerticalX(cx, L, vt.v);
             var segs = vt.segments;
-            if (!segs.length) {
-              /* a line that only passes a same-height exchange
-                 through its junction carries no segment; a short
-                 stub still marks the line at that junction */
-              if (!vt.used) return;
-              var stubY = null;
-              geo.groups.forEach(function (g) {
-                var j = g.junctions[vt.v];
-                if (stubY == null && j.inN + j.outN > 0) stubY = g.y;
-              });
-              if (stubY == null) return;
-              var sb = beltFor(0, L.fluid);
-              html += '<span class="bus-vrun" style="left:' + vx + 'px;top:'
-                + (stubY - 10) + 'px;width:12px;height:20px">'
-                + '<span class="bus-vpart' + (L.fluid ? " pipe" : "")
-                + beltBgClass(sb.mk, L.fluid) + '" data-flow="d"'
-                + ' style="top:0px;width:8px;height:20px;background:'
-                + (BELT_STYLE.enabled
-                    ? (L.fluid ? PIPE_STYLE.bg[sb.mk] : BELT_STYLE.bg[sb.mk])
-                    : (L.fluid ? "var(--fluid)" : "#d7dbe0")) + '">'
-                + chevHtmlV(sb.mk, L.fluid, "background-position:50% 2px")
-                + '</span></span>';
-              return;
-            }
+            /* a line that only passes a same-height exchange through
+               its junction carries no segment: the connectors meet
+               there and already draw the belt whole */
+            if (!segs.length) return;
             var top = segs[0].y0, bot = segs[segs.length - 1].y1;
             /* dead stretches (no flow between two junctions)
                are left as a gap in the run: the vertical
@@ -22475,7 +22469,21 @@
           var rect = pickRect(cands, box.w, box.h,
             lineRects.filter(function (r) {
               return !(r.tail && r.lane === el.lane);
-            }), 0.1);
+            }), 0.1, function () {
+              var more = [], step, dy;
+              for (step = 1; step <= 40; step++) {
+                dy = step * (el.top ? -11 : 11);
+                more.push({ x: el.cx - box.w / 2, y: el.cy - box.h / 2 + dy,
+                  score: 100 + Math.abs(dy) });
+                [64, 96, 128, 160, 192, 224].forEach(function (away) {
+                  more.push({ x: el.cx + 9 + away, y: el.cy - box.h / 2 + dy,
+                    score: 30 + Math.abs(dy) + away * 1.2 });
+                  more.push({ x: el.cx - 9 - away - box.w, y: el.cy - box.h / 2 + dy,
+                    score: 55 + Math.abs(dy) + away * 1.2 });
+                });
+              }
+              return more;
+            });
           var rectCx = rect.x + box.w / 2, rectCy = rect.y + box.h / 2;
           var centred = Math.abs(rectCx - el.cx) <= 1;
           renderLab(box, rect,
@@ -26305,6 +26313,7 @@
       /* the chosen fuel becomes the calc tab's one target; the undo
          button brings the replaced targets back */
       function useFuelAsTarget(id, mode) {
+        historyCommitPending(); /* its own undo step, for the toast's button */
         var f = powerFuel(id);
         var rate = mode === "target" ? fuelRateFor(f, genFuelNeed()) : ITEMS[id].recipe.out;
         state.targets = normTargets([{ id: id, rate: rate }], true);
@@ -27062,7 +27071,7 @@
             + (f.floors.length > 1 ? " × <b>" + f.floors.length + "</b>階" : "")
             + " ・ 機械 <b>" + total + "</b>台（この階 " + floorMach + "台）"
             + (hasNeed ? " ・ 残り <b>" + remainTotal + "</b>台" : "")
-            if (parts.length ? "<br>" + parts.join(" ・ ") : "");
+            + (parts.length ? "<br>" + parts.join(" ・ ") : "");
         }
         fpSyncView();
       }

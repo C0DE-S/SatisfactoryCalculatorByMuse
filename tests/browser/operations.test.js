@@ -1,0 +1,248 @@
+"use strict";
+// 計算タブと配置タブを、利用者と同じようにクリックや入力で操作して確かめる。
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { useBrowser, openApp, setConditions, generate, tab, transform } = require("./app.js");
+const { describe } = require("./snapshot.js");
+
+useBrowser();
+
+const conditions = (page) => page.evaluate(() => window.SatCalc.getConditions());
+const diagram = (page) => describe(page, ["#bus-plan > .stage", ".bus-overlay .bus-hbar, .bus-overlay .bus-vrun, .bus-head"]);
+const motor = { targets: [{ id: "motor", rate: 20 }] };
+const plate = { targets: [{ id: "iron_plate", rate: 20 }] };
+
+async function search(page, word, id) {
+  await page.locator("#picker-search").fill(word);
+  await page.locator(`[data-item="${id}"]`).filter({ visible: true }).first().click();
+}
+
+test("計算：目標を検索で選び、数を変え、もう1つ足して、外して、元に戻す", async (t) => {
+  const page = await openApp(t, { conditions: plate });
+  await search(page, "モーター", "motor");
+  const rate = page.locator('.target-row [data-act="rate"]');
+  await rate.fill("12.5");
+  await page.locator('.target-row [data-act="plus"]').click();
+  assert.deepEqual((await conditions(page)).targets, [{ id: "motor", rate: 17.5 }]);
+
+  await page.locator("#btn-add-target").click();
+  await search(page, "ローター", "rotor");
+  assert.deepEqual((await conditions(page)).targets.map((x) => x.id), ["motor", "rotor"]);
+  await page.locator('.target-row[data-idx="1"] [data-act="up"]').click();
+  assert.deepEqual((await conditions(page)).targets.map((x) => x.id), ["rotor", "motor"]);
+
+  await page.locator('.target-row[data-idx="0"] [data-act="del"]').click();
+  assert.deepEqual((await conditions(page)).targets.map((x) => x.id), ["motor"]);
+  await page.locator("#toast button", { hasText: "元に戻す" }).click();
+  assert.deepEqual((await conditions(page)).targets.map((x) => x.id), ["rotor", "motor"]);
+});
+
+test("計算：ノード限界にして鉱床を足すと、作れる数が増える", async (t) => {
+  const page = await openApp(t, { conditions: plate });
+  await page.locator("#mode-chips button", { hasText: "ノード限界" }).click();
+  const rate = () => page.evaluate(() => window.SatCalc.compute().rate);
+  const add = page.locator('[data-flow-add="iron_ore:pure"]');
+  await add.click();
+  const one = await rate();
+  assert.ok(one > 0);
+  await add.click();
+  assert.equal((await conditions(page)).nodeSpec.iron_ore.pure, 2);
+  assert.equal(await rate(), one * 2);
+  await page.locator('[data-flow-sub="iron_ore:pure"]').click();
+  assert.equal(await rate(), one);
+});
+
+test("計算：計算できない入力では生成できず、直すと生成できる", async (t) => {
+  const page = await openApp(t, { conditions: plate });
+  const rate = page.locator('.target-row [data-act="rate"]');
+  await rate.fill("abc");
+  assert.notEqual(await page.locator("#rate-cap-note").textContent(), "");
+  assert.equal(await page.locator("#output .gen-btn:enabled").count(), 0);
+  await rate.fill("40");
+  await generate(page);
+  assert.match(await page.locator("#layout .layout-target").textContent(), /鉄板.*40/);
+});
+
+test("配置：拡大・縮小・移動・初期位置・全体表示", async (t) => {
+  const page = await openApp(t, { conditions: motor });
+  await generate(page);
+  const home = await transform(page);
+  await page.locator("#layout-zin").click();
+  assert.ok((await transform(page)).scale > home.scale);
+  await page.locator("#layout-zout").click();
+  assert.ok(Math.abs((await transform(page)).scale - home.scale) < 0.001);
+
+  const view = await page.locator("#layout-view").boundingBox();
+  const x = view.x + view.width - 200, y = view.y + view.height / 2;
+  const before = await transform(page);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 60, y - 40, { steps: 4 });
+  await page.mouse.up();
+  const moved = await transform(page);
+  assert.ok(Math.abs(moved.x - before.x + 60) < 2 && Math.abs(moved.y - before.y + 40) < 2);
+
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Control");
+  await page.waitForFunction((s) => new DOMMatrix(document.getElementById("layout-canvas").style.transform).a > s, moved.scale);
+
+  await page.locator("#layout-zhome").click();
+  assert.deepEqual(await transform(page), home);
+  await page.locator("#layout-zfit").click();
+  const fits = await page.evaluate(() => {
+    const plan = document.getElementById("bus-plan").getBoundingClientRect();
+    const box = document.getElementById("layout-view").getBoundingClientRect();
+    return plan.left >= box.left - 1 && plan.right <= box.right + 1 && plan.top >= box.top - 1 && plan.bottom <= box.bottom + 1;
+  });
+  assert.ok(fits, "全体表示で図が枠に収まらない");
+});
+
+test("配置：工程の目次を押すと、その工程が見える位置へ動く", async (t) => {
+  const page = await openApp(t, { conditions: motor });
+  await generate(page);
+  for (const step of ["10", "0"]) {
+    await page.locator(`#layout [data-goto-step="${step}"]`).click();
+    await page.waitForFunction((label) => {
+      const el = [...document.querySelectorAll("#bus-plan > .stage")].find((x) => x.querySelector(".step").textContent.trim() === label);
+      const a = el.getBoundingClientRect(), b = document.getElementById("layout-view").getBoundingClientRect();
+      const cx = (a.left + a.right) / 2, top = a.top + 10;
+      return cx > b.left && cx < b.right && top > b.top - 1 && top < b.bottom;
+    }, "STEP " + step);
+  }
+});
+
+test("配置：窓を閉じる・開く、左右を入れ替える、凡例を開く", async (t) => {
+  const page = await openApp(t, { conditions: motor });
+  await generate(page);
+  const box = () => page.locator("#layout-plan-window").boundingBox();
+  const open = await box();
+  await page.locator("#btn-plan-min").click();
+  assert.ok((await box()).height < open.height / 2);
+  await page.locator("#btn-plan-min").click();
+  assert.deepEqual(await box(), open);
+  await page.locator("#btn-swap-columns").click();
+  assert.ok((await box()).x > open.x + 300);
+  await page.locator("#legend-toggle").click();
+  assert.ok(await page.locator("#legend-body").isVisible());
+});
+
+test("配置：条件を変えると知らせが出て、作り直した後に1つ前の配置へ戻せる", async (t) => {
+  const page = await openApp(t, { conditions: plate });
+  await generate(page);
+  const first = await diagram(page);
+  assert.ok(await page.locator("#layout-stale").isHidden());
+  await setConditions(page, motor);
+  await tab(page, "layout");
+  assert.ok(await page.locator("#layout-stale").isVisible());
+  await page.locator("#layout-rebuild").click();
+  await page.locator("#done-goto").click();
+  assert.notEqual(await diagram(page), first);
+  assert.ok(await page.locator("#layout-stale").isHidden());
+  await page.locator("#layout-back").click();
+  assert.equal(await diagram(page), first);
+});
+
+test("配置：再読み込みしても同じ図に戻る", async (t) => {
+  const page = await openApp(t, { conditions: motor });
+  await generate(page);
+  const before = await diagram(page);
+  await page.reload();
+  await page.locator("#bus-plan").waitFor();
+  assert.equal(await diagram(page), before);
+});
+
+test("配置：画面の幅を変えると並べ直し、戻すと元の図になる", async (t) => {
+  const page = await openApp(t, { conditions: motor });
+  await generate(page);
+  const wide = await diagram(page);
+  const width = () => page.locator("#bus-plan").evaluate((el) => el.style.width);
+  const before = await width();
+  await page.setViewportSize({ width: 600, height: 900 });
+  await page.waitForFunction((w) => document.getElementById("bus-plan").style.width !== w, before);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForFunction((w) => document.getElementById("bus-plan").style.width === w, before);
+  assert.equal(await diagram(page), wide);
+});
+
+test("倉庫：保存・名前の変更・読み込み・削除", async (t) => {
+  const page = await openApp(t, { conditions: motor });
+  await generate(page);
+  const saved = await diagram(page);
+  await page.locator("#btn-save-tree").click();
+  await page.locator("#save-name").fill("テスト工場");
+  await page.locator("#save-go").click();
+  await page.locator("#save-modal").waitFor({ state: "hidden" });
+  if (await page.locator("#confirm-modal").isVisible()) await page.locator("#confirm-yes").click();
+
+  await setConditions(page, plate);
+  await tab(page, "calc");
+  await generate(page);
+  await tab(page, "depot");
+  const row = page.locator("#depot-list .gh-tree-row");
+  await row.getByText("名前変更").click();
+  await page.locator("#rename-name").fill("新しい名前");
+  await page.locator("#rename-go").click();
+  await row.getByText("新しい名前").waitFor();
+  await row.getByText("読み込み").click();
+  await page.locator("#confirm-yes").click();
+  await page.locator("#bus-plan").waitFor();
+  assert.equal(await diagram(page), saved);
+
+  await tab(page, "depot");
+  await row.getByText("削除").click();
+  await page.locator("#confirm-yes").click();
+  await row.waitFor({ state: "detached" });
+});
+
+test("倉庫：共有コードを別の端末で読み込むと、同じ条件と図になる", async (t) => {
+  const page = await openApp(t, { conditions: motor });
+  await generate(page);
+  await tab(page, "depot");
+  await page.locator("#share-code-copy").click();
+  await page.waitForFunction(() => document.getElementById("share-code-input").value);
+  const code = await page.locator("#share-code-input").inputValue();
+  await tab(page, "layout");
+
+  const other = await openApp(t);
+  await tab(other, "depot");
+  await other.locator("#share-code-input").fill("友人から：\n" + code);
+  await other.locator("#share-code-load").click();
+  await other.locator("#bus-plan").waitFor();
+  assert.equal(await diagram(other), await diagram(page));
+  assert.deepEqual(await conditions(other), await conditions(page));
+
+  const linked = await openApp(t, { hash: "#s=" + code });
+  await linked.locator("#bus-plan").waitFor();
+  assert.equal(await diagram(linked), await diagram(page));
+});
+
+test("探索の深度「中」も、生成の操作で最後まで進む", async (t) => {
+  const page = await openApp(t, { conditions: { ...motor, depth: "mid", useUnacquiredAlt: true } });
+  await page.locator("#output .gen-btn, #calc-bar-gen").filter({ visible: true }).first().click();
+  const warn = page.locator("#warn-yes"), done = page.locator("#done-goto");
+  await warn.or(done).filter({ visible: true }).first().waitFor();
+  if (await warn.isVisible()) await warn.click();
+  await done.click({ timeout: 60000 });
+  await page.locator("#bus-plan").waitFor();
+});
+
+test("スマホ：横にはみ出さず、生成した図を指で動かせる", async (t) => {
+  const page = await openApp(t, { phone: true, conditions: motor });
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await generate(page);
+  await page.locator("#layout-zin").click();
+  const before = await transform(page);
+  const view = await page.locator("#layout-view").boundingBox();
+  const touch = await page.context().newCDPSession(page);
+  const send = (type, points) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+  const x = view.x + view.width / 2, y = Math.min(view.y + view.height / 2, 700);
+  await send("touchStart", [{ x, y }]);
+  for (let i = 1; i <= 5; i++) await send("touchMove", [{ x: x - i * 10, y }]);
+  await send("touchEnd", []);
+  assert.ok((await transform(page)).x < before.x - 20);
+  for (const name of ["calc", "layout", "alt", "depot", "tools"]) {
+    await tab(page, name);
+    assert.ok(await overflow() <= 0, name + "タブが横にはみ出している");
+  }
+});
