@@ -280,6 +280,21 @@ function planMachineList(ofCalc) {
   });
   return make;
 }
+/* the parts it takes to build everything on the grid */
+function fpSyncCost(placed) {
+  var counts = Object.create(null), other = [];
+  Object.keys(placed).forEach(function (t) {
+    if (t === "blocked" || !placed[t]) return;
+    if (BUILD_COSTS[fpMaker(t)]) counts[fpMaker(t)] = placed[t];
+    else other.push(FP_BY_ID[t].ja);
+  });
+  var parts = buildParts(counts), box = document.getElementById("fp-cost");
+  box.hidden = !parts.length;
+  if (box.hidden) return;
+  document.getElementById("fp-cost-body").innerHTML = '<div class="raw-grid">' + costCells(parts)
+    + '</div><p class="prog-hint">' + (balState.floor.floors.length > 1 ? "全部の階の機械を" : "置いてある機械を")
+    + "建てる分です。ベルト、パイプ、土台" + (other.length ? "、" + other.join("、") : "") + "は含みません。</p>";
+}
 /* what a plan is for: the targets, the mode, the clock limit
    and the nodes. The rest (tier, acquired recipes) moves on as
    the game is played, and the layout stays what it is */
@@ -1192,6 +1207,7 @@ function renderFloor() {
       + (over ? " ・ 計画より <b>" + over + "</b>台多い" : "")
       + (parts.length ? "<br>" + parts.join(" ・ ") : "");
   }
+  fpSyncCost(placed);
   fpSyncView();
   fpSyncStart();
   fpSyncSaveName();

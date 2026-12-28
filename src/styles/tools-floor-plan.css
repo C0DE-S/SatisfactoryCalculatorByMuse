@@ -19,7 +19,7 @@
 .floor-window {
   top: 124px; left: 8px;
   width: min(420px, calc(100% - 16px));
-  max-height: calc(100dvh - 330px);
+  max-height: calc(100dvh - 368px);
 }
 .fp-grid-card .bal-zoom { margin-left: 8px; }
 @media (max-width: 1023px) { .fp-grid-card .bal-zoom { margin-left: auto; } }

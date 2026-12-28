@@ -270,15 +270,18 @@ function renderNow() {
     if (pfBody) pfBody.hidden = !foldOpen.process;
   });
 }
-/* what has to be carried to the site to place this plan's machines
-   and extractors */
-function buildCostHtml(plan, totals, cond) {
-  var cost = buildCost(plan, totals.groups, cond);
-  var cells = cost.items.map(function (c) {
+function costCells(items) {
+  return items.map(function (c) {
     var own = ITEMS[c.id];
     return '<div class="raw-cell"><div class="n">' + (own ? iconImg(c.id, own.ja) + esc(own.ja) : "携帯式採鉱機")
       + '</div><div class="v num">' + fmtInt(c.amount) + ' <span class="u">個</span></div></div>';
   }).join("");
+}
+/* what has to be carried to the site to place this plan's machines
+   and extractors */
+function buildCostHtml(plan, totals, cond) {
+  var cost = buildCost(plan, totals.groups, cond);
+  var cells = costCells(cost.items);
   if (totals.shards) cells += '<div class="raw-cell"><div class="n">' + iconImg("power_shard", ITEMS.power_shard.ja)
     + esc(ITEMS.power_shard.ja) + '</div><div class="v num">' + fmtInt(totals.shards) + ' <span class="u">個</span></div></div>';
   return '<div class="legend-panel" style="margin-top:14px"><button class="legend-head" id="build-cost-head" type="button" aria-expanded="'

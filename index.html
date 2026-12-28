@@ -2141,7 +2141,7 @@
       .floor-window {
         top: 124px; left: 8px;
         width: min(420px, calc(100% - 16px));
-        max-height: calc(100dvh - 330px);
+        max-height: calc(100dvh - 368px);
       }
       .fp-grid-card .bal-zoom { margin-left: 8px; }
       @media (max-width: 1023px) { .fp-grid-card .bal-zoom { margin-left: auto; } }
@@ -3083,6 +3083,10 @@
           <button class="fp-start-btn" id="fp-start-hand" type="button">自分で1台ずつ置く<small>機械を選んで好きな場所に置く</small></button>
         </div></div>
         <button class="alt-action fp-same" id="fp-same" type="button" hidden>下の階と同じ配置にする</button>
+      </div>
+      <div class="legend-panel" id="fp-cost" hidden>
+        <button class="legend-head fold-head" type="button" aria-expanded="false" aria-controls="fp-cost-body"><span class="tick" aria-hidden="true"></span>建てるのに必要な素材<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>
+        <div class="legend-body" id="fp-cost-body" hidden></div>
       </div>
       <div class="legend-panel">
         <button class="legend-head fold-head" type="button" aria-expanded="false"><span class="tick" aria-hidden="true"></span>補足<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>
@@ -13631,15 +13635,18 @@
           if (pfBody) pfBody.hidden = !foldOpen.process;
         });
       }
-      /* what has to be carried to the site to place this plan's machines
-         and extractors */
-      function buildCostHtml(plan, totals, cond) {
-        var cost = buildCost(plan, totals.groups, cond);
-        var cells = cost.items.map(function (c) {
+      function costCells(items) {
+        return items.map(function (c) {
           var own = ITEMS[c.id];
           return '<div class="raw-cell"><div class="n">' + (own ? iconImg(c.id, own.ja) + esc(own.ja) : "携帯式採鉱機")
             + '</div><div class="v num">' + fmtInt(c.amount) + ' <span class="u">個</span></div></div>';
         }).join("");
+      }
+      /* what has to be carried to the site to place this plan's machines
+         and extractors */
+      function buildCostHtml(plan, totals, cond) {
+        var cost = buildCost(plan, totals.groups, cond);
+        var cells = costCells(cost.items);
         if (totals.shards) cells += '<div class="raw-cell"><div class="n">' + iconImg("power_shard", ITEMS.power_shard.ja)
           + esc(ITEMS.power_shard.ja) + '</div><div class="v num">' + fmtInt(totals.shards) + ' <span class="u">個</span></div></div>';
         return '<div class="legend-panel" style="margin-top:14px"><button class="legend-head" id="build-cost-head" type="button" aria-expanded="'
@@ -18408,7 +18415,7 @@
          placing them takes, most first */
       function buildCost(plan, groups, cond) {
         /* no prototype: one machine is named "constructor" */
-        var counts = Object.create(null), sum = {};
+        var counts = Object.create(null);
         function add(key, n) { if (n > 0) counts[key] = (counts[key] || 0) + n; }
         plan.res.rows.forEach(function (r) {
           var grp = groups[r.itemId || r.id];
@@ -18425,17 +18432,22 @@
         });
         var names = { oil: "原油抽出機", water: "揚水ポンプ", nitrogen: "地下資源抽出機", pressurizer: "資源井加圧機",
           miner1: "採鉱機 Mk.1", miner2: "採鉱機 Mk.2", miner3: "採鉱機 Mk.3" };
-        Object.keys(counts).forEach(function (key) {
-          var parts = BUILD_COSTS[key];
-          Object.keys(parts).forEach(function (id) { sum[id] = (sum[id] || 0) + parts[id] * counts[key]; });
-        });
         return {
           buildings: Object.keys(counts).map(function (key) {
             return { ja: MACHINES[key] ? MACHINES[key].ja : names[key], count: counts[key] };
           }),
-          items: Object.keys(sum).map(function (id) { return { id: id, amount: sum[id] }; })
-            .sort(function (a, b) { return b.amount - a.amount || (a.id < b.id ? -1 : 1); })
+          items: buildParts(counts)
         };
+      }
+      /* the parts for { machine: count }, most first */
+      function buildParts(counts) {
+        var sum = {};
+        Object.keys(counts).forEach(function (key) {
+          var parts = BUILD_COSTS[key] || {};
+          Object.keys(parts).forEach(function (id) { sum[id] = (sum[id] || 0) + parts[id] * counts[key]; });
+        });
+        return Object.keys(sum).map(function (id) { return { id: id, amount: sum[id] }; })
+          .sort(function (a, b) { return b.amount - a.amount || (a.id < b.id ? -1 : 1); });
       }
       /* Manifold usage order: where one item is shared by two
          or more consumer steps on a manifold spine, the bigger
@@ -27915,6 +27927,21 @@
         });
         return make;
       }
+      /* the parts it takes to build everything on the grid */
+      function fpSyncCost(placed) {
+        var counts = Object.create(null), other = [];
+        Object.keys(placed).forEach(function (t) {
+          if (t === "blocked" || !placed[t]) return;
+          if (BUILD_COSTS[fpMaker(t)]) counts[fpMaker(t)] = placed[t];
+          else other.push(FP_BY_ID[t].ja);
+        });
+        var parts = buildParts(counts), box = document.getElementById("fp-cost");
+        box.hidden = !parts.length;
+        if (box.hidden) return;
+        document.getElementById("fp-cost-body").innerHTML = '<div class="raw-grid">' + costCells(parts)
+          + '</div><p class="prog-hint">' + (balState.floor.floors.length > 1 ? "全部の階の機械を" : "置いてある機械を")
+          + "建てる分です。ベルト、パイプ、土台" + (other.length ? "、" + other.join("、") : "") + "は含みません。</p>";
+      }
       /* what a plan is for: the targets, the mode, the clock limit
          and the nodes. The rest (tier, acquired recipes) moves on as
          the game is played, and the layout stays what it is */
@@ -28827,6 +28854,7 @@
             + (over ? " ・ 計画より <b>" + over + "</b>台多い" : "")
             + (parts.length ? "<br>" + parts.join(" ・ ") : "");
         }
+        fpSyncCost(placed);
         fpSyncView();
         fpSyncStart();
         fpSyncSaveName();
