@@ -657,7 +657,9 @@
       .group-acts { display: flex; justify-content: flex-end; margin-top: 8px; }
       .tool-switch { margin-top: 14px; }
       @media (max-width: 560px) {
-        .tool-switch { display: grid; grid-template-columns: 1fr 1fr; }
+        .tool-switch { display: grid; grid-template-columns: 5fr 5fr 4fr 7fr; gap: 4px; margin-top: 4px; }
+        .tool-switch .alt-filter { min-height: 40px; padding: 4px 0; font-size: 12px; letter-spacing: 0; white-space: nowrap; border-radius: 4px; }
+        .tool-switch ~ div > .panel:first-child, .tool-switch ~ div > .stage { margin-top: 6px; }
       }
       .depth-box.in-panel { margin-top: 0; margin-bottom: 14px; }
       .depth-slider[disabled] { opacity: .4; cursor: default; }
@@ -704,7 +706,15 @@
         .tabs { gap: 6px; }
         .tab-btn { padding: 8px 2px; }
         .tab-btn .ja { font-size: 14px; }
-        .tab-btn .en { font-size: 9px; letter-spacing: .03em; }
+      }
+      /* a phone, upright or on its side: the chrome above the
+         content gives its height to the content */
+      @media (max-width: 560px), (max-height: 500px) {
+        .wrap { padding-top: 0; }
+        .wrap > .hazard:first-child { display: none; }
+        .tabbar { margin-top: 0; padding: 4px 0; }
+        .tab-btn { min-height: 44px; padding: 4px 2px; }
+        .tab-btn .en { display: none; }
       }
 
       /* ---------- generate button ---------- */
@@ -1537,6 +1547,7 @@
         height: calc(100dvh - 268px); min-height: 340px;
         min-width: 0; max-width: 100%; box-sizing: border-box;
       }
+      @media (max-width: 560px) { #layout-stages #layout-view { height: calc(100dvh - 218px); } }
       /* the movable, minimisable window, one treatment for both
          the layout plan and the floor plan controls: an overlay
          over the diagram / grid, so opening, minimising or
@@ -2037,9 +2048,21 @@
         max-height: calc(100dvh - 330px);
       }
       .fp-grid-card .bal-zoom { margin-left: auto; }
-      /* phone: the grid head wraps the zoom buttons to a second
-         row, so the window starts below that taller head */
-      @media (max-width: 1023px) { .floor-window { top: 178px; } }
+      .fp-open { display: none; }
+      /* phone: the window is a sheet from the bottom edge, opened by
+         the button in the grid's head and gone while folded, so
+         nothing lies over the grid */
+      @media (max-width: 1023px) {
+        .floor-window { position: fixed; z-index: 45; top: auto !important; left: 0 !important; right: 0 !important; bottom: 0;
+          width: auto; max-height: 68dvh; border-radius: 10px 10px 0 0;
+          padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+        .floor-window.minimized { display: none; }
+        .modal-window.floor-window .panel-head { cursor: default; touch-action: auto; }
+        .fp-grid-card .stage-head { flex-wrap: nowrap; gap: 6px; padding: 5px 8px; }
+        .fp-grid-card .step, .fp-grid-card .st-name, #fp-zhome { display: none; }
+        .fp-grid-card .bal-zbtn { min-height: 40px; }
+        .fp-open { display: block; border-color: var(--orange-deep); color: var(--orange); }
+      }
       .fp-size-row { display: flex; gap: 10px; }
       @media (max-width: 560px) {
         .fp-size-row { gap: 6px; }
@@ -2060,7 +2083,7 @@
       .fp-bar .bal-zbtn { flex: none; }
       .fp-bar .fp-sel-lab { flex: 1 1 0; margin-left: 8px; }
       @media (max-width: 1023px) {
-        .fp-bar { flex-wrap: wrap; align-content: center; height: 86px; padding: 0 8px; }
+        .fp-bar { flex-wrap: wrap; align-content: center; gap: 2px 6px; height: 71px; padding: 0 8px; }
         .fp-bar .fp-sel-lab { flex: 0 0 100%; order: -1; margin-left: 0; font-size: 12px; }
         .fp-bar .bal-zbtn { flex: 1 1 0; justify-content: center; padding: 4px 2px; white-space: nowrap; }
         .fp-bar .fp-ico, .fp-bar .fp-key { display: none; }
@@ -2077,6 +2100,11 @@
       .fp-grid-wrap { margin-top: 0; border: 0; border-radius: 0;
         max-height: calc(100dvh - 368px);
         background: #101114; cursor: default; }
+      /* phone: the grid takes what the screen has left, down to the
+         edge of the notes card. The head, the tabs and that card
+         stay outside it to scroll the page by */
+      @media (max-width: 1023px) { .fp-grid-wrap { height: max(280px, calc(100dvh - 330px)); max-height: none; } }
+      @media (max-width: 560px) { .fp-grid-wrap { height: max(280px, calc(100dvh - 276px)); } }
       /* space held: the hand tool — grab anywhere on the grid
          (machines included) and pan; without space an empty
          drag is a rubber-band range selection instead */
@@ -2787,7 +2815,7 @@
            height, zoom in its head so it stays reachable while
            the window is minimised -->
       <div class="stage fp-grid-card" id="fp-grid-card">
-        <div class="stage-head"><span class="step">図</span><span class="st-name">土台グリッド</span><span class="bal-zoom" role="group" aria-label="土台グリッドの表示倍率"><button class="bal-zbtn" id="fp-zout" type="button" aria-label="縮小">−</button><button class="bal-zbtn" id="fp-zin" type="button" aria-label="拡大">+</button><button class="bal-zbtn fit" id="fp-zhome" type="button">初期位置</button><button class="bal-zbtn fit" id="fp-zfit" type="button">全体表示</button></span></div>
+        <div class="stage-head"><span class="step">図</span><span class="st-name">土台グリッド</span><button class="bal-zbtn fit fp-open" id="fp-open" type="button" aria-controls="floor-window">機械・設定を開く</button><span class="bal-zoom" role="group" aria-label="土台グリッドの表示倍率"><button class="bal-zbtn" id="fp-zout" type="button" aria-label="縮小">−</button><button class="bal-zbtn" id="fp-zin" type="button" aria-label="拡大">+</button><button class="bal-zbtn fit" id="fp-zhome" type="button">初期位置</button><button class="bal-zbtn fit" id="fp-zfit" type="button">全体表示</button></span></div>
         <div class="fp-actions fp-bar" role="group" aria-label="配置の操作">
           <button class="bal-zbtn" id="fp-undo" type="button" title="元に戻す（Ctrl+Z）">戻す</button>
           <button class="bal-zbtn" id="fp-redo" type="button" title="やり直す（Ctrl+Y）">やり直す</button>
@@ -2809,7 +2837,7 @@
             </ul>
             <h4 class="guide-h">操作</h4>
             <ul>
-              <li>操作類はグリッドの上に重なる窓に入っています。見出しをドラッグで移動、「閉じる」「開く」で最小化・復元できます（スマホでは最初は最小化され、機械を選ぶと自動で最小化されます）。グリッドの上の帯には、戻す・やり直す・回転・削除のボタンと、次にする操作の案内が出ます。拡縮はグリッド見出しのボタンです。</li>
+              <li>操作類はグリッドの上に重なる窓に入っています。見出しをドラッグで移動、「閉じる」「開く」で最小化・復元できます（スマホでは「機械・設定を開く」で下から出て、機械を選ぶと自動で閉じます）。スマホでは、グリッドの中をなぞると図が動き、グリッドの外をなぞるとページがスクロールします。グリッドの上の帯には、戻す・やり直す・回転・削除のボタンと、次にする操作の案内が出ます。拡縮はグリッド見出しのボタンです。</li>
               <li>機械を選んでマスをタップすると置けます。置く位置は機械の中心が50cm刻みにスナップし、カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択できます（選択しただけでは薄い表示は出ません）。ドラッグで動かすと着地位置が薄く表示され、重なる位置では赤くなります。選択して別のマスをタップして移すこともできます。他の配置物と重なっていなければ置けます（土台からはみ出す位置は不可です）。機械名は回転しても水平に表示されます。</li>
               <li>回転は選択中の機械、または置く前の向きに効きます。置いた機械は右クリック（スマホでは長押し）でも左回転・右回転・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（「戻す」で戻せます）。</li>
               <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
@@ -12980,6 +13008,7 @@
                  past natural size and read the bus labels */
               minMaxScale: 1.3,
               inset: layoutInset,
+              mapOnly: true,
               onUse: function () {
                 if (layoutHintSeen) return;
                 layoutHintSeen = true;
@@ -13500,12 +13529,18 @@
           return !!(stages && stages.children.length);
         }, layoutCoverChanged);
       var floorWinCtrl = setupModalWindow("floor-window", "floor-window-head",
-        "btn-floor-min", "tool-floor", "配置レイアウトの操作", null);
+        "btn-floor-min", "tool-floor", "配置レイアウトの操作",
+        function () { return !fpNarrow(); }); /* the phone's sheet stays at the bottom */
+      function fpNarrow() { return window.matchMedia("(max-width: 1023px)").matches; }
+      document.getElementById("fp-open").addEventListener("click", function () {
+        floorWinCtrl.setMinimized(false);
+        document.getElementById("btn-floor-min").focus({ preventScroll: true });
+      });
       /* picking a machine (or a no-place area) on a phone folds
          the controls window away so the grid is tappable at
          once; on a wide screen the window stays where it is */
       function fpFoldWindowForPick() {
-        if (floorWinCtrl && window.matchMedia("(max-width: 1023px)").matches) {
+        if (floorWinCtrl && fpNarrow()) {
           floorWinCtrl.setMinimized(true);
         }
       }
@@ -25625,6 +25660,10 @@
           return natW * s > view.clientWidth + 1
             || natH * s > view.clientHeight + 1;
         }
+        /* opts.mapOnly: a drag inside is always the diagram's and one
+           outside always the page's. Without it the box hands a
+           vertical drag to the page while there is no pan room */
+        function ownsTouch() { return !!(opts && opts.mapOnly) || panRoom(); }
         function apply() {
           /* half a screen of overscroll room on every side: at the
              fitted scale the canvas is exactly the viewport's width,
@@ -25641,6 +25680,13 @@
              home position: the clamp range always includes 0 */
           /* a whole view centred beside the plan window sits right of the middle */
           if (opts && opts.inset) mx = Math.max(mx, Math.round(view.clientWidth - natW * s));
+          var edge = opts && opts.edgeRoom ? opts.edgeRoom() : null;
+          if (edge != null) {
+            /* only this far past an edge, or past the middle of a
+               view that the whole canvas fits into */
+            mx = Math.max(0, Math.round((view.clientWidth - natW * s) / 2)) + edge;
+            my = Math.max(0, Math.round((view.clientHeight - natH * s) / 2)) + edge;
+          }
           tx = Math.min(mx, Math.max(Math.min(0, view.clientWidth - natW * s - mx), tx));
           ty = Math.min(my, Math.max(Math.min(0, view.clientHeight - natH * s - my), ty));
           /* never rewrite the same transform: a same-value write
@@ -25658,7 +25704,7 @@
              (pan-y); with pan room (zoomed in, or a canvas taller
              than its capped viewport even at fit) the box owns
              the gesture outright (none) */
-          var ta = panRoom() ? "none" : "pan-y";
+          var ta = ownsTouch() ? "none" : "pan-y";
           if (view.style.touchAction !== ta) view.style.touchAction = ta;
         }
         function measure() {
@@ -25669,9 +25715,6 @@
           /* the fitted whole view is 100%: zooming out below it is
              allowed down to 50% of fit, on every path (buttons,
              ctrl+wheel, pinch) */
-          whole = opts && opts.inset
-            ? Math.min(fit, (view.clientHeight - pad.top) / natH) : fit;
-          min = Math.min(fit * 0.5, whole);
           max = Math.max(fit * 3, (opts && opts.minMaxScale) || 0);
           /* the fitted height is a floor, not the height: a
              viewport stretched taller by its card (the wide
@@ -25681,6 +25724,9 @@
           var fitH = Math.round(natH * fit);
           if (opts && opts.maxFitHeight) fitH = Math.min(fitH, opts.maxFitHeight());
           view.style.minHeight = fitH + "px";
+          whole = opts && opts.inset
+            ? Math.min(fit, (view.clientHeight - pad.top) / natH) : fit;
+          min = Math.min(fit * 0.5, whole);
         }
         function init() {
           if (ready || !view.clientWidth) return;
@@ -25768,7 +25814,7 @@
              pan. At fit this stays out of the way and the native
              scroll is the whole gesture, as before */
           view.addEventListener("touchmove", function (e) {
-            if (panRoom()) e.preventDefault();
+            if (ownsTouch()) e.preventDefault();
           }, { passive: false });
           /* pointer positions are plain client coordinates: the
              page does not scroll during a zoomed-in gesture, so
@@ -26974,6 +27020,8 @@
               : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置をタップ"
               : (fpPick ? fpMach(fpPick).ja + "の中心を置く位置をタップ（正面："
                   + fpFrontDir(fpRot) + "）"
+              : fpNarrow() ? (fpItems().length ? "機械：タップで選択、なぞって移動／空き：図を移動"
+                : "「機械・設定を開く」で機械を選び、図をタップ")
               : fpItems().length ? "機械をタップで選択、ドラッグで移動"
               : "操作の窓で機械を選び、グリッドをタップして置きます"))));
           lab.title = lab.textContent;
@@ -27142,9 +27190,15 @@
           document.getElementById("fp-zfit"),
           document.getElementById("fp-zhome"),
           { natWidth: function (viewW) { return viewW; },
-            maxFitHeight: function () {
-              return Math.max(340, window.innerHeight
-                - (window.matchMedia("(min-width: 1024px)").matches ? 339 : 368));
+            /* a phone's grid has its height from the stylesheet */
+            maxFitHeight: function () { return fpNarrow() ? 0 : Math.max(340, window.innerHeight - 339); },
+            mapOnly: true,
+            edgeRoom: function () { return fpNarrow() ? 40 : null; },
+            /* a grid shorter than the phone's view sits in its middle */
+            inset: function () {
+              var wrap = document.getElementById("fp-grid-wrap");
+              return { left: 0, right: 0,
+                top: fpNarrow() ? Math.max(0, Math.round((wrap.clientHeight - grid.offsetHeight) / 2)) : 0 };
             },
             panGate: fpSpacePan,
             interactive: function (e) {
@@ -27931,6 +27985,7 @@
           fpGhostCell = null; fpGhostHide();
         });
         window.addEventListener("resize", function () {
+          fpViewCtrl.coverChanged();
           grid.querySelectorAll(".fp-mach").forEach(fpFitLabel);
         });
         if (document.fonts && document.fonts.ready)
