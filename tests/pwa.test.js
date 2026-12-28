@@ -62,6 +62,16 @@ test("エラー応答や別ページで、オフライン用の版を上書き�
   assert.equal(await sw.open("./"), "good");
 });
 
+test("サーバー障害中は、保存済みの版を表示する", async () => {
+  const sw = startWorker();
+  sw.server = serves("server error", 503);
+  assert.equal(await sw.open("./"), "server error");
+  sw.server = serves("good");
+  await sw.open("./");
+  sw.server = serves("server error", 503);
+  assert.equal(await sw.open("./"), "good");
+});
+
 test("マニフェストのアイコン寸法が実際のPNGと一致する", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.webmanifest"), "utf8"));
   assert.ok(manifest.icons.length > 0);

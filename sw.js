@@ -1,7 +1,8 @@
 "use strict";
 
 // Satisfactory計算機 PWA service worker
-// 方針: ナビゲーションは network-first（オンライン時は常に最新を表示）、
+// 方針: ナビゲーションは network-first（オンライン時は常に最新を表示。
+// サーバー障害時は保存済みの版）、
 // それ以外は cache-first。オフライン起動用の index.html は、オンラインで
 // 開くたびに取得した最新版で上書きする（インストール時の版に固定しない）。
 var CACHE_NAME = "satcalc-precache-v2";
@@ -24,6 +25,9 @@ self.addEventListener("install", function (event) {
         return Promise.all(
           PRECACHE_URLS.map(function (url) {
             return fetch(url, { cache: "no-cache" }).then(function (res) {
+              if (!res.ok) {
+                throw new Error("precache " + res.status);
+              }
               return cache.put(url, res);
             });
           })
@@ -69,9 +73,20 @@ self.addEventListener("fetch", function (event) {
     // 起動で旧版を表示し続けないため。
     var network = fetch(request, { cache: "no-cache" });
     event.respondWith(
-      network.catch(function () {
-        return caches.match("./index.html");
-      })
+      network.then(
+        function (res) {
+          // サーバー側の障害中も、保存済みの版があればそれを表示する。
+          if (res.status < 500 || !isAppPage(request)) {
+            return res;
+          }
+          return caches.match("./index.html").then(function (cached) {
+            return cached || res;
+          });
+        },
+        function () {
+          return caches.match("./index.html");
+        }
+      )
     );
     // 正常に取得できた最新版だけを保存する。通信失敗・エラー応答・
     // 保存失敗のときは、前のオフライン用コピーをそのまま残す。

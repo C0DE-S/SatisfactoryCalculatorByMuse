@@ -475,6 +475,9 @@
       .modal-body { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.7; }
       .modal-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
       .modal:focus { outline: none; }
+      .store-notice { margin: 0 0 14px; padding: 12px 14px; background: #101114; color: var(--ink); border: 1px solid var(--orange); border-radius: 4px; font-size: 13.5px; line-height: 1.6; }
+      .store-notice p { margin: 0; }
+      .store-notice p:not([hidden]) + div, .store-notice .gh-btns { margin-top: 10px; }
       /* a short notice that needs no answer */
       .toast {
         position: fixed; left: 50%; bottom: 130px; z-index: 60; transform: translateX(-50%); pointer-events: none;
@@ -2211,6 +2214,19 @@
         <div id="layout-save" hidden>
           <div class="save-bar-inner">
             <button class="gen-btn" id="btn-save-tree" type="button">このツリーを保存</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- shown while changes cannot be saved, or while an unreadable
+           save is waiting to be exported or discarded -->
+      <div class="store-notice" id="store-notice" role="alert" hidden>
+        <p id="store-failing" hidden>変更をこの端末に保存できていません。ページを閉じると、保存できなかった変更は失われます。ブラウザの保存領域の空きと、サイトデータの保存が許可されているかを確認してください。</p>
+        <div id="store-broken" hidden>
+          <p>保存データの一部が壊れていて、読み取れませんでした。元のデータは消さずに残しています。</p>
+          <div class="gh-btns">
+            <button class="alt-action" id="store-export" type="button">元のデータを書き出す</button>
+            <button class="alt-action" id="store-discard" type="button">元のデータを削除</button>
           </div>
         </div>
       </div>
@@ -10136,7 +10152,7 @@
           ? "最大誤差" + fmtPpm(plan.clockErrorPpm) + "ppm" : "";
       }
       function unit(id) { return ITEMS[id].fluid ? "m³/分" : "個/分"; }
-      function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+      function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
       /* target-rate input: a plain number ("5", "3.02") or a
          fraction ("10/3", "151/50") for rates that do not end
          in decimal. The numeric value is what every calculation
@@ -10308,6 +10324,36 @@
          GitHub save section. The browser copy remains the fallback
          whenever the repository is unreachable. */
       var SAVE_KEY = "satisfactory-calculator-v1";
+      /* a save that cannot be read is moved aside under this suffix
+         before anything can write over it; the notice at the top
+         offers it as a file (see renderStoreNotice) */
+      var BROKEN_SUFFIX = "-broken";
+      function parseStored(raw) {
+        var v = null;
+        try { v = JSON.parse(raw || "null"); } catch (e) { v = null; }
+        return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+      }
+      function readStored(key) {
+        var raw = null;
+        try { raw = localStorage.getItem(key); } catch (e) { return null; }
+        var v = parseStored(raw);
+        if (!v && raw && raw !== "null") {
+          try {
+            localStorage.setItem(key + BROKEN_SUFFIX, raw);
+            localStorage.removeItem(key);
+          } catch (e) { /* no room for the copy: leave the original */ }
+        }
+        return v;
+      }
+      /* saves by name: no prototype, so that names such as
+         "constructor" or "__proto__" are ordinary names */
+      function namedStore(v) { return Object.assign(Object.create(null), v); }
+      /* another tab may have saved or deleted since this one read the
+         list: take the stored list again before changing it */
+      function rereadNamed(key, current) {
+        try { return namedStore(parseStored(localStorage.getItem(key))); }
+        catch (e) { return current; }
+      }
       var layoutSnapshot = null; /* { target, rate, … } the layout was generated for */
       /* the transport condition a restore regenerates under: the tier
          and 「未解放ティアを含める」 the layout was generated with, pinned
@@ -10372,7 +10418,7 @@
       var altDirty = true, mamDirty = true, toolsDirty = true;
       var altFilter = "all";
       try {
-        var saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+        var saved = readStored(SAVE_KEY);
         if (saved) {
           if (isTargetId(saved.target)) state.target = saved.target;
           if (typeof saved.rate === "number" && isFinite(saved.rate) && saved.rate >= 0) {
@@ -10455,7 +10501,102 @@
           if (saved.tools && typeof saved.tools === "object") savedToolsRaw = saved.tools;
         }
       } catch (e) { /* storage unavailable: run without persistence */ }
+      var storeFailing = false; /* the last write did not go through */
+      function noteStoreResult(ok) {
+        if (storeFailing === !ok) return;
+        storeFailing = !ok;
+        renderStoreNotice();
+      }
+      function renderStoreNotice() {
+        var box = document.getElementById("store-notice");
+        if (!box) return;
+        var broken = [];
+        try {
+          broken = [SAVE_KEY, LOCAL_TREES_KEY, LOCAL_FLOORPLANS_KEY].map(function (k) { return k + BROKEN_SUFFIX; })
+            .filter(function (k) { return localStorage.getItem(k) !== null; });
+        } catch (e) { /* storage unavailable: nothing was set aside */ }
+        document.getElementById("store-failing").hidden = !storeFailing;
+        document.getElementById("store-broken").hidden = !broken.length;
+        box.hidden = !storeFailing && !broken.length;
+        document.getElementById("store-export").onclick = function () {
+          var data = {};
+          broken.forEach(function (k) { data[k] = localStorage.getItem(k); });
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+          a.download = "satisfactory-broken-save.json";
+          a.click();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+        };
+        document.getElementById("store-discard").onclick = function () {
+          showConfirm({
+            title: "読み取れないデータの削除",
+            bodyHtml: "読み取れなかった元のデータを、この端末から削除します。<br>今の保存データには影響しません。",
+            yesLabel: "削除する",
+            onYes: function () {
+              broken.forEach(function (k) { localStorage.removeItem(k); });
+              renderStoreNotice();
+            }
+          });
+        };
+      }
+      /* ---- the same app open in several tabs ----
+         The browser save is one record, so a tab writing its own old
+         copy would undo what another tab recorded. The records a
+         person builds up (acquired alternates, MAM research, tools
+         settings with the working floor plan) are therefore taken
+         over from the stored save when another tab changes them; the
+         calculation conditions and the layout stay each tab's own. */
+      var adoptingSave = false;
+      var adoptRenderDue = false;
+      function savedTools() {
+        return { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powMk: balState.powMk, genMw: balState.genMw, genClock: balState.genClock, geysers: Object.assign({}, balState.geysers), floor: JSON.parse(JSON.stringify(balState.floor)) };
+      }
+      function idMap(list, known) {
+        var out = {};
+        list.forEach(function (id) { if (known[id] === true) out[id] = true; });
+        return out;
+      }
+      function adoptStoredSave() {
+        /* while writes fail, this tab is ahead of the stored save */
+        if (storeFailing) return;
+        var s = null;
+        try { s = parseStored(localStorage.getItem(SAVE_KEY)); } catch (e) { return; }
+        if (!s) return;
+        var keys = function (m) { return Object.keys(m).filter(function (id) { return m[id]; }).sort().join(","); };
+        var alt = Array.isArray(s.alt) ? idMap(s.alt, ALT_IDS) : altAcquired;
+        var research = Array.isArray(s.research) ? idMap(s.research, MAM_IDS) : researchDone;
+        var tools = s.tools ? balNormalize(s.tools) : balState;
+        tools.tool = balState.tool;
+        var altMoved = keys(alt) !== keys(altAcquired);
+        var toolsMoved = JSON.stringify(tools) !== JSON.stringify(savedTools());
+        if (altMoved || toolsMoved || keys(research) !== keys(researchDone)) {
+          altAcquired = alt;
+          researchDone = research;
+          if (altMoved) ghAltRev++;
+          if (toolsMoved) {
+            balState = tools;
+            fpPick = null;
+            fpClearSel();
+            fpPasteGroup = null;
+          }
+          adoptRenderDue = true;
+          /* undoing to an older step would delete the other tab's work */
+          historyUndoStack = [];
+          settingsSyncGuard = true;
+          try { noteHistory(); } finally { settingsSyncGuard = false; }
+        }
+        if (!adoptRenderDue || document.visibilityState === "hidden") return;
+        adoptRenderDue = false;
+        altDirty = mamDirty = toolsDirty = true;
+        adoptingSave = true;
+        try {
+          if (currentTab === "alt") { if (progressView === "mam") renderMam(); else renderAlt(); }
+          if (currentTab === "tools") renderToolsAll();
+          render();
+        } finally { adoptingSave = false; }
+      }
       function saveState() {
+        if (adoptingSave) return;
         try {
           localStorage.setItem(SAVE_KEY, JSON.stringify({
             target: state.target, rate: state.rate, rateText: state.rateText || undefined,
@@ -10471,9 +10612,10 @@
             research: Object.keys(researchDone).filter(function (id) { return researchDone[id]; }),
             layout: layoutSnapshot, tab: currentTab, layoutSwapped: layoutSwapped,
             alt: Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }),
-            tools: { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powMk: balState.powMk, genMw: balState.genMw, genClock: balState.genClock, geysers: Object.assign({}, balState.geysers), floor: JSON.parse(JSON.stringify(balState.floor)) }
+            tools: savedTools()
           }));
-        } catch (e) { /* ignore */ }
+          noteStoreResult(true);
+        } catch (e) { noteStoreResult(false); }
         /* every state change funnels through here (render() calls
            saveState), so the repository sync watches for a change
            in the synced conditions here instead of at each control:
@@ -23072,6 +23214,7 @@
       var ghSettingsSha = null;
       var ghSettingsUpdatedAt = "";
       var ghSettingsDirty = null; /* null: saved before the flag existed */
+      var ghSettingsOtherDirty = false; /* another tab's conditions are waiting */
       var ghSettingsHold = false; /* waiting for the person's choice */
       var ghTreeSha = {};
       function ghReadSaved() {
@@ -23101,7 +23244,7 @@
             altsSha: ghAltsSha, altsUpdatedAt: ghAltsUpdatedAt,
             altsBase: ghAltsBase || undefined, altsDirty: ghAltDirty,
             settingsSha: ghSettingsSha, settingsUpdatedAt: ghSettingsUpdatedAt,
-            settingsDirty: ghSettingsDirty === null ? undefined : ghSettingsDirty
+            settingsDirty: ghSettingsOtherDirty || (ghSettingsDirty === null ? undefined : ghSettingsDirty)
           }));
         } catch (e) { /* ignore */ }
         try {
@@ -23113,7 +23256,7 @@
       function ghResetSyncState() {
         ghEpoch++;
         ghAltsSha = null; ghAltsBase = null; ghAltDirty = false;
-        ghSettingsSha = null; ghSettingsDirty = false; ghSettingsHold = false;
+        ghSettingsSha = null; ghSettingsDirty = false; ghSettingsOtherDirty = false; ghSettingsHold = false;
         ghTreeSha = {}; ghTreeOps = []; ghTreeIndex = null;
         ghFloorSha = {}; ghFloorIndex = null;
       }
@@ -23472,6 +23615,7 @@
         return ghPutNow("settings.json", payload, ghSettingsSha, keepalive).then(function (res) {
           if (epoch !== ghEpoch) return;
           ghSettingsSha = res.content.sha;
+          ghSettingsOtherDirty = false;
           ghSettingsDirty = key !== settingsKey();
           ghPersist();
           ghSyncOk("条件設定をGitHubに保存しました（" + new Date().toLocaleTimeString("ja-JP") + "）");
@@ -23544,6 +23688,18 @@
         ghEnqueueAltSync(false);
         ghEnqueueSettingsSync(false);
       });
+      /* another tab synced or has something waiting: this tab writes
+         the same record, so it must not put its older view back */
+      function ghAdoptSyncState(s) {
+        adoptStoredSave();
+        if (typeof s.altsSha === "string") ghAltsSha = s.altsSha;
+        if (typeof s.altsUpdatedAt === "string") ghAltsUpdatedAt = s.altsUpdatedAt;
+        if (Array.isArray(s.altsBase)) ghAltsBase = s.altsBase.filter(function (id) { return typeof id === "string"; });
+        ghAltDirty = ghAltsBase ? ghAltList().join("\n") !== ghAltsBase.slice().sort().join("\n") : s.altsDirty === true;
+        if (typeof s.settingsSha === "string") ghSettingsSha = s.settingsSha;
+        ghSettingsOtherDirty = s.settingsDirty === true && !ghSettingsDirty;
+        if (!ghSettingsDirty && typeof s.settingsUpdatedAt === "string") ghSettingsUpdatedAt = s.settingsUpdatedAt;
+      }
       /* the connection was changed or removed in another tab: follow
          it, so that this tab does not write the old token back */
       window.addEventListener("storage", function (e) {
@@ -23553,7 +23709,7 @@
         s = s || { repo: "", token: "" };
         var keep = s.keepToken !== false;
         if (s.repo === ghConfig.repo && keep === ghConfig.keepToken
-            && (!keep || s.token === ghConfig.token)) return;
+            && (!keep || s.token === ghConfig.token)) { ghAdoptSyncState(s); return; }
         ghResetSyncState();
         ghConfig = { repo: "", token: "", keepToken: true };
         ghReadSaved();
@@ -23751,11 +23907,7 @@
 
       /* ---- local trees ---- */
       var LOCAL_TREES_KEY = "satisfactory-calculator-trees-v1";
-      var localTrees = {};
-      try {
-        var ltSaved = JSON.parse(localStorage.getItem(LOCAL_TREES_KEY) || "null");
-        if (ltSaved && typeof ltSaved === "object") localTrees = ltSaved;
-      } catch (e) { /* storage unavailable: the local depot stays empty */ }
+      var localTrees = namedStore(readStored(LOCAL_TREES_KEY));
       function persistLocalTrees() {
         try {
           localStorage.setItem(LOCAL_TREES_KEY, JSON.stringify(localTrees));
@@ -23788,6 +23940,9 @@
       }
 
       /* ---- the unified depot list ---- */
+      /* a listed file may have been written by hand: only text is
+         taken as a name or a date */
+      function savedText(v, fallback) { return typeof v === "string" && v ? v : fallback; }
       var ghTreeIndex = null; /* null until the first fetch; then [{file, name, savedAt, target, rate}] */
       var ghTreeLoading = false;
       var ghTreeLoadQueued = false;
@@ -23852,8 +24007,8 @@
                 try {
                   var j = JSON.parse(ghB64Decode(cur.content));
                   var s = treeToSnapshot(j);
-                  if (j.name) entry.name = j.name;
-                  if (j.savedAt) entry.savedAt = j.savedAt;
+                  entry.name = savedText(j.name, entry.name);
+                  entry.savedAt = savedText(j.savedAt, "");
                   if (s) { entry.target = s.target; entry.rate = s.rate; entry.mode = s.mode; entry.ocCap = s.ocCap; entry.targets = s.targets; }
                 } catch (e) { /* fall back to the file name */ }
               }
@@ -23881,10 +24036,10 @@
         Object.keys(localTrees).forEach(function (key) {
           var p = localTrees[key];
           if (!p || typeof p !== "object") return;
-          entries.push({ src: "local", key: key, name: p.name || key, savedAt: p.savedAt || "", target: p.target, rate: p.rate, targets: p.targets, mode: p.mode, ocCap: p.ocCap });
+          entries.push({ src: "local", key: key, name: savedText(p.name, key), savedAt: savedText(p.savedAt, ""), target: p.target, rate: p.rate, targets: p.targets, mode: p.mode, ocCap: p.ocCap });
         });
         if (ghTreeIndex) ghTreeIndex.forEach(function (t) {
-          entries.push({ src: "github", key: t.file, name: t.name, savedAt: t.savedAt || "", target: t.target, rate: t.rate, targets: t.targets, mode: t.mode, ocCap: t.ocCap });
+          entries.push({ src: "github", key: t.file, name: t.name, savedAt: t.savedAt, target: t.target, rate: t.rate, targets: t.targets, mode: t.mode, ocCap: t.ocCap });
         });
         entries.sort(function (a, b) { return (b.savedAt || "").localeCompare(a.savedAt || ""); });
         listEl.innerHTML = "";
@@ -23998,6 +24153,7 @@
       }
       function deleteTree(t) {
         if (t.src === "local") {
+          localTrees = rereadNamed(LOCAL_TREES_KEY, localTrees);
           var backup = localTrees[t.key];
           delete localTrees[t.key];
           if (!persistLocalTrees()) {
@@ -24072,6 +24228,7 @@
         if (!name) { renameStatus("名前を入力してください。"); return; }
         var safe = ghSafeName(name);
         if (t.src === "local") {
+          localTrees = rereadNamed(LOCAL_TREES_KEY, localTrees);
           if (safe !== t.key && localTrees[safe]) {
             renameStatus("同じ名前のツリーがすでに保存されています。別の名前を入力してください。");
             return;
@@ -24211,6 +24368,7 @@
         var file = safe + ".json";
         var path = "trees/" + file;
         if (saveDest === "local") {
+          localTrees = rereadNamed(LOCAL_TREES_KEY, localTrees);
           showSaveConfirm("local", name, path, !!localTrees[safe], null);
           return;
         }
@@ -24249,6 +24407,7 @@
         var file = path.split("/").pop();
         if (dest === "local") {
           var localKey = ghSafeName(name);
+          localTrees = rereadNamed(LOCAL_TREES_KEY, localTrees);
           var prevLocal = localTrees[localKey];
           localTrees[localKey] = payload;
           if (!persistLocalTrees()) {
@@ -27440,11 +27599,7 @@
          named save replaces it (through balNormalize +
          fpSanitize, so old shapes read the same way). */
       var LOCAL_FLOORPLANS_KEY = "satisfactory-calculator-floorplans-v1";
-      var localFloorPlans = {};
-      try {
-        var lfSaved = JSON.parse(localStorage.getItem(LOCAL_FLOORPLANS_KEY) || "null");
-        if (lfSaved && typeof lfSaved === "object") localFloorPlans = lfSaved;
-      } catch (e) { /* storage unavailable: local floor plan saves stay empty */ }
+      var localFloorPlans = namedStore(readStored(LOCAL_FLOORPLANS_KEY));
       function persistLocalFloorPlans() {
         try {
           localStorage.setItem(LOCAL_FLOORPLANS_KEY, JSON.stringify(localFloorPlans));
@@ -27503,8 +27658,8 @@
         Object.keys(localFloorPlans).forEach(function (key) {
           var p = localFloorPlans[key];
           if (!p || typeof p !== "object") return;
-          entries.push({ src: "local", key: key, name: p.name || key,
-            savedAt: p.savedAt || "", meta: fpPlanMeta(p.floor) });
+          entries.push({ src: "local", key: key, name: savedText(p.name, key),
+            savedAt: savedText(p.savedAt, ""), meta: fpPlanMeta(p.floor) });
         });
         if (ghFloorIndex) ghFloorIndex.forEach(function (f) {
           entries.push({ src: "github", key: f.file, name: f.name,
@@ -27557,8 +27712,8 @@
               if (cur && cur.content) {
                 try {
                   var j = JSON.parse(ghB64Decode(cur.content));
-                  if (j.name) entry.name = j.name;
-                  if (j.savedAt) entry.savedAt = j.savedAt;
+                  entry.name = savedText(j.name, entry.name);
+                  entry.savedAt = savedText(j.savedAt, "");
                   entry.meta = fpPlanMeta(j.floor);
                 } catch (e) { /* fall back to the file name */ }
               }
@@ -27624,6 +27779,7 @@
       }
       function deleteFpPlan(en) {
         if (en.src === "local") {
+          localFloorPlans = rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans);
           var backup = localFloorPlans[en.key];
           delete localFloorPlans[en.key];
           if (!persistLocalFloorPlans()) {
@@ -27666,6 +27822,7 @@
         if (!name) name = (nameEl && nameEl.placeholder) || ("配置レイアウト_" + saveStamp());
         var safe = ghSafeName(name);
         if (fpSaveDest === "local") {
+          localFloorPlans = rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans);
           showFpSaveConfirm("local", name, safe, !!localFloorPlans[safe], null);
           return;
         }
@@ -27698,6 +27855,7 @@
       function doSaveFpPlan(dest, name, safe, sha) {
         var payload = fpPlanPayload(name);
         if (dest === "local") {
+          localFloorPlans = rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans);
           var prev = localFloorPlans[safe];
           localFloorPlans[safe] = payload;
           if (!persistLocalFloorPlans()) {
@@ -27808,7 +27966,10 @@
           ? layoutSnapshot.clockCap : null;
         layoutLegacyTargetPin = layoutSnapshot.targetCap !== true;
         pinAllocation(layoutSnapshot);
-        generateLayout();
+        /* a snapshot that cannot be regenerated must not stop the
+           whole page on every load */
+        try { generateLayout(); }
+        catch (e) { layoutSnapshot = null; showToast("前回の配置を復元できませんでした。計算タブから生成し直してください。"); }
         layoutLegacyTargetPin = false;
         clearAllocationPin();
         layoutOvrPin = null;
@@ -27830,6 +27991,17 @@
          remote alts.json / settings.json are folded in over the
          restored local state */
       ghStartupSync();
+      renderStoreNotice();
+      window.addEventListener("storage", function (e) {
+        if (e.key === SAVE_KEY && e.newValue) adoptStoredSave();
+        if (e.key === LOCAL_TREES_KEY) { localTrees = rereadNamed(LOCAL_TREES_KEY, localTrees); renderDepotList(); }
+        if (e.key === LOCAL_FLOORPLANS_KEY) { localFloorPlans = rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans); renderFpSaveList(); }
+      });
+      /* a page the browser had suspended got no storage events */
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") adoptStoredSave();
+      });
+      window.addEventListener("pageshow", function (e) { if (e.persisted) adoptStoredSave(); });
       /* ================= programmatic API (window.SatCalc) =================
          A local-only handle so the assistant (voice / browser task)
          can drive this page by function calls instead of tapping:
@@ -27960,6 +28132,7 @@
           if (!layoutSnapshot) return null;
           var treeName = (name || "").trim() || defaultTreeName();
           var key = ghSafeName(treeName);
+          localTrees = rereadNamed(LOCAL_TREES_KEY, localTrees);
           var prev = localTrees[key];
           localTrees[key] = treePayload(treeName);
           if (!persistLocalTrees()) {
@@ -28098,10 +28271,22 @@
         if (!m) return;
         try {
           var c = apiDecode(m[1]);
-          if (apiApplyConditions(c)) {
+          var open = function () {
+            if (!apiApplyConditions(c)) return;
             switchTab("calc");
             if (c.gen) startGeneration();
-          }
+          };
+          /* a link must not delete the acquired list unasked */
+          var gone = c && Array.isArray(c.alt)
+            ? Object.keys(altAcquired).filter(function (id) { return c.alt.indexOf(id) === -1; }) : [];
+          if (!gone.length) open();
+          else showConfirm({
+            title: "獲得リストを置き換えますか",
+            bodyHtml: "このリンクには代替レシピの獲得リストが入っています。<br>置き換えると、登録済みの" + gone.length + "件が未獲得に戻ります。",
+            yesLabel: "置き換える", noLabel: "今の獲得リストを残す", cancelLabel: "リンクの条件を使わない",
+            onYes: open,
+            onNo: function () { delete c.alt; open(); }
+          });
         } catch (e) { /* a malformed link changes nothing */ }
         try {
           history.replaceState(null, "", location.pathname + location.search);
