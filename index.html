@@ -497,6 +497,8 @@
       .toast:empty { display: none; }
       .toast button { pointer-events: auto; flex: none; min-height: 36px; padding: 4px 12px; background: var(--panel-3);
         color: var(--orange); border: 1px solid var(--orange-deep); border-radius: 4px; font: inherit; font-weight: 700; cursor: pointer; }
+      /* over the words on how to move the diagram, not on them */
+      @media (max-width: 1023px) { body:has(#tab-layout:not([hidden]) .layout-hint:not([hidden])) .toast { bottom: 156px; } }
       @media (min-width: 1024px) {
         .toast { bottom: 28px; }
         /* clear of the result bar at the bottom of the right column */
@@ -1633,6 +1635,8 @@
         background: rgba(18,20,24,.94); border: 1px solid var(--line); border-radius: 4px;
         font-size: 12.5px; line-height: 1.5; color: var(--ink);
       }
+      .empty-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0 0 6px; }
+      .empty-actions .default-rate-btn { margin-top: 0; }
       .layout-hint { pointer-events: none; }
       .layout-stale { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-color: var(--orange-deep); }
       .layout-stale p { margin: 0; }
@@ -2665,8 +2669,11 @@
         </div>
         <div class="modal-body">
         <div class="panel-body" id="layout">
-          <p class="empty-note">まだ生産ツリーを生成していません。計算タブでアイテムとレートを決めて、「生産ツリーを生成」を押すと、ここに採掘から最終工程までの土台レイアウトが表示されます。</p>
-          <p style="text-align:center;margin:0 0 6px"><button class="default-rate-btn" id="btn-goto-calc" type="button" style="margin-top:0">計算タブへ</button></p>
+          <p class="empty-note">計算した工場の、採掘から最終工程までの機械とベルトの配置図がここに出ます。</p>
+          <div class="empty-actions">
+            <button class="modal-btn primary" id="btn-gen-here" type="button" hidden></button>
+            <button class="default-rate-btn" id="btn-goto-calc" type="button">計算タブで作るものを選ぶ</button>
+          </div>
         </div>
         <div id="layout-actions"></div>
         </div>
@@ -13206,6 +13213,12 @@
         document.getElementById("calc-bar-title").textContent = title;
         document.getElementById("calc-bar-sub").textContent = sub;
         document.getElementById("calc-bar-gen").disabled = !enabled;
+        /* the layout tab before its first layout: the same from there */
+        var here = document.getElementById("btn-gen-here");
+        if (here) {
+          here.hidden = !enabled;
+          here.textContent = title + " の配置図を作る";
+        }
         syncCalcBar();
       }
       /* shown until the result's own generate button is on screen.
@@ -13218,7 +13231,9 @@
       }
       window.addEventListener("scroll", syncCalcBar, { passive: true });
       window.addEventListener("resize", syncCalcBar);
-      document.getElementById("calc-bar-gen").addEventListener("click", function () { startGeneration(); });
+      ["calc-bar-gen", "btn-gen-here"].forEach(function (id) {
+        document.getElementById(id).addEventListener("click", function () { startGeneration(); });
+      });
       document.getElementById("calc-bar-info").addEventListener("click", function () {
         var res = document.getElementById("calc-result"), side = document.getElementById("calc-side-scroll");
         /* on a wide screen only the column scrolls, not the page */
@@ -25543,7 +25558,9 @@
             ? "GitHubのツリーは表示できていません。「一覧を更新」でもう一度読み込みます。"
             : "GitHubの一覧を読み込んでいます…") + "</p>";
         } else if (!entries.length) {
-          listEl.innerHTML = '<p class="gh-status">保存済みのツリーはまだありません。配置タブの「このツリーを保存」から保存できます。</p>';
+          listEl.innerHTML = '<p class="gh-status">保存済みのツリーはまだありません。配置タブの「このツリーを保存」で、ここに並びます。</p>'
+            + '<button class="default-rate-btn" id="depot-to-layout" type="button">' + (layoutSnapshot ? "配置タブで今のツリーを保存する" : "配置タブで最初のツリーを作る") + "</button>";
+          document.getElementById("depot-to-layout").addEventListener("click", function () { switchTab("layout"); });
           return;
         }
         entries.forEach(function (t) {

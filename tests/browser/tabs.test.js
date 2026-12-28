@@ -693,3 +693,14 @@ test("道具：バランサーは、計算中の工場のベルトを選ぶだ�
   await page.locator("#bal-outcount").selectOption("5");
   assert.equal(await pick.inputValue(), "");
 });
+
+test("配置：まだ図がないときは、計算中の工場の配置図をその場で作れる", async (t) => {
+  const page = await openApp(t);
+  await tab(page, "depot");
+  await page.locator("#depot-to-layout").click();
+  const here = page.locator("#btn-gen-here");
+  assert.equal(await here.textContent(), "鉄板 40 個/分 の配置図を作る");
+  await here.click();
+  await page.locator("#layout-canvas").waitFor();
+  assert.equal(await page.evaluate(() => currentTab), "layout");
+});
