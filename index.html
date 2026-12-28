@@ -2276,7 +2276,7 @@
               <li>合計クロックが0.0001%刻みに乗っていれば、同一工程・同一グループ内では最大0.0001%差の配分を許します（例：合計114.8849%を2台で57.4424%＋57.4425%）。均等に割れる場合は均等にします。</li>
               <li>オーバークロックはMAM研究「生産のオーバークロック」で解放されます。未完了の間は、「未研究のレシピを含める」がOFFなら上限100%で計算し、ONなら上限を使った上で配置の前提条件に研究が表示されます。</li>
               <li>計算モードは2つあります。「目標生産数」は指定した流量を上限に計算します。ノードを指定した資源はその供給量の合計も上限になり、目標を達成できるかどうかを計算結果に表示します。達成できない場合は、不足する資源と到達できる上限を表示し、生産ツリーは到達上限の範囲で生成します。目標は複数指定でき、共通の中間素材は合流して計算します。達成できない場合は、目標同士の比率を保ったまま全体を下げた到達上限を表示します。優先チェックはノード限界モードだけのもので、目標生産数モードでは全ての目標に数を設定します。未指定の資源は自動でまかないます。指定したノードは全部使うのではなく、必要量を満たせる一番少ない個数だけを使います（同じ個数なら高純度を優先します）。</li>
-              <li>「ノード限界」は、指定した資源だけで作るモードです。計算タブ一番上のノード指定で供給を指定した資源だけが使え、その供給量が上限になります。限界の生産率と、ボトルネックの資源を表示します。目標の「優先」にチェックすると、その目標だけ数を設定でき、設定した数を上から順に先に確保します。優先目標同士で資源が足りない場合は、上から確保して、足りない目標は到達できる分まで下げ、それより下は0になります。チェックをはずした目標は数を設定できず（入力欄は無効になります）、優先目標を確保した後の残り資源を使い切る割合を探します。各目標の生産数は、「その目標だけを作る場合の最大数×難度」の比を目安に決めます。難度は標準レシピのティア＋工程の種類数で、難しい目標ほど資源を多めに配分し、簡単な目標にも難度に応じた分を残します。余った資源は、まだ増やせる目標に同じ比で割り振ります。入力欄に表示されている数は参照しません。未指定の資源が必要なチェックなし目標や、供給が0の資源を使うチェックなし目標は、その目標だけ0になり理由を表示し、他の目標は続けます。目標の並びは各行の左端の上下ボタンで変えられます。上にある目標ほど優先されます。</li>
+              <li>「ノード限界」は、指定した資源だけで作るモードです。計算タブ一番上のノード指定で供給を指定した資源だけが使え、その供給量が上限になります。限界の生産率と、ボトルネックの資源を表示します。目標の「優先」にチェックすると、その目標だけ数を設定でき、設定した数を上から順に先に確保します。優先目標同士で資源が足りない場合は、上から確保して、足りない目標は到達できる分まで下げ、それより下は0になります。チェックをはずした目標は数を設定できず（入力欄は無効になります）、優先目標を確保した後の残り資源を使い切る割合を探します。各目標の生産数は、「その目標だけを作る場合の最大数×難度の1.5乗」の比を目安に決めます。難度は標準レシピのティア＋工程の種類数で、難しい目標ほど資源を多く配分し、簡単な目標にも一部を残します。余った資源は、まだ増やせる目標に同じ比で割り振ります。入力欄に表示されている数は参照しません。未指定の資源が必要なチェックなし目標や、供給が0の資源を使うチェックなし目標は、その目標だけ0になり理由を表示し、他の目標は続けます。目標の並びは各行の左端の上下ボタンで変えられます。上にある目標ほど優先されます。</li>
               <li>採鉱機・抽出機は、自動指定でも指定したノードでも、クロックを0.0001%刻みにそろえるために容量未満へアンダークロックしてよいものとして計算します。誤差が1ppm以内なら指定レート・限界率のまま採用し、超える場合だけ全体を下げて厳密に釣り合わせるため、実レートが少し下がることがあります。何％低いかを表示します。自動指定は通常、高純度で足りる個数のまま変えません。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ、容量の小さい純度構成を選ぶことがあり、その構成はノード指定とSTEP 0に表示します（実ノードの純度に合わせたい場合はノードを指定してください）。</li>
               <li>資源が1つも指定されていない場合は生産不可として、「使う資源を指定してください」と表示します。指定した資源だけでは作れない場合も、必要な資源を表示します。手動供給の素材は指定できないため、ノード限界モードでは使えません。</li>
               <li>指定したノードの供給が0の資源を使う目標は0になります（チェックなし目標では、その資源を使わない目標は続けます）。ノード指定は計算タブの一番上にあり、全資源が固定の並びで表示され、使っていない資源は折りたたみの中から指定できます。</li>
@@ -4967,7 +4967,7 @@
          unchecked row's rate cell is locked and the row joins
          the ratio search (waterfillUnchecked below) over
          whatever specified supply remains, weighted by what it
-         could make alone times its difficulty (shareWeights
+         could make alone and its difficulty (shareWeights
          below), never by the number shown in its locked cell. When the priority rows
          alone exceed the supply, they are secured top-down: the
          first one that does not fit is cut to what remains and
@@ -5063,10 +5063,17 @@
         soloCache = { key: key, rates: rates };
         return rates;
       }
+      /* how much say a target's difficulty has in sharing the
+         resources: 1 shares in plain proportion to it, more favours
+         the hard targets further, 0 shares evenly */
+      var DIFFICULTY_POWER = 1.5;
+      function difficultyShare(id) {
+        return Math.pow(targetDifficulty(id), DIFFICULTY_POWER);
+      }
       /* the unchecked rows' weights: what the row could make alone,
-         times its part of the summed difficulty. Rates in this ratio
-         give every row a share of the resources in proportion to
-         its difficulty. The difficulty as plain items per minute
+         times its part of the summed difficultyShare. Rates in this
+         ratio give every row a share of the resources in proportion
+         to its difficultyShare. The difficulty as plain items per minute
          would count twice: a hard item also takes far more ore
          each, and left the easy rows next to nothing. A row with no
          rate of its own keeps the difficulty as its weight */
@@ -5075,9 +5082,9 @@
         var ids = targetList().filter(function (t) { return !isPriorityRow(t); })
           .map(function (t) { return t.id; });
         var solo = soloRates(ids), sum = 0, weights = {};
-        ids.forEach(function (id) { sum += targetDifficulty(id); });
+        ids.forEach(function (id) { sum += difficultyShare(id); });
         ids.forEach(function (id) {
-          weights[id] = solo[id] > 0 ? solo[id] * targetDifficulty(id) / sum
+          weights[id] = solo[id] > 0 ? solo[id] * difficultyShare(id) / sum
             : targetDifficulty(id);
         });
         return weights;
@@ -5101,8 +5108,8 @@
         return shareWeights()[t.id] || targetDifficulty(t.id);
       }
       /* how one assignment serves the unchecked rows, as one number:
-         the mean of their scales with the difficulty as each one's
-         say, multiplied rather than added. A sum let one row take
+         the mean of their scales with the difficultyShare as each
+         one's say, multiplied rather than added. A sum let one row take
          everything and the others stand at 0 whenever that row was
          cheap; a product does not. A row that cannot run reads as a
          tiny scale, so the others still count */
@@ -5110,7 +5117,7 @@
         var sum = 0, total = 0;
         targetList().forEach(function (t) {
           if (isPriorityRow(t)) return;
-          var d = targetDifficulty(t.id);
+          var d = difficultyShare(t.id);
           sum += d * Math.log(Math.max(1e-6, scales[t.id] || 0));
           total += d;
         });
@@ -9393,7 +9400,7 @@
           extractorGridClock, groupingModeForPlan, displayCapBinGrouping,
           solveMulti, targetList, primaryTarget, syncTargetMirror, isTargetDemand,
           targetDemandsAt, targetRateAt, isPriorityRow, priorityActive,
-          typedDemands, targetDifficulty, shareWeights, targetWeight, shareScore, uncheckedActive, allocationActive,
+          typedDemands, targetDifficulty, difficultyShare, shareWeights, targetWeight, shareScore, uncheckedActive, allocationActive,
           scaleDemands, representativeRate, priorityScaleLimit,
           waterfillUnchecked, prioritySolve, targetIdsOf,
           tierCap, researchNameDone, altResearchOk, altOwned, altUsable, searchScaleRate,
@@ -9406,7 +9413,7 @@
           + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,layoutLegacyTargetPin=false,"
           + "layoutAllocPin=null,layoutWeightPin=null,layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
           + "var clockCapPin=null,transportCapTier=9,tapsFitCache={},autoSpecOverride=null,usedSpecOverride=null;\n"
-          + "var difficultyCache={},RECIPE_TIER=" + JSON.stringify(RECIPE_TIER) + ";\n"
+          + "var difficultyCache={},DIFFICULTY_POWER=" + DIFFICULTY_POWER + ",RECIPE_TIER=" + JSON.stringify(RECIPE_TIER) + ";\n"
           + "var BELTS=" + JSON.stringify(BELTS) + ",PIPES=" + JSON.stringify(PIPES) + ";\n"
           + "var CLOCK_UNIT=" + CLOCK_UNIT
           + ",CLOCK_ERROR_LIMIT_PPM=" + CLOCK_ERROR_LIMIT_PPM
