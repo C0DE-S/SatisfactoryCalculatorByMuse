@@ -342,7 +342,8 @@ function limitDiagText(plan) {
   if (hasUnspecifiable) {
     body += "ノード指定ができないものは、目標生産数モードでは自動で賄えます。";
   }
-  return { echo: "指定した資源だけでは作れません", body: body };
+  var lack = !hasResearch && !hasUnspecifiable && namesText(nodeFixIds(plan));
+  return { echo: lack ? lack + "のノードが未指定" : "指定した資源だけでは作れません", body: body };
 }
 /* target mode's reachability in the echo line's short form:
    reachable from the specified nodes, not using them, or
