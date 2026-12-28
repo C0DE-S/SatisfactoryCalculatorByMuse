@@ -717,3 +717,30 @@ test("配置レイアウト：つなぐ相手がほかの階にあるときは�
   assert.equal(await page.evaluate(() => balState.floor.cur), 0);
   assert.match(await page.locator("#fp-sel-lab").textContent(), /固定子.*24台を選択中/);
 });
+
+test("配置レイアウト：手で置いた機械は、作るものを選ぶと足りない機械をその場で足せる", async (t) => {
+  const page = await openApp(t);
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  await page.evaluate(() => {
+    fpStarted = true;
+    [20, 29].forEach((x) => balState.floor.floors[0].items.push({ t: "assembler", p: "", x, y: 50, r: 0 }));
+    renderFloor();
+  });
+  const runs = () => page.evaluate(() => Object.fromEntries(fpRuns(fpItems()).map((r) => [fpRunName(r), r.n])));
+  await page.locator("#fp-grid .fp-cap", { hasText: /^組立機/ }).first().click();
+  await page.locator("#fp-make").selectOption("reinforced_iron_plate");
+  assert.deepEqual(await runs(), { 強化鉄板: 2 });
+  const more = page.locator("#fp-flow .fp-short");
+  assert.deepEqual(await more.allTextContents(), ["製作機を3台足す", "製作機を3台足す"]);
+  await more.first().click();
+  assert.deepEqual(await runs(), { 強化鉄板: 2, 鉄板: 3 });
+  // 選んでいた機械はそのままなので、続けて足せる
+  await more.click();
+  assert.equal(await more.count(), 0);
+  assert.deepEqual(await runs(), { 強化鉄板: 2, 鉄板: 3, ネジ: 3 });
+  const count = await page.evaluate(() => { fpSanitize(); return fpItems().length; });
+  assert.equal(count, 8);
+  await page.locator("#fp-undo").click();
+  assert.equal((await runs()).ネジ, undefined);
+});
