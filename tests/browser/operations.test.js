@@ -247,6 +247,7 @@ test("配置レイアウト：共有リンクを別の端末で開くと、同�
   await tab(page, "tools");
   await page.locator("#toolsw-floor").click();
   await page.locator("#fp-start-plan").click();
+  await page.locator("#fp-saves .fold-head").click();
   await page.locator("#fp-memo").fill("自分用のメモ");
   const placed = (p) => p.evaluate(() => [balState.floor.cols, balState.floor.rows, balState.floor.floors]);
   const hash = await sharedHash(page, "#fp-share");
