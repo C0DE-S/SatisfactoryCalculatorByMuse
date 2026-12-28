@@ -169,7 +169,7 @@ function planUnits(plan, cond) {
    placing them takes, most first */
 function buildCost(plan, groups, cond) {
   /* no prototype: one machine is named "constructor" */
-  var counts = Object.create(null), sum = {};
+  var counts = Object.create(null);
   function add(key, n) { if (n > 0) counts[key] = (counts[key] || 0) + n; }
   plan.res.rows.forEach(function (r) {
     var grp = groups[r.itemId || r.id];
@@ -186,15 +186,20 @@ function buildCost(plan, groups, cond) {
   });
   var names = { oil: "原油抽出機", water: "揚水ポンプ", nitrogen: "地下資源抽出機", pressurizer: "資源井加圧機",
     miner1: "採鉱機 Mk.1", miner2: "採鉱機 Mk.2", miner3: "採鉱機 Mk.3" };
-  Object.keys(counts).forEach(function (key) {
-    var parts = BUILD_COSTS[key];
-    Object.keys(parts).forEach(function (id) { sum[id] = (sum[id] || 0) + parts[id] * counts[key]; });
-  });
   return {
     buildings: Object.keys(counts).map(function (key) {
       return { ja: MACHINES[key] ? MACHINES[key].ja : names[key], count: counts[key] };
     }),
-    items: Object.keys(sum).map(function (id) { return { id: id, amount: sum[id] }; })
-      .sort(function (a, b) { return b.amount - a.amount || (a.id < b.id ? -1 : 1); })
+    items: buildParts(counts)
   };
+}
+/* the parts for { machine: count }, most first */
+function buildParts(counts) {
+  var sum = {};
+  Object.keys(counts).forEach(function (key) {
+    var parts = BUILD_COSTS[key] || {};
+    Object.keys(parts).forEach(function (id) { sum[id] = (sum[id] || 0) + parts[id] * counts[key]; });
+  });
+  return Object.keys(sum).map(function (id) { return { id: id, amount: sum[id] }; })
+    .sort(function (a, b) { return b.amount - a.amount || (a.id < b.id ? -1 : 1); });
 }

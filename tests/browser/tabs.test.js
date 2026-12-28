@@ -768,6 +768,10 @@ test("配置レイアウト：置き終わると、置いた機械の作るも�
   assert.match(await page.locator("#fp-sel-lab").textContent(), /製作機2台を選択中/);
   await page.locator("#fp-make").selectOption("iron_plate");
   await page.locator("#fp-flow [data-fp-more]").click();
+  // 建てる素材は、置いてある機械の分
+  await page.locator("#fp-cost .fold-head").click();
+  assert.deepEqual(await page.locator("#fp-cost .raw-cell").allTextContents(),
+    ["ケーブル16 個", "ワイヤー16 個", "鉄のロッド10 個", "強化鉄板4 個"]);
   // 上に余裕がないので、全体を下げて真上に置く
   const got = await page.evaluate(() => { fpSanitize(); return { rows: balState.floor.rows, items: fpItems() }; });
   assert.equal(got.items.length, 4);
@@ -775,6 +779,7 @@ test("配置レイアウト：置き終わると、置いた機械の作るも�
   const up = got.items.filter((i) => i.t === "smelter"), use = got.items.filter((i) => i.t === "constructor");
   assert.ok(up.length === 2 && up.every((i) => i.y >= 5 && i.y + 13 <= use[0].y - 5 + 0.01));
   for (let i = 0; i < 9 && !(await page.locator("#fp-undo").isDisabled()); i++) await page.locator("#fp-undo").click();
+  assert.equal(await page.locator("#fp-cost").isVisible(), false);
   assert.equal(await page.evaluate(() => fpItems().length), 0);
   assert.equal(await page.locator("#fp-redo").isDisabled(), false);
 });
