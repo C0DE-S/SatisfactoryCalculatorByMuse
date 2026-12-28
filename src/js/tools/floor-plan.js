@@ -81,6 +81,7 @@ var fpClip = null;   /* copied / cut machines {items:[{t,r,dx,dy}]} */
 var fpPasteGroup = null; /* armed multi paste (clip items) or null */
 var fpGhostCell = null; /* grid cell the hover ghost is drawn at, or null */
 var fpDropDrag = null; /* ends a drag without landing it (initFloor) */
+var fpPutFree = null; /* one machine placed without a pointer; set by initFloor */
 var fpJustPlaced = null; /* box of the machine placed last: no ghost over it */
 var fpViewCtrl = null; /* grid viewport (setupDiagramView) */
 var fpViewKey = "";    /* cols x rows the view last fitted */
@@ -670,9 +671,21 @@ function fpZoomed(scale) {
 /* all at once: every name shown, then every size read, then
    the verdicts written, so the page lays out once however
    many machines there are */
+/* an item's picture as a class: hundreds of machines share one
+   rule instead of each carrying the picture in its markup */
+var fpIconRules = null, fpIconSeen = {};
+function fpItemIcon(id) {
+  if (!fpIconRules) fpIconRules = document.head.appendChild(document.createElement("style"));
+  if (!fpIconSeen[id]) {
+    fpIconSeen[id] = true;
+    fpIconRules.sheet.insertRule(".fp-img-" + id + ' { background-image: url("' + (ICON_DATA[id] || "data:,") + '"); }');
+  }
+  return '<span class="fp-img fp-img-' + id + '"></span>';
+}
+var FP_ICON_PX = 22; /* the icon's row over a name, as in the CSS */
 function fpFitLabels(els) {
   els = Array.prototype.filter.call(els, function (el) { return el.querySelector(".fp-name"); });
-  els.forEach(function (el) { el.classList.remove("glyph", "tiny"); });
+  els.forEach(function (el) { el.classList.remove("glyph", "tiny", "noicon"); });
   els.map(function (el) {
     var name = el.querySelector(".fp-name"), nw = name.offsetWidth, nh = name.offsetHeight;
     if (!nw || !el.clientWidth) return "";
@@ -680,8 +693,12 @@ function fpFitLabels(els) {
     var c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
     /* the port marks keep a row at the front and the back */
     var ports = el.querySelector(".fp-portmark") ? 26 : 4;
-    if (nw * c + nh * s <= el.clientWidth - 4 / fpZoom
-      && nw * s + nh * c <= el.clientHeight - ports / fpZoom) return "";
+    function fits(h) {
+      return nw * c + h * s <= el.clientWidth - 4 / fpZoom && nw * s + h * c <= el.clientHeight - ports / fpZoom;
+    }
+    if (fits(nh)) return "";
+    /* the name without the item's icon over it */
+    if (name.querySelector(".fp-img") && fits(nh - FP_ICON_PX / fpZoom)) return "noicon";
     return el.clientHeight * fpZoom < 36 ? "glyph tiny" : "glyph";
   }).forEach(function (look, i) { if (look) els[i].className += " " + look; });
 }
@@ -789,8 +806,10 @@ function renderFloor() {
         + "</button>";
     }).join("");
     pal.querySelectorAll("[data-fp-pick]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
+      btn.addEventListener("click", function (ev) {
         var id = btn.getAttribute("data-fp-pick");
+        /* chosen by key: there is no pointer to place it with */
+        if (!ev.detail) { fpPutFree(id); return; }
         fpPick = (fpPick === id) ? null : id;
         fpClearSel(); fpPasteGroup = null; fpNotice = "";
         if (fpPick) fpFoldWindowForPick();
@@ -815,7 +834,7 @@ function renderFloor() {
     return '<div class="fp-under" aria-hidden="true" style="--fp-c:' + m.c + ";"
       + fpBoxStyle(m, it.x, it.y, it.r) + '"></div>';
   }).join("") + fpItems().map(function (it, i) {
-    var m = fpMach(it.t, it);
+    var m = fpMach(it.t, it), icon = it.p ? fpItemIcon(it.p) : "";
     return '<div class="fp-mach' + (it.t === "blocked" ? " blocked" : "")
       + (fpSelHas(i) ? " sel" : "")
       + " " + fpFrontClass(m)
@@ -826,9 +845,9 @@ function renderFloor() {
       + fpBoxStyle(m, it.x, it.y, it.r) + '">'
       + fpPortMarks(m)
       + '<span class="fp-name" style="transform:rotate('
-      + (-it.r * 45) + 'deg)">' + m.ja + "</span>"
+      + (-it.r * 45) + 'deg)">' + icon + m.ja + "</span>"
       + '<span class="fp-glyph" style="transform:rotate('
-      + (-it.r * 45) + 'deg)">' + m.g + "</span></div>";
+      + (-it.r * 45) + 'deg)">' + (icon || m.g) + "</span></div>";
   }).join("") + fpCaptions(fpItems());
   fpFitAll();
   /* selection label + action buttons */
@@ -1268,6 +1287,18 @@ function initFloor() {
     fpNotice = src.length + "個を" + (to + 1) + "Fへ移しました";
     saveState(); renderFloor();
   }
+  /* onto the free ground nearest the middle, selected, so
+     that the arrow keys take it from there */
+  fpPutFree = function (t) {
+    var f = balState.floor;
+    if (!fpHasRoom(1)) return;
+    var spot = fpFreeSpot([{ t: t, p: fpNextMake(t), x: 4 * f.cols, y: 4 * f.rows, r: fpRot }], false);
+    if (!spot) { fpSay("空いている場所がないため置けません"); return; }
+    historyCommitPending();
+    fpPutSelected(spot);
+    fpNotice = fpNameOf(spot[0]) + "を置きました。矢印キーで動かし、Q・Eで回します";
+    saveState(); renderFloor();
+  };
   /* where copies of these fit on the current floor, nearest
      first; null when nowhere */
   function fpFreeSpot(src, beside) {
@@ -1312,11 +1343,12 @@ function initFloor() {
   document.getElementById("fp-dup").addEventListener("click", function () { historyCommitPending(); fpDuplicateSel(); });
   document.getElementById("fp-auto").addEventListener("click", fpAutoArrange);
   document.getElementById("fp-start-plan").addEventListener("click", openFloorWithPlan);
-  document.getElementById("fp-start-hand").addEventListener("click", function () {
+  document.getElementById("fp-start-hand").addEventListener("click", function (ev) {
     fpStarted = true;
     fpNotice = "";
     renderFloor();
     if (floorWindowFolded()) { floorWinCtrl.setMinimized(false); fpSyncOpen(); fpCoverChanged(); }
+    if (!ev.detail) document.querySelector("[data-fp-pick]").focus();
   });
   document.getElementById("fp-same").addEventListener("click", function () {
     var f = balState.floor;

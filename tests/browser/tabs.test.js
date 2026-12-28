@@ -110,7 +110,7 @@ test("道具：配置レイアウトに機械を置き、選び、回し、動�
     return [b.x + b.width * x, b.y + b.height * y];
   };
   const place = async (id, x, y) => {
-    await page.locator(`[data-fp-pick="${id}"]`).evaluate((el) => el.click());
+    await page.locator(`[data-fp-pick="${id}"]`).click();
     await grid.scrollIntoViewIfNeeded();
     await page.mouse.click(...await spot(x, y));
   };
@@ -391,4 +391,18 @@ test("道具：配置レイアウトの保存名は作るものから付き、�
   await page.locator("#fp-save-go").click();
   assert.equal(await page.locator("#fp-save-list .gh-tree-name").count(), 2);
   assert.equal(await name.inputValue(), "強化鉄板の工場2");
+});
+
+test("道具：配置レイアウトはキーボードだけで置いて動かせる", async (t) => {
+  const page = await openApp(t);
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-hand").focus();
+  await page.keyboard.press("Enter"); // 一覧の先頭（製錬炉）へ移る
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await page.evaluate(() => fpItems().map((it) => [it.t, it.x, it.y])),
+    [["smelter", 40.5, 32], ["smelter", 35.5, 32]]);
+  assert.match(await page.locator("#fp-sel-lab").innerText(), /製錬炉を置きました。矢印キーで動かし/);
 });
