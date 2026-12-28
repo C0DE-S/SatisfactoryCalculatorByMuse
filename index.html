@@ -2206,8 +2206,10 @@
       .fp-portmark { position: absolute; width: min(calc(12px / var(--fp-z)), 30%); aspect-ratio: 1;
         transform: translateX(-50%); pointer-events: none; z-index: 1;
         filter: drop-shadow(0 0 1px rgba(0,0,0,.7)); }
-      .fp-portmark.back { top: 1px; }
-      .fp-portmark.front { bottom: 1px; }
+      .fp-portmark.back { top: calc(1px / var(--fp-z)); }
+      .fp-portmark.front { bottom: calc(1px / var(--fp-z)); }
+      /* no room for both: the letter says more than the marks */
+      .tiny .fp-portmark { display: none; }
       .fp-portmark.left { left: 1px; transform: translateY(-50%); }
       .fp-portmark.right { right: 1px; transform: translateY(-50%); }
       .fp-portmark svg { display: block; width: 100%; height: 100%; }
@@ -2284,7 +2286,7 @@
         .fp-float { position: absolute; right: 10px; bottom: 10px; z-index: 5; pointer-events: none; max-width: calc(100% - 20px); }
         .fp-float .alt-filter { min-height: 40px; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
       }
-      .fp-floors { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+      .fp-floors { position: relative; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
       .fp-same { position: absolute; right: 10px; bottom: 60px; z-index: 5;
         border-color: var(--orange); color: var(--orange); box-shadow: 0 2px 8px rgba(0,0,0,.5); }
       /* the floor below, faint under an upper floor's own machines */
@@ -2325,6 +2327,28 @@
          selection or the save-image callout */
       .fp-grid, .fp-mach { -webkit-touch-callout: none;
         -webkit-user-select: none; user-select: none; }
+      @media (max-width: 1023px) {
+        .fp-open { white-space: nowrap; }
+        /* one line of floors, scrolled sideways, however many */
+        .fp-float { flex-wrap: nowrap; }
+        .fp-float .alt-filter { flex: none; }
+        .fp-floors { flex-wrap: nowrap; justify-content: flex-start; min-width: 0; overflow-x: auto;
+          pointer-events: auto; border-radius: 20px; scrollbar-width: none; }
+      }
+      @media (max-width: 359px) {
+        .fp-grid-card .bal-zbtn { padding-inline: 7px; font-size: 12px; }
+        .fp-grid-card .fp-bar { column-gap: 4px; }
+        .fp-grid-card .fp-bar .bal-zbtn { padding: 4px 0; font-size: 11px; }
+      }
+      /* what a run of machines makes, in the aisle over it */
+      .fp-cap { position: absolute; z-index: 1; transform: translateY(-100%); box-sizing: border-box;
+        padding: 0 calc(3px / var(--fp-z)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+        font-size: calc(11px / var(--fp-z)); font-weight: 700; line-height: 1.35; color: var(--ink);
+        background: rgba(16,17,20,.72); }
+      .fp-grid.moving .fp-cap { visibility: hidden; }
+      .fp-cap img { width: calc(15px / var(--fp-z)); height: calc(15px / var(--fp-z)); margin-right: calc(3px / var(--fp-z));
+        vertical-align: middle; object-fit: contain; }
+      .to-floor { display: block; width: 100%; margin: 12px 0; }
     </style>
   </head>
   <body>
@@ -2943,7 +2967,7 @@
               <li>操作類はグリッドの上に重なる窓に入っています。見出しをドラッグで移動、「閉じる」「開く」で最小化・復元できます（スマホでは「機械・設定を開く」でその下に出て、機械を選ぶと自動で閉じます）。スマホでは、グリッドの中をなぞると図が動き、グリッドの外をなぞるとページがスクロールします。グリッドの上の帯には、戻す・やり直す・回転・削除のボタンと、次にする操作の案内が出ます。拡縮はグリッド見出しのボタンです。</li>
               <li>機械を選んで図をタップすると置けます。選んだままなので、同じ機械を続けて置けます（「置き終わる」かEscで終わり）。PCでは一覧から図へドラッグしても置けます。置く位置は50cm刻みで、隣の機械の辺や土台の線が近いとそこにぴったり付きます。細かくずらすときは、拡大するか矢印キーを使います。カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択できます（選択しただけでは薄い表示は出ません）。ドラッグで動かすと着地位置が薄く表示され、重なる位置では赤くなります。スマホでは、選択して空きをタップしても移せます。「複製」を押すと、すぐ隣に同じものを並べます。他の配置物と重なっていなければ置けます（土台からはみ出す位置は不可です）。機械名は回転しても水平に表示されます。</li>
               <li>回転は選択中の機械、または置く前の向きに効きます。45°の向きがほかの機械に当たるときは、次の90°まで回します。置いた機械は右クリック（スマホでは長押し）でも回転・複製・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（「戻す」で戻せます）。</li>
-              <li>「計算した機械の台数を読み込む」と、計算で必要になった機械の残り台数が出ます。置くたびに減り、消すと戻ります（全階の合計）。「残り○台を自動で並べる」と、機械の種類ごとに、ベルトを通す1マスの通路を空けて並べます。置いてある機械は動かさず、足りない分だけ土台を広げます。</li>
+              <li>「計算した機械の台数を読み込む」と、計算で必要になった機械の残り台数が出ます。置くたびに減り、消すと戻ります（全階の合計）。「残り○台を自動で並べる」と、作るものごとに工程の順で、ベルトを通す1マスの通路を空けて並べ、上に品目・台数・クロックを出します。配置タブの「土台の上に実寸で並べる」からも始められます。置いてある機械は動かさず、足りない分だけ土台を広げます。</li>
               <li>配置不可エリアは横×縦のメートルを指定して置けます。エリアと重なる機械は置けず、機械と重なるエリアも置けません。移動・回転・削除・保存は機械と同じです。小さい機械は色と1文字の印で見分けられます（パレットの色付き印と同じ色・文字です）。</li>
               <li>複数選択もできます。空きをドラッグすると範囲選択です（Shift併用で今の選択に追加）。ShiftまたはCtrlを押しながらクリックでも追加選択できます。図の「複数選択」を入れると、タップで追加・解除、空きドラッグで範囲選択になります（スマホはこちら）。選択したままドラッグでまとめて移動、回転・削除・コピー・切り取りもまとめて効きます。回転は選択全体の中心を中心にまとめて回り（機械の向きも一緒に回ります）、全部収まる時だけ回ります。図の移動はスペースキーを押しながらドラッグです（スマホではそのままドラッグで移動できます）。</li>
               <li>Ctrlを押しながらドラッグすると複製でき、Shiftを押しながらドラッグすると水平・垂直のどちらか大きい方向への直線移動になります。どちらもドラッグの途中で押す・離すと切り替わります。</li>
@@ -11030,7 +11054,7 @@
       var GEN_MAX_MW = 10000000;
       function balNormalize(t) {
         var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powMk: 1, genMw: 1000, genClock: 1, geysers: {},
-          floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {}, rot45: true, snap1m: true, memo: "" } };
+          floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {}, make: [], rot45: true, snap1m: true, memo: "" } };
         if (!t || typeof t !== "object") return d;
         if (t.tool === "power" || t.tool === "gen" || t.tool === "floor") d.tool = t.tool;
         if (typeof t.genMw === "number" && t.genMw >= 0 && isFinite(t.genMw)) d.genMw = Math.min(GEN_MAX_MW, t.genMw);
@@ -11081,6 +11105,7 @@
                  integers and pass through unchanged) */
               var out = { t: it.t, x: Math.round(Number(it.x) * 2) / 2,
                 y: Math.round(Number(it.y) * 2) / 2, r: ((r % 8) + 8) % 8 };
+              if (typeof it.p === "string" && Object.prototype.hasOwnProperty.call(ITEMS, it.p)) out.p = it.p;
               if (it.t === "blocked") {
                 var bw = Number(it.w), bh = Number(it.h);
                 out.w = isFinite(bw) ? Math.min(240, Math.max(0.5,
@@ -11104,10 +11129,19 @@
           if (typeof t.floor.memo === "string") d.floor.memo = t.floor.memo.slice(0, 4000);
           d.floor.rot45 = t.floor.rot45 === true;
           d.floor.snap1m = t.floor.snap1m === true;
+          /* what the imported count's machines make: { t: machine,
+             p: item, n: count, c: clock } in building order */
+          if (Array.isArray(t.floor.make)) {
+            d.floor.make = t.floor.make.slice(0, 300).filter(function (m) {
+              return m && typeof m.t === "string" && Object.prototype.hasOwnProperty.call(ITEMS, m.p) && Number(m.n) > 0;
+            }).map(function (m) {
+              return { t: m.t, p: m.p, n: Math.min(9999, Math.floor(Number(m.n))), c: Number(m.c) > 0 ? Number(m.c) : 0 };
+            });
+          }
           if (t.floor.need && typeof t.floor.need === "object") {
             Object.keys(t.floor.need).forEach(function (k) {
               var v = Math.floor(Number(t.floor.need[k]));
-              if (isFinite(v) && v > 0) d.floor.need[k] = Math.min(999, v);
+              if (isFinite(v) && v > 0) d.floor.need[k] = Math.min(9999, v);
             });
           }
         }
@@ -23417,7 +23451,8 @@
           + '<div class="stat hero"><div class="k">必要土台</div><div class="v num">約' + totals.found + '<span class="u">枚</span></div></div>'
           + '<div class="stat"><div class="k">分配器</div><div class="v num" id="stat-split">' + totals.split + '<span class="u">個</span></div></div>'
           + '<div class="stat"><div class="k">合流器</div><div class="v num" id="stat-merge">' + totals.merge + '<span class="u">個</span></div></div>'
-          + '</div>';
+          + '</div>'
+          + '<button class="default-rate-btn to-floor" id="btn-to-floor" type="button">土台の上に実寸で並べる</button>';
 
         html += '<div class="legend-panel"><button class="legend-head" id="legend-toggle" type="button" aria-expanded="' + (legendOpen ? "true" : "false") + '"><span class="tick" aria-hidden="true"></span>凡例<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button><div class="legend-body" id="legend-body"' + (legendOpen ? "" : " hidden") + '><div class="legend">'
           + '<div class="lg-row"><span class="li"><span class="line-sample">' + chevHtml() + '</span><b>ベルト</b></span>'
@@ -23637,6 +23672,7 @@
           if (gb) gb.hidden = open;
           if (!open) fitGuideColumns();
         });
+        document.getElementById("btn-to-floor").addEventListener("click", openFloorWithPlan);
         var legendBtn = document.getElementById("legend-toggle");
         if (legendBtn) legendBtn.addEventListener("click", function () {
           legendOpen = !legendOpen;
@@ -27168,9 +27204,43 @@
         });
         return counts;
       }
-      function fpRemaining(t, placed) {
-        var need = Object.prototype.hasOwnProperty.call(balState.floor.need, t) ? balState.floor.need[t] : 0;
-        return Math.max(0, need - (placed[t] || 0));
+      /* what is still to place, in building order: { t, p, n }.
+         A placed machine counts for the item it carries; one
+         without an item, or beyond what its item needs, for
+         whatever its type still lacks */
+      function fpLeft() {
+        var f = balState.floor, have = Object.create(null), spare = fpPlacedCounts();
+        f.floors.forEach(function (fl) {
+          fl.items.forEach(function (it) {
+            if (it.p) have[it.t + "/" + it.p] = (have[it.t + "/" + it.p] || 0) + 1;
+          });
+        });
+        var list = f.make.filter(function (m) { return Object.prototype.hasOwnProperty.call(f.need, m.t); });
+        if (!list.length) {
+          list = Object.keys(f.need).map(function (t) { return { t: t, n: f.need[t] }; });
+        }
+        list = list.map(function (m) {
+          var used = Math.min(m.n, (m.p && have[m.t + "/" + m.p]) || 0);
+          spare[m.t] = (spare[m.t] || 0) - used;
+          return { t: m.t, p: m.p, n: m.n - used };
+        });
+        list.forEach(function (m) {
+          var used = Math.min(m.n, spare[m.t] || 0);
+          m.n -= used; spare[m.t] -= used;
+        });
+        return list.filter(function (m) { return m.n > 0; });
+      }
+      function fpRemaining(t, left) {
+        return (left || fpLeft()).reduce(function (n, m) { return m.t === t ? n + m.n : n; }, 0);
+      }
+      /* the item the next machine of a type is for */
+      function fpNextMake(t) {
+        var next = fpLeft().find(function (m) { return m.t === t; });
+        return next && next.p;
+      }
+      /* 製作機（鉄板） */
+      function fpNameOf(it) {
+        return fpMach(it.t, it).ja + (it.p ? "（" + ITEMS[it.p].ja + "）" : "");
       }
       /* read the machine counts of the generated layout — the
          same count the layout tab builds (dedicated-line groups
@@ -27252,18 +27322,20 @@
         var idMap = Object.create(null);
         idMap.particle_accelerator = "accelerator";
         idMap.quantum_encoder = "quantum";
-        function add(machine, n) {
-          var id = idMap[machine] || machine;
-          if (FP_BY_ID[id] && n) need[id] = (need[id] || 0) + n;
-        }
-        units.forEach(function (u) { add(u.machine, u.count); });
-        Object.keys(groups).forEach(function (item) {
-          var g = groups[item];
-          add(g.producer.machine, -g.producer.count);
-          g.groups.forEach(function (gr) { add(g.producer.machine, gr.count); });
+        var make = [];
+        units.forEach(function (u) {
+          var id = idMap[u.machine] || u.machine, item = u.itemId || u.id;
+          var g = groups[item], own = g && g.producer === u;
+          var n = own ? g.groups.reduce(function (sum, gr) { return sum + gr.count; }, 0) : u.count;
+          if (!FP_BY_ID[id] || !(n > 0)) return;
+          need[id] = (need[id] || 0) + n;
+          var same = make.find(function (m) { return m.t === id && m.p === item; });
+          /* two recipes, or lines at their own clocks: no one figure */
+          if (same) { same.n += n; same.c = 0; }
+          else make.push({ t: id, p: item, n: n, c: own ? 0 : u.clock });
         });
-        Object.keys(need).forEach(function (k) { if (need[k] <= 0) delete need[k]; });
         balState.floor.need = need;
+        balState.floor.make = make;
         var needSum = Object.keys(need).reduce(function (n, k) { return n + need[k]; }, 0);
         fpNotice = !needSum ? "読み込める機械がありません。計算タブで目標を設定してください"
           : needSum + "台を読み込みました（" + (snap ? "配置タブの図" : "計算タブの条件") + "）";
@@ -27638,21 +27710,53 @@
         fpZoom = scale;
         document.getElementById("fp-grid").style.setProperty("--fp-z", scale);
         clearTimeout(fpZoomTimer);
-        fpZoomTimer = setTimeout(function () {
-          document.querySelectorAll("#fp-grid .fp-mach").forEach(fpFitLabel);
-        }, 80);
+        fpZoomTimer = setTimeout(fpFitAll, 80);
       }
-      function fpFitLabel(el) {
-        var name = el.querySelector(".fp-name");
-        if (!name) return;
-        el.classList.remove("glyph");
-        var nw = name.offsetWidth, nh = name.offsetHeight;
-        if (!nw || !el.clientWidth) return;
-        var a = Number(el.getAttribute("data-r") || 0) * Math.PI / 4;
-        var c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
-        if (nw * c + nh * s > el.clientWidth - 4 / fpZoom
-            || nw * s + nh * c > el.clientHeight - 4 / fpZoom)
-          el.classList.add("glyph");
+      /* all at once: every name shown, then every size read, then
+         the verdicts written, so the page lays out once however
+         many machines there are */
+      function fpFitLabels(els) {
+        els = Array.prototype.filter.call(els, function (el) { return el.querySelector(".fp-name"); });
+        els.forEach(function (el) { el.classList.remove("glyph", "tiny"); });
+        els.map(function (el) {
+          var name = el.querySelector(".fp-name"), nw = name.offsetWidth, nh = name.offsetHeight;
+          if (!nw || !el.clientWidth) return "";
+          var a = Number(el.getAttribute("data-r") || 0) * Math.PI / 4;
+          var c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+          /* the port marks keep a row at the front and the back */
+          var ports = el.querySelector(".fp-portmark") ? 26 : 4;
+          if (nw * c + nh * s <= el.clientWidth - 4 / fpZoom
+            && nw * s + nh * c <= el.clientHeight - ports / fpZoom) return "";
+          return el.clientHeight * fpZoom < 36 ? "glyph tiny" : "glyph";
+        }).forEach(function (look, i) { if (look) els[i].className += " " + look; });
+      }
+      function fpFitAll() { fpFitLabels(document.querySelectorAll("#fp-grid .fp-mach")); }
+      /* what a run of machines makes, over its first one: item,
+         count and clock. Machines side by side share a caption */
+      function fpCaptions(items) {
+        var f = balState.floor, runs = [];
+        items.map(function (it) {
+          var dm = fpDims(it.t, it.r, it);
+          return { it: it, l: it.x - 4 * dm.w, r: it.x + 4 * dm.w, t: it.y - 4 * dm.d };
+        }).filter(function (b) { return b.it.p; }).sort(function (a, b) {
+          return a.t - b.t || a.l - b.l;
+        }).forEach(function (b) {
+          var run = runs.find(function (o) {
+            return o.it.t === b.it.t && o.it.p === b.it.p && o.it.r === b.it.r && o.t === b.t && Math.abs(o.r - b.l) < 0.6;
+          });
+          if (run) { run.r = b.r; run.n++; }
+          else runs.push({ it: b.it, l: b.l, r: b.r, t: b.t, n: 1 });
+        });
+        return runs.map(function (run) {
+          /* room up to the next caption on the same line */
+          var end = runs.reduce(function (x, o) {
+            return o.l > run.l && Math.abs(o.t - run.t) < 4 ? Math.min(x, o.l) : x;
+          }, 8 * f.cols);
+          var made = f.make.find(function (m) { return m.t === run.it.t && m.p === run.it.p; });
+          return '<div class="fp-cap" style="left:' + run.l / f.cols / 8 * 100 + "%;top:" + run.t / f.rows / 8 * 100
+            + "%;max-width:" + (end - run.l) / f.cols / 8 * 100 + '%">' + iconImg(run.it.p, "") + esc(ITEMS[run.it.p].ja)
+            + (run.n > 1 ? " ×" + run.n : "") + (made && made.c ? " " + fmt(made.c * 100) + "%" : "") + "</div>";
+        }).join("");
       }
       function renderFloor() {
         var grid = document.getElementById("fp-grid");
@@ -27682,6 +27786,8 @@
               + (i + 1) + "F</button>";
           }).join("") + (f.floors.length < FP_MAX_FLOORS
             ? '<button class="alt-filter fp-add-floor" type="button" title="階を1つ増やす">＋階</button>' : "");
+          var here = floorsEl.children[f.cur];
+          floorsEl.scrollLeft = here.offsetLeft - (floorsEl.clientWidth - here.offsetWidth) / 2;
           var add = floorsEl.querySelector(".fp-add-floor");
           if (add) add.addEventListener("click", function () {
             historyCommitPending();
@@ -27698,11 +27804,11 @@
             });
           });
         }
-        var placed = fpPlacedCounts();
+        var placed = fpPlacedCounts(), lacking = fpLeft();
         var hasNeed = Object.keys(f.need).length > 0;
         var needClear = document.getElementById("fp-need-clear");
         if (needClear) needClear.hidden = !hasNeed;
-        var left = Object.keys(f.need).reduce(function (n, id) { return n + fpRemaining(id, placed); }, 0);
+        var left = lacking.reduce(function (n, m) { return n + m.n; }, 0);
         var auto = document.getElementById("fp-auto");
         if (auto) {
           auto.hidden = !left;
@@ -27716,7 +27822,7 @@
           pal.innerHTML = FP_MACHINES.filter(isNeeded).concat(FP_MACHINES.filter(function (m) {
             return !isNeeded(m);
           })).map(function (m) {
-            var remain = hasNeed && Object.prototype.hasOwnProperty.call(f.need, m.id) ? fpRemaining(m.id, placed) : null;
+            var remain = hasNeed && Object.prototype.hasOwnProperty.call(f.need, m.id) ? fpRemaining(m.id, lacking) : null;
             return '<button class="alt-filter' + (remain === 0 ? " done" : "")
               + '" type="button" data-fp-pick="' + m.id
               + '" aria-pressed="' + (fpPick === m.id ? "true" : "false") + '">'
@@ -27760,7 +27866,7 @@
             + " " + fpFrontClass(m)
             + '" data-fp-i="' + i + '" data-r="' + it.r
             + '" data-cx="' + it.x + '" data-cy="' + it.y + '" role="button"'
-            + ' aria-label="' + m.ja + '" title="' + m.ja + '" style="--fp-c:'
+            + ' aria-label="' + esc(fpNameOf(it)) + '" title="' + esc(fpNameOf(it)) + '" style="--fp-c:'
             + m.c + ";"
             + fpBoxStyle(m, it.x, it.y, it.r) + '">'
             + fpPortMarks(m)
@@ -27768,8 +27874,8 @@
             + (-it.r * 45) + 'deg)">' + m.ja + "</span>"
             + '<span class="fp-glyph" style="transform:rotate('
             + (-it.r * 45) + 'deg)">' + m.g + "</span></div>";
-        }).join("");
-        grid.querySelectorAll(".fp-mach").forEach(fpFitLabel);
+        }).join("") + fpCaptions(fpItems());
+        fpFitAll();
         /* selection label + action buttons */
         var lab = document.getElementById("fp-sel-lab");
         if (lab) {
@@ -27778,10 +27884,10 @@
             || (fpSelList.length > 1
               ? fpSelList.length + "台を選択中"
               : (one >= 0 && fpItems()[one]
-              ? fpMach(fpItems()[one].t, fpItems()[one]).ja + "を選択中（正面："
+              ? fpNameOf(fpItems()[one]) + "を選択中（正面："
                 + fpFrontDir(fpItems()[one].r) + "）" + (fpNarrow() ? "：空きをタップでそこへ移動" : "")
               : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置をタップ"
-              : (fpPick ? fpMach(fpPick).ja + "を置く位置をタップ（正面："
+              : (fpPick ? fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をタップ（正面："
                   + fpFrontDir(fpRot) + "）。続けて置けます"
               : fpNarrow() ? (fpItems().length ? "機械：タップで選択、なぞって移動／空き：図を移動"
                 : "「機械・設定を開く」で機械を選び、図をタップ")
@@ -27824,15 +27930,13 @@
           var parts = FP_MACHINES.filter(function (m) { return counts[m.id] || Object.prototype.hasOwnProperty.call(f.need, m.id); })
             .map(function (m) {
               return m.ja + " <b>" + (counts[m.id] || 0) + "</b>台"
-                + (Object.prototype.hasOwnProperty.call(f.need, m.id) ? "（残り" + fpRemaining(m.id, counts) + "）" : "");
+                + (Object.prototype.hasOwnProperty.call(f.need, m.id) ? "（残り" + fpRemaining(m.id, lacking) + "）" : "");
             });
-          var remainTotal = 0;
-          Object.keys(f.need).forEach(function (k) { remainTotal += fpRemaining(k, counts); });
           st.innerHTML = "土台 <b>" + f.cols + "×" + f.rows + " = "
             + (f.cols * f.rows) + "</b>枚"
             + (f.floors.length > 1 ? " × <b>" + f.floors.length + "</b>階" : "")
             + " ・ 機械 <b>" + total + "</b>台（この階 " + floorMach + "台）"
-            + (hasNeed ? " ・ 残り <b>" + remainTotal + "</b>台" : "")
+            + (hasNeed ? " ・ 残り <b>" + left + "</b>台" : "")
             + (parts.length ? "<br>" + parts.join(" ・ ") : "");
         }
         fpSyncView();
@@ -27862,7 +27966,7 @@
       function fpCoverChanged() {
         if (!fpViewCtrl) return;
         fpViewCtrl.coverChanged();
-        document.querySelectorAll("#fp-grid .fp-mach").forEach(fpFitLabel);
+        fpFitAll();
       }
       function fpCellAt(ev) {
         var grid = document.getElementById("fp-grid");
@@ -28184,7 +28288,7 @@
           offs = offs.concat(rest);
           for (var o = 0; o < offs.length; o++) {
             var proposed = src.map(function (it) {
-              return { t: it.t, x: it.x + offs[o][0],
+              return { t: it.t, p: it.p, x: it.x + offs[o][0],
                        y: it.y + offs[o][1], r: it.r, w: it.w, h: it.h };
             });
             if (fpGroupFits(proposed, [])) {
@@ -28245,7 +28349,7 @@
           src.forEach(function (it) { cx += it.x; cy += it.y; });
           cx /= src.length; cy /= src.length;
           fpClip = { items: src.map(function (it) {
-            return { t: it.t, r: it.r, dx: it.x - cx, dy: it.y - cy, w: it.w, h: it.h };
+            return { t: it.t, p: it.p, r: it.r, dx: it.x - cx, dy: it.y - cy, w: it.w, h: it.h };
           }) };
           if (cut) {
             historyCommitPending();
@@ -28272,7 +28376,7 @@
           } else {
             fpPick = null;
             fpPasteGroup = fpClip.items.map(function (p) {
-              return { t: p.t, r: p.r, dx: p.dx, dy: p.dy, w: p.w, h: p.h };
+              return { t: p.t, p: p.p, r: p.r, dx: p.dx, dy: p.dy, w: p.w, h: p.h };
             });
           }
           renderFloor();
@@ -28412,6 +28516,7 @@
           lp = null;
         }
         function dragCleanup(d) {
+          grid.classList.remove("moving");
           fpGhostHide();
           d.entries.forEach(function (e) {
             e.el.classList.remove("drag");
@@ -28490,7 +28595,7 @@
             clones: null, bad: false,
             entries: members.map(function (i) {
               var mi = fpItems()[i];
-              return { idx: i, t: mi.t, r: mi.r, ox: mi.x, oy: mi.y, w: mi.w, h: mi.h,
+              return { idx: i, t: mi.t, p: mi.p, r: mi.r, ox: mi.x, oy: mi.y, w: mi.w, h: mi.h,
                 el: grid.querySelector('[data-fp-i="' + i + '"]') };
             }) };
           /* a phone long-press on the machine opens its menu:
@@ -28550,6 +28655,7 @@
           var dx = clientX - drag.sx, dy = clientY - drag.sy;
           if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
           drag.moved = true;
+          grid.classList.add("moving"); /* captions wait for the drop */
           drag.lastX = clientX; drag.lastY = clientY;
           drag.shift = shift;
           var it = fpItems()[drag.idx];
@@ -28622,7 +28728,7 @@
           drag.bad = !fpGroupFits(proposed,
             drag.copy ? [] : drag.entries.map(function (e) { return e.idx; }));
           var f = balState.floor;
-          var pxPerM = grid.clientWidth / (f.cols * 8);
+          var pxPerM = grid.clientWidth / (f.cols * 8), turned = [];
           drag.entries.forEach(function (e, k) {
             var target = drag.copy ? drag.clones[k] : e.el;
             target.classList.add("drag");
@@ -28633,12 +28739,14 @@
             /* the name/glyph counter-rotation and the glyph
                fit follow the proposal's orientation, so a
                Q/E turn mid-drag reads correctly at once */
+            if (target.getAttribute("data-r") === String(e.r)) return;
+            turned.push(target);
             target.setAttribute("data-r", e.r);
             target.querySelectorAll(".fp-name, .fp-glyph").forEach(function (n) {
               n.style.transform = "rotate(" + (-e.r * 45) + "deg)";
             });
-            fpFitLabel(target);
           });
+          fpFitLabels(turned);
           /* the landing ghost: only while dragging, never for
              a mere selection */
           fpGhostShow(proposed, drag.bad);
@@ -28687,7 +28795,7 @@
           dragCleanup(d);
           fpNotice = "";
           var proposed = d.entries.map(function (e) {
-            return { t: e.t, r: e.r, w: e.w, h: e.h,
+            return { t: e.t, p: e.p, r: e.r, w: e.w, h: e.h,
                      x: e.ox + (e.gx || 0) + d.delta.x,
                      y: e.oy + (e.gy || 0) + d.delta.y };
           });
@@ -28749,11 +28857,21 @@
         function fpGhostShow(proposed, bad) {
           while (fpGhosts.length > proposed.length)
             fpGhosts.pop().remove();
+          var redrawn = [];
           proposed.forEach(function (p, k) {
-            var m = fpMach(p.t, p);
+            var m = fpMach(p.t, p), look = [p.t, p.r, m.mw, m.md].join();
             if (!fpGhosts[k]) fpGhosts[k] = document.createElement("div");
             if (!fpGhosts[k].isConnected) grid.appendChild(fpGhosts[k]);
-            fpGhosts[k].className = "fp-ghost" + (bad ? " bad" : "");
+            fpGhosts[k].classList.add("fp-ghost");
+            fpGhosts[k].classList.toggle("bad", bad);
+            if (fpGhosts[k].dataset.look === look) {
+              /* only moved */
+              fpGhosts[k].style.left = ((p.x / 8 - m.w / 2) / balState.floor.cols * 100) + "%";
+              fpGhosts[k].style.top = ((p.y / 8 - m.d / 2) / balState.floor.rows * 100) + "%";
+              return;
+            }
+            fpGhosts[k].dataset.look = look;
+            redrawn.push(fpGhosts[k]);
             fpGhosts[k].setAttribute("data-r", p.r);
             fpGhosts[k].setAttribute("style", fpBoxStyle(m, p.x, p.y, p.r));
             fpGhosts[k].innerHTML = fpPortMarks(m)
@@ -28761,8 +28879,8 @@
               + (-p.r * 45) + 'deg)">' + m.ja + "</span>"
               + '<span class="fp-glyph" style="transform:rotate('
               + (-p.r * 45) + 'deg)">' + m.g + "</span>";
-            fpFitLabel(fpGhosts[k]);
           });
+          fpFitLabels(redrawn);
         }
         function fpPasteProposed(cell) {
           var entries = fpPasteGroup.map(function (p) {
@@ -28771,7 +28889,7 @@
           var delta = fpClampDelta(entries,
             Math.round(8 * cell.x * 2) / 2, Math.round(8 * cell.y * 2) / 2);
           var landed = fpPasteGroup.map(function (p) {
-            return { t: p.t, r: p.r, x: p.dx + delta.x, y: p.dy + delta.y, w: p.w, h: p.h };
+            return { t: p.t, p: p.p, r: p.r, x: p.dx + delta.x, y: p.dy + delta.y, w: p.w, h: p.h };
           });
           var pull = fpSnapDelta(landed, []);
           landed.forEach(function (p) { p.x += pull.x; p.y += pull.y; });
@@ -28820,9 +28938,7 @@
           fpCoverChanged();
         });
         if (document.fonts && document.fonts.ready)
-          document.fonts.ready.then(function () {
-            grid.querySelectorAll(".fp-mach").forEach(fpFitLabel);
-          });
+          document.fonts.ready.then(fpFitAll);
         /* land the armed machine at a cell; the pick stays for the
            next one unless the imported count is now complete */
         function placePick(cell) {
@@ -28834,11 +28950,11 @@
             return false;
           }
           historyCommitPending();
-          fpItems().push(Object.assign({ t: t, x: pos.x, y: pos.y, r: fpRot }, area));
+          fpItems().push(Object.assign({ t: t, p: fpNextMake(t), x: pos.x, y: pos.y, r: fpRot }, area));
           fpClearSel();
           var dm = fpDims(t, fpRot, area);
           fpJustPlaced = { l: pos.x - 4 * dm.w, r: pos.x + 4 * dm.w, t: pos.y - 4 * dm.d, b: pos.y + 4 * dm.d };
-          if (Object.prototype.hasOwnProperty.call(balState.floor.need, t) && !fpRemaining(t, fpPlacedCounts())) {
+          if (Object.prototype.hasOwnProperty.call(balState.floor.need, t) && !fpRemaining(t)) {
             fpPick = null;
             fpNotice = "必要な" + fpMach(t).ja + "をすべて置きました";
           }
@@ -29020,40 +29136,42 @@
       });
       /* ================= floor plan: lay out what is left =================
          Puts every machine the imported count still asks for on
-         the grid at once: a row per machine type, side by side
-         and facing down, with an aisle between rows for belts.
+         the grid at once, in building order: the machines of one
+         item side by side and facing down, with an aisle before
+         and between the rows for belts.
          What the user already placed stays where it is and the
          rows start below it. The foundation grows only as far as
          the rows need, then further floors take the rest */
       var FP_AISLE = 8;      /* metres between rows */
+      var FP_GROUP_GAP = 4;  /* metres between groups that share a row */
       var FP_MAX_CELLS = 30; /* the size selects' largest value */
       var FP_MAX_FLOORS = 10;
-      /* rows for `want` ([{ t, n }]) on one floor below `top`
-         metres; takes from want what it places */
+      /* rows for `want` ([{ t, p, n }]) on one floor from `top`
+         metres down; takes from want what it places. Short groups
+         share a row, a long one fills rows of its own */
       function fpArrangeRows(want, cols, rows, keep, top) {
         var width = cols * 8, depth = rows * 8, put = [];
         var solid = keep.map(function (it) {
           var dm = fpDims(it.t, it.r, it);
           return { l: it.x - 4 * dm.w, r: it.x + 4 * dm.w, t: it.y - 4 * dm.d, b: it.y + 4 * dm.d };
         });
-        var y = top;
+        var y = top, x = 0, tall = 0;
+        function newRow() { y += tall ? tall + FP_AISLE : 4; x = 0; tall = 0; }
         for (var k = 0; k < want.length; k++) {
           var m = FP_BY_ID[want[k].t];
+          if (x && x + want[k].n * m.mw > width) newRow();
           while (want[k].n > 0 && y + m.md <= depth) {
-            var x = 0, before = put.length;
-            while (want[k].n > 0 && x + m.mw <= width && keep.length + put.length < FP_MAX_ITEMS) {
-              var hit = solid.find(function (s) {
-                return s.l < x + m.mw - 1e-9 && s.r > x + 1e-9 && s.t < y + m.md - 1e-9 && s.b > y + 1e-9;
-              });
-              if (hit) { x = Math.ceil(hit.r * 2) / 2; continue; }
-              put.push({ t: m.id, x: x + m.mw / 2, y: y + m.md / 2, r: 0 });
-              want[k].n--;
-              x += m.mw;
-            }
+            if (x + m.mw > width) { newRow(); continue; }
             if (keep.length + put.length >= FP_MAX_ITEMS) return put;
-            /* a row wholly behind no-place areas: try just below */
-            y += put.length > before ? m.md + FP_AISLE : 4;
+            var hit = solid.find(function (s) {
+              return s.l < x + m.mw - 1e-9 && s.r > x + 1e-9 && s.t < y + m.md - 1e-9 && s.b > y + 1e-9;
+            });
+            if (hit) { x = Math.ceil(hit.r * 2) / 2; continue; }
+            put.push({ t: m.id, p: want[k].p, x: x + m.mw / 2, y: y + m.md / 2, r: 0 });
+            want[k].n--;
+            x += m.mw; tall = Math.max(tall, m.md);
           }
+          x += FP_GROUP_GAP;
         }
         return put;
       }
@@ -29062,13 +29180,13 @@
         items.forEach(function (it) {
           if (it.t !== "blocked") low = Math.max(low, it.y + 4 * fpDims(it.t, it.r, it).d);
         });
-        return low ? Math.ceil(low / 4) * 4 + FP_AISLE : 0;
+        return (low ? Math.ceil(low / 4) * 4 : 0) + FP_AISLE;
       }
       /* { cols, rows, floors: [added items per floor from the
          current one], left } */
       function fpArrangePlan(want) {
         var f = balState.floor;
-        function copy() { return want.map(function (w) { return { t: w.t, n: w.n }; }); }
+        function copy() { return want.map(function (w) { return { t: w.t, p: w.p, n: w.n }; }); }
         function count(list) { return list.reduce(function (n, w) { return n + w.n; }, 0); }
         function fill(cols, rows, more) {
           var rest = copy(), floors = [];
@@ -29089,9 +29207,7 @@
         return got.left ? fill(cols, rows, true) : got;
       }
       function fpAutoArrange() {
-        var f = balState.floor, placed = fpPlacedCounts();
-        var want = FP_MACHINES.map(function (m) { return { t: m.id, n: fpRemaining(m.id, placed) }; })
-          .filter(function (w) { return w.n; });
+        var f = balState.floor, want = fpLeft().filter(function (m) { return FP_BY_ID[m.t]; });
         if (!want.length) return;
         historyCommitPending();
         var got = fpArrangePlan(want), total = 0, grown = got.cols !== f.cols || got.rows !== f.rows;
@@ -29109,6 +29225,22 @@
         fpFoldWindowForPick();
         saveState();
         renderFloor();
+      }
+      /* from the layout tab: this plan's machines, laid out at once
+         on an empty floor plan; one with machines is only given
+         the count, and the button to add them */
+      function openFloorWithPlan() {
+        balState.tool = "floor";
+        switchTab("tools");
+        renderTools();
+        fpImport();
+        if (!balState.floor.floors.some(function (fl) {
+          return fl.items.some(function (it) { return it.t !== "blocked"; });
+        })) { fpAutoArrange(); return; }
+        if (!fpLeft().length) return;
+        fpNotice = "前に置いた機械が残っています。足りない分は「残り○台を自動で並べる」で足せます";
+        renderFloor();
+        if (floorWindowFolded()) { floorWinCtrl.setMinimized(false); fpSyncOpen(); fpCoverChanged(); }
       }
       /* ================= floor plan named saves =================
          The depot trees' treatment, applied to the floor plan:

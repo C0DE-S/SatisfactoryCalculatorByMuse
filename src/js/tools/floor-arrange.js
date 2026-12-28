@@ -1,39 +1,41 @@
 /* ================= floor plan: lay out what is left =================
    Puts every machine the imported count still asks for on
-   the grid at once: a row per machine type, side by side
-   and facing down, with an aisle between rows for belts.
+   the grid at once, in building order: the machines of one
+   item side by side and facing down, with an aisle before
+   and between the rows for belts.
    What the user already placed stays where it is and the
    rows start below it. The foundation grows only as far as
    the rows need, then further floors take the rest */
 var FP_AISLE = 8;      /* metres between rows */
+var FP_GROUP_GAP = 4;  /* metres between groups that share a row */
 var FP_MAX_CELLS = 30; /* the size selects' largest value */
 var FP_MAX_FLOORS = 10;
-/* rows for `want` ([{ t, n }]) on one floor below `top`
-   metres; takes from want what it places */
+/* rows for `want` ([{ t, p, n }]) on one floor from `top`
+   metres down; takes from want what it places. Short groups
+   share a row, a long one fills rows of its own */
 function fpArrangeRows(want, cols, rows, keep, top) {
   var width = cols * 8, depth = rows * 8, put = [];
   var solid = keep.map(function (it) {
     var dm = fpDims(it.t, it.r, it);
     return { l: it.x - 4 * dm.w, r: it.x + 4 * dm.w, t: it.y - 4 * dm.d, b: it.y + 4 * dm.d };
   });
-  var y = top;
+  var y = top, x = 0, tall = 0;
+  function newRow() { y += tall ? tall + FP_AISLE : 4; x = 0; tall = 0; }
   for (var k = 0; k < want.length; k++) {
     var m = FP_BY_ID[want[k].t];
+    if (x && x + want[k].n * m.mw > width) newRow();
     while (want[k].n > 0 && y + m.md <= depth) {
-      var x = 0, before = put.length;
-      while (want[k].n > 0 && x + m.mw <= width && keep.length + put.length < FP_MAX_ITEMS) {
-        var hit = solid.find(function (s) {
-          return s.l < x + m.mw - 1e-9 && s.r > x + 1e-9 && s.t < y + m.md - 1e-9 && s.b > y + 1e-9;
-        });
-        if (hit) { x = Math.ceil(hit.r * 2) / 2; continue; }
-        put.push({ t: m.id, x: x + m.mw / 2, y: y + m.md / 2, r: 0 });
-        want[k].n--;
-        x += m.mw;
-      }
+      if (x + m.mw > width) { newRow(); continue; }
       if (keep.length + put.length >= FP_MAX_ITEMS) return put;
-      /* a row wholly behind no-place areas: try just below */
-      y += put.length > before ? m.md + FP_AISLE : 4;
+      var hit = solid.find(function (s) {
+        return s.l < x + m.mw - 1e-9 && s.r > x + 1e-9 && s.t < y + m.md - 1e-9 && s.b > y + 1e-9;
+      });
+      if (hit) { x = Math.ceil(hit.r * 2) / 2; continue; }
+      put.push({ t: m.id, p: want[k].p, x: x + m.mw / 2, y: y + m.md / 2, r: 0 });
+      want[k].n--;
+      x += m.mw; tall = Math.max(tall, m.md);
     }
+    x += FP_GROUP_GAP;
   }
   return put;
 }
@@ -42,13 +44,13 @@ function fpArrangeTop(items) {
   items.forEach(function (it) {
     if (it.t !== "blocked") low = Math.max(low, it.y + 4 * fpDims(it.t, it.r, it).d);
   });
-  return low ? Math.ceil(low / 4) * 4 + FP_AISLE : 0;
+  return (low ? Math.ceil(low / 4) * 4 : 0) + FP_AISLE;
 }
 /* { cols, rows, floors: [added items per floor from the
    current one], left } */
 function fpArrangePlan(want) {
   var f = balState.floor;
-  function copy() { return want.map(function (w) { return { t: w.t, n: w.n }; }); }
+  function copy() { return want.map(function (w) { return { t: w.t, p: w.p, n: w.n }; }); }
   function count(list) { return list.reduce(function (n, w) { return n + w.n; }, 0); }
   function fill(cols, rows, more) {
     var rest = copy(), floors = [];
@@ -69,9 +71,7 @@ function fpArrangePlan(want) {
   return got.left ? fill(cols, rows, true) : got;
 }
 function fpAutoArrange() {
-  var f = balState.floor, placed = fpPlacedCounts();
-  var want = FP_MACHINES.map(function (m) { return { t: m.id, n: fpRemaining(m.id, placed) }; })
-    .filter(function (w) { return w.n; });
+  var f = balState.floor, want = fpLeft().filter(function (m) { return FP_BY_ID[m.t]; });
   if (!want.length) return;
   historyCommitPending();
   var got = fpArrangePlan(want), total = 0, grown = got.cols !== f.cols || got.rows !== f.rows;
@@ -89,4 +89,20 @@ function fpAutoArrange() {
   fpFoldWindowForPick();
   saveState();
   renderFloor();
+}
+/* from the layout tab: this plan's machines, laid out at once
+   on an empty floor plan; one with machines is only given
+   the count, and the button to add them */
+function openFloorWithPlan() {
+  balState.tool = "floor";
+  switchTab("tools");
+  renderTools();
+  fpImport();
+  if (!balState.floor.floors.some(function (fl) {
+    return fl.items.some(function (it) { return it.t !== "blocked"; });
+  })) { fpAutoArrange(); return; }
+  if (!fpLeft().length) return;
+  fpNotice = "前に置いた機械が残っています。足りない分は「残り○台を自動で並べる」で足せます";
+  renderFloor();
+  if (floorWindowFolded()) { floorWinCtrl.setMinimized(false); fpSyncOpen(); fpCoverChanged(); }
 }

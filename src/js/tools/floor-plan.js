@@ -141,9 +141,43 @@ function fpPlacedCounts() {
   });
   return counts;
 }
-function fpRemaining(t, placed) {
-  var need = Object.prototype.hasOwnProperty.call(balState.floor.need, t) ? balState.floor.need[t] : 0;
-  return Math.max(0, need - (placed[t] || 0));
+/* what is still to place, in building order: { t, p, n }.
+   A placed machine counts for the item it carries; one
+   without an item, or beyond what its item needs, for
+   whatever its type still lacks */
+function fpLeft() {
+  var f = balState.floor, have = Object.create(null), spare = fpPlacedCounts();
+  f.floors.forEach(function (fl) {
+    fl.items.forEach(function (it) {
+      if (it.p) have[it.t + "/" + it.p] = (have[it.t + "/" + it.p] || 0) + 1;
+    });
+  });
+  var list = f.make.filter(function (m) { return Object.prototype.hasOwnProperty.call(f.need, m.t); });
+  if (!list.length) {
+    list = Object.keys(f.need).map(function (t) { return { t: t, n: f.need[t] }; });
+  }
+  list = list.map(function (m) {
+    var used = Math.min(m.n, (m.p && have[m.t + "/" + m.p]) || 0);
+    spare[m.t] = (spare[m.t] || 0) - used;
+    return { t: m.t, p: m.p, n: m.n - used };
+  });
+  list.forEach(function (m) {
+    var used = Math.min(m.n, spare[m.t] || 0);
+    m.n -= used; spare[m.t] -= used;
+  });
+  return list.filter(function (m) { return m.n > 0; });
+}
+function fpRemaining(t, left) {
+  return (left || fpLeft()).reduce(function (n, m) { return m.t === t ? n + m.n : n; }, 0);
+}
+/* the item the next machine of a type is for */
+function fpNextMake(t) {
+  var next = fpLeft().find(function (m) { return m.t === t; });
+  return next && next.p;
+}
+/* 製作機（鉄板） */
+function fpNameOf(it) {
+  return fpMach(it.t, it).ja + (it.p ? "（" + ITEMS[it.p].ja + "）" : "");
 }
 /* read the machine counts of the generated layout — the
    same count the layout tab builds (dedicated-line groups
@@ -225,18 +259,20 @@ function fpImport() {
   var idMap = Object.create(null);
   idMap.particle_accelerator = "accelerator";
   idMap.quantum_encoder = "quantum";
-  function add(machine, n) {
-    var id = idMap[machine] || machine;
-    if (FP_BY_ID[id] && n) need[id] = (need[id] || 0) + n;
-  }
-  units.forEach(function (u) { add(u.machine, u.count); });
-  Object.keys(groups).forEach(function (item) {
-    var g = groups[item];
-    add(g.producer.machine, -g.producer.count);
-    g.groups.forEach(function (gr) { add(g.producer.machine, gr.count); });
+  var make = [];
+  units.forEach(function (u) {
+    var id = idMap[u.machine] || u.machine, item = u.itemId || u.id;
+    var g = groups[item], own = g && g.producer === u;
+    var n = own ? g.groups.reduce(function (sum, gr) { return sum + gr.count; }, 0) : u.count;
+    if (!FP_BY_ID[id] || !(n > 0)) return;
+    need[id] = (need[id] || 0) + n;
+    var same = make.find(function (m) { return m.t === id && m.p === item; });
+    /* two recipes, or lines at their own clocks: no one figure */
+    if (same) { same.n += n; same.c = 0; }
+    else make.push({ t: id, p: item, n: n, c: own ? 0 : u.clock });
   });
-  Object.keys(need).forEach(function (k) { if (need[k] <= 0) delete need[k]; });
   balState.floor.need = need;
+  balState.floor.make = make;
   var needSum = Object.keys(need).reduce(function (n, k) { return n + need[k]; }, 0);
   fpNotice = !needSum ? "読み込める機械がありません。計算タブで目標を設定してください"
     : needSum + "台を読み込みました（" + (snap ? "配置タブの図" : "計算タブの条件") + "）";
@@ -611,21 +647,53 @@ function fpZoomed(scale) {
   fpZoom = scale;
   document.getElementById("fp-grid").style.setProperty("--fp-z", scale);
   clearTimeout(fpZoomTimer);
-  fpZoomTimer = setTimeout(function () {
-    document.querySelectorAll("#fp-grid .fp-mach").forEach(fpFitLabel);
-  }, 80);
+  fpZoomTimer = setTimeout(fpFitAll, 80);
 }
-function fpFitLabel(el) {
-  var name = el.querySelector(".fp-name");
-  if (!name) return;
-  el.classList.remove("glyph");
-  var nw = name.offsetWidth, nh = name.offsetHeight;
-  if (!nw || !el.clientWidth) return;
-  var a = Number(el.getAttribute("data-r") || 0) * Math.PI / 4;
-  var c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
-  if (nw * c + nh * s > el.clientWidth - 4 / fpZoom
-      || nw * s + nh * c > el.clientHeight - 4 / fpZoom)
-    el.classList.add("glyph");
+/* all at once: every name shown, then every size read, then
+   the verdicts written, so the page lays out once however
+   many machines there are */
+function fpFitLabels(els) {
+  els = Array.prototype.filter.call(els, function (el) { return el.querySelector(".fp-name"); });
+  els.forEach(function (el) { el.classList.remove("glyph", "tiny"); });
+  els.map(function (el) {
+    var name = el.querySelector(".fp-name"), nw = name.offsetWidth, nh = name.offsetHeight;
+    if (!nw || !el.clientWidth) return "";
+    var a = Number(el.getAttribute("data-r") || 0) * Math.PI / 4;
+    var c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    /* the port marks keep a row at the front and the back */
+    var ports = el.querySelector(".fp-portmark") ? 26 : 4;
+    if (nw * c + nh * s <= el.clientWidth - 4 / fpZoom
+      && nw * s + nh * c <= el.clientHeight - ports / fpZoom) return "";
+    return el.clientHeight * fpZoom < 36 ? "glyph tiny" : "glyph";
+  }).forEach(function (look, i) { if (look) els[i].className += " " + look; });
+}
+function fpFitAll() { fpFitLabels(document.querySelectorAll("#fp-grid .fp-mach")); }
+/* what a run of machines makes, over its first one: item,
+   count and clock. Machines side by side share a caption */
+function fpCaptions(items) {
+  var f = balState.floor, runs = [];
+  items.map(function (it) {
+    var dm = fpDims(it.t, it.r, it);
+    return { it: it, l: it.x - 4 * dm.w, r: it.x + 4 * dm.w, t: it.y - 4 * dm.d };
+  }).filter(function (b) { return b.it.p; }).sort(function (a, b) {
+    return a.t - b.t || a.l - b.l;
+  }).forEach(function (b) {
+    var run = runs.find(function (o) {
+      return o.it.t === b.it.t && o.it.p === b.it.p && o.it.r === b.it.r && o.t === b.t && Math.abs(o.r - b.l) < 0.6;
+    });
+    if (run) { run.r = b.r; run.n++; }
+    else runs.push({ it: b.it, l: b.l, r: b.r, t: b.t, n: 1 });
+  });
+  return runs.map(function (run) {
+    /* room up to the next caption on the same line */
+    var end = runs.reduce(function (x, o) {
+      return o.l > run.l && Math.abs(o.t - run.t) < 4 ? Math.min(x, o.l) : x;
+    }, 8 * f.cols);
+    var made = f.make.find(function (m) { return m.t === run.it.t && m.p === run.it.p; });
+    return '<div class="fp-cap" style="left:' + run.l / f.cols / 8 * 100 + "%;top:" + run.t / f.rows / 8 * 100
+      + "%;max-width:" + (end - run.l) / f.cols / 8 * 100 + '%">' + iconImg(run.it.p, "") + esc(ITEMS[run.it.p].ja)
+      + (run.n > 1 ? " ×" + run.n : "") + (made && made.c ? " " + fmt(made.c * 100) + "%" : "") + "</div>";
+  }).join("");
 }
 function renderFloor() {
   var grid = document.getElementById("fp-grid");
@@ -655,6 +723,8 @@ function renderFloor() {
         + (i + 1) + "F</button>";
     }).join("") + (f.floors.length < FP_MAX_FLOORS
       ? '<button class="alt-filter fp-add-floor" type="button" title="階を1つ増やす">＋階</button>' : "");
+    var here = floorsEl.children[f.cur];
+    floorsEl.scrollLeft = here.offsetLeft - (floorsEl.clientWidth - here.offsetWidth) / 2;
     var add = floorsEl.querySelector(".fp-add-floor");
     if (add) add.addEventListener("click", function () {
       historyCommitPending();
@@ -671,11 +741,11 @@ function renderFloor() {
       });
     });
   }
-  var placed = fpPlacedCounts();
+  var placed = fpPlacedCounts(), lacking = fpLeft();
   var hasNeed = Object.keys(f.need).length > 0;
   var needClear = document.getElementById("fp-need-clear");
   if (needClear) needClear.hidden = !hasNeed;
-  var left = Object.keys(f.need).reduce(function (n, id) { return n + fpRemaining(id, placed); }, 0);
+  var left = lacking.reduce(function (n, m) { return n + m.n; }, 0);
   var auto = document.getElementById("fp-auto");
   if (auto) {
     auto.hidden = !left;
@@ -689,7 +759,7 @@ function renderFloor() {
     pal.innerHTML = FP_MACHINES.filter(isNeeded).concat(FP_MACHINES.filter(function (m) {
       return !isNeeded(m);
     })).map(function (m) {
-      var remain = hasNeed && Object.prototype.hasOwnProperty.call(f.need, m.id) ? fpRemaining(m.id, placed) : null;
+      var remain = hasNeed && Object.prototype.hasOwnProperty.call(f.need, m.id) ? fpRemaining(m.id, lacking) : null;
       return '<button class="alt-filter' + (remain === 0 ? " done" : "")
         + '" type="button" data-fp-pick="' + m.id
         + '" aria-pressed="' + (fpPick === m.id ? "true" : "false") + '">'
@@ -733,7 +803,7 @@ function renderFloor() {
       + " " + fpFrontClass(m)
       + '" data-fp-i="' + i + '" data-r="' + it.r
       + '" data-cx="' + it.x + '" data-cy="' + it.y + '" role="button"'
-      + ' aria-label="' + m.ja + '" title="' + m.ja + '" style="--fp-c:'
+      + ' aria-label="' + esc(fpNameOf(it)) + '" title="' + esc(fpNameOf(it)) + '" style="--fp-c:'
       + m.c + ";"
       + fpBoxStyle(m, it.x, it.y, it.r) + '">'
       + fpPortMarks(m)
@@ -741,8 +811,8 @@ function renderFloor() {
       + (-it.r * 45) + 'deg)">' + m.ja + "</span>"
       + '<span class="fp-glyph" style="transform:rotate('
       + (-it.r * 45) + 'deg)">' + m.g + "</span></div>";
-  }).join("");
-  grid.querySelectorAll(".fp-mach").forEach(fpFitLabel);
+  }).join("") + fpCaptions(fpItems());
+  fpFitAll();
   /* selection label + action buttons */
   var lab = document.getElementById("fp-sel-lab");
   if (lab) {
@@ -751,10 +821,10 @@ function renderFloor() {
       || (fpSelList.length > 1
         ? fpSelList.length + "台を選択中"
         : (one >= 0 && fpItems()[one]
-        ? fpMach(fpItems()[one].t, fpItems()[one]).ja + "を選択中（正面："
+        ? fpNameOf(fpItems()[one]) + "を選択中（正面："
           + fpFrontDir(fpItems()[one].r) + "）" + (fpNarrow() ? "：空きをタップでそこへ移動" : "")
         : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置をタップ"
-        : (fpPick ? fpMach(fpPick).ja + "を置く位置をタップ（正面："
+        : (fpPick ? fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をタップ（正面："
             + fpFrontDir(fpRot) + "）。続けて置けます"
         : fpNarrow() ? (fpItems().length ? "機械：タップで選択、なぞって移動／空き：図を移動"
           : "「機械・設定を開く」で機械を選び、図をタップ")
@@ -797,15 +867,13 @@ function renderFloor() {
     var parts = FP_MACHINES.filter(function (m) { return counts[m.id] || Object.prototype.hasOwnProperty.call(f.need, m.id); })
       .map(function (m) {
         return m.ja + " <b>" + (counts[m.id] || 0) + "</b>台"
-          + (Object.prototype.hasOwnProperty.call(f.need, m.id) ? "（残り" + fpRemaining(m.id, counts) + "）" : "");
+          + (Object.prototype.hasOwnProperty.call(f.need, m.id) ? "（残り" + fpRemaining(m.id, lacking) + "）" : "");
       });
-    var remainTotal = 0;
-    Object.keys(f.need).forEach(function (k) { remainTotal += fpRemaining(k, counts); });
     st.innerHTML = "土台 <b>" + f.cols + "×" + f.rows + " = "
       + (f.cols * f.rows) + "</b>枚"
       + (f.floors.length > 1 ? " × <b>" + f.floors.length + "</b>階" : "")
       + " ・ 機械 <b>" + total + "</b>台（この階 " + floorMach + "台）"
-      + (hasNeed ? " ・ 残り <b>" + remainTotal + "</b>台" : "")
+      + (hasNeed ? " ・ 残り <b>" + left + "</b>台" : "")
       + (parts.length ? "<br>" + parts.join(" ・ ") : "");
   }
   fpSyncView();
@@ -835,7 +903,7 @@ function fpSyncView() {
 function fpCoverChanged() {
   if (!fpViewCtrl) return;
   fpViewCtrl.coverChanged();
-  document.querySelectorAll("#fp-grid .fp-mach").forEach(fpFitLabel);
+  fpFitAll();
 }
 function fpCellAt(ev) {
   var grid = document.getElementById("fp-grid");
@@ -1157,7 +1225,7 @@ function initFloor() {
     offs = offs.concat(rest);
     for (var o = 0; o < offs.length; o++) {
       var proposed = src.map(function (it) {
-        return { t: it.t, x: it.x + offs[o][0],
+        return { t: it.t, p: it.p, x: it.x + offs[o][0],
                  y: it.y + offs[o][1], r: it.r, w: it.w, h: it.h };
       });
       if (fpGroupFits(proposed, [])) {
@@ -1218,7 +1286,7 @@ function initFloor() {
     src.forEach(function (it) { cx += it.x; cy += it.y; });
     cx /= src.length; cy /= src.length;
     fpClip = { items: src.map(function (it) {
-      return { t: it.t, r: it.r, dx: it.x - cx, dy: it.y - cy, w: it.w, h: it.h };
+      return { t: it.t, p: it.p, r: it.r, dx: it.x - cx, dy: it.y - cy, w: it.w, h: it.h };
     }) };
     if (cut) {
       historyCommitPending();
@@ -1245,7 +1313,7 @@ function initFloor() {
     } else {
       fpPick = null;
       fpPasteGroup = fpClip.items.map(function (p) {
-        return { t: p.t, r: p.r, dx: p.dx, dy: p.dy, w: p.w, h: p.h };
+        return { t: p.t, p: p.p, r: p.r, dx: p.dx, dy: p.dy, w: p.w, h: p.h };
       });
     }
     renderFloor();
@@ -1385,6 +1453,7 @@ function initFloor() {
     lp = null;
   }
   function dragCleanup(d) {
+    grid.classList.remove("moving");
     fpGhostHide();
     d.entries.forEach(function (e) {
       e.el.classList.remove("drag");
@@ -1463,7 +1532,7 @@ function initFloor() {
       clones: null, bad: false,
       entries: members.map(function (i) {
         var mi = fpItems()[i];
-        return { idx: i, t: mi.t, r: mi.r, ox: mi.x, oy: mi.y, w: mi.w, h: mi.h,
+        return { idx: i, t: mi.t, p: mi.p, r: mi.r, ox: mi.x, oy: mi.y, w: mi.w, h: mi.h,
           el: grid.querySelector('[data-fp-i="' + i + '"]') };
       }) };
     /* a phone long-press on the machine opens its menu:
@@ -1523,6 +1592,7 @@ function initFloor() {
     var dx = clientX - drag.sx, dy = clientY - drag.sy;
     if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
     drag.moved = true;
+    grid.classList.add("moving"); /* captions wait for the drop */
     drag.lastX = clientX; drag.lastY = clientY;
     drag.shift = shift;
     var it = fpItems()[drag.idx];
@@ -1595,7 +1665,7 @@ function initFloor() {
     drag.bad = !fpGroupFits(proposed,
       drag.copy ? [] : drag.entries.map(function (e) { return e.idx; }));
     var f = balState.floor;
-    var pxPerM = grid.clientWidth / (f.cols * 8);
+    var pxPerM = grid.clientWidth / (f.cols * 8), turned = [];
     drag.entries.forEach(function (e, k) {
       var target = drag.copy ? drag.clones[k] : e.el;
       target.classList.add("drag");
@@ -1606,12 +1676,14 @@ function initFloor() {
       /* the name/glyph counter-rotation and the glyph
          fit follow the proposal's orientation, so a
          Q/E turn mid-drag reads correctly at once */
+      if (target.getAttribute("data-r") === String(e.r)) return;
+      turned.push(target);
       target.setAttribute("data-r", e.r);
       target.querySelectorAll(".fp-name, .fp-glyph").forEach(function (n) {
         n.style.transform = "rotate(" + (-e.r * 45) + "deg)";
       });
-      fpFitLabel(target);
     });
+    fpFitLabels(turned);
     /* the landing ghost: only while dragging, never for
        a mere selection */
     fpGhostShow(proposed, drag.bad);
@@ -1660,7 +1732,7 @@ function initFloor() {
     dragCleanup(d);
     fpNotice = "";
     var proposed = d.entries.map(function (e) {
-      return { t: e.t, r: e.r, w: e.w, h: e.h,
+      return { t: e.t, p: e.p, r: e.r, w: e.w, h: e.h,
                x: e.ox + (e.gx || 0) + d.delta.x,
                y: e.oy + (e.gy || 0) + d.delta.y };
     });
@@ -1722,11 +1794,21 @@ function initFloor() {
   function fpGhostShow(proposed, bad) {
     while (fpGhosts.length > proposed.length)
       fpGhosts.pop().remove();
+    var redrawn = [];
     proposed.forEach(function (p, k) {
-      var m = fpMach(p.t, p);
+      var m = fpMach(p.t, p), look = [p.t, p.r, m.mw, m.md].join();
       if (!fpGhosts[k]) fpGhosts[k] = document.createElement("div");
       if (!fpGhosts[k].isConnected) grid.appendChild(fpGhosts[k]);
-      fpGhosts[k].className = "fp-ghost" + (bad ? " bad" : "");
+      fpGhosts[k].classList.add("fp-ghost");
+      fpGhosts[k].classList.toggle("bad", bad);
+      if (fpGhosts[k].dataset.look === look) {
+        /* only moved */
+        fpGhosts[k].style.left = ((p.x / 8 - m.w / 2) / balState.floor.cols * 100) + "%";
+        fpGhosts[k].style.top = ((p.y / 8 - m.d / 2) / balState.floor.rows * 100) + "%";
+        return;
+      }
+      fpGhosts[k].dataset.look = look;
+      redrawn.push(fpGhosts[k]);
       fpGhosts[k].setAttribute("data-r", p.r);
       fpGhosts[k].setAttribute("style", fpBoxStyle(m, p.x, p.y, p.r));
       fpGhosts[k].innerHTML = fpPortMarks(m)
@@ -1734,8 +1816,8 @@ function initFloor() {
         + (-p.r * 45) + 'deg)">' + m.ja + "</span>"
         + '<span class="fp-glyph" style="transform:rotate('
         + (-p.r * 45) + 'deg)">' + m.g + "</span>";
-      fpFitLabel(fpGhosts[k]);
     });
+    fpFitLabels(redrawn);
   }
   function fpPasteProposed(cell) {
     var entries = fpPasteGroup.map(function (p) {
@@ -1744,7 +1826,7 @@ function initFloor() {
     var delta = fpClampDelta(entries,
       Math.round(8 * cell.x * 2) / 2, Math.round(8 * cell.y * 2) / 2);
     var landed = fpPasteGroup.map(function (p) {
-      return { t: p.t, r: p.r, x: p.dx + delta.x, y: p.dy + delta.y, w: p.w, h: p.h };
+      return { t: p.t, p: p.p, r: p.r, x: p.dx + delta.x, y: p.dy + delta.y, w: p.w, h: p.h };
     });
     var pull = fpSnapDelta(landed, []);
     landed.forEach(function (p) { p.x += pull.x; p.y += pull.y; });
@@ -1793,9 +1875,7 @@ function initFloor() {
     fpCoverChanged();
   });
   if (document.fonts && document.fonts.ready)
-    document.fonts.ready.then(function () {
-      grid.querySelectorAll(".fp-mach").forEach(fpFitLabel);
-    });
+    document.fonts.ready.then(fpFitAll);
   /* land the armed machine at a cell; the pick stays for the
      next one unless the imported count is now complete */
   function placePick(cell) {
@@ -1807,11 +1887,11 @@ function initFloor() {
       return false;
     }
     historyCommitPending();
-    fpItems().push(Object.assign({ t: t, x: pos.x, y: pos.y, r: fpRot }, area));
+    fpItems().push(Object.assign({ t: t, p: fpNextMake(t), x: pos.x, y: pos.y, r: fpRot }, area));
     fpClearSel();
     var dm = fpDims(t, fpRot, area);
     fpJustPlaced = { l: pos.x - 4 * dm.w, r: pos.x + 4 * dm.w, t: pos.y - 4 * dm.d, b: pos.y + 4 * dm.d };
-    if (Object.prototype.hasOwnProperty.call(balState.floor.need, t) && !fpRemaining(t, fpPlacedCounts())) {
+    if (Object.prototype.hasOwnProperty.call(balState.floor.need, t) && !fpRemaining(t)) {
       fpPick = null;
       fpNotice = "必要な" + fpMach(t).ja + "をすべて置きました";
     }

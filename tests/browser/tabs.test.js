@@ -158,14 +158,27 @@ test("道具：配置タブの台数を配置レイアウトに読み込む", as
   await page.locator("#fp-auto").click();
   assert.match(await page.locator("#fp-stats").textContent(), /製作機 3台（残り0）/);
   assert.equal(await page.locator("#fp-auto").isVisible(), false);
+  assert.deepEqual(await page.locator("#fp-grid .fp-cap").allTextContents(), ["鉄のインゴット ×3 100%", "鉄板 ×3 100%"]);
   await page.locator("#fp-undo").click();
   assert.equal(await page.locator("#fp-grid .fp-mach").count(), 0);
+  await page.locator("#fp-redo").click();
+  await page.reload(); // 何を作る機械かは保存される
+  assert.equal(await page.locator("#fp-grid .fp-cap").count(), 2);
+  await page.locator("#fp-clear").click();
+
+  // 読み込んだ後に手で置くと、工程の順に作るものが決まる
+  await page.locator('[data-fp-pick="constructor"]').click();
+  const b = await page.locator("#fp-grid").boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  assert.equal(await page.evaluate(() => fpItems()[0].p), "iron_plate");
+  assert.match(await page.locator("#fp-stats").textContent(), /製作機 1台（残り2）/);
 
   // 置いてある機械と配置不可エリアを避けて、入る大きさまで土台と階を広げる
   const big = await page.evaluate(() => {
     const f = balState.floor;
     f.floors = [{ items: [{ t: "blocked", x: 20, y: 60, r: 0, w: 40, h: 24 }, { t: "hub", x: 60, y: 13, r: 0 }] }];
     f.need = { constructor: 500, quantum: 9 };
+    f.make = [];
     fpAutoArrange();
     const before = f.floors.map((fl) => fl.items.length);
     fpSanitize(); // 重なりやはみ出しがあれば消える
@@ -175,6 +188,19 @@ test("道具：配置タブの台数を配置レイアウトに読み込む", as
   assert.equal(big.placed.constructor, 500);
   assert.equal(big.placed.quantum, 9);
   assert.deepEqual(big.kept, ["blocked", "hub"]);
+});
+
+test("配置タブから、計算した機械を土台の上に並べる", async (t) => {
+  const page = await openApp(t, { conditions: { targets: [{ id: "iron_plate", rate: 60 }] } });
+  await generate(page);
+  await page.locator("#btn-to-floor").click();
+  assert.equal(await page.locator("#fp-grid .fp-mach").count(), 6);
+  // 置いてあるものは動かさず、足りない分を足すボタンを出す
+  await page.evaluate(() => { fpItems().splice(0, 2); });
+  await tab(page, "layout");
+  await page.locator("#btn-to-floor").click();
+  assert.equal(await page.locator("#fp-grid .fp-mach").count(), 4);
+  assert.equal(await page.locator("#fp-auto").textContent(), "残り2台を自動で並べる");
 });
 
 test("道具：配置レイアウトは一覧から図へドラッグでき、隣の機械にぴったり付く", async (t) => {

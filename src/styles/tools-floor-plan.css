@@ -124,8 +124,10 @@
 .fp-portmark { position: absolute; width: min(calc(12px / var(--fp-z)), 30%); aspect-ratio: 1;
   transform: translateX(-50%); pointer-events: none; z-index: 1;
   filter: drop-shadow(0 0 1px rgba(0,0,0,.7)); }
-.fp-portmark.back { top: 1px; }
-.fp-portmark.front { bottom: 1px; }
+.fp-portmark.back { top: calc(1px / var(--fp-z)); }
+.fp-portmark.front { bottom: calc(1px / var(--fp-z)); }
+/* no room for both: the letter says more than the marks */
+.tiny .fp-portmark { display: none; }
 .fp-portmark.left { left: 1px; transform: translateY(-50%); }
 .fp-portmark.right { right: 1px; transform: translateY(-50%); }
 .fp-portmark svg { display: block; width: 100%; height: 100%; }
@@ -202,7 +204,7 @@
   .fp-float { position: absolute; right: 10px; bottom: 10px; z-index: 5; pointer-events: none; max-width: calc(100% - 20px); }
   .fp-float .alt-filter { min-height: 40px; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
 }
-.fp-floors { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.fp-floors { position: relative; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .fp-same { position: absolute; right: 10px; bottom: 60px; z-index: 5;
   border-color: var(--orange); color: var(--orange); box-shadow: 0 2px 8px rgba(0,0,0,.5); }
 /* the floor below, faint under an upper floor's own machines */
@@ -243,3 +245,25 @@
    selection or the save-image callout */
 .fp-grid, .fp-mach { -webkit-touch-callout: none;
   -webkit-user-select: none; user-select: none; }
+@media (max-width: 1023px) {
+  .fp-open { white-space: nowrap; }
+  /* one line of floors, scrolled sideways, however many */
+  .fp-float { flex-wrap: nowrap; }
+  .fp-float .alt-filter { flex: none; }
+  .fp-floors { flex-wrap: nowrap; justify-content: flex-start; min-width: 0; overflow-x: auto;
+    pointer-events: auto; border-radius: 20px; scrollbar-width: none; }
+}
+@media (max-width: 359px) {
+  .fp-grid-card .bal-zbtn { padding-inline: 7px; font-size: 12px; }
+  .fp-grid-card .fp-bar { column-gap: 4px; }
+  .fp-grid-card .fp-bar .bal-zbtn { padding: 4px 0; font-size: 11px; }
+}
+/* what a run of machines makes, in the aisle over it */
+.fp-cap { position: absolute; z-index: 1; transform: translateY(-100%); box-sizing: border-box;
+  padding: 0 calc(3px / var(--fp-z)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+  font-size: calc(11px / var(--fp-z)); font-weight: 700; line-height: 1.35; color: var(--ink);
+  background: rgba(16,17,20,.72); }
+.fp-grid.moving .fp-cap { visibility: hidden; }
+.fp-cap img { width: calc(15px / var(--fp-z)); height: calc(15px / var(--fp-z)); margin-right: calc(3px / var(--fp-z));
+  vertical-align: middle; object-fit: contain; }
+.to-floor { display: block; width: 100%; margin: 12px 0; }
