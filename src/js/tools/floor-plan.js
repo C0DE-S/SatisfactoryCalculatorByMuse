@@ -281,18 +281,24 @@ function planMachineList(ofCalc) {
   return make;
 }
 /* the parts it takes to build everything on the grid */
-function fpSyncCost(placed) {
-  var counts = Object.create(null), other = [];
-  Object.keys(placed).forEach(function (t) {
-    if (t === "blocked" || !placed[t]) return;
-    if (BUILD_COSTS[fpMaker(t)]) counts[fpMaker(t)] = placed[t];
-    else other.push(FP_BY_ID[t].ja);
+function fpSyncCost() {
+  var counts = Object.create(null), other = {}, left = 0, built = 0, any = false;
+  balState.floor.floors.forEach(function (fl) {
+    fl.items.forEach(function (it) {
+      var key = fpMaker(it.t);
+      if (it.t === "blocked") return;
+      if (!BUILD_COSTS[key]) { other[FP_BY_ID[it.t].ja] = true; return; }
+      any = true;
+      if (it.b) { built++; return; }
+      left++;
+      counts[key] = (counts[key] || 0) + 1;
+    });
   });
-  var parts = buildParts(counts), box = document.getElementById("fp-cost");
-  box.hidden = !parts.length;
-  if (box.hidden) return;
-  document.getElementById("fp-cost-body").innerHTML = '<div class="raw-grid">' + costCells(parts)
-    + '</div><p class="prog-hint">' + (balState.floor.floors.length > 1 ? "全部の階の機械を" : "置いてある機械を")
+  other = Object.keys(other);
+  document.getElementById("fp-cost").hidden = !any;
+  document.getElementById("fp-cost-left").textContent = !built ? "" : left ? "（残り" + left + "台）" : "（建て終わりました）";
+  document.getElementById("fp-cost-body").innerHTML = '<div class="raw-grid">' + costCells(buildParts(counts))
+    + '</div><p class="prog-hint">' + (built ? "「建てた」に印のない機械を" : balState.floor.floors.length > 1 ? "全部の階の機械を" : "置いてある機械を")
     + "建てる分です。ベルト、パイプ、土台" + (other.length ? "、" + other.join("、") : "") + "は含みません。</p>";
 }
 /* what a plan is for: the targets, the mode, the clock limit
@@ -956,10 +962,19 @@ function fpFlowHtml(flow) {
         + "</small></span>" + (word === "入" && fpByHand() ? fpShortOf(id, flow.make) : "") + "</li>";
     }).join("");
   }
-  return "<p>" + esc(ITEMS[flow.made.p].ja) + "の" + fpMach(flow.made.t).ja + " " + flow.n + "台"
-    + (flow.made.c ? " ・ " + fmt(flow.made.c * 100) + "%" : "") + "</p><ul class=\"in\">"
+  return "<ul class=\"in\">"
     + lines(flow.made.i, flow.from, "入", fpByHand() ? "" : "採掘・抽出から") + '</ul><ul class="out">'
     + lines(flow.made.o, flow.to, "出", "完成品・余り") + "</ul>" + fpShortAllHtml(flow);
+}
+/* what is selected, with a box to tick once it stands in the
+   game: ticked machines step back and leave the parts list */
+function fpFlowHead(flow) {
+  var on = fpSelList.map(function (i) { return fpItems()[i]; }).filter(function (it) { return it.t !== "blocked"; });
+  if (!on.length) return "";
+  var one = on.every(function (it) { return it.t === on[0].t; });
+  return '<div class="fp-flow-head"><p>' + (flow ? esc(ITEMS[flow.made.p].ja) + "の" : "") + (one ? fpMach(on[0].t).ja + " " : "機械") + on.length + "台"
+    + (flow && flow.made.c ? " ・ " + fmt(flow.made.c * 100) + "%" : "") + '</p><label class="fp-built"><input type="checkbox" id="fp-built"'
+    + (on.every(function (it) { return it.b; }) ? " checked" : "") + ">建てた</label></div>";
 }
 /* the rows a selection belongs with stand out in the
    colours of their ports */
@@ -1031,6 +1046,8 @@ function fpPlaceFlow() {
   var boxes = Array.prototype.map.call(document.querySelectorAll("#fp-grid .fp-mach"), function (m) {
     return { at: m.getBoundingClientRect(), w: m.matches(".sel, .flow-from, .flow-to") ? 4 : 1 };
   }), best = Infinity, corner = "";
+  /* never under the settings window, which floats on a PC */
+  if (!floorWindowFolded()) boxes.push({ at: document.getElementById("floor-window").getBoundingClientRect(), w: 1e6 });
   ["", "left", "up", "up left"].forEach(function (c) {
     el.className = "fp-flow " + c;
     var b = el.getBoundingClientRect(), hides = boxes.reduce(function (n, m) {
@@ -1148,7 +1165,7 @@ function renderFloor() {
   if (same) same.hidden = !under.length || fpItems().length > 0 || !!fpPick || !!fpPasteGroup;
   var flow = fpFlow(), marks = fpFlowMarks(flow), flowEl = document.getElementById("fp-flow");
   if (flowEl) {
-    var panel = fpMakePickHtml() + (flow ? fpFlowHtml(flow) : "");
+    var panel = fpMakePickHtml() + fpFlowHead(flow) + (flow ? fpFlowHtml(flow) : "");
     flowEl.hidden = !panel;
     flowEl.innerHTML = panel;
   }
@@ -1159,6 +1176,7 @@ function renderFloor() {
   }).join("") + fpItems().map(function (it, i) {
     var m = fpMach(it.t, it), icon = it.p ? fpItemIcon(it.p) : "";
     return '<div class="fp-mach' + (it.t === "blocked" ? " blocked" : "")
+      + (it.b ? " built" : "")
       + (fpSelHas(i) ? " sel" : marks[it.t + "/" + it.p] || "")
       + " " + fpFrontClass(m)
       + '" data-fp-i="' + i + '" data-r="' + it.r
@@ -1166,7 +1184,7 @@ function renderFloor() {
       + ' aria-label="' + esc(fpNameOf(it)) + '" title="' + esc(fpNameOf(it)) + '" style="--fp-c:'
       + m.c + ";"
       + fpBoxStyle(m, it.x, it.y, it.r) + '">'
-      + fpPortMarks(m)
+      + fpPortMarks(m) + (it.b ? '<span class="fp-tick" aria-label="建てた">✓</span>' : "")
       + '<span class="fp-name" style="transform:rotate('
       + (-it.r * 45) + 'deg)">' + icon + m.ja + "</span>"
       + '<span class="fp-glyph" style="transform:rotate('
@@ -1239,7 +1257,7 @@ function renderFloor() {
       + (over ? " ・ 計画より <b>" + over + "</b>台多い" : "")
       + (parts.length ? "<br>" + parts.join(" ・ ") : "");
   }
-  fpSyncCost(placed);
+  fpSyncCost();
   fpSyncView();
   fpPlaceFlow();
   fpSyncStart();
@@ -1707,6 +1725,7 @@ function initFloor() {
     var f = balState.floor;
     historyCommitPending();
     f.floors[f.cur].items = JSON.parse(JSON.stringify(f.floors[f.cur - 1].items));
+    fpItems().forEach(function (it) { delete it.b; });
     fpNotice = f.cur + "Fと同じ" + fpItems().length + "個を置きました";
     saveState(); renderFloor();
   });
@@ -2560,6 +2579,15 @@ function initFloor() {
   });
   initFloor();
   document.getElementById("fp-flow").addEventListener("change", function (e) {
+    if (e.target.id === "fp-built") {
+      historyCommitPending();
+      fpSelList.forEach(function (i) {
+        if (e.target.checked && fpItems()[i].t !== "blocked") fpItems()[i].b = true; else delete fpItems()[i].b;
+      });
+      saveState();
+      renderFloor();
+      return;
+    }
     if (e.target.id !== "fp-make") return;
     historyCommitPending();
     fpSelList.forEach(function (i) {
@@ -2574,7 +2602,7 @@ function initFloor() {
   /* a partner on another floor: go there, with its row chosen */
   document.getElementById("fp-flow").addEventListener("click", function (e) {
     var b = e.target.closest("[data-fp-goto]");
-    if (e.target.closest(".fp-make")) e.stopPropagation();
+    if (e.target.closest(".fp-make, .fp-built")) e.stopPropagation();
     var more = e.target.closest("[data-fp-more]");
     if (e.target.closest("[data-fp-all]")) {
       e.stopPropagation();

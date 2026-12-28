@@ -308,6 +308,15 @@
 .fp-make { display: flex; align-items: center; gap: 8px; font-weight: 700; pointer-events: auto; }
 .fp-make .bal-select { flex: 1; min-width: 150px; }
 .fp-make + p { margin-top: 8px; }
+.fp-flow-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.fp-flow .fp-flow-head p { margin: 0; }
+.fp-make + .fp-flow-head { margin-top: 8px; }
+.fp-built { display: flex; align-items: center; gap: 6px; min-height: 30px; font-weight: 700; white-space: nowrap; cursor: pointer; pointer-events: auto; }
+.fp-built input { width: 18px; height: 18px; margin: 0; accent-color: #7ed67e; }
+.fp-mach.built { background: var(--panel-3); border-style: dashed; }
+.fp-mach.built .fp-name, .fp-mach.built .fp-glyph, .fp-mach.built .fp-portmark { opacity: .4; }
+.fp-tick { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  color: #7ed67e; font-size: calc(20px / var(--fp-z)); font-weight: 900; line-height: 1; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .fp-rate { white-space: nowrap; }
 .fp-flow li > span { flex: 1; min-width: 0; }
 .fp-flow .fp-short { flex: none; min-height: 34px; background: var(--orange); color: var(--orange-ink); }

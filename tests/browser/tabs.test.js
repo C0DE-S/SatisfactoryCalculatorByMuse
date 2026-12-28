@@ -852,3 +852,28 @@ test("配置レイアウト：スマホで土台が広がっても、説明の�
     });
   }));
 });
+
+test("配置レイアウト：建てた列に印を付けると、必要な素材が残りの分だけになる", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 6, targets: [{ id: "motor", rate: 5 }] } });
+  await page.evaluate(() => openFloorWithPlan());
+  const left = page.locator("#fp-cost-left"), built = () => page.evaluate(() => fpItems().filter((i) => i.b).length);
+  const parts = () => page.evaluate(() => [...document.querySelectorAll("#fp-cost .raw-cell")].map((c) => c.textContent));
+  const all = await parts();
+  assert.equal(await left.textContent(), "");
+  await page.locator("#fp-grid .fp-cap", { hasText: /^ローター/ }).first().click();
+  // 説明の窓は、PCで開いている設定の窓の下に入らない
+  await page.locator("#fp-built").check();
+  assert.equal(await built(), 3);
+  assert.equal(await left.textContent(), "（残り30台）");
+  assert.notDeepEqual(await parts(), all);
+  // 複製したものは、まだ建てていない
+  await page.evaluate(() => SatCalc.history());
+  await page.keyboard.press("Control+d");
+  assert.equal(await built(), 3);
+  await page.locator("#fp-undo").click();
+  await page.reload();
+  assert.equal(await built(), 3);
+  await page.locator("#fp-grid .fp-cap", { hasText: /^ローター/ }).first().click();
+  await page.locator("#fp-built").uncheck();
+  assert.deepEqual(await parts(), all);
+});
