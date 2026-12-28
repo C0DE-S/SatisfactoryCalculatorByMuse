@@ -801,7 +801,7 @@ function fpRuns(items) {
     return a.t - b.t || a.l - b.l;
   }).forEach(function (b) {
     var run = runs.find(function (o) {
-      return o.it.t === b.it.t && o.it.p === b.it.p && o.it.r === b.it.r && o.t === b.t && Math.abs(o.r - b.l) < 0.6;
+      return o.it.t === b.it.t && o.it.p === b.it.p && (o.it.a || "") === (b.it.a || "") && o.it.r === b.it.r && o.t === b.t && Math.abs(o.r - b.l) < 0.6;
     });
     if (run) { run.r = b.r; run.n++; run.on.push(b.i); }
     else runs.push({ it: b.it, l: b.l, r: b.r, t: b.t, n: 1, on: [b.i] });
@@ -833,46 +833,64 @@ function fpCaptions(items) {
    standard recipe at 100% */
 function fpMaker(t) { return t === "accelerator" ? "particle_accelerator" : t === "quantum" ? "quantum_encoder" : t; }
 function fpByHand() { return !Object.keys(balState.floor.need).length; }
+/* a machine's recipe: { m, in, out, by }. it.a names another one
+   than the item's standard recipe */
+function fpRecipeOf(it) {
+  var alt = it.a && ALT_BY_ID[it.a];
+  if (alt && alt.out === it.p) return { m: alt.m, in: alt.in, out: alt.outRate, by: alt.by };
+  return it.p && ITEMS[it.p].recipe || null;
+}
+/* [{ p, a, ja }] of a machine: the standard recipes, then the
+   other ones the player has */
 function fpCanMake(t) {
   var m = fpMaker(t);
   return Object.keys(ITEMS).filter(function (id) { return !ITEMS[id].raw && ITEMS[id].recipe && ITEMS[id].recipe.m === m; })
-    .sort(function (a, b) { return (RECIPE_TIER[a] || 1) - (RECIPE_TIER[b] || 1); });
+    .sort(function (a, b) { return (RECIPE_TIER[a] || 1) - (RECIPE_TIER[b] || 1); })
+    .map(function (id) { return { p: id, a: "", ja: ITEMS[id].ja }; })
+    .concat(ALT_RECIPES.filter(function (r) { return r.m === m && altOwned(r.id) && !ITEMS[r.out].raw; })
+      .map(function (r) { return { p: r.out, a: r.id, ja: r.ja + (r.ja.indexOf(ITEMS[r.out].ja) === -1 ? "（" + ITEMS[r.out].ja + "）" : "") }; }));
 }
-function fpMakeByHand() {
-  var list = [];
-  balState.floor.floors.forEach(function (fl) {
-    fl.items.forEach(function (it) {
-      var r = it.p && ITEMS[it.p].recipe;
-      if (!r || r.m !== fpMaker(it.t)) return;
-      var same = list.find(function (m) { return m.t === it.t && m.p === it.p; });
-      if (!same) list.push(same = { t: it.t, p: it.p, n: 0, c: 1, i: {}, o: {} });
-      same.n++;
-      Object.keys(r.in).forEach(function (id) { same.i[id] = r.in[id] * same.n; });
-      Object.keys(r.by || {}).forEach(function (id) { same.o[id] = r.by[id] * same.n; });
-      same.o[it.p] = r.out * same.n;
-    });
+/* what machines make: { t, p, n, c, i, o } for each item */
+function fpMakeOf(items, list) {
+  items.forEach(function (it) {
+    var r = fpRecipeOf(it);
+    if (!r || r.m !== fpMaker(it.t)) return;
+    var same = list.find(function (m) { return m.t === it.t && m.p === it.p; });
+    if (!same) list.push(same = { t: it.t, p: it.p, n: 0, c: 1, i: {}, o: {} });
+    same.n++;
+    Object.keys(r.in).forEach(function (id) { same.i[id] = (same.i[id] || 0) + r.in[id]; });
+    Object.keys(r.by || {}).forEach(function (id) { same.o[id] = (same.o[id] || 0) + r.by[id]; });
+    same.o[it.p] = (same.o[it.p] || 0) + r.out;
   });
   return list;
 }
-/* how many more machines an item needs for all that use it here */
+function fpMakeByHand() {
+  return balState.floor.floors.reduce(function (list, fl) { return fpMakeOf(fl.items, list); }, []);
+}
+/* how many more machines an item needs for all that use it here:
+   { t: machine, p: item, a: recipe, n }. More of what makes it
+   already, or else its standard recipe */
 function fpLack(id, make) {
-  var r = ITEMS[id].recipe;
-  if (!r || ITEMS[id].raw) return null;
+  if (ITEMS[id].raw) return null;
   var lack = make.reduce(function (n, m) { return n + (m.i[id] || 0) - (m.o[id] || 0); }, 0);
   if (!(lack > 1e-6)) return null;
-  var t = FP_MACHINES.find(function (m) { return fpMaker(m.id) === r.m; });
-  return t ? { t: t, p: id, n: Math.ceil(lack / r.out - 1e-6) } : null;
+  var like = null;
+  balState.floor.floors.forEach(function (fl) { like = like || fl.items.find(function (it) { return it.p === id; }); });
+  var r = like ? fpRecipeOf(like) : ITEMS[id].recipe;
+  var t = r && FP_MACHINES.find(function (m) { return fpMaker(m.id) === r.m; });
+  return t ? { t: t, p: id, a: like && like.a || "", n: Math.ceil(lack / r.out - 1e-6) } : null;
 }
 function fpShortOf(id, make) {
   var lack = fpLack(id, make);
-  return lack ? '<button type="button" class="fp-short" data-fp-more="' + lack.n + '" data-fp-row="' + lack.t.id + "/" + id + '">'
+  return lack ? '<button type="button" class="fp-short" data-fp-more="' + lack.n + '" data-fp-row="' + lack.t.id + "/" + id + "/" + lack.a + '">'
     + lack.t.ja + "を" + lack.n + "台足す</button>" : "";
 }
 /* one press for the whole chain, when the missing machines need
    more machines themselves */
 function fpShortAllHtml(flow) {
   return fpByHand() && Object.keys(flow.made.i).some(function (id) {
-    return fpLack(id, flow.make) && Object.keys(ITEMS[id].recipe.in).some(function (k) { return !ITEMS[k].raw; });
+    var lack = fpLack(id, flow.make);
+    return lack && Object.keys(fpRecipeOf(lack).in).some(function (k) { return !ITEMS[k].raw; });
   }) ? '<button type="button" class="fp-short all" data-fp-all>原料からの機械を全部足す</button>' : "";
 }
 /* the choice of what the selected machines make, while there is
@@ -880,13 +898,19 @@ function fpShortAllHtml(flow) {
 function fpMakePickHtml() {
   var items = fpItems(), first = items[fpSelList[0]];
   if (!first || !fpByHand() || !fpSelList.every(function (i) { return items[i].t === first.t; })) return "";
-  var ids = fpCanMake(first.t);
-  if (!ids.length) return "";
-  var same = fpSelList.every(function (i) { return items[i].p === first.p; });
+  var list = fpCanMake(first.t);
+  if (!list.length) return "";
+  var same = fpSelList.every(function (i) { return items[i].p === first.p && (items[i].a || "") === (first.a || ""); });
+  /* given up since, but still what this machine makes */
+  if (first.a && !list.some(function (m) { return m.a === first.a; })) list.push({ p: first.p, a: first.a, ja: ALT_BY_ID[first.a].ja });
+  function options(alt) {
+    return list.filter(function (m) { return !!m.a === alt; }).map(function (m) {
+      return '<option value="' + m.p + "/" + m.a + '"' + (same && first.p === m.p && (first.a || "") === m.a ? " selected" : "") + ">" + esc(m.ja) + "</option>";
+    }).join("");
+  }
+  var alts = options(true);
   return '<label class="fp-make">作るもの<select class="bal-select" id="fp-make"><option value="">未定</option>'
-    + ids.map(function (id) {
-      return '<option value="' + id + '"' + (same && first.p === id ? " selected" : "") + ">" + esc(ITEMS[id].ja) + "</option>";
-    }).join("") + "</select></label>";
+    + options(false) + (alts ? '<optgroup label="ほかのレシピ">' + alts + "</optgroup>" : "") + "</select></label>";
 }
 function fpFlow() {
   var items = fpItems(), first = items[fpSelList[0]];
@@ -896,10 +920,13 @@ function fpFlow() {
   var make = fpByHand() ? fpMakeByHand() : balState.floor.make;
   var made = make.find(function (m) { return m.t === first.t && m.p === first.p; });
   if (!made || !made.o) return null;
+  var row = made;
+  /* by hand each machine has its own recipe */
+  if (fpByHand()) made = fpMakeOf(fpSelList.map(function (i) { return items[i]; }), [])[0];
   function ends(ids, side) {
     var out = {};
     Object.keys(ids).forEach(function (id) {
-      out[id] = make.filter(function (m) { return m !== made && m[side] && m[side][id] > 0; });
+      out[id] = make.filter(function (m) { return m !== row && m[side] && m[side][id] > 0; });
     });
     return out;
   }
@@ -1130,12 +1157,14 @@ function renderFloor() {
   if (flowEl && !flowEl.hidden) {
     /* in the corner that hides the least of what it speaks of */
     var boxes = Array.prototype.map.call(grid.querySelectorAll(".fp-mach"), function (el) {
-      return { at: el.getBoundingClientRect(), w: el.matches(".sel, .flow-from, .flow-to") ? 100 : 1 };
+      return { at: el.getBoundingClientRect(), w: el.matches(".sel, .flow-from, .flow-to") ? 4 : 1 };
     }), best = Infinity, corner = "";
     ["", "left", "up", "up left"].forEach(function (c) {
       flowEl.className = "fp-flow " + c;
       var b = flowEl.getBoundingClientRect(), hides = boxes.reduce(function (n, m) {
-        return m.at.right > b.left && m.at.left < b.right && m.at.bottom > b.top && m.at.top < b.bottom ? n + m.w : n;
+        /* by how much of the machine is covered */
+        var w = Math.min(m.at.right, b.right) - Math.max(m.at.left, b.left), h = Math.min(m.at.bottom, b.bottom) - Math.max(m.at.top, b.top);
+        return w > 0 && h > 0 ? n + m.w * w * h / (m.at.width * m.at.height) : n;
       }, 0);
       if (hides < best) { best = hides; corner = c; }
     });
@@ -1635,7 +1664,7 @@ function initFloor() {
     offs = offs.concat(rest);
     for (var o = 0; o < offs.length; o++) {
       var proposed = src.map(function (it) {
-        return { t: it.t, p: it.p, x: it.x + offs[o][0],
+        return { t: it.t, p: it.p, a: it.a, x: it.x + offs[o][0],
                  y: it.y + offs[o][1], r: it.r, w: it.w, h: it.h };
       });
       if (fpGroupFits(proposed, [])) return proposed;
@@ -1711,7 +1740,7 @@ function initFloor() {
     src.forEach(function (it) { cx += it.x; cy += it.y; });
     cx /= src.length; cy /= src.length;
     fpClip = { items: src.map(function (it) {
-      return { t: it.t, p: it.p, r: it.r, dx: it.x - cx, dy: it.y - cy, w: it.w, h: it.h };
+      return { t: it.t, p: it.p, a: it.a, r: it.r, dx: it.x - cx, dy: it.y - cy, w: it.w, h: it.h };
     }) };
     if (cut) {
       historyCommitPending();
@@ -1738,7 +1767,7 @@ function initFloor() {
     } else {
       fpPick = null;
       fpPasteGroup = fpClip.items.map(function (p) {
-        return { t: p.t, p: p.p, r: p.r, dx: p.dx, dy: p.dy, w: p.w, h: p.h };
+        return { t: p.t, p: p.p, a: p.a, r: p.r, dx: p.dx, dy: p.dy, w: p.w, h: p.h };
       });
     }
     renderFloor();
@@ -1991,7 +2020,7 @@ function initFloor() {
       clones: null, bad: false,
       entries: members.map(function (i) {
         var mi = fpItems()[i];
-        return { idx: i, t: mi.t, p: mi.p, r: mi.r, ox: mi.x, oy: mi.y, w: mi.w, h: mi.h,
+        return { idx: i, t: mi.t, p: mi.p, a: mi.a, r: mi.r, ox: mi.x, oy: mi.y, w: mi.w, h: mi.h,
           el: grid.querySelector('[data-fp-i="' + i + '"]') };
       }) };
     /* a phone long-press on the machine opens its menu:
@@ -2214,7 +2243,7 @@ function initFloor() {
     dragCleanup(d);
     fpNotice = "";
     var proposed = d.entries.map(function (e) {
-      return { t: e.t, p: e.p, r: e.r, w: e.w, h: e.h,
+      return { t: e.t, p: e.p, a: e.a, r: e.r, w: e.w, h: e.h,
                x: e.ox + (e.gx || 0) + d.delta.x,
                y: e.oy + (e.gy || 0) + d.delta.y };
     });
@@ -2317,7 +2346,7 @@ function initFloor() {
     var delta = fpClampDelta(entries,
       Math.round(8 * cell.x * 2) / 2, Math.round(8 * cell.y * 2) / 2);
     var landed = fpPasteGroup.map(function (p) {
-      return { t: p.t, p: p.p, r: p.r, x: p.dx + delta.x, y: p.dy + delta.y, w: p.w, h: p.h };
+      return { t: p.t, p: p.p, a: p.a, r: p.r, x: p.dx + delta.x, y: p.dy + delta.y, w: p.w, h: p.h };
     });
     var pull = fpSnapDelta(landed, []);
     landed.forEach(function (p) { p.x += pull.x; p.y += pull.y; });
@@ -2530,7 +2559,10 @@ function initFloor() {
     if (e.target.id !== "fp-make") return;
     historyCommitPending();
     fpSelList.forEach(function (i) {
-      if (e.target.value) fpItems()[i].p = e.target.value; else delete fpItems()[i].p;
+      var it = fpItems()[i], to = e.target.value.split("/");
+      delete it.p; delete it.a;
+      if (to[0]) it.p = to[0];
+      if (to[1]) it.a = to[1];
     });
     saveState();
     renderFloor();
