@@ -46,6 +46,22 @@ function fpPlanPayload(name) {
     floor: JSON.parse(JSON.stringify(balState.floor))
   };
 }
+/* the name used when none is typed: what the plan makes, or
+   the date on a plan with no known product, numbered past
+   the ones already saved */
+function fpDefaultName() {
+  var last = null, taken = {};
+  balState.floor.make.forEach(function (m) { if (m.p) last = m.p; });
+  var base = last ? ITEMS[last].ja + "の工場" : "配置レイアウト_" + saveStamp();
+  Object.keys(localFloorPlans || {}).forEach(function (key) { taken[key] = true; });
+  (ghFloorIndex || []).forEach(function (f) { taken[f.file.replace(/\.json$/i, "")] = true; });
+  for (var n = 1, name = base; taken[ghSafeName(name)]; name = base + ++n);
+  return name;
+}
+function fpSyncSaveName() {
+  var nameEl = document.getElementById("fp-save-name");
+  if (nameEl) nameEl.placeholder = fpDefaultName();
+}
 function renderFpSaveList() {
   var listEl = document.getElementById("fp-save-list");
   if (!listEl) return;
@@ -63,10 +79,8 @@ function renderFpSaveList() {
       && memoEl.value !== (balState.floor.memo || "")) {
     memoEl.value = balState.floor.memo || "";
   }
-  var nameEl = document.getElementById("fp-save-name");
-  if (nameEl && !nameEl.placeholder) {
-    nameEl.placeholder = "配置レイアウト_" + saveStamp();
-  }
+  fpSyncSaveName();
+  document.getElementById("fp-save-refresh").hidden = !configured;
   var entries = [];
   Object.keys(localFloorPlans).forEach(function (key) {
     var p = localFloorPlans[key];
@@ -237,7 +251,7 @@ function deleteFpPlan(en) {
 function requestSaveFpPlan() {
   var nameEl = document.getElementById("fp-save-name");
   var name = nameEl ? nameEl.value.trim() : "";
-  if (!name) name = (nameEl && nameEl.placeholder) || ("配置レイアウト_" + saveStamp());
+  if (!name) name = fpDefaultName();
   var safe = ghSafeName(name);
   if (fpSaveDest === "local") {
     localFloorPlans = rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans);
@@ -271,6 +285,8 @@ function showFpSaveConfirm(dest, name, safe, exists, sha, changed) {
   });
 }
 function doSaveFpPlan(dest, name, safe, sha) {
+  /* saving again goes to the same name */
+  document.getElementById("fp-save-name").value = name;
   var payload = fpPlanPayload(name);
   if (dest === "local") {
     localFloorPlans = rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans);

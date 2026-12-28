@@ -886,17 +886,19 @@ function renderFloor() {
     var parts = FP_MACHINES.filter(function (m) { return counts[m.id] || Object.prototype.hasOwnProperty.call(f.need, m.id); })
       .map(function (m) {
         return m.ja + " <b>" + (counts[m.id] || 0) + "</b>台"
-          + (Object.prototype.hasOwnProperty.call(f.need, m.id) ? "（残り" + fpRemaining(m.id, lacking) + "）" : "");
+          + (fpRemaining(m.id, lacking) > 0 && Object.prototype.hasOwnProperty.call(f.need, m.id)
+            ? "（残り" + fpRemaining(m.id, lacking) + "）" : "");
       });
     st.innerHTML = "土台 <b>" + f.cols + "×" + f.rows + " = "
       + (f.cols * f.rows) + "</b>枚"
       + (f.floors.length > 1 ? " × <b>" + f.floors.length + "</b>階" : "")
-      + " ・ 機械 <b>" + total + "</b>台（この階 " + floorMach + "台）"
-      + (hasNeed ? " ・ 残り <b>" + left + "</b>台" : "")
+      + " ・ 機械 <b>" + total + "</b>台" + (f.floors.length > 1 ? "（この階 " + floorMach + "台）" : "")
+      + (left ? " ・ 残り <b>" + left + "</b>台" : "")
       + (parts.length ? "<br>" + parts.join(" ・ ") : "");
   }
   fpSyncView();
   fpSyncStart();
+  fpSyncSaveName();
 }
 /* the two ways to begin, in the middle of a plan with nothing
    on it yet, until one is taken */
