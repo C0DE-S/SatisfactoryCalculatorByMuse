@@ -225,14 +225,14 @@ function layoutPlan(models, bus, availW) {
       var innerBottom = colBottom[side] - LAY.gap;
       var best = null;
       cands.forEach(function (jy) {
-        if (!feasible(jy)) return;
         /* a corridor in space the inner column has not
            reached yet reserves a future gap there, so an
            existing gap wins unless it is much farther */
         var cost = Math.abs(jy - portY)
           + (jy > innerBottom + 7 ? 36 : 0);
-        if (!best || cost < best.cost
-            || (cost === best.cost && jy < best.jy)) {
+        if ((!best || cost < best.cost
+            || (cost === best.cost && jy < best.jy))
+            && feasible(jy)) {
           best = { jy: jy, cost: cost };
         }
       });
@@ -698,10 +698,11 @@ function layoutPlan(models, bus, availW) {
   var fullDeal = false;
   function assignAllLanes(portsByAnchor) {
     var byBus = bus.lanes.map(function (L) {
-      return assignLane(L, L.events.map(function (ev) {
+      return (fullDeal ? assignLane : laneEnds)(L, L.events.map(function (ev) {
         return portsByAnchor[ev.anchor];
-      }), !fullDeal);
+      }));
     });
+    if (!fullDeal) return { byBus: byBus, coSaved: null };
     var coSaved = { split: 0, merge: 0, junction: 0 };
     bus.lanes.forEach(function (L, li) {
       if (L.direct) return;
@@ -1680,12 +1681,19 @@ function layoutPlan(models, bus, availW) {
             }
           });
         });
+        otherJys.sort(function (a, b) { return a - b; });
         function minClear(shift) {
           var m = Infinity;
           shiftPorts.forEach(function (sp) {
-            otherJys.forEach(function (jy) {
-              m = Math.min(m, Math.abs(sp.y + shift - jy));
-            });
+            /* the nearest height stands beside the port's place
+               in the sorted list */
+            var y = sp.y + shift, lo = 0, hi = otherJys.length;
+            while (lo < hi) {
+              var mid = (lo + hi) >> 1;
+              if (otherJys[mid] < y) lo = mid + 1; else hi = mid;
+            }
+            if (lo < otherJys.length) m = Math.min(m, otherJys[lo] - y);
+            if (lo > 0) m = Math.min(m, y - otherJys[lo - 1]);
           });
           return m;
         }
