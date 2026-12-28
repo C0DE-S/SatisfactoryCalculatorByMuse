@@ -3934,6 +3934,7 @@
          may carry at the nominal rate: 1ppm = 0.0001% (see
          the section note) */
       var CLOCK_ERROR_LIMIT_PPM = 1;
+      var CLOCK_ERROR_LIMIT_MIX_PPM = 100; /* see clockErrorLimitFor */
       /* the clock / grouping rule a restored layout snapshot
          pins: "legacy" (pre-clock-grid, 1/16 flow), "bundle",
          "plate" or "manifold" (the markers from when only
@@ -4859,7 +4860,8 @@
             demands[id] = (demands[id] || 0) + increment[id] * s;
           });
           var res = solveMulti(demands, { targetId: state.target,
-            targetIds: targetIdsOf(demands), ovr: ovr });
+            targetIds: targetIdsOf(demands), ovr: ovr,
+            flowsOnly: true });
           var forbidden = limitForbiddenRaws(res), over = [];
           res.raws.forEach(function (r) {
             if (supply && r.id in supply
@@ -5316,16 +5318,17 @@
           dmemo[id] = d + 1;
           return dmemo[id];
         }
-        var demand = {}, surplus = {}, rows = {}, rawNet = {};
-        Object.keys(demands).forEach(function (id) {
-          var amt = demands[id];
-          if (!(amt > 0)) return;
-          if (hasRecipe(id)) demand[id] = (demand[id] || 0) + amt;
-          else rawNet[id] = (rawNet[id] || 0) + amt;
-        });
+        var demand, surplus, rows, rawNet, made;
 
-        var ids = Object.keys(ITEMS).filter(function (id) { return hasRecipe(id); });
-        Object.keys(ovr).forEach(function (id) { if (ids.indexOf(id) === -1) ids.push(id); });
+        /* only what the demands can reach is ever made; the order
+           among those is the full list's */
+        var reach = {}, stack = Object.keys(demands).filter(function (id) { return demands[id] > 0; });
+        while (stack.length) {
+          var at = stack.pop(), via = reach[at] ? null : recipeOf(at);
+          reach[at] = true;
+          if (via) for (var need in via.in) if (!reach[need]) stack.push(need);
+        }
+        var ids = Object.keys(ITEMS).filter(function (id) { return reach[id] && hasRecipe(id); });
         ids.sort(function (a, b) {
           var dd = dep(b) - dep(a);
           if (dd) return dd;
@@ -5336,10 +5339,41 @@
           return 0;
         });
 
+        /* one walk down the chain. The order is by depth, so a
+           byproduct made after its own item was already walked
+           stays a surplus; credit, what each step gave off on the
+           previous walk (item -> its byproducts), lets it cover
+           that item's need as well. A step's old byproducts give
+           way to its new ones as it is walked, so two steps that
+           give off each other's item settle instead of both
+           standing in for the other */
+        function walk(credit) {
+        demand = {}; surplus = {}; rows = {}; rawNet = {};
+        var drawn = {}, pool = {};
+        made = {};
+        function give(by, sign) {
+          for (var g in by) pool[g] = (pool[g] || 0) + sign * by[g];
+        }
+        if (credit) Object.keys(credit).forEach(function (id) { give(credit[id], 1); });
+        Object.keys(demands).forEach(function (id) {
+          var amt = demands[id];
+          if (!(amt > 0)) return;
+          if (hasRecipe(id)) demand[id] = (demand[id] || 0) + amt;
+          else rawNet[id] = (rawNet[id] || 0) + amt;
+        });
         ids.forEach(function (id) {
           var need = demand[id] || 0;
+          if (credit && credit[id]) give(credit[id], -1);
           if (need <= 0) return;
-          var s = surplus[id] || 0;
+          if (credit) {
+            /* a byproduct that covers the need but for rounding
+               covers it: no step for a remainder of nothing */
+            var whole = need;
+            drawn[id] = Math.min(Math.max(0, pool[id] || 0), need);
+            need -= drawn[id];
+            if (need <= 1e-7 * whole) return;
+          }
+          var s = credit ? 0 : surplus[id] || 0;
           if (s > 0) {
             var used = Math.min(s, need);
             surplus[id] = s - used;
@@ -5348,7 +5382,16 @@
           if (need <= 1e-9) return;
           var r = recipeOf(id);
           var machines = need / r.out;
-          rows[id] = { machines: machines, produced: need };
+          /* recipes run side by side (see mixOvr): the item's
+             whole need splits by share, one row per recipe; the
+             blended inputs below are the same amounts */
+          if (r.mix) r.mix.forEach(function (part, pi) {
+            rows[pi ? id + "~" + (part.recipe.altId || "std") : id] = {
+              itemId: id, recipe: part.recipe,
+              machines: need * part.share / part.recipe.out,
+              produced: need * part.share };
+          });
+          else rows[id] = { itemId: id, recipe: r, machines: machines, produced: need };
           var k;
           for (k in r.in) {
             var amt = machines * r.in[k];
@@ -5361,9 +5404,51 @@
             }
           }
           if (r.by) {
-            for (k in r.by) surplus[k] = (surplus[k] || 0) + machines * r.by[k];
+            made[id] = {};
+            for (k in r.by) {
+              made[id][k] = machines * r.by[k];
+              surplus[k] = (surplus[k] || 0) + made[id][k];
+            }
+            if (credit) give(made[id], 1);
           }
         });
+        return drawn;
+        }
+        if (!Object.keys(ovr).some(function (id) { return ovr[id].mix; })) walk(null);
+        else {
+          /* a mixed plan is balanced to its resources, so no
+             byproduct may be lost to the walking order: walk again
+             with the byproducts found until they stop moving.
+             Plans of one recipe per item keep the single walk
+             they were always calculated (and saved) with */
+          var credit = {}, older = {}, drawn = {}, moved = true;
+          for (var pass = 0; moved && pass < 200; pass++) {
+            drawn = walk(credit);
+            moved = Object.keys(Object.assign({}, credit, made)).some(function (id) {
+              var was = credit[id] || {}, now = made[id] || {};
+              return Object.keys(Object.assign({}, was, now)).some(function (k) {
+                return Math.abs((now[k] || 0) - (was[k] || 0)) > 1e-12 * Math.max(1, now[k] || 0);
+              });
+            });
+            /* a byproduct that comes back round to its own step
+               settles by a fixed ratio per walk: now and then jump
+               to where that series ends. Only a walk that repeats
+               itself stops the loop, so a wrong jump costs time */
+            if (moved && pass % 8 === 7) Object.keys(made).forEach(function (id) {
+              var a = older[id], b = credit[id];
+              if (a && b) Object.keys(made[id]).forEach(function (k) {
+                var step = made[id][k] - b[k], ratio = step / (b[k] - a[k]);
+                if (Math.abs(ratio) < 0.9999)
+                  made[id][k] = Math.max(0, made[id][k] + step * ratio / (1 - ratio));
+              });
+            });
+            older = credit;
+            credit = made;
+          }
+          Object.keys(drawn).forEach(function (id) {
+            if (surplus[id]) surplus[id] = Math.max(0, surplus[id] - drawn[id]);
+          });
+        }
 
         /* raw resources: net demand minus any byproduct surplus (water) */
         var raws = [];
@@ -5379,10 +5464,14 @@
           .map(function (id) { return { id: id, rate: surplus[id] }; })
           .sort(function (a, b) { return b.rate - a.rate; });
 
+        /* the allocation solves probe many scales and read only the
+           resource balance off each */
+        if (opts.flowsOnly) return { rows: [], raws: raws, surplus: surplusList };
+
         var rowList = Object.keys(rows).map(function (key) {
           var rec = rows[key];
-          var itemId = key;
-          var r = recipeOf(itemId), mc = MACHINES[r.m];
+          var itemId = rec.itemId;
+          var r = rec.recipe, mc = MACHINES[r.m];
           var mwEach = (r.mw != null ? r.mw : mc.mw);
           var cp = clockPlan(rec.produced, r.out, itemId === opts.targetId,
             { id: itemId, itemId: itemId, machine: r.m, inputs: r.in,
@@ -5670,6 +5759,15 @@
          tell whether a different automatic node composition
          could still make the plan exact. Null outside the
          tolerance rule */
+      /* the largest flow error a plan may stand at its nominal rate
+         with. A mixed plan runs some recipes for a small share only,
+         and one 0.0001% clock step is a larger part of a small step's
+         flow, so 1ppm is out of its reach; 0.01% is still far below
+         anything a belt shows, against the output the mix gains */
+      function clockErrorLimitFor(res) {
+        return res.rows.some(function (r) { return r.itemId && r.id !== r.itemId; })
+          ? CLOCK_ERROR_LIMIT_MIX_PPM : CLOCK_ERROR_LIMIT_PPM;
+      }
       function clockErrorFor(res, rate, mode, capVariant, demandsOverride) {
         if (!clockToleranceMode() || !(rate > 0) || !res) return null;
         var cond = layoutTransportPin
@@ -5780,6 +5878,12 @@
             }
           });
           var ppm = 0;
+          /* a mixed plan runs whole resources out, so the summed
+             flow of several rounded steps can sit a hair over the
+             lines it fills exactly; the machines then wait for the
+             belt within the same tolerance */
+          var over = 1 + (clockErrorLimitFor(res) > CLOCK_ERROR_LIMIT_PPM
+            ? CLOCK_ERROR_LIMIT_MIX_PPM * 1e-6 : 0);
           var mats = {};
           Object.keys(supplyIdeal).forEach(function (id) { mats[id] = true; });
           Object.keys(consumeIdeal).forEach(function (id) { mats[id] = true; });
@@ -5789,15 +5893,15 @@
             var cI = consumeIdeal[id] || 0, cA = consumeActual[id] || 0;
             if (!grouped[id] && !isTargetDemand(id)) {
               var capF = topCap(!!ITEMS[id].fluid);
-              if (sI > 0 && sA > Math.max(1, Math.ceil(sI / capF - 1e-9)) * capF + 1e-9) rejected = true;
-              if (cI > 0 && cA > Math.max(1, Math.ceil(cI / capF - 1e-9)) * capF + 1e-9) rejected = true;
+              if (sI > 0 && sA > Math.max(1, Math.ceil(sI / capF - 1e-9)) * capF * over + 1e-9) rejected = true;
+              if (cI > 0 && cA > Math.max(1, Math.ceil(cI / capF - 1e-9)) * capF * over + 1e-9) rejected = true;
             }
             var err;
             var tRate = demandsOverride
               ? (demandsOverride[id] || 0) : targetRateAt(id, rate);
             if (tRate > 0) {
               var capT = topCap(!!ITEMS[id].fluid);
-              if (sA - cA > Math.max(1, Math.ceil(tRate / capT - 1e-9)) * capT + 1e-9) rejected = true;
+              if (sA - cA > Math.max(1, Math.ceil(tRate / capT - 1e-9)) * capT * over + 1e-9) rejected = true;
               err = Math.abs((sA - cA) - tRate) / tRate;
             } else if (sI > cI * (1 + 1e-9) + 1e-12) {
               err = cI > 0 ? Math.max(0, cA - sA) / cI : 0;
@@ -6155,7 +6259,7 @@
               plan.demands || null);
             if (!err) return;
             if (err.exactSteps && !err.exact) tolStepsExact = true;
-            if (err.ppm <= CLOCK_ERROR_LIMIT_PPM + 1e-9) {
+            if (err.ppm <= clockErrorLimitFor(plan.res) + 1e-9) {
               var cand = nominalCandidate(err, capVariant, null, null);
               if (betterNominal(cand, tolBest)) tolBest = cand;
             }
@@ -6203,7 +6307,7 @@
                     capVariant, plan.demands || null);
                   if (err && (err.exact
                       || (!tolBest
-                        && err.ppm <= CLOCK_ERROR_LIMIT_PPM + 1e-9))) {
+                        && err.ppm <= clockErrorLimitFor(plan.res) + 1e-9))) {
                     var cand = nominalCandidate(err, capVariant,
                       autoSpecs, usedSpecs);
                     if (betterNominal(cand, exactBest)) exactBest = cand;
@@ -6434,7 +6538,7 @@
               for (var ciF = 0; ciF < capsTry.length && !kept; ciF++) {
                 var errF = clockErrorFor(resF, pureRate, "plate8",
                   capsTry[ciF], demF);
-                if (errF && errF.ppm <= CLOCK_ERROR_LIMIT_PPM + 1e-9)
+                if (errF && errF.ppm <= clockErrorLimitFor(resF) + 1e-9)
                   kept = { factor: ff, demands: demF,
                     capVariant: capsTry[ciF], ppm: errF.ppm,
                     exact: errF.exact };
@@ -6778,7 +6882,7 @@
          any other infeasible one. The res rows are scaled copies
          (the solver's rows are never mutated), so the grouping
          the objective reads is the grouping at the real rate */
-      function objectiveOf(res, scaleRate, prio) {
+      function objectiveOf(res, scaleRate, prio, bar) {
         /* the alternate search scores the plain automatic
            specification and the fewest-nodes specified subset;
            a rescue composition is the final plan's own choice,
@@ -6914,6 +7018,16 @@
             usedNodes);
           return v;
         }
+        /* what this assignment could score at the very best: its
+           pure rate, exact, with no machines at all. Where bar (the
+           objective to beat) is better even than that, the clock
+           search below cannot change the outcome and is skipped;
+           the optimistic vector stands in, worse than bar by
+           construction */
+        if (bar && layoutClockPin !== "legacy") {
+          var ideal = objVector(pureFactor, 0, 0, 0, 0);
+          if (objBetter(bar, ideal)) return ideal;
+        }
         function scaledRes(f, capVariant) {
           var prevClockCap = clockCapPin;
           clockCapPin = capVariant;
@@ -7011,7 +7125,7 @@
                       || (cand.cnt === prioErrO.cnt
                         && cand.found < prioErrO.found)))))
               prioErrO = cand;
-            if (err.ppm > CLOCK_ERROR_LIMIT_PPM + 1e-9) return;
+            if (err.ppm > clockErrorLimitFor(res) + 1e-9) return;
             if (!tolBestO
                 || (cand.err.exact !== tolBestO.err.exact ? cand.err.exact
                   : Math.abs(cand.err.ppm - tolBestO.err.ppm) > 1e-9
@@ -7117,7 +7231,7 @@
          recipe in the data at all; a research-gated item is a
          legitimate raw input outside node-limit mode) is the
          worst penalty there is. */
-      function evalAssignmentSoft(ovr, demands) {
+      function evalAssignmentSoft(ovr, demands, bar) {
         if (assignmentHasCycle(ovr)) {
           return { feasible: false, obj: null, res: null, forbidden: [],
                    penalty: [Infinity, Infinity, Infinity] };
@@ -7134,7 +7248,7 @@
         var obj = phantom || (prio && prio.priorityForbidden.length)
           || (prio && !(prio.repRate > 0)) ? null
           : objectiveOf(res, prio ? prio.repRate : demands[state.target],
-              prio);
+              prio, bar);
         if (!obj && prio) {
           /* penalty guidance reads the typed chain, so the descent
              can repair a priority chain that needs an unspecified
@@ -7204,6 +7318,551 @@
             && (ALT_BY_OUT[id] || []).some(function (a) { return altUsable(a.id); });
         });
       }
+      /* ================= recipe planning by linear program =================
+         With node supplies specified, "the most of the target these
+         nodes can make" is a linear program: one variable per usable
+         recipe, every item produced at least as fast as it is used,
+         every specified resource within its supply. Its optimum runs
+         several recipes of one item side by side wherever that moves
+         load off the resource that binds — an assignment of one
+         recipe per item always leaves the other nodes idle once one
+         resource runs out — and it is a proven upper bound on every
+         assignment, found in milliseconds. Two results are read off
+         it: the mixed plan itself (withRecipeMix, the レシピの併用
+         switch) and the best one-recipe-per-item assignment
+         (lpSingleAssignment), which seeds the search. Both are then
+         scored by the same evaluation as every other candidate, so
+         the program only ever proposes. */
+
+      /* several recipes of one item as one solver override: inputs
+         and byproducts blended per unit of the item, the parts
+         kept so solveMulti can lay out one row per recipe */
+      function mixOvr(parts) {
+        var total = parts.reduce(function (s, p) { return s + p.share; }, 0);
+        var list = parts.map(function (p) {
+          return { recipe: p.recipe, share: p.share / total };
+        }).sort(function (a, b) { return b.share - a.share; });
+        if (list.length === 1) return list[0].recipe;
+        var ins = {}, by = {};
+        list.forEach(function (p) {
+          var r = p.recipe, k;
+          for (k in r.in) ins[k] = (ins[k] || 0) + p.share * r.in[k] / r.out;
+          if (r.by) for (k in r.by) by[k] = (by[k] || 0) + p.share * r.by[k] / r.out;
+        });
+        return { m: list[0].recipe.m, in: ins, out: 1,
+          by: Object.keys(by).length ? by : null, altId: null, mix: list };
+      }
+      /* maximise each objective in turn over x >= 0 and rows
+         { a, b, eq } (a x <= b, or a x = 0 where eq), every later
+         objective only among the optima of those before it: a
+         column with a nonzero reduced cost in a finished objective
+         never enters again. b must be >= 0, so the origin starts
+         feasible. The tableau holds the nonbasic columns only, and
+         a column that can no longer enter is dropped, so it shrinks
+         as it goes. Bland's rule takes over when the steps stop
+         moving, so degenerate rows cannot cycle. Null when an
+         objective is unbounded. */
+      function lexSimplex(rows, objectives) {
+        var m = rows.length, n = objectives[0].length;
+        var T = [], basis = [], nonbasic = [], dead = [], i, j;
+        /* rows, then columns, scaled to a largest entry of 1: a
+           recipe's amounts span 0.1 to 1000 and the pivot
+           tolerances below read plain numbers */
+        var colScale = new Float64Array(n);
+        rows.forEach(function (r, ri) {
+          var top = 0, k;
+          for (k = 0; k < n; k++) top = Math.max(top, Math.abs(r.a[k]));
+          top = top || 1;
+          var line = new Float64Array(n + 1);
+          for (k = 0; k < n; k++) {
+            line[k] = r.a[k] / top;
+            colScale[k] = Math.max(colScale[k], Math.abs(line[k]));
+          }
+          line[n] = r.b / top;
+          T.push(line); basis.push(n + ri);
+        });
+        for (j = 0; j < n; j++) {
+          colScale[j] = colScale[j] || 1;
+          nonbasic.push(j); dead.push(false);
+          for (i = 0; i < m; i++) T[i][j] /= colScale[j];
+        }
+        objectives.forEach(function (c) {
+          var top = 0, k, line = new Float64Array(n + 1);
+          for (k = 0; k < n; k++) top = Math.max(top, Math.abs(c[k] / colScale[k]));
+          for (k = 0; k < n; k++) line[k] = -c[k] / colScale[k] / (top || 1);
+          T.push(line);
+        });
+        function isEq(v) { return v >= n && rows[v - n].eq; }
+        for (var stage = 0; stage < objectives.length; stage++) {
+          var z = T[m + stage], stalled = 0;
+          for (var iter = 0; ; iter++) {
+            if (iter > 5000) return null;
+            var e = -1, most = -1e-9;
+            for (j = 0; j < n; j++) {
+              if (dead[j] || z[j] >= -1e-9) continue;
+              if (stalled > 40 ? e < 0 || nonbasic[j] < nonbasic[e] : z[j] < most) {
+                e = j; most = z[j];
+              }
+            }
+            if (e < 0) break;
+            var l = -1, ratio = Infinity;
+            for (i = 0; i < m; i++) {
+              var v = T[i][e];
+              /* an equality's slack stays 0, so it blocks either way */
+              if (isEq(basis[i])) v = Math.abs(v);
+              if (!(v > 1e-8)) continue;
+              var rt = isEq(basis[i]) ? 0 : Math.max(0, T[i][n]) / v;
+              if (rt < ratio - 1e-12 || (rt <= ratio + 1e-12 && l >= 0
+                  && (stalled > 40 ? basis[i] < basis[l] : v > Math.abs(T[l][e])))) {
+                ratio = rt; l = i;
+              }
+            }
+            if (l < 0) return null;
+            stalled = ratio <= 1e-12 ? stalled + 1 : 0;
+            var p = T[l], inv = 1 / p[e], cols = [];
+            for (j = 0; j <= n; j++) {
+              if (j === e || p[j] === 0 || (j < n && dead[j])) continue;
+              p[j] *= inv; cols.push(j);
+            }
+            p[e] = inv;
+            for (i = 0; i < T.length; i++) {
+              var row = T[i], f = row[e];
+              if (i === l || f === 0) continue;
+              for (var q = 0; q < cols.length; q++) row[cols[q]] -= f * p[cols[q]];
+              row[e] = -f * inv;
+            }
+            var out = basis[l];
+            basis[l] = nonbasic[e]; nonbasic[e] = out;
+            if (isEq(out)) dead[e] = true;
+          }
+          for (j = 0; j < n; j++) if (z[j] > 1e-9) dead[j] = true;
+        }
+        var x = new Float64Array(n);
+        basis.forEach(function (v, bi) {
+          if (v < n) x[v] = Math.max(0, T[bi][n]) / colScale[v];
+        });
+        /* an answer that rounding pushed off its own constraints
+           is no answer */
+        for (i = 0; i < m; i++) {
+          var lhs = 0, size = Math.abs(rows[i].b);
+          for (j = 0; j < n; j++) {
+            lhs += rows[i].a[j] * x[j];
+            size = Math.max(size, Math.abs(rows[i].a[j] * x[j]));
+          }
+          var off = rows[i].eq ? Math.abs(lhs) : lhs - rows[i].b;
+          if (off > 1e-6 * Math.max(1e-3, size)) return null;
+        }
+        return { x: x, values: objectives.map(function (c) {
+          var v = 0;
+          for (var k = 0; k < n; k++) v += c[k] * x[k];
+          return v;
+        }) };
+      }
+      /* the current targets, supplies and usable recipes as a
+         program, or null where the plan is not supply-limited:
+         nothing specified, or a restored snapshot reproducing its
+         own recipes. solve(banned, sumFirst) returns the recipe
+         amounts with some recipes ("item|alternate") left out.
+         The objectives follow objectiveOf's order: the priority
+         rows top-down, the node utilisation while ノード最大化 is
+         on, then the target rate, and last the fewest machines so
+         an equal plan never carries idle detours. Several
+         unchecked targets rise together first and then take what
+         is left (sumFirst drops the "together") */
+      function recipeProgram() {
+        var supply = specifiedNodeSupply();
+        if (!supply || layoutNodePin || layoutClockPin || layoutLegacyTargetPin) return null;
+        if (state.mode !== "limit" && !(state.rate > 0)) return null;
+        var locked = { coal: true, biomass: true };
+        var recipes = [], options = {}, items = [], seen = {};
+        var queue = targetList().map(function (t) { return t.id; });
+        while (queue.length) {
+          var id = queue.shift();
+          if (seen[id]) continue;
+          seen[id] = true;
+          items.push(id);
+          var opts = [];
+          var gated = BASE_RESEARCH[id] && !state.useUnresearchedAlt
+            && !researchNameDone(BASE_RESEARCH[id]);
+          if (ITEMS[id].recipe && !gated) opts.push(ITEMS[id].recipe);
+          if (!locked[id] && !ITEMS[id].raw) (ALT_BY_OUT[id] || []).forEach(function (a) {
+            if (altUsable(a.id)) opts.push(altAsOvr(a));
+          });
+          options[id] = opts.map(function (r) {
+            var rec = { item: id, recipe: r, key: id + "|" + (r.altId || "") };
+            recipes.push(rec);
+            return rec;
+          });
+          opts.forEach(function (r) {
+            var k;
+            for (k in r.in) queue.push(k);
+            if (r.by) for (k in r.by) queue.push(k);
+          });
+        }
+        var byAble = {};
+        recipes.forEach(function (rec) {
+          if (rec.recipe.by) Object.keys(rec.recipe.by).forEach(function (k) { byAble[k] = true; });
+        });
+        /* demand columns after the recipe columns */
+        var demandCols = [], stages = [], together = null;
+        if (allocationActive()) {
+          var free = [];
+          targetList().forEach(function (t) {
+            var col = { demand: {}, cap: null };
+            if (isPriorityRow(t)) {
+              if (!(t.rate > 0)) return;
+              col.demand[t.id] = t.rate; col.cap = 1;
+              stages.push([demandCols.push(col) - 1]);
+            } else if (targetWeight(t) > 0) {
+              col.demand[t.id] = targetWeight(t);
+              free.push(demandCols.push(col) - 1);
+            }
+          });
+          if (free.length > 1) {
+            together = { demand: {}, cap: null, n: free.length };
+            free.forEach(function (ci) {
+              Object.keys(demandCols[ci].demand).forEach(function (k) {
+                together.demand[k] = (together.demand[k] || 0) + demandCols[ci].demand[k];
+              });
+            });
+          }
+          stages.push(free);
+        } else {
+          demandCols.push({ demand: state.mode === "limit" ? targetDemandsAt(1)
+            : targetDemandsAt(state.rate), cap: state.mode === "limit" ? null : 1 });
+          stages.push([0]);
+        }
+        var priorityStages = allocationActive() ? stages.length - 1 : 0;
+        var solved = {};
+        function solve(banned, sumFirst) {
+          var key = Object.keys(banned).sort().join(",") + (sumFirst ? "+" : "");
+          if (!(key in solved)) solved[key] = solveFresh(banned, sumFirst);
+          return solved[key];
+        }
+        function solveFresh(banned, sumFirst) {
+          var cols = recipes.filter(function (rec) { return !banned[rec.key]; });
+          var dem = together && !sumFirst ? demandCols.concat([together]) : demandCols;
+          var n = cols.length + dem.length, rows = [];
+          function addRow(fill, limit, eq) {
+            var row = new Float64Array(n);
+            fill(row);
+            rows.push({ a: row, b: limit, eq: !!eq });
+          }
+          /* net use of one item: inputs and demands less output
+             and byproducts, per unit of output */
+          function netUse(id) {
+            return function (row) {
+              cols.forEach(function (rec, j) {
+                var r = rec.recipe;
+                var v = (r.in[id] || 0) - (r.by && r.by[id] || 0) - (rec.item === id ? r.out : 0);
+                row[j] = v / r.out;
+              });
+              dem.forEach(function (d, di) { row[cols.length + di] = d.demand[id] || 0; });
+            };
+          }
+          items.forEach(function (id) {
+            var made = options[id].length > 0;
+            if (id in supply && !made) { addRow(netUse(id), supply[id]); return; }
+            /* an input nothing here makes: free outside node-limit
+               mode, unless the data has no source for it at all */
+            if (!made && state.mode !== "limit" && (ITEMS[id].raw || ITEMS[id].recipe)) return;
+            /* the solver only makes what is used, so running a
+               recipe for its byproduct and dropping its product is
+               out; only byproducts may be left over */
+            addRow(netUse(id), 0, made && (!byAble[id] || banned["=" + id]));
+          });
+          dem.forEach(function (d, di) {
+            if (d.cap != null) addRow(function (row) { row[cols.length + di] = 1; }, d.cap);
+          });
+          var objectives = [];
+          function demandStage(list) {
+            var c = new Float64Array(n);
+            list.forEach(function (di) { c[cols.length + di] = 1; });
+            objectives.push(c);
+          }
+          for (var ps = 0; ps < priorityStages; ps++) demandStage(stages[ps]);
+          if (state.nodeMaximize) {
+            var util = new Float64Array(n);
+            Object.keys(supply).forEach(function (id) {
+              if (!seen[id] || !(supply[id] > 0) || options[id].length) return;
+              var row = new Float64Array(n);
+              netUse(id)(row);
+              for (var j = 0; j < n; j++) util[j] += row[j] / supply[id];
+            });
+            objectives.push(util);
+          }
+          if (dem.length > demandCols.length) demandStage([dem.length - 1]);
+          var last = stages[stages.length - 1];
+          if (last.length) {
+            demandStage(last);
+            if (dem.length > demandCols.length)
+              objectives[objectives.length - 1][n - 1] = together.n;
+          }
+          var lead = objectives.length;
+          var few = new Float64Array(n);
+          cols.forEach(function (rec, j) { few[j] = -1 / rec.recipe.out; });
+          objectives.push(few);
+          var sol = lexSimplex(rows, objectives);
+          if (!sol) return null;
+          var used = {};
+          cols.forEach(function (rec, j) {
+            if (sol.x[j] > 1e-7) (used[rec.item] = used[rec.item] || []).push({ rec: rec, amount: sol.x[j] });
+          });
+          /* an item both left over as a byproduct and made by its
+             own recipe: the solver uses the byproduct first, so
+             the answer has to go one way or the other */
+          var spill = items.filter(function (id) {
+            if (!byAble[id] || !used[id]) return false;
+            var row = new Float64Array(n), net = 0, size = 0;
+            netUse(id)(row);
+            for (var j = 0; j < n; j++) {
+              net += row[j] * sol.x[j];
+              size = Math.max(size, Math.abs(row[j] * sol.x[j]));
+            }
+            return net < -1e-6 * Math.max(1e-3, size);
+          })[0] || null;
+          return { values: sol.values.slice(0, lead), used: used, spill: spill };
+        }
+        return { options: options, solve: solve };
+      }
+      /* is program result a at least b in every leading value, up
+         to a relative tolerance, read in order? */
+      function programCompare(a, b, tol) {
+        for (var i = 0; i < b.values.length; i++) {
+          var d = a.values[i] - b.values[i];
+          if (Math.abs(d) > tol * Math.max(1e-9, Math.abs(b.values[i]))) return d;
+        }
+        return 0;
+      }
+      /* the solver walks the chain in depth order and cannot run a
+         loop of recipes (recycled plastic and rubber feeding each
+         other), so a loop in the program's answer has to be cut:
+         the recipes on one loop, one group per step of it. Leaving
+         out any one group cuts it. A spilled byproduct is resolved
+         the same way: all of it used, or none of it made */
+      function programLoop(sol) {
+        var used = sol.used;
+        if (sol.spill) return [["=" + sol.spill],
+          used[sol.spill].map(function (u) { return u.rec.key; })];
+        var color = {}, path = [], found = null;
+        function visit(id) {
+          color[id] = 1; path.push(id);
+          (used[id] || []).forEach(function (u) {
+            Object.keys(u.rec.recipe.in).forEach(function (k) {
+              if (found || !used[k]) return;
+              if (color[k] === 1) found = path.slice(path.indexOf(k)).concat([k]);
+              else if (!color[k]) visit(k);
+            });
+          });
+          path.pop(); color[id] = 2;
+        }
+        Object.keys(used).forEach(function (id) { if (!color[id] && !found) visit(id); });
+        if (!found) return null;
+        return found.slice(0, -1).map(function (id, i) {
+          return used[id].filter(function (u) { return found[i + 1] in u.rec.recipe.in; })
+            .map(function (u) { return u.rec.key; });
+        });
+      }
+      function withBans(banned, keys) {
+        var out = Object.assign({}, banned);
+        keys.forEach(function (k) { out[k] = true; });
+        return out;
+      }
+      /* the best mixed plan as solver overrides, loops cut and
+         then simplified: a recipe is dropped again when the rest
+         still reach the optimum up to the slack without it, so a
+         mix only stands where it really buys output */
+      function lpMixedOverrides(program, sumFirst, slack) {
+        var banned = {}, sol = program.solve(banned, sumFirst);
+        var loop, guard = 0;
+        while (sol && (loop = programLoop(sol))) {
+          if (guard++ > 16) return null;
+          var bestCut = null;
+          loop.forEach(function (keys) {
+            var bans = withBans(banned, keys), cut = program.solve(bans, sumFirst);
+            if (cut && (!bestCut || programCompare(cut, bestCut.sol, 1e-9) > 0))
+              bestCut = { bans: bans, sol: cut };
+          });
+          if (!bestCut) return null;
+          banned = bestCut.bans; sol = bestCut.sol;
+        }
+        if (!sol) return null;
+        /* a machine cannot run below 1% clock: a recipe the answer
+           wants for less than that is left out where the rest can
+           do without it */
+        var atRate = state.mode === "limit" || allocationActive();
+        for (var pass = 0, kept = {}; atRate && pass < 24; pass++) {
+          var tiny = null;
+          Object.keys(sol.used).forEach(function (id) {
+            sol.used[id].forEach(function (u) {
+              var machines = u.amount / u.rec.recipe.out;
+              if (machines < 0.01 && !kept[u.rec.key] && (!tiny || machines < tiny.machines))
+                tiny = { key: u.rec.key, machines: machines };
+            });
+          });
+          if (!tiny) break;
+          kept[tiny.key] = true;
+          var bans1 = withBans(banned, [tiny.key]), without = program.solve(bans1, sumFirst);
+          if (without && programCompare(without, sol, 1e-2) >= 0 && !programLoop(without)) {
+            banned = bans1; sol = without;
+          }
+        }
+        var full = sol, tried = {};
+        for (;;) {
+          var minor = null;
+          Object.keys(sol.used).forEach(function (id) {
+            var list = sol.used[id];
+            if (list.length < 2) return;
+            var sum = list.reduce(function (s, u) { return s + u.amount; }, 0);
+            list.forEach(function (u) {
+              if (tried[u.rec.key]) return;
+              if (!minor || u.amount / sum < minor.share)
+                minor = { key: u.rec.key, share: u.amount / sum };
+            });
+          });
+          if (!minor) break;
+          tried[minor.key] = true;
+          var bans2 = withBans(banned, [minor.key]);
+          var less = program.solve(bans2, sumFirst);
+          if (less && programCompare(less, full, slack) >= 0 && !programLoop(less)) {
+            banned = bans2; sol = less;
+          }
+        }
+        var ovr = {};
+        Object.keys(sol.used).forEach(function (id) {
+          var o = mixOvr(sol.used[id].map(function (u) {
+            return { recipe: u.rec.recipe, share: u.amount };
+          }));
+          if (o.mix || o.altId) ovr[id] = o;
+        });
+        return ovr;
+      }
+      /* the best assignment of one recipe per item: branch and
+         bound on the program, splitting on an item it answers with
+         several recipes. The program's value bounds every branch,
+         and only assignments better than known (the overrides the
+         descent stands at) are of interest, so few branches need a
+         look; the solve limit keeps the calc tab responsive and
+         only costs the seed's quality. Null when none is better */
+      function lpSingleAssignment(known) {
+        var program = recipeProgram();
+        if (!program) return null;
+        var root = program.solve({}, false);
+        if (!root) return null;
+        var fixed = {};
+        Object.keys(program.options).forEach(function (id) {
+          var altId = known[id] ? known[id].altId : null;
+          program.options[id].forEach(function (rec) {
+            if ((rec.recipe.altId || null) !== altId) fixed[rec.key] = true;
+          });
+        });
+        var open = [{ banned: {}, sol: root }], best = null;
+        var floor = program.solve(fixed, false);
+        if (floor) best = { sol: floor, known: true };
+        for (var solves = 0; open.length && solves < 120;) {
+          var node = open.pop();
+          if (best && programCompare(node.sol, best.sol, 1e-7) <= 0) continue;
+          var groups = programLoop(node.sol);
+          if (!groups) {
+            var split = null, splitShare = 0;
+            Object.keys(node.sol.used).forEach(function (id) {
+              var list = node.sol.used[id];
+              if (list.length < 2) return;
+              var sum = 0, top = 0;
+              list.forEach(function (u) { sum += u.amount; top = Math.max(top, u.amount); });
+              if (1 - top / sum > splitShare) { splitShare = 1 - top / sum; split = id; }
+            });
+            if (!split) { best = node; continue; }
+            var keys = program.options[split].map(function (rec) { return rec.key; });
+            groups = keys.filter(function (k) { return !node.banned[k]; }).map(function (keep) {
+              return keys.filter(function (k) { return k !== keep; });
+            });
+          }
+          var children = [];
+          groups.forEach(function (bans) {
+            var banned = withBans(node.banned, bans);
+            var sol = program.solve(banned, false);
+            solves++;
+            if (sol && (!best || programCompare(sol, best.sol, 1e-7) > 0))
+              children.push({ banned: banned, sol: sol });
+          });
+          children.sort(function (a, b) { return programCompare(a.sol, b.sol, 1e-12); });
+          open = open.concat(children); /* the best child is popped next */
+        }
+        if (!best || best.known) return null;
+        var chosen = {};
+        Object.keys(best.sol.used).forEach(function (id) {
+          var altId = best.sol.used[id][0].rec.recipe.altId;
+          if (altId) chosen[id] = altId;
+        });
+        return chosen;
+      }
+      /* the objective's leading entries: everything up to and
+         including the rate, ahead of exactness, steps and machines */
+      function objectiveLead() {
+        if (!allocationActive()) return state.nodeMaximize ? 5 : 2;
+        var prio = targetList().filter(function (t) { return isPriorityRow(t) && t.rate > 0; }).length;
+        var free = targetList().filter(function (t) { return !isPriorityRow(t); }).length;
+        return 1 + prio + (state.nodeMaximize ? 3 : 0) + (free ? free + 1 : 1);
+      }
+      /* the mixed plan in place of a one-recipe-per-item result
+         where it makes over 0.1% more; the result itself
+         everywhere else, extra steps for nothing being no gain */
+      function withRecipeMix(ovr) {
+        if (!state.recipeMix) return ovr;
+        var program = recipeProgram();
+        if (!program) return ovr;
+        var demands = allocationActive() ? typedDemands()
+          : targetDemandsAt(state.mode !== "limit" ? state.rate : searchScaleRate());
+        var best = ovr, bestEv = evalAssignmentSoft(ovr, demands), lead = objectiveLead();
+        var typesAt = state.nodeMaximize ? 1 + (allocationActive()
+          ? targetList().filter(function (t) { return isPriorityRow(t) && t.rate > 0; }).length : 0) : -1;
+        /* each further slack trades a little output for fewer
+           recipes; it wins only when the fuller mix cannot stand
+           on the clock grid, or on fewer steps at the same output */
+        var trials = [[false, 1e-3], [false, 1e-2], [false, 5e-2]];
+        if (allocationActive()) trials.push([true, 1e-3], [true, 1e-2]);
+        trials.forEach(function (trial) {
+          var mixed = lpMixedOverrides(program, trial[0], trial[1]);
+          if (!mixed || !Object.keys(mixed).some(function (id) { return mixed[id].mix; })) return;
+          var ev = evalAssignmentSoft(mixed, demands);
+          if (!ev.feasible) return;
+          var better = !bestEv.feasible;
+          for (var i = 0; !better && i < lead; i++) {
+            /* a mix can always touch one more resource a little:
+               how much of the nodes runs is what counts here */
+            if (i === typesAt) continue;
+            var d = bestEv.obj[i] - ev.obj[i];
+            var tol = 1e-3 * Math.max(1e-9, Math.abs(bestEv.obj[i]));
+            if (Math.abs(d) <= tol) continue;
+            if (d < 0) return;
+            better = true;
+          }
+          if (!better && best !== ovr && ev.res.rows.length < bestEv.res.rows.length) better = true;
+          if (better) { best = mixed; bestEv = ev; }
+        });
+        return best;
+      }
+      function hasRecipeMix(ovr) {
+        return Object.keys(ovr || {}).some(function (id) { return ovr[id].mix; });
+      }
+      /* how close a mixed plan stands to the program's own optimum
+         (1 = nothing could make more), read in the value that
+         leads the search: the rate, or the summed node use with
+         ノード最大化. No assignment beats that optimum, so near 1 a
+         long search has nothing left to find. 0 where one number
+         cannot say it: no mix, or resources shared by targets */
+      function mixBoundShare(ovr) {
+        if (!hasRecipeMix(ovr) || allocationActive()) return 0;
+        var program = recipeProgram(), top = program && program.solve({}, false);
+        if (!top || !(top.values[0] > 0)) return 0;
+        var ask = state.mode !== "limit" ? state.rate : searchScaleRate();
+        var ev = evalAssignmentSoft(ovr, targetDemandsAt(ask));
+        if (!ev.feasible) return 0;
+        var reached = state.nodeMaximize ? -ev.obj[2]
+          : -ev.obj[1] / (state.mode !== "limit" ? state.rate : 1);
+        return Math.min(1, reached / top.values[0]);
+      }
       function chooseAltOverrides() {
         var ovr = {};
         if (state.mode !== "limit" && !(state.rate > 0)) return ovr;
@@ -7231,15 +7890,18 @@
           return c;
         }
         /* one evaluation per distinct assignment, memoised across
-           the passes: the descent revisits the same trials often */
+           the passes: the descent revisits the same trials often.
+           The evaluation to beat only ever improves, so a trial
+           cut short against it (see objectiveOf's bar) stays cut */
         var memo = {}, evalCount = 0;
-        function evalChosen(ch) {
+        function evalChosen(ch, toBeat) {
           var key = Object.keys(ch).sort().map(function (id) {
             return id + "=" + ch[id].id;
           }).join(",");
           if (key in memo) return memo[key];
           evalCount++;
-          var ev = evalAssignmentSoft(mergedOvr(ch), demands);
+          var ev = evalAssignmentSoft(mergedOvr(ch), demands,
+            toBeat && toBeat.feasible ? toBeat.obj : null);
           memo[key] = ev;
           return ev;
         }
@@ -7286,7 +7948,7 @@
           var startCount = evalCount, budget = 160;
           var best = null, expanded = {};
           function consider(ch) {
-            var ev = evalChosen(ch);
+            var ev = evalChosen(ch, best ? best.ev : cur);
             if (softBetter(ev, cur) && (!best || softBetter(ev, best.ev))) {
               best = { chosen: cloneChosen(ch), ev: ev };
             }
@@ -7299,7 +7961,7 @@
             }).join(",");
             if (expanded[key]) return;
             expanded[key] = true;
-            var ev = evalChosen(ch);
+            var ev = evalChosen(ch, best ? best.ev : cur);
             var demanded = demandedSet(ev);
             candIds.forEach(function (id) {
               if (!demanded[id] || origDemanded[id] || ch[id]) return;
@@ -7324,7 +7986,8 @@
           });
           return best;
         }
-        for (var pass = 0; pass < 15; pass++) {
+        var lpTried = false;
+        for (var pass = 0; pass < 20; pass++) {
           var demanded = demandedSet(cur);
           var best = null;
           candIds.forEach(function (id) {
@@ -7332,13 +7995,28 @@
             optionsFor(id, chosen).forEach(function (opt) {
               var trial = cloneChosen(chosen);
               if (opt) trial[id] = opt; else delete trial[id];
-              var ev = evalChosen(trial);
+              var ev = evalChosen(trial, best ? best.ev : cur);
               if (softBetter(ev, cur) && (!best || softBetter(ev, best.ev))) {
                 best = { chosen: trial, ev: ev };
               }
             });
           });
           if (!best) best = introductionBest();
+          if (!best && !lpTried) {
+            /* where every nearby swap is spent, the linear program
+               looks for a better assignment anywhere; the descent
+               then goes on from it */
+            lpTried = true;
+            var lpSeed = lpSingleAssignment(mergedOvr(chosen));
+            if (lpSeed) {
+              var lpChosen = {};
+              Object.keys(lpSeed).forEach(function (id) {
+                if (candSet[id]) lpChosen[id] = ALT_BY_ID[lpSeed[id]];
+              });
+              var lpEv = evalChosen(lpChosen, cur);
+              if (softBetter(lpEv, cur)) best = { chosen: lpChosen, ev: lpEv };
+            }
+          }
           if (!best) break;
           chosen = best.chosen;
           cur = best.ev;
@@ -7556,7 +8234,8 @@
                  (node-limit mode: a raw input outside the
                  specified resources) and never becomes incumbent */
               var obj = objectiveOf(res,
-                prio ? prio.repRate : demands[state.target], prio);
+                prio ? prio.repRate : demands[state.target], prio,
+                best ? best.obj : null);
               if (obj) out.ev = { obj: obj, res: res };
             }
           }
@@ -8193,15 +8872,15 @@
           nodeSupply, specifiedSupplyCap, specifiedNodeSupply, limitRateFor, limitAllowedRaw, limitForbiddenRaws,
           ocResearchDone, effectiveOcCap, groupModeForPlan, capVariants, shardsFor, clockPlan, clockMw,
           clockToleranceMode, roundedClockUnits, clockUnitsFor,
-          extractorClockUnits, clockErrorFor,
+          extractorClockUnits, clockErrorLimitFor, clockErrorFor,
           transportTable, topCap, machinesPerLine, stageLineCounts, feedBins,
-          inputLineAmounts, outputLineAmounts, planGroups, planFlowsClocks, boundaryFactors,
+          inputLineAmounts, outputLineAmounts, clockBundleTol, tapBinAssign, planGroups, planFlowsClocks, boundaryFactors,
           gcdInt, clockUnitRational, scaleUnitFor, bestScaleForUnit, intersectScaleUnits,
           clockRational, gcdBig, clockGridScale, flowScaleFor, extractorClock,
           extractorGridClock, groupingModeForPlan, displayCapBinGrouping,
           solveMulti, targetList, primaryTarget, syncTargetMirror, isTargetDemand,
           targetDemandsAt, targetRateAt, isPriorityRow, priorityActive,
-          typedDemands, targetWeight, uncheckedActive, allocationActive,
+          typedDemands, targetDifficulty, targetWeight, uncheckedActive, allocationActive,
           scaleDemands, representativeRate, priorityScaleLimit,
           waterfillUnchecked, prioritySolve, targetIdsOf,
           tierCap, researchNameDone, altResearchOk, altUsable, searchScaleRate,
@@ -8214,9 +8893,11 @@
           + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,layoutLegacyTargetPin=false,"
           + "layoutAllocPin=null,layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
           + "var clockCapPin=null,transportCapTier=9,tapsFitCache={},autoSpecOverride=null,usedSpecOverride=null;\n"
+          + "var difficultyCache={},RECIPE_TIER=" + JSON.stringify(RECIPE_TIER) + ";\n"
           + "var BELTS=" + JSON.stringify(BELTS) + ",PIPES=" + JSON.stringify(PIPES) + ";\n"
           + "var CLOCK_UNIT=" + CLOCK_UNIT
-          + ",CLOCK_ERROR_LIMIT_PPM=" + CLOCK_ERROR_LIMIT_PPM + ";\n"
+          + ",CLOCK_ERROR_LIMIT_PPM=" + CLOCK_ERROR_LIMIT_PPM
+          + ",CLOCK_ERROR_LIMIT_MIX_PPM=" + CLOCK_ERROR_LIMIT_MIX_PPM + ";\n"
           + "var SEARCH_NODE_BUDGET=800000;\n"
           + "var FLOW_UNIT=" + FLOW_UNIT + ",FLOW_QUANTA=" + JSON.stringify(FLOW_QUANTA)
           + ",FLOW_MIN_SCALE=" + FLOW_MIN_SCALE + ",FLOW_CLOCK_WINDOW=" + FLOW_CLOCK_WINDOW + ";\n"
@@ -8516,7 +9197,7 @@
       ];
       var DEPTH_HINTS = {
         off: "代替レシピを使わず、標準レシピで計算します。",
-        small: "速い探索で代替を選びます。計算タブの表示にも反映されます（最良の保証はありません）。",
+        small: "速い探索で代替を選びます。資源ノードを指定すると、レシピの併用も試します。計算タブの表示にも反映されます（最良の保証はありません）。",
         mid: "配置の生成時に探索します（上限の目安：5万ノード／10秒）。",
         large: "配置の生成時に探索します（上限の目安：80万ノード／2分）。",
         max: "配置の生成時に、上限なしで探索します。"
@@ -8530,11 +9211,11 @@
         var key = [JSON.stringify(targetList()), state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", layoutLegacyTargetPin ? "legacyTarget" : "", layoutAllocPin || "", JSON.stringify(nodeSpec),
           state.useUnacquiredAlt ? "1" : "0", searchDepth === "off" ? "off" : "small",
           state.tier, state.useTierAlt ? "1" : "0", state.useUnresearchedAlt ? "1" : "0",
-          state.nodeMaximize ? "1" : "0",
+          state.nodeMaximize ? "1" : "0", state.recipeMix ? "1" : "0",
           Object.keys(researchDone).filter(function (id) { return researchDone[id]; }).sort().join("+"),
           Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }).sort().join("+")].join("|");
         if (optCache.key === key && optCache.ovr) return optCache.ovr;
-        var ovr = searchDepth === "off" ? {} : chooseAltOverrides();
+        var ovr = searchDepth === "off" ? {} : withRecipeMix(chooseAltOverrides());
         optCache = { key: key, ovr: ovr };
         return ovr;
       }
@@ -8591,7 +9272,8 @@
           JSON.stringify(layoutNodePin), JSON.stringify(layoutNodeEditedPin),
           JSON.stringify(layoutTransportPin),
           Object.keys(ovr).sort().map(function (id) {
-            return id + "=" + (ovr[id].altId || "");
+            return id + "=" + (ovr[id].mix ? JSON.stringify(autoAltMap(ovr)[id])
+              : ovr[id].altId || "");
           }).join(","),
           Object.keys(researchDone).filter(function (id) { return researchDone[id]; }).sort().join("+")
         ].join("|");
@@ -8611,9 +9293,47 @@
       function autoAltMap(ovr) {
         var map = {};
         Object.keys(ovr).forEach(function (id) {
-          if (ovr[id].altId) map[id] = ovr[id].altId;
+          if (ovr[id].mix) map[id] = ovr[id].mix.map(function (part) {
+            return { alt: part.recipe.altId || null, share: part.share };
+          });
+          else if (ovr[id].altId) map[id] = ovr[id].altId;
         });
         return map;
+      }
+      /* the way back: a snapshot's alt map as solver overrides.
+         An entry that no longer names a real recipe of its item
+         is dropped, like an unknown alternate always was */
+      function ovrFromAltMap(map) {
+        var out = {};
+        Object.keys(map || {}).forEach(function (id) {
+          if (!ITEMS[id]) return;
+          if (Array.isArray(map[id])) {
+            var parts = [], ok = true;
+            map[id].forEach(function (p) {
+              var a = p && p.alt ? ALT_BY_ID[p.alt] : null;
+              var recipe = a ? (a.out === id ? altAsOvr(a) : null)
+                : p && !p.alt ? ITEMS[id].recipe : null;
+              if (!recipe || !(p.share > 0) || !isFinite(p.share)) ok = false;
+              else parts.push({ recipe: recipe, share: p.share });
+            });
+            if (ok && parts.length) out[id] = mixOvr(parts);
+            return;
+          }
+          var alt = ALT_BY_ID[map[id]];
+          if (alt && alt.out === id) out[id] = altAsOvr(alt);
+        });
+        return out;
+      }
+      /* every alternate an alt map uses, mixed entries included */
+      function altMapIds(map) {
+        var ids = {};
+        Object.keys(map || {}).forEach(function (id) {
+          (Array.isArray(map[id]) ? map[id].map(function (p) { return p && p.alt; })
+            : [map[id]]).forEach(function (altId) {
+              if (ALT_BY_ID[altId]) ids[altId] = true;
+            });
+        });
+        return ids;
       }
 
       /* ================= formatting ================= */
@@ -8854,7 +9574,7 @@
          the unit was selectable is ignored on load */
       var state = { target: "reinforced_iron_plate", rate: 5, rateText: null,
         targets: [{ id: "reinforced_iron_plate", rate: 5, rateText: null }],
-        mode: "limit", ocCap: 1, flowUnit: FLOW_UNIT, useUnacquiredAlt: false, tier: 1, useTierAlt: false, useUnresearchedAlt: false, nodeMaximize: false };
+        mode: "limit", ocCap: 1, flowUnit: FLOW_UNIT, useUnacquiredAlt: false, tier: 1, useTierAlt: false, useUnresearchedAlt: false, nodeMaximize: false, recipeMix: true };
       var activeTargetIdx = 0;
       var pendingAddTarget = false;
       /* while true, saveState does not treat the current conditions
@@ -8900,6 +9620,7 @@
           if (typeof saved.useTierAlt === "boolean") state.useTierAlt = saved.useTierAlt;
           if (typeof saved.useUnresearchedAlt === "boolean") state.useUnresearchedAlt = saved.useUnresearchedAlt;
           if (typeof saved.nodeMaximize === "boolean") state.nodeMaximize = saved.nodeMaximize;
+          if (typeof saved.recipeMix === "boolean") state.recipeMix = saved.recipeMix;
           if (saved.progressView === "mam") progressView = "mam";
           if (saved.folds && typeof saved.folds === "object") {
             /* v1.9.0 saved the whole-panel fold as folds.target;
@@ -8974,7 +9695,7 @@
             mode: state.mode, ocCap: state.ocCap, flowUnit: state.flowUnit,
             useUnacquiredAlt: state.useUnacquiredAlt,
             tier: state.tier, useTierAlt: state.useTierAlt, useUnresearchedAlt: state.useUnresearchedAlt,
-            nodeMaximize: state.nodeMaximize,
+            nodeMaximize: state.nodeMaximize, recipeMix: state.recipeMix,
             progressView: progressView,
             folds: { picker: foldOpen.picker, process: foldOpen.process,
               processTouched: processFoldTouched },
@@ -9109,7 +9830,7 @@
           useTierAlt: state.useTierAlt,
           useUnacquiredAlt: state.useUnacquiredAlt,
           useUnresearchedAlt: state.useUnresearchedAlt,
-          nodeMaximize: state.nodeMaximize,
+          nodeMaximize: state.nodeMaximize, recipeMix: state.recipeMix,
           depth: searchDepth, nodeSpec: sorted,
           alt: Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }).sort(),
           research: Object.keys(researchDone).filter(function (id) { return researchDone[id]; }).sort(),
@@ -9172,7 +9893,7 @@
         if ([1, 1.5, 2, 2.5].indexOf(s.ocCap) !== -1) state.ocCap = s.ocCap;
         if (typeof s.tier === "number" && isFinite(s.tier))
           state.tier = Math.min(9, Math.max(1, Math.floor(s.tier)));
-        ["useTierAlt", "useUnacquiredAlt", "useUnresearchedAlt", "nodeMaximize"].forEach(function (k) {
+        ["useTierAlt", "useUnacquiredAlt", "useUnresearchedAlt", "nodeMaximize", "recipeMix"].forEach(function (k) {
           if (typeof s[k] === "boolean") state[k] = s[k];
         });
         if (typeof s.depth === "string"
@@ -9797,6 +10518,8 @@
           + '<button class="switch" id="alt-use-unresearched" type="button" role="switch" aria-checked="' + (state.useUnresearchedAlt ? "true" : "false") + '" aria-label="未研究のレシピを含める"><span class="knob" aria-hidden="true"></span></button></div>'
           + '<div class="depth-setting"><div class="alt-setting-txt"><span class="alt-setting-name">ノード最大化</span><span class="alt-setting-desc">ONの間は、指定したノードの種類と供給量をできるだけ多く使う代替レシピの組み合わせを優先し、そのうえで目標をできるだけ多く作ります（優先目標の確保はそのままです）。</span></div>'
           + '<button class="switch" id="alt-node-maximize" type="button" role="switch" aria-checked="' + (state.nodeMaximize ? "true" : "false") + '" aria-label="ノード最大化"><span class="knob" aria-hidden="true"></span></button></div>'
+          + '<div class="depth-setting"><div class="alt-setting-txt"><span class="alt-setting-name">レシピの併用</span><span class="alt-setting-desc">ONの間は、指定したノードを使い切るために、同じ品目を複数のレシピで並行して作る組み合わせも選びます（深度「小」以上。生産量が0.1%以上増えるときだけ使います）。</span></div>'
+          + '<button class="switch" id="alt-recipe-mix" type="button" role="switch" aria-checked="' + (state.recipeMix ? "true" : "false") + '" aria-label="レシピの併用"><span class="knob" aria-hidden="true"></span></button></div>'
           + "</div>";
       }
       /* both tier steppers (this box and the progress tab's copy)
@@ -9920,6 +10643,15 @@
           nodeMaxEl.addEventListener("click", function () {
             state.nodeMaximize = !state.nodeMaximize;
             nodeMaxEl.setAttribute("aria-checked", state.nodeMaximize ? "true" : "false");
+            saveState();
+            render();
+          });
+        }
+        var recipeMixEl = document.getElementById("alt-recipe-mix");
+        if (recipeMixEl) {
+          recipeMixEl.addEventListener("click", function () {
+            state.recipeMix = !state.recipeMix;
+            recipeMixEl.setAttribute("aria-checked", state.recipeMix ? "true" : "false");
             saveState();
             render();
           });
@@ -10302,7 +11034,7 @@
           if (!(tt.rate > 0)) return;
           var recipeTier = RECIPE_TIER[tt.id];
           if (recipeTier != null && recipeTier > state.tier
-              && !plan.res.rows.some(function (r) { return r.altId && (r.itemId || r.id) === tt.id; })) {
+              && plan.res.rows.some(function (r) { return !r.altId && (r.itemId || r.id) === tt.id; })) {
             tierLines.push({ tier: recipeTier,
               text: "レシピ『" + ITEMS[tt.id].ja + "』：ティア" + recipeTier + "で解放" });
           }
@@ -14929,10 +15661,15 @@
               produced: u.produced, machines: u.machines, count: u.count,
               clock: u.clock, cp: u.cp, shards: u.shards, by: u.by || null, groupInfo: null };
           });
-          var producers = {}, bySupply = {}, consumed = {};
+          /* an item made by several recipes at once has more than
+             one producer row, so its supply is not one step's to
+             repartition: it keeps the manifold, like an item with
+             byproduct supply */
+          var producers = {}, bySupply = {}, consumed = {}, multiSupply = {};
           units.forEach(function (u, i) {
             var iid = u.itemId || u.id;
             if (u.id === iid) producers[iid] = i;
+            else multiSupply[iid] = true;
             Object.keys(u.inputs || {}).forEach(function (k) { consumed[k] = true; });
             if (u.by) Object.keys(u.by).forEach(function (k) { bySupply[k] = true; });
           });
@@ -14984,7 +15721,7 @@
               plates.forEach(function (p) {
                 if (p.unitIdx === prodIdx) prodPlate = p;
               });
-              if (!prodPlate || bySupply[item]) return;
+              if (!prodPlate || bySupply[item] || multiSupply[item]) return;
               if (isTargetDemand(item) && plan.rate > 0) return;
               var cons = plates.filter(function (p) {
                 return p.inputs && (item in p.inputs);
@@ -15256,6 +15993,7 @@
         units.forEach(function (u, i) {
           var iid = u.itemId || u.id;
           if (u.id === iid) producer[iid] = i;
+          else (bySupply[iid] = bySupply[iid] || []).push(i);
           if (u.by) Object.keys(u.by).forEach(function (k) {
             (bySupply[k] = bySupply[k] || []).push(i);
           });
@@ -15835,7 +16573,7 @@
          it. pts[i] is the placed port of L.events[i] (its y is
          the junction height, its side the connector's side)
          ---- */
-      function assignLane(L, pts) {
+      function assignLane(L, pts, quick) {
         var EPS = 1e-9, cap = L.cap, n = L.nLines;
         var items = L.events.map(function (ev, i) {
           return { ev: ev, pt: pts[i] };
@@ -16463,7 +17201,7 @@
           var strategyMode = { name: strategy.mode,
             perm: strategy.perm };
           var modes = [strategyMode];
-          if (n > 1) {
+          if (n > 1 && !quick) {
             ["nested", "balance", "current", "reverse", "even"]
               .forEach(function (name) {
                 if (name !== strategy.mode) modes.push({ name: name });
@@ -16658,7 +17396,7 @@
         }
         var strategies = [{ mode: "nested", deal: "net" }];
         var permModes = [];
-        if (n > 1) {
+        if (n > 1 && !quick) {
           strategies.push({ mode: "nested", deal: "branch" },
             { mode: "balance", deal: "net" },
             { mode: "balance", deal: "branch" },
@@ -16711,7 +17449,7 @@
            leaves the lines nested for the next is not lost.
            The finished beam deals are scored exactly like the
            strategy deals and only replace them when better */
-        if (bestEval.cross > 0 && n > 1) {
+        if (bestEval.cross > 0 && n > 1 && !quick) {
           var beamModes = [{ name: "nested" }, { name: "balance" },
             { name: "current" }, { name: "reverse" },
             { name: "even" }].concat(permModes);
@@ -17434,8 +18172,10 @@
             });
             innerZoneW[side] = 14 + laneEnds.length * 14;
           });
-          return finalize(colSet, placed, colW, colCount,
+          var done = finalize(colSet, placed, colW, colCount,
             channelW, vLane, colBottom, vLaneInner, innerZoneW);
+          done.redo = function () { return schedule(colSet, opts); };
+          return done;
         }
 
         /* the parallel-line assignment of every lane at this
@@ -17446,11 +18186,16 @@
            too (one vertical) for their head placement, but
            their consumer mergers were counted across lanes in
            the bus model and stay counted there */
+        /* dealing a parallel spine's flow to its lines is the
+           dearest step by far and moves a candidate's height by a
+           tag at most: candidates compete on the first deal, and
+           only the placement that is drawn gets the full search */
+        var fullDeal = false;
         function assignAllLanes(portsByAnchor) {
           var byBus = bus.lanes.map(function (L) {
             return assignLane(L, L.events.map(function (ev) {
               return portsByAnchor[ev.anchor];
-            }));
+            }), !fullDeal);
           });
           var coSaved = { split: 0, merge: 0, junction: 0 };
           bus.lanes.forEach(function (L, li) {
@@ -17498,6 +18243,49 @@
           return reserve;
         }
 
+        /* the parallel belts or pipes one connector is drawn as */
+        function evLines(L, ev) {
+          return Math.max(1, Math.min(L.nLines,
+            Math.ceil(ev.rate / L.cap - 1e-9)));
+        }
+        /* the crossings a placement draws between its lanes: every
+           connector run over another lane's spine or over a
+           channel vertical, counted per parallel line. Each one is
+           a bridge to build and a break in the line to follow, so
+           a candidate pays CROSS_W pixels of height for it */
+        var CROSS_W = 12;
+        function countCrossings(portsByAnchor, cxOf) {
+          var spans = [], runs = [], cross = 0;
+          bus.lanes.forEach(function (L, li) {
+            var y0 = Infinity, y1 = -Infinity;
+            L.events.forEach(function (ev) {
+              var port = portsByAnchor[ev.anchor];
+              if (!port) return;
+              var n = evLines(L, ev);
+              var end = port.barX != null ? port.barX : port.x;
+              y0 = Math.min(y0, port.y); y1 = Math.max(y1, port.y);
+              runs.push({ li: li, n: n, y: port.y, a: cxOf[li],
+                b: port.vx != null ? port.vx : end });
+              if (port.vx != null) {
+                runs.push({ li: li, n: n, y: port.portY, a: port.vx, b: end });
+                spans.push({ li: li, n: n, x: port.vx,
+                  y0: Math.min(port.y, port.portY),
+                  y1: Math.max(port.y, port.portY) });
+              }
+            });
+            spans.push({ li: li, n: L.nLines, x: cxOf[li], y0: y0, y1: y1 });
+          });
+          runs.forEach(function (r) {
+            var lo = Math.min(r.a, r.b) + 1, hi = Math.max(r.a, r.b) - 1;
+            for (var i = 0; i < spans.length; i++) {
+              var sp = spans[i];
+              if (sp.li !== r.li && sp.x > lo && sp.x < hi
+                  && r.y > sp.y0 + 1 && r.y < sp.y1 - 1) cross += r.n * sp.n;
+            }
+          });
+          return cross;
+        }
+
         /* lane order inside one gutter / gap, crossing-first:
            a connector crosses every lane between its own lane
            and its plate whose vertical span covers its junction
@@ -17511,8 +18299,8 @@
            lanes it would otherwise cross, and the barycentre
            order stands wherever it already crosses least.
            geom[li] is a lane's span and its connectors
-           ({dir, y}: dir is the side the connector leaves
-           toward); sameHeightW additionally charges a connector
+           ({dir, y, n}: dir is the side the connector leaves
+           toward), n the parallel lines either is drawn with; sameHeightW additionally charges a connector
            crossing another lane exactly at that lane's junction
            height, where it would run into the junction marker
            and overlap an opposite connector collinearly —
@@ -17533,7 +18321,7 @@
               geom[b].conns.forEach(function (c) {
                 if (c.dir >= 0) return;
                 if (c.y > geom[a].y0 + 1 && c.y < geom[a].y1 - 1) {
-                  cost++;
+                  cost += c.n * geom[a].n;
                 }
                 if (sameHeightW && geom[a].conns.some(function (qc) {
                   return Math.abs(qc.y - c.y) <= 0.5;
@@ -17542,7 +18330,7 @@
               geom[a].conns.forEach(function (c) {
                 if (c.dir <= 0) return;
                 if (c.y > geom[b].y0 + 1 && c.y < geom[b].y1 - 1) {
-                  cost++;
+                  cost += c.n * geom[b].n;
                 }
                 if (sameHeightW && geom[b].conns.some(function (qc) {
                   return Math.abs(qc.y - c.y) <= 0.5;
@@ -17553,20 +18341,19 @@
           });
           var cur = order.slice(), guard = 0;
           while (guard++ < 200 + n * 4) {
-            var bestDelta = 0, bestMove = null, i, j, t;
+            var bestDelta = 0, bestMove = null, i, j;
             for (i = 0; i < n; i++) {
-              for (j = 0; j < n; j++) {
-                if (i === j) continue;
-                var x = cur[i], delta = 0;
-                if (j > i) {
-                  for (t = i + 1; t <= j; t++) {
-                    delta += pair[cur[t]][x] - pair[x][cur[t]];
-                  }
-                } else {
-                  for (t = j; t < i; t++) {
-                    delta += pair[x][cur[t]] - pair[cur[t]][x];
-                  }
+              /* each slot farther out adds one lane passed */
+              var x = cur[i], delta = 0;
+              for (j = i - 1; j >= 0; j--) {
+                delta += pair[x][cur[j]] - pair[cur[j]][x];
+                if (delta < bestDelta) {
+                  bestDelta = delta; bestMove = [i, j];
                 }
+              }
+              delta = 0;
+              for (j = i + 1; j < n; j++) {
+                delta += pair[cur[j]][x] - pair[x][cur[j]];
                 if (delta < bestDelta) {
                   bestDelta = delta; bestMove = [i, j];
                 }
@@ -17769,9 +18556,9 @@
               var port = portsByAnchor[ev.anchor];
               if (!port) return;
               ys.push(port.y);
-              conns.push({ dir: port.side, y: port.y });
+              conns.push({ dir: port.side, y: port.y, n: evLines(L, ev) });
             });
-            return { y0: ys.length ? Math.min.apply(null, ys) : 0,
+            return { n: L.nLines, y0: ys.length ? Math.min.apply(null, ys) : 0,
               y1: ys.length ? Math.max.apply(null, ys) : 0, conns: conns };
           });
           var laneOrder = orderLanesNoCross(
@@ -17819,6 +18606,10 @@
              flat corner charge on top of its travel, in every
              layout, so a candidate never wins by trading a
              straight run for a small jog */
+          var crossN = countCrossings(portsByAnchor,
+            bus.lanes.map(function (_, li) {
+              return laneCx[laneOrder.indexOf(li)];
+            }));
           var score = H + 0.45 * W + 0.02 * connLen + bentN * 40
             + (colSet.length === 2 && W > 1700 ? (W - 1700) * 0.5 : 0);
           /* every candidate is judged in display pixels:
@@ -17840,8 +18631,9 @@
           var displayScore = H * fit
             + shrinkW * (availW || 0) * Math.max(0, 1 - fit)
             + 0.02 * travelLen * fit
-            + 0.02 * connLen * fit
-            + bentN * 40 * fit;
+            + 0.04 * connLen * fit
+            + bentN * 40 * fit
+            + crossN * CROSS_W * fit;
           /* the STEP-order charge, in natural pixels (the
              display form is the same charge at the fitted
              scale): the share of plate pairs whose column order
@@ -17906,6 +18698,7 @@
             combinedDisplay: displayScore + orderPenalty * fit,
             connLen: Math.round(connLen),
             travelLen: Math.round(travelLen), bentN: bentN,
+            crossN: crossN,
             invPairs: invPairs, allPairs: allPairs,
             flow: flow,
             lastBottomGap: lastBottomGap,
@@ -18051,12 +18844,14 @@
               itemSide: itemSide };
           });
         }
-        function scheduleWide(colSet, ranks) {
+        function scheduleWide(colSet, ranks, gaps) {
           var k = colSet.length;
-          var laneGap = assignLanes(colSet, ranks, null);
+          var laneGap = gaps || assignLanes(colSet, ranks, null);
           var orients = computeOrients(colSet, ranks, laneGap);
-          laneGap = assignLanes(colSet, ranks, orients);
-          orients = computeOrients(colSet, ranks, laneGap);
+          if (!gaps) {
+            laneGap = assignLanes(colSet, ranks, orients);
+            orients = computeOrients(colSet, ranks, laneGap);
+          }
           var colBottom = [], colW = [], colCount = [], colSpans = [];
           var r;
           for (r = 0; r < k; r++) {
@@ -18064,6 +18859,8 @@
             colSpans[r] = [];
           }
           var placedPort = {}, corridors = [];
+          /* the same junctions by lane, in placing order */
+          var laneJunctions = bus.lanes.map(function () { return []; });
           function coversCorridor(rank, top, height) {
             return corridors.some(function (c) {
               return c.cols.indexOf(rank) >= 0
@@ -18133,11 +18930,11 @@
             });
             var best = null;
             cands.forEach(function (jy) {
-              if (!feasible(jy)) return;
               var cost = Math.abs(jy - portY)
                 + (jy > innerBottom + 7 ? 36 : 0);
-              if (!best || cost < best.cost
-                  || (cost === best.cost && jy < best.jy)) {
+              if ((!best || cost < best.cost
+                  || (cost === best.cost && jy < best.jy))
+                  && feasible(jy)) {
                 best = { jy: jy, cost: cost };
               }
             });
@@ -18180,9 +18977,7 @@
                beside the plate never beats the straight run */
             eports.forEach(function (ep) {
               if (!ep.adjacent) return;
-              Object.keys(placedPort).forEach(function (a) {
-                var prev = placedPort[a];
-                if (prev.lane !== ep.lane) return;
+              laneJunctions[ep.lane].forEach(function (prev) {
                 var portY = colBottom[rank] + ep.port.dy;
                 if (Math.abs(portY - prev.y) < 0.5
                     || Math.abs(portY - prev.y) >= LAY.eventSep) {
@@ -18226,9 +19021,7 @@
                      bends through the entry gap, rather than
                      two horizontals merging into one smudge */
                   var near = null;
-                  Object.keys(placedPort).forEach(function (a) {
-                    var prev = placedPort[a];
-                    if (prev.lane !== ep.lane) return;
+                  laneJunctions[ep.lane].forEach(function (prev) {
                     var d = Math.abs(portY - prev.y);
                     if (d > 0.5 && d < 14
                         && (!near || d < near.d)) {
@@ -18340,6 +19133,7 @@
                 gap: ep.gap, lane: ep.lane,
                 direct: !!best.directSet[ep.port.anchor],
                 rank: rank };
+              laneJunctions[ep.lane].push(placedPort[ep.port.anchor]);
             });
             return { model: model, side: orient.inSide,
               col: colSet[rank], rank: rank, top: best.top,
@@ -18464,8 +19258,13 @@
           }
           var colCountByCol = {};
           colSet.forEach(function (c, i) { colCountByCol[c] = colCount[i]; });
-          return finalizeWide(colSet, placed, colW, colCountByCol,
+          var done = finalizeWide(colSet, placed, colW, colCountByCol,
             colBottom, laneGap);
+          done.wide = { colSet: colSet, ranks: ranks, gaps: laneGap };
+          done.redo = function () {
+            return scheduleWide(colSet, ranks, laneGap);
+          };
+          return done;
         }
         function finalizeWide(colSet, placed, colW, colCount,
             colBottom, laneGap) {
@@ -18493,12 +19292,13 @@
               var ep = epByAnchorAll[ev.anchor];
               var jy = pl.jys[ev.anchor];
               ys.push(jy);
-              conns.push({ y: jy,
+              conns.push({ y: jy, n: evLines(L, ev),
                 dir: ep.entryGap > laneGap[li] ? 1
                   : ep.entryGap < laneGap[li] ? -1
                   : ep.side > 0 ? 1 : -1 });
             });
-            return { y0: ys.length ? Math.min.apply(null, ys) : 0,
+            return { n: L.nLines,
+              y0: ys.length ? Math.min.apply(null, ys) : 0,
               y1: ys.length ? Math.max.apply(null, ys) : 0,
               conns: conns };
           });
@@ -18714,6 +19514,7 @@
           });
           /* size score plus the same flat corner charge per
              bent connector as the central-gutter layout */
+          var crossN = countCrossings(portsByAnchor, cxByLane);
           var score = H + 0.45 * W + 0.02 * connLen + bentN * 40;
           var fit = availW ? availW / W : 1;
           /* at phone width shrinking below natural size is
@@ -18725,8 +19526,9 @@
           var displayScore = H * fit
             + shrinkW * (availW || 0) * Math.max(0, 1 - fit)
             + 0.02 * travelLen * fit
-            + 0.02 * connLen * fit
-            + bentN * 40 * fit;
+            + 0.04 * connLen * fit
+            + bentN * 40 * fit
+            + crossN * CROSS_W * fit;
           var ranks = placed.map(function (pl) { return pl.rank; });
           var invPairs = 0, allPairs = 0, pi, pj;
           for (pi = 0; pi < ranks.length; pi++) {
@@ -18779,6 +19581,7 @@
             combinedDisplay: displayScore + orderPenalty * fit,
             connLen: Math.round(connLen),
             travelLen: Math.round(travelLen), bentN: bentN,
+            crossN: crossN,
             invPairs: invPairs, allPairs: allPairs,
             flow: flow,
             lastBottomGap: lastBottomGap,
@@ -18970,16 +19773,71 @@
             });
           });
           if (full.length) variants = full;
+          var wideBest = null;
           variants.forEach(function (cand) {
             var value = cand.combinedDisplay;
             if (!best || value < best.value) {
               best = { cand: cand, value: value };
             }
+            if (cand.wide && (!wideBest
+                || value < wideBest.combinedDisplay)) wideBest = cand;
           });
+          if (wideBest && usable(wideBest, colSet)) seeds.push(wideBest);
           return best.cand;
         }
+        /* the distributed placements worth refining, one per set */
+        var seeds = [];
+        function usable(cand, set) {
+          return set.every(function (c) { return cand.colCount[c] > 0; })
+            && (set.length < 3 || cand.W <= availW / 0.35);
+        }
+        /* the variants above are starting points: from there one
+           plate (or two neighbours) moves to the next column, or
+           one lane to another gap, while the score drops. The
+           number of tries is fixed by the plan's size, never by
+           the clock, so the same plan always draws the same */
+        function refine(cand) {
+          var set = cand.wide.colSet, k = set.length;
+          var left = Math.max(40, Math.min(100,
+            Math.round(6000 / Math.max(1, bus.lanes.length))));
+          var seen = {};
+          function attempt(ranks, gaps) {
+            var key = ranks.join(",") + "|" + (gaps || []).join(",");
+            if (left <= 0 || seen[key]) return false;
+            seen[key] = true; left--;
+            var next = scheduleWide(set, ranks, gaps);
+            if (!usable(next, set)
+                || !(next.combinedDisplay < cand.combinedDisplay - 1e-6)) return false;
+            cand = next;
+            return true;
+          }
+          for (var moved = true; moved && left > 0;) {
+            moved = false;
+            for (var size = 1; size <= 2; size++) {
+              for (var i = 0; i + size <= models.length; i++) {
+                [-1, 1].forEach(function (step) {
+                  var ranks = cand.wide.ranks.slice();
+                  for (var j = i; j < i + size; j++) {
+                    ranks[j] += step;
+                    if (ranks[j] < 0 || ranks[j] >= k) return;
+                  }
+                  if (attempt(ranks, null)) moved = true;
+                });
+              }
+            }
+            if (k > 2) bus.lanes.forEach(function (L, li) {
+              for (var g = 1; g < k; g++) {
+                if (g === cand.wide.gaps[li]) continue;
+                var gaps = cand.wide.gaps.slice();
+                gaps[li] = g;
+                if (attempt(cand.wide.ranks, gaps)) moved = true;
+              }
+            });
+          }
+          return cand;
+        }
         var one = bestOfSet([1]);
-        if (models.length < 2) return one;
+        if (models.length < 2) { fullDeal = true; return one.redo(); }
         var two = bestOfSet([-1, 1]);
         var best = two.combinedDisplay < one.combinedDisplay
           ? two : one;
@@ -19001,7 +19859,17 @@
           if (!used || cand.W > availW / 0.35) return;
           if (cand.combinedDisplay < best.combinedDisplay) best = cand;
         });
-        return best;
+        seeds.sort(function (a, b) {
+          return a.combinedDisplay - b.combinedDisplay;
+        });
+        /* the runner-up only where it starts close enough to win */
+        seeds.slice(0, 2).forEach(function (seed) {
+          if (seed.combinedDisplay > seeds[0].combinedDisplay * 1.05) return;
+          var cand = refine(seed);
+          if (cand.combinedDisplay < best.combinedDisplay) best = cand;
+        });
+        fullDeal = true;
+        return best.redo();
       }
 
       /* ---- routing: spines, connectors, markers, labels, all
@@ -19169,7 +20037,8 @@
         });
         function pickRect(cands, w, h, softRects, coverWeight) {
           var soft = softRects || [];
-          if (soft.length && cands.length) {
+          var taken = placedRects, plates = plateRects;
+          if (cands.length) {
             var x0 = Infinity, x1 = -Infinity;
             var y0 = Infinity, y1 = -Infinity;
             cands.forEach(function (c) {
@@ -19180,6 +20049,14 @@
               return r.x < x1 && r.x + r.w > x0
                 && r.y < y1 && r.y + r.h > y0;
             });
+            /* only what some candidate can touch (the 2px pad
+               included) is worth testing against each of them */
+            var near = function (r) {
+              return r.x < x1 + 2 && r.x + r.w > x0 - 2
+                && r.y < y1 + 2 && r.y + r.h > y0 - 2;
+            };
+            taken = placedRects.filter(near);
+            plates = plateRects.filter(near);
           }
           var best = null, bestBad = null;
           cands.sort(function (a, b) { return a.score - b.score; });
@@ -19190,8 +20067,8 @@
                the cheapest few hundred either way */
             if (best && c.score >= best.score) return;
             var r = { x: c.x, y: c.y, w: w, h: h }, bad = 0, i;
-            for (i = 0; i < placedRects.length; i++) bad += overlapArea(r, placedRects[i], 2);
-            for (i = 0; i < plateRects.length; i++) bad += overlapArea(r, plateRects[i], 2);
+            for (i = 0; i < taken.length; i++) bad += overlapArea(r, taken[i], 2);
+            for (i = 0; i < plates.length; i++) bad += overlapArea(r, plates[i], 2);
             var out = Math.max(0, 2 - r.x) + Math.max(0, r.x + w - (layout.W - 2))
               + Math.max(0, 2 - r.y) + Math.max(0, r.y + h - (layout.H - 2));
             if (out > 0) bad += 500 + out * 60;
@@ -20507,9 +21384,7 @@
         var box = document.getElementById("layout-actions");
         if (!box) return;
         if (!layoutSnapshot) { box.innerHTML = ""; return; }
-        var usedAlts = {};
-        var altMap = layoutSnapshot.altMap || {};
-        Object.keys(altMap).forEach(function (id) { if (ALT_BY_ID[altMap[id]]) usedAlts[altMap[id]] = true; });
+        var usedAlts = altMapIds(layoutSnapshot.altMap);
         var tierLines = [], acqLines = [];
         var needNodes = {};
         Object.keys(usedAlts).forEach(function (altId) {
@@ -20588,7 +21463,9 @@
             if (!(tt.rate > 0)) return;
             var layoutRecipeTier = RECIPE_TIER[tt.id];
             if (layoutRecipeTier != null && layoutRecipeTier > state.tier
-                && !(layoutSnapshot.altMap && layoutSnapshot.altMap[tt.id])) {
+                && !(layoutSnapshot.altMap && layoutSnapshot.altMap[tt.id]
+                  && !(Array.isArray(layoutSnapshot.altMap[tt.id])
+                    && layoutSnapshot.altMap[tt.id].some(function (p) { return !p.alt; })))) {
               tierLines.push({ tier: layoutRecipeTier,
                 text: "レシピ『" + ITEMS[tt.id].ja + "』：ティア" + layoutRecipeTier + "で解放" });
             }
@@ -20727,6 +21604,13 @@
           return;
         }
         var depth = searchDepth;
+        /* the mixed plan already stands at what the resources
+           allow: the one-recipe-per-item walk cannot beat it */
+        var quick = optimizedOverrides(), share = mixBoundShare(quick);
+        if (share >= 0.99) {
+          finishGeneration(quick, { t0: t0, note: "bound", share: share });
+          return;
+        }
         var est = estimateSearchScale();
         if (est.cands === 0) {
           finishGeneration({}, { t0: t0, note: "done" });
@@ -20862,6 +21746,9 @@
       /* build the layout from a finished (or stopped) search and
          close with the completion dialog */
       function finishGeneration(ovr, info) {
+        /* the exact searches walk one recipe per item */
+        if (searchDepth !== "off" && !hasRecipeMix(ovr)) ovr = withRecipeMix(ovr);
+        var mixed = hasRecipeMix(ovr);
         var newPlan = runPlan(ovr);
         if (newPlan.limitDiag || !(newPlan.rate > 0)) {
           /* the search found no assignment the specified
@@ -20894,11 +21781,16 @@
         var lines = [];
         lines.push("所要時間は約" + fmtElapsed(Date.now() - info.t0) + "でした。");
         if (newSteps < stdSteps) lines.push("工程数は、標準レシピの" + stdSteps + "工程から" + newSteps + "工程へ、" + (stdSteps - newSteps) + "工程減りました。");
+        else if (newSteps > stdSteps) lines.push("工程数は、標準レシピの" + stdSteps + "工程に対して" + newSteps + "工程です。");
         else lines.push("工程数は標準レシピと同じ" + stdSteps + "工程でした。");
+        if (mixed) lines.push("同じ品目を複数のレシピで並行して作り、1品目1レシピの場合より多く生産する組み合わせです。");
         var optWord = state.mode === "limit" && specifiedNodeSupply()
           ? "最良（限界率が最も高い）"
           : specifiedNodeSupply() ? "最良（指定ノードで達成できる範囲でレートが最も高い）" : "最短";
-        if (info.note === "done") lines.push("探索が完了し、" + optWord + "の組み合わせであることを確認できました。");
+        if (info.note === "bound") lines.push((state.nodeMaximize ? "資源ノードの使用量は、" : "生産量は、")
+          + "指定した資源から計算した上限の" + (Math.floor(info.share * 1000) / 10) + "%です。これ以上はほぼ増やせないため、長い探索は省きました。");
+        else if (mixed) lines.push("計算上の上限に届いたとは確認できていないため、最良の保証はありません。");
+        else if (info.note === "done") lines.push("探索が完了し、" + optWord + "の組み合わせであることを確認できました。");
         else if (info.note === "budget") lines.push("探索が上限に達したため、" + optWord + "の保証はありません。その時点で見つかっていた最良の組み合わせを使っています。");
         else if (info.note === "cancel") lines.push("探索を途中で中止したため、" + optWord + "の保証はありません。そこまでの最良の組み合わせを使っています。");
         else lines.push("速い探索（深度「小」）のため、" + optWord + "の保証はありません。");
@@ -21161,7 +22053,7 @@
           target: state.target, rate: state.rate, rateText: state.rateText || undefined,
           targets: targetsPayload(), mode: state.mode,
           ocCap: state.ocCap, flowUnit: state.flowUnit, tier: state.tier,
-          nodeMaximize: state.nodeMaximize, nodeSpec: sorted
+          nodeMaximize: state.nodeMaximize, recipeMix: state.recipeMix, nodeSpec: sorted
         };
       }
       function settingsKey() { return JSON.stringify(settingsPayload()); }
@@ -21241,6 +22133,7 @@
         if ([1, 1.5, 2, 2.5].indexOf(remote.ocCap) !== -1) state.ocCap = remote.ocCap;
         if (typeof remote.tier === "number" && isFinite(remote.tier)) state.tier = Math.min(9, Math.max(1, Math.floor(remote.tier)));
         if (typeof remote.nodeMaximize === "boolean") state.nodeMaximize = remote.nodeMaximize;
+        if (typeof remote.recipeMix === "boolean") state.recipeMix = remote.recipeMix;
         if (remote.nodeSpec && typeof remote.nodeSpec === "object") nodeSpec = normNodeSpec(remote.nodeSpec);
         renderTargetRows();
         syncPickerPressed();
@@ -21459,11 +22352,7 @@
         syncPickerPressed();
         var pin = null;
         if (snap.altMap && typeof snap.altMap === "object") {
-          pin = {};
-          Object.keys(snap.altMap).forEach(function (id) {
-            var a = ALT_BY_ID[snap.altMap[id]];
-            if (a && a.out === id && ITEMS[id]) pin[id] = altAsOvr(a);
-          });
+          pin = ovrFromAltMap(snap.altMap);
         }
         layoutOvrPin = pin;
         /* regenerate under the tree's own belt / pipe cap condition,
@@ -23376,11 +24265,7 @@
           state.nodeMaximize = snap.nodeMaximize === true;
           state.useUnacquiredAlt = !!snap.useUnacquiredAlt;
           if (snap.altMap) {
-            var pin = {};
-            Object.keys(snap.altMap).forEach(function (id) {
-              var a = ALT_BY_ID[snap.altMap[id]];
-              if (a && a.out === id && ITEMS[id]) pin[id] = altAsOvr(a);
-            });
+            var pin = ovrFromAltMap(snap.altMap);
             layoutOvrPin = pin;
           }
           layoutTransportPin = transportCondFrom(snap);
@@ -25278,11 +26163,7 @@
         state.useUnacquiredAlt = !!layoutSnapshot.useUnacquiredAlt;
         /* power-generation fields in old snapshots are ignored */
         if (layoutSnapshot.altMap) {
-          var pin = {};
-          Object.keys(layoutSnapshot.altMap).forEach(function (id) {
-            var a = ALT_BY_ID[layoutSnapshot.altMap[id]];
-            if (a && a.out === id && ITEMS[id]) pin[id] = altAsOvr(a);
-          });
+          var pin = ovrFromAltMap(layoutSnapshot.altMap);
           layoutOvrPin = pin;
         }
         /* the belt / pipe caps come back with the layout too: the
@@ -25345,7 +26226,7 @@
           useTierAlt: state.useTierAlt,
           useUnacquiredAlt: state.useUnacquiredAlt,
           useUnresearchedAlt: state.useUnresearchedAlt,
-          nodeMaximize: state.nodeMaximize,
+          nodeMaximize: state.nodeMaximize, recipeMix: state.recipeMix,
           depth: searchDepth,
           nodeSpec: JSON.parse(JSON.stringify(nodeSpec))
         };
@@ -25368,7 +26249,7 @@
           state.tier = Math.min(9, Math.max(1, Math.floor(c.tier))); changed = true;
         }
         if ([1, 1.5, 2, 2.5].indexOf(c.ocCap) !== -1) { state.ocCap = c.ocCap; changed = true; }
-        ["useTierAlt", "useUnacquiredAlt", "useUnresearchedAlt", "nodeMaximize"].forEach(function (k) {
+        ["useTierAlt", "useUnacquiredAlt", "useUnresearchedAlt", "nodeMaximize", "recipeMix"].forEach(function (k) {
           if (typeof c[k] === "boolean") { state[k] = c[k]; changed = true; }
         });
         if (c.nodeSpec && typeof c.nodeSpec === "object") {
