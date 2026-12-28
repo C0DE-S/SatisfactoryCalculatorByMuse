@@ -267,7 +267,7 @@ test("配置レイアウト：計画が変わると、触っていない配置�
 });
 
 test("道具：何も置いていない配置レイアウトは、始め方を2つ出す", async (t) => {
-  const page = await openApp(t, { phone: true });
+  const page = await openApp(t, { phone: true, conditions: { targets: [{ id: "reinforced_iron_plate", rate: 5 }] } });
   await tab(page, "tools");
   await page.locator("#toolsw-floor").click();
   await page.locator("#fp-start-hand").click(); // 機械の一覧が開く
@@ -389,7 +389,7 @@ test("スマホの配置レイアウト：長押しのメニューで複製し�
 });
 
 test("道具：配置レイアウトの品目名をつかむと列ごと動き、メニューで上の階へ移せる", async (t) => {
-  const page = await openApp(t);
+  const page = await openApp(t, { conditions: { targets: [{ id: "reinforced_iron_plate", rate: 5 }] } });
   await tab(page, "tools");
   await page.locator("#toolsw-floor").click();
   await page.locator("#fp-start-plan").click();
@@ -426,7 +426,7 @@ test("道具：発電計算は今のティアで使える燃料から並べる",
 });
 
 test("道具：配置レイアウトの保存名は作るものから付き、同じ名前は番号で分ける", async (t) => {
-  const page = await openApp(t);
+  const page = await openApp(t, { conditions: { targets: [{ id: "reinforced_iron_plate", rate: 5 }] } });
   await tab(page, "tools");
   await page.locator("#toolsw-floor").click();
   await page.locator("#fp-start-plan").click();
@@ -556,4 +556,29 @@ test("配置レイアウト：機械を選んで図の上をドラッグする�
   assert.equal((await items()).length, 10);
   await page.locator("#fp-undo").click();
   assert.equal((await items()).length, 5);
+});
+
+test("計算：アイテムは、ひらがな・読み・英語・中黒なしでも見つかり、Enterで選べる", async (t) => {
+  const page = await openApp(t);
+  const search = page.locator("#picker-search");
+  const found = async (word) => {
+    await search.fill(word);
+    return page.locator("#picker .item-btn:visible .txt").evaluateAll((els) => els.map((el) => el.firstChild.textContent));
+  };
+  assert.deepEqual(await found("ろーた"), ["ローター"]);
+  assert.deepEqual(await found("てっぱん"), ["鉄板", "強化鉄板"]);
+  assert.deepEqual(await found("ヘビーモジュラー"), ["ヘビー・モジュラー・フレーム"]);
+  assert.deepEqual(await found("supercomputer"), ["スーパーコンピューター"]);
+  assert.deepEqual(await found("ないもの"), []);
+  assert.match(await page.locator("#picker-empty").textContent(), /「ないもの」に一致するアイテムがありません/);
+  await found("てっぱん");
+  await search.press("Enter");
+  assert.equal(await page.evaluate(() => state.target), "iron_plate");
+});
+
+test("計算：初めて開いたときから、最初のティアで作れる計画が出ている", async (t) => {
+  const page = await openApp(t);
+  assert.match(await page.locator("#calc-bar-title").textContent(), /鉄板 40 個\/分/);
+  await page.locator("#calc-bar-gen").click();
+  await page.locator("#bus-plan").waitFor();
 });

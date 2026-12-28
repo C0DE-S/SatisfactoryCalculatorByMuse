@@ -373,8 +373,7 @@ TIERS.forEach(function (tier) {
    search box as predictive candidates to pick from */
 function pickerItemHit(id, q) {
   var it = ITEMS[id];
-  var hay = (it.ja + " " + it.en + " " + MACHINES[it.recipe.m].ja).toLowerCase();
-  return hay.indexOf(q) !== -1;
+  return searchHit(it.ja + " " + it.en + " " + MACHINES[it.recipe.m].ja, q);
 }
 function renderPickerSuggest(q) {
   if (!pickerSuggestEl) return;
@@ -411,7 +410,7 @@ function renderPickerSuggest(q) {
 }
 function applyPickerSearch() {
   if (!pickerSearchEl) return;
-  var q = pickerSearchEl.value.trim().toLowerCase();
+  var q = pickerSearchEl.value.trim(), none = !!q;
   tierRecs.forEach(function (rec) {
     var any = false;
     rec.grid.querySelectorAll(".item-btn").forEach(function (b) {
@@ -419,6 +418,7 @@ function applyPickerSearch() {
       b.hidden = !hit;
       if (hit) any = true;
     });
+    if (any) none = false;
     rec.sec.hidden = !!q && !any;
     if (q) {
       rec.body.hidden = !any;
@@ -428,7 +428,25 @@ function applyPickerSearch() {
       rec.head.setAttribute("aria-expanded", rec.open ? "true" : "false");
     }
   });
+  var empty = document.getElementById("picker-empty");
+  empty.hidden = !none || !foldOpen.picker;
+  empty.textContent = "「" + q + "」に一致するアイテムがありません。";
   renderPickerSuggest(q);
+}
+/* the item Enter takes: the one named so, else the first whose
+   name begins so, else the first shown */
+function pickerBest(q) {
+  var hits = [], want = searchFold(q);
+  TIERS.forEach(function (tier) {
+    tier.items.forEach(function (id) { if (pickerItemHit(id, q)) hits.push(id); });
+  });
+  function named(test) {
+    return hits.find(function (id) {
+      return searchHay(ITEMS[id].ja).split(" ").concat(searchFold(ITEMS[id].en)).some(test);
+    });
+  }
+  return named(function (n) { return n === want; })
+    || named(function (n) { return n.indexOf(want) === 0; }) || hits[0];
 }
 /* the targets scroll in their own column on a wide screen and with
    the page on a phone, there between the tab bar and the result bar:
@@ -457,6 +475,13 @@ function showActiveTarget() {
 if (pickerSearchEl) pickerSearchEl.addEventListener("input", function () {
   applyPickerSearch();
   if (pickerSearchEl.value.trim()) showPickerMatches();
+});
+if (pickerSearchEl) pickerSearchEl.addEventListener("keydown", function (e) {
+  var q = pickerSearchEl.value.trim();
+  if (e.key !== "Enter" || e.isComposing || !q) return;
+  e.preventDefault();
+  var id = pickerBest(q);
+  if (id) pickPickerItem(id, null);
 });
 
 var PRESETS = [1, 2.5, 5, 10, 30, 60, 120];

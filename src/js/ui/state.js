@@ -144,6 +144,13 @@ try {
     if (saved.layoutSwapped === true) layoutSwapped = true;
     if (Array.isArray(saved.alt)) saved.alt.forEach(function (id) { if (ALT_IDS[id]) altAcquired[id] = true; });
     if (saved.tools && typeof saved.tools === "object") savedToolsRaw = saved.tools;
+  } else {
+    /* the very first visit: something the first tier can build,
+       from one node, so that there is a result to look at and
+       change instead of 「生産不可」 */
+    state.target = "iron_plate"; state.rate = ITEMS.iron_plate.recipe.out;
+    state.targets = [{ id: state.target, rate: state.rate, rateText: null }];
+    nodeSpec.iron_ore = { pure: 0, normal: 1, impure: 0, flow: nodeRates("iron_ore", { tier: state.tier, useTierAlt: false }).normal };
   }
 } catch (e) { /* storage unavailable: run without persistence */ }
 var storeFailing = false; /* the last write did not go through */

@@ -49,12 +49,6 @@ function refocusCard(rootId, cardId) {
   var el = document.querySelector("#" + rootId + ' [data-card="' + cardId + '"]');
   if (el) el.focus({ preventScroll: true });
 }
-/* search text and names compared without regard to width, case
-   or hiragana / katakana */
-function searchFold(v) {
-  return v.normalize("NFKC").toLowerCase()
-    .replace(/[\u3041-\u3096]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 0x60); });
-}
 var altOpen = {}; /* tier -> open, once the person has folded it */
 function renderAlt() {
   if (currentTab !== "alt") { altDirty = true; return; }
@@ -80,17 +74,16 @@ function renderAlt() {
   var pct = total ? Math.round(got / total * 100) : 0;
   if (barEl) barEl.style.width = pct + "%";
   if (wrapEl) wrapEl.setAttribute("aria-valuenow", String(pct));
-  var q = searchFold(altSearch).split(/\s+/).filter(Boolean);
+  var q = altSearch.trim();
   var visible = list.filter(function (r) {
     var isGot = !!altAcquired[r.id];
     if (altFilter === "got" && !isGot) return false;
     if (altFilter === "not" && isGot) return false;
-    if (!q.length) return true;
+    if (!q) return true;
     var outItem = ITEMS[r.out];
     var hay = [r.ja, r.en, outItem ? outItem.ja : "", outItem ? outItem.en : ""].join(" ");
     Object.keys(r.in).forEach(function (k) { if (ITEMS[k]) hay += " " + ITEMS[k].ja + " " + ITEMS[k].en; });
-    hay = searchFold(hay);
-    return q.every(function (w) { return hay.indexOf(w) !== -1; });
+    return searchHit(hay, q);
   });
   grid.innerHTML = "";
   /* the cards are grouped under their required tier, youngest
