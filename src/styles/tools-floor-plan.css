@@ -23,6 +23,7 @@
 }
 .fp-grid-card .bal-zoom { margin-left: auto; }
 .fp-open { display: none; }
+.fp-actions .bal-zbtn[hidden], .fp-floors[hidden] { display: none; }
 /* phone: the window drops from the button that opens and
    closes it, in the row right above the grid, and is gone
    while folded, so nothing lies over the grid */
@@ -95,21 +96,23 @@
   background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2080%2080%27%3E%3Cpath%20d%3D%27M0%200H80M0%200V80%27%20stroke%3D%27%23f2f5f8%27%20stroke-opacity%3D%271%27%20stroke-width%3D%27.26%27%2F%3E%3C%2Fsvg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%208%208%27%3E%3Cpath%20d%3D%27M2%200V8M0%202H8%27%20stroke%3D%27%239aa3ad%27%20stroke-opacity%3D%27.30%27%20stroke-width%3D%27.1%27%20stroke-dasharray%3D%27.5%20.5%27%2F%3E%3Cpath%20d%3D%27M6%200V8M0%206H8%27%20stroke%3D%27%239aa3ad%27%20stroke-opacity%3D%27.30%27%20stroke-width%3D%27.1%27%20stroke-dasharray%3D%27.5%20.5%27%2F%3E%3Cpath%20d%3D%27M4%200V8M0%204H8%27%20stroke%3D%27%23aeb6bf%27%20stroke-opacity%3D%27.48%27%20stroke-width%3D%27.12%27%2F%3E%3Cpath%20d%3D%27M0%200H8M0%200V8%27%20stroke%3D%27%23c3cad2%27%20stroke-opacity%3D%27.85%27%20stroke-width%3D%27.18%27%2F%3E%3C%2Fsvg%3E");
   user-select: none; -webkit-user-select: none; }
 .fp-mach { position: absolute; box-sizing: border-box;
-  background: var(--panel-3); border: 1px solid var(--line); border-radius: 4px;
+  background: var(--panel-3); border: calc(1px / var(--fp-z)) solid var(--line); border-radius: calc(4px / var(--fp-z));
   display: flex; align-items: center; justify-content: center;
-  font-size: clamp(9px, 2.4vw, 13px); font-weight: 700; line-height: 1.15;
+  font-size: calc(clamp(9px, 2.4vw, 13px) / var(--fp-z)); font-weight: 700; line-height: 1.15;
   text-align: center; overflow: hidden; white-space: nowrap; cursor: grab; touch-action: none;
-  padding: 2px; container-type: inline-size; }
+  padding: calc(2px / var(--fp-z)); container-type: inline-size; }
 /* the thick edge is the front; its colour follows the
    front ports in the game's own port colours (input
    orange, output green), split when the front carries
    both, plain orange-deep when there are no ports */
-.fp-mach { border-bottom: 3px solid var(--orange-deep); }
+/* --fp-z is the view's scale: dividing by it keeps a size on screen */
+.fp-grid { --fp-z: 1; }
+.fp-mach { border-bottom: calc(3px / var(--fp-z)) solid var(--orange-deep); }
 .fp-mach.front-out { border-bottom-color: var(--good); }
 .fp-mach.front-in { border-bottom-color: var(--orange); }
 .fp-mach.front-both { border-bottom-color: transparent;
   background-image: linear-gradient(90deg, var(--orange) 50%, var(--good) 50%);
-  background-size: 100% 3px; background-repeat: no-repeat;
+  background-size: 100% calc(3px / var(--fp-z)); background-repeat: no-repeat;
   background-position: bottom; }
 /* entrance / exit shown by position, not words: one mark
    per port on the edge it sits on, an inward triangle for
@@ -117,7 +120,7 @@
    (orange), square for a belt port, round for a pipe.
    They ride inside the machine box so rotation carries
    them; the centre the 1m snap works on is not drawn */
-.fp-portmark { position: absolute; width: min(12px, 30%); aspect-ratio: 1;
+.fp-portmark { position: absolute; width: min(calc(12px / var(--fp-z)), 30%); aspect-ratio: 1;
   transform: translateX(-50%); pointer-events: none; z-index: 1;
   filter: drop-shadow(0 0 1px rgba(0,0,0,.7)); }
 .fp-portmark.back { top: 1px; }
@@ -132,7 +135,7 @@
    is still identifiable by colour + glyph */
 .fp-mach { background: color-mix(in srgb, var(--fp-c, transparent) 30%, var(--panel-3)); }
 .fp-glyph { position: relative; z-index: 0; display: none;
-  font-size: clamp(6px, 85cqw, 13px); font-weight: 900; line-height: 1; }
+  font-size: clamp(calc(6px / var(--fp-z)), 85cqw, calc(13px / var(--fp-z))); font-weight: 900; line-height: 1; }
 .fp-dot { display: inline-flex; align-items: center; justify-content: center;
   flex: none; width: 16px; height: 16px; border-radius: 4px; margin-right: 5px;
   font-size: 10px; font-weight: 900; color: #101114; }
@@ -149,15 +152,15 @@
 .fp-mach.glyph .fp-name, .fp-ghost.glyph .fp-name { display: none; }
 .fp-mach.glyph .fp-glyph, .fp-ghost.glyph .fp-glyph { display: inline-block; }
 .fp-mach.sel { border-color: var(--ink);
-  box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 1px var(--ink); }
+  box-shadow: 0 0 0 calc(2px / var(--fp-z)) var(--ink), inset 0 0 0 calc(1px / var(--fp-z)) var(--ink); }
 .fp-mach.drag { z-index: 3; cursor: grabbing; opacity: .85; }
 .fp-mach.drag.bad { border-color: var(--bad);
-  box-shadow: 0 0 0 2px var(--bad); background: rgba(229,83,75,.35); }
+  box-shadow: 0 0 0 calc(2px / var(--fp-z)) var(--bad); background: rgba(229,83,75,.35); }
 /* rubber-band range selection + the multi-select toggle's
    pressed state (the button itself is always in the row,
    so toggling it never shifts anything) */
 .fp-band { position: absolute; z-index: 4; pointer-events: none;
-  border: 1.5px solid var(--orange);
+  border: calc(1.5px / var(--fp-z)) solid var(--orange);
   background: rgba(242,140,40,.16); border-radius: 2px; }
 .fp-actions .bal-zbtn[aria-pressed="true"] {
   border-color: var(--orange); color: var(--orange);
@@ -166,16 +169,16 @@
    (or a tap-move) is armed: the snapped footprint itself,
    green when it fits there, red when it does not */
 .fp-ghost { position: absolute; box-sizing: border-box; z-index: 2;
-  border: 2px dashed var(--good); border-radius: 4px;
+  border: calc(2px / var(--fp-z)) dashed var(--good); border-radius: calc(4px / var(--fp-z));
   background: rgba(87, 171, 90, .18); pointer-events: none;
   display: flex; align-items: center; justify-content: center;
-  font-size: clamp(9px, 2.4vw, 13px); font-weight: 700; line-height: 1.15;
+  font-size: calc(clamp(9px, 2.4vw, 13px) / var(--fp-z)); font-weight: 700; line-height: 1.15;
   text-align: center; overflow: hidden; white-space: nowrap;
   container-type: inline-size; }
 .fp-ghost.bad { border-color: var(--bad); background: rgba(229,83,75,.22); }
 .fp-ghost .fp-name { opacity: .85; }
 .fp-flash { position: absolute; box-sizing: border-box; z-index: 2;
-  border: 2px solid var(--bad, #e5534b); border-radius: 4px;
+  border: calc(2px / var(--fp-z)) solid var(--bad, #e5534b); border-radius: calc(4px / var(--fp-z));
   background: rgba(229,83,75,.18); pointer-events: none; }
 /* no-place area: hatched red, identifiable at any size */
 .fp-mach.blocked { border-color: var(--bad);
@@ -188,7 +191,12 @@
 .fp-stats { margin-top: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.7;
   min-height: calc(1.7em * 2); }
 .fp-stats b { color: var(--ink); font-family: "Rajdhani", "Noto Sans JP", sans-serif; }
-.fp-floors { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+/* the floors stand on the grid's corner: switching needs no window */
+.fp-grid-card { position: relative; }
+.fp-floors { position: absolute; right: 10px; bottom: 10px; z-index: 5;
+  display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 6px; max-width: calc(100% - 20px); }
+.fp-floors .alt-filter { min-width: 44px; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.fp-actions .fp-auto, .fp-actions .fp-done { border-color: var(--orange); background: var(--orange); color: var(--orange-ink); }
 .fp-palette .alt-filter .fp-remain { display: inline-block; min-width: 3.8em;
   color: var(--orange); font-weight: 700; margin-left: 5px; }
 .fp-palette .alt-filter[aria-pressed="true"] .fp-remain { color: inherit; }

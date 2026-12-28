@@ -103,7 +103,6 @@ test("道具：配置レイアウトに機械を置き、選び、回し、動�
   const page = await openApp(t);
   await tab(page, "tools");
   await page.locator("#toolsw-floor").click();
-  await page.locator("#fp-cols").selectOption("20"); // 縦も画面に収まる形にする
   const grid = page.locator("#fp-grid"), machines = page.locator("#fp-grid .fp-mach");
   const stats = page.locator("#fp-stats");
   const spot = async (x, y) => {
@@ -120,6 +119,14 @@ test("道具：配置レイアウトに機械を置き、選び、回し、動�
   assert.equal(await machines.count(), 2);
   assert.match(await stats.textContent(), /機械 2台.*製錬炉 1台 ・ 製作機 1台/);
   matchSnapshot("道具-配置レイアウト", await describe(page, ["#fp-grid .fp-mach", "#fp-stats"]));
+
+  // 選んだ機械は置いた後も選ばれたままで、同じ機械を続けて置ける
+  await page.mouse.click(...await spot(0.25, 0.7));
+  assert.equal(await machines.count(), 3);
+  await page.locator("#fp-undo").click();
+  await page.locator("#fp-done").click();
+  await page.mouse.click(...await spot(0.25, 0.7));
+  assert.equal(await machines.count(), 2);
 
   await machines.first().click();
   await page.locator("#fp-rotate-right").click();
@@ -148,6 +155,49 @@ test("道具：配置タブの台数を配置レイアウトに読み込む", as
   await page.locator("#toolsw-floor").click();
   await page.locator("#fp-import").click();
   assert.match(await page.locator("#fp-stats").textContent(), /製作機 0台（残り3）/);
+  await page.locator("#fp-auto").click();
+  assert.match(await page.locator("#fp-stats").textContent(), /製作機 3台（残り0）/);
+  assert.equal(await page.locator("#fp-auto").isVisible(), false);
+  await page.locator("#fp-undo").click();
+  assert.equal(await page.locator("#fp-grid .fp-mach").count(), 0);
+
+  // 置いてある機械と配置不可エリアを避けて、入る大きさまで土台と階を広げる
+  const big = await page.evaluate(() => {
+    const f = balState.floor;
+    f.floors = [{ items: [{ t: "blocked", x: 20, y: 60, r: 0, w: 40, h: 24 }, { t: "hub", x: 60, y: 13, r: 0 }] }];
+    f.need = { constructor: 500, quantum: 9 };
+    fpAutoArrange();
+    const before = f.floors.map((fl) => fl.items.length);
+    fpSanitize(); // 重なりやはみ出しがあれば消える
+    return { before, after: f.floors.map((fl) => fl.items.length), placed: fpPlacedCounts(), kept: f.floors[0].items.slice(0, 2).map((it) => it.t) };
+  });
+  assert.deepEqual(big.after, big.before);
+  assert.equal(big.placed.constructor, 500);
+  assert.equal(big.placed.quantum, 9);
+  assert.deepEqual(big.kept, ["blocked", "hub"]);
+});
+
+test("道具：配置レイアウトは一覧から図へドラッグでき、隣の機械にぴったり付く", async (t) => {
+  const page = await openApp(t);
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  const grid = await page.locator("#fp-grid").boundingBox(), panel = await page.locator("#floor-window").boundingBox();
+  assert.ok(grid.x >= panel.x + panel.width, "図は設定の窓に隠れない");
+  const wrap = await page.locator("#fp-grid-wrap").boundingBox();
+  assert.ok(grid.height <= wrap.height + 1, "土台の全体が見える");
+  const drag = async (id, mx, my) => {
+    const b = await page.locator(`[data-fp-pick="${id}"]`).boundingBox();
+    await page.mouse.move(b.x + 40, b.y + 15);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 60, b.y + 15);
+    await page.mouse.move(grid.x + mx / 80 * grid.width, grid.y + my / 64 * grid.height, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(80);
+  };
+  await drag("constructor", 28.5, 29);
+  await drag("constructor", 37, 30);
+  assert.deepEqual(await page.evaluate(() => fpItems().map((it) => [it.x, it.y])), [[28, 29], [36, 29]]);
+  assert.equal(await page.locator("#fp-done").isVisible(), false);
 });
 
 test("キー操作：矢印でタブを移り、Ctrl+Zで戻し、Escapeでダイアログを閉じる", async (t) => {

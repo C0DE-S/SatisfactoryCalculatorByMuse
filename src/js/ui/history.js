@@ -118,7 +118,7 @@ function historyApply(snap) {
   balState = balNormalize(Object.assign({}, s.tools, { tool: balState.tool }));
   /* the selection holds item positions, which the restored
      floor no longer shares */
-  fpClearSel(); fpPick = null; fpPasteGroup = null; fpNotice = "";
+  fpClearSel(); fpPasteGroup = null; fpNotice = "";
   /* refresh every surface the snapshot touches, the same
      way the controls themselves do; hidden tabs only mark
      dirty and re-render on entry */

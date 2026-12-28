@@ -109,7 +109,8 @@ var planWinCtrl = setupModalWindow("layout-plan-window", "layout-plan-head", "bt
   }, layoutCoverChanged);
 var floorWinCtrl = setupModalWindow("floor-window", "floor-window-head",
   "btn-floor-min", "tool-floor", "配置レイアウトの操作",
-  function () { return !fpNarrow(); }, fpSyncOpen); /* on a phone it stays under its button */
+  function () { return !fpNarrow(); }, /* on a phone it stays under its button */
+  function () { fpSyncOpen(); fpCoverChanged(); });
 function fpNarrow() { return window.matchMedia("(max-width: 1023px)").matches; }
 document.getElementById("fp-open").addEventListener("click", function () {
   floorWinCtrl.setMinimized(!floorWindowFolded());
