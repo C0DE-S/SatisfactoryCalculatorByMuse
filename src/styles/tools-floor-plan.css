@@ -267,9 +267,15 @@
 }
 /* what a run of machines makes, in the aisle over it */
 .fp-cap { position: absolute; z-index: 1; transform: translateY(-100%); box-sizing: border-box;
-  padding: 0 calc(3px / var(--fp-z)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: move; touch-action: none;
+  display: flex; flex-wrap: wrap; height: 1.35em; padding: 0 calc(3px / var(--fp-z)); overflow: hidden; white-space: pre; cursor: move; touch-action: none;
   font-size: calc(11px / var(--fp-z)); font-weight: 700; line-height: 1.35; color: var(--ink);
   background: rgba(16,17,20,.72); }
+/* short of room the clock goes first, then the name's end; the
+   count stays */
+.fp-cap-n { display: flex; min-width: 0; max-width: 100%; }
+.fp-cap-n span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fp-cap-n b { flex: none; }
+.fp-cap img { flex: none; }
 .fp-grid.moving .fp-cap { visibility: hidden; }
 .fp-grid.armed .fp-cap { pointer-events: none; }
 @media (hover: hover) { .fp-cap:hover { background: var(--orange); color: var(--orange-ink); } }
@@ -300,6 +306,7 @@
 .fp-flow small { display: block; color: var(--muted); font-size: 11.5px; }
 .fp-mach.flow-from { box-shadow: 0 0 0 calc(2px / var(--fp-z)) var(--orange); }
 .fp-mach.flow-to { box-shadow: 0 0 0 calc(2px / var(--fp-z)) #7ed67e; }
-@media (max-width: 1023px) { .fp-flow { right: auto; left: 10px; bottom: 58px; } }
+@media (max-width: 1023px) { .fp-flow { bottom: 58px; } }
+.fp-flow.left { right: auto; left: 10px; }
 .fp-flow.up { top: 10px; bottom: auto; }
 .fp-grid.moving ~ .fp-flow { visibility: hidden; }

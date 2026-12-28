@@ -732,8 +732,8 @@ function fpCaptions(items) {
     }, 8 * f.cols);
     var made = f.make.find(function (m) { return m.t === run.it.t && m.p === run.it.p; });
     return '<div class="fp-cap" data-fp-run="' + run.on.join(",") + '" title="押すと列ごと選択、ドラッグで列ごと移動" style="left:' + run.l / f.cols / 8 * 100 + "%;top:" + run.t / f.rows / 8 * 100
-      + "%;max-width:" + (end - run.l) / f.cols / 8 * 100 + '%">' + iconImg(run.it.p, "") + esc(ITEMS[run.it.p].ja)
-      + (run.n > 1 ? " ×" + run.n : "") + (made && made.c ? " " + fmt(made.c * 100) + "%" : "") + "</div>";
+      + "%;max-width:" + (end - run.l) / f.cols / 8 * 100 + '%"><span class="fp-cap-n">' + iconImg(run.it.p, "") + "<span>" + esc(ITEMS[run.it.p].ja) + "</span>"
+      + (run.n > 1 ? "<b> ×" + run.n + "</b>" : "") + "</span>" + (made && made.c ? "<span> " + fmt(made.c * 100) + "%</span>" : "") + "</div>";
   }).join("");
 }
 /* what the selected machines take in and give out, when they
@@ -768,7 +768,8 @@ function fpFlowHtml(flow) {
           + (word === "入" ? "から" : "へ")].filter(Boolean).join(" ・ ") + "</small></span></li>";
     }).join("");
   }
-  return "<p>" + esc(ITEMS[flow.made.p].ja) + "の" + fpMach(flow.made.t).ja + " " + flow.n + "台</p><ul class=\"in\">"
+  return "<p>" + esc(ITEMS[flow.made.p].ja) + "の" + fpMach(flow.made.t).ja + " " + flow.n + "台"
+    + (flow.made.c ? " ・ クロック " + fmt(flow.made.c * 100) + "%" : "") + "</p><ul class=\"in\">"
     + lines(flow.made.i, flow.from, "入", "採掘・抽出から") + '</ul><ul class="out">'
     + lines(flow.made.o, flow.to, "出", "この工場の完成品・余り") + "</ul>";
 }
@@ -912,10 +913,18 @@ function renderFloor() {
   }).join("") + fpCaptions(fpItems());
   fpFitAll();
   if (flow) {
-    /* at the end of the view the selection is not at */
-    flowEl.classList.remove("up");
-    var on = grid.querySelector('[data-fp-i="' + fpSelList[0] + '"]').getBoundingClientRect(), box = flowEl.getBoundingClientRect();
-    flowEl.classList.toggle("up", on.bottom > box.top && on.left < box.right && on.right > box.left);
+    /* in the corner that hides the least of what it speaks of */
+    var boxes = Array.prototype.map.call(grid.querySelectorAll(".fp-mach"), function (el) {
+      return { at: el.getBoundingClientRect(), w: el.matches(".sel, .flow-from, .flow-to") ? 100 : 1 };
+    }), best = Infinity, corner = "";
+    ["", "left", "up", "up left"].forEach(function (c) {
+      flowEl.className = "fp-flow " + c;
+      var b = flowEl.getBoundingClientRect(), hides = boxes.reduce(function (n, m) {
+        return m.at.right > b.left && m.at.left < b.right && m.at.bottom > b.top && m.at.top < b.bottom ? n + m.w : n;
+      }, 0);
+      if (hides < best) { best = hides; corner = c; }
+    });
+    flowEl.className = "fp-flow " + corner;
   }
   /* selection label + action buttons */
   var lab = document.getElementById("fp-sel-lab");
