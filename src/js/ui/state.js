@@ -285,7 +285,7 @@ var POW_MAX_ROWS = 10, POW_MAX_PER = 30;
 var GEN_MAX_MW = 10000000;
 function balNormalize(t) {
   var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powMk: 1, genMw: 1000, genClock: 1, geysers: {},
-    floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {}, rot45: true, snap1m: true, memo: "" } };
+    floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {}, make: [], rot45: true, snap1m: true, memo: "" } };
   if (!t || typeof t !== "object") return d;
   if (t.tool === "power" || t.tool === "gen" || t.tool === "floor") d.tool = t.tool;
   if (typeof t.genMw === "number" && t.genMw >= 0 && isFinite(t.genMw)) d.genMw = Math.min(GEN_MAX_MW, t.genMw);
@@ -336,6 +336,7 @@ function balNormalize(t) {
            integers and pass through unchanged) */
         var out = { t: it.t, x: Math.round(Number(it.x) * 2) / 2,
           y: Math.round(Number(it.y) * 2) / 2, r: ((r % 8) + 8) % 8 };
+        if (typeof it.p === "string" && Object.prototype.hasOwnProperty.call(ITEMS, it.p)) out.p = it.p;
         if (it.t === "blocked") {
           var bw = Number(it.w), bh = Number(it.h);
           out.w = isFinite(bw) ? Math.min(240, Math.max(0.5,
@@ -359,10 +360,19 @@ function balNormalize(t) {
     if (typeof t.floor.memo === "string") d.floor.memo = t.floor.memo.slice(0, 4000);
     d.floor.rot45 = t.floor.rot45 === true;
     d.floor.snap1m = t.floor.snap1m === true;
+    /* what the imported count's machines make: { t: machine,
+       p: item, n: count, c: clock } in building order */
+    if (Array.isArray(t.floor.make)) {
+      d.floor.make = t.floor.make.slice(0, 300).filter(function (m) {
+        return m && typeof m.t === "string" && Object.prototype.hasOwnProperty.call(ITEMS, m.p) && Number(m.n) > 0;
+      }).map(function (m) {
+        return { t: m.t, p: m.p, n: Math.min(9999, Math.floor(Number(m.n))), c: Number(m.c) > 0 ? Number(m.c) : 0 };
+      });
+    }
     if (t.floor.need && typeof t.floor.need === "object") {
       Object.keys(t.floor.need).forEach(function (k) {
         var v = Math.floor(Number(t.floor.need[k]));
-        if (isFinite(v) && v > 0) d.floor.need[k] = Math.min(999, v);
+        if (isFinite(v) && v > 0) d.floor.need[k] = Math.min(9999, v);
       });
     }
   }
