@@ -36,9 +36,12 @@ function geoCardHtml(geo, left) {
 }
 function renderGenNeed() {
   var geo = geothermalPlan(balState.geysers), mw = genFuelNeed();
+  /* what the current tier can burn comes first */
+  function locked(f) { return f.tier > state.tier && !state.useTierAlt; }
+  var fuels = POWER_FUELS.filter(function (f) { return !locked(f); }).concat(POWER_FUELS.filter(locked));
   document.getElementById("gen-need").innerHTML = !(balState.genMw > 0)
     ? '<p class="gh-status">必要な電力を入力すると、燃料ごとの台数と量が出ます。</p>'
-    : (geo.count ? geoCardHtml(geo, mw) : "") + (mw > 0 ? POWER_FUELS : []).map(function (f) {
+    : (geo.count ? geoCardHtml(geo, mw) : "") + (mw > 0 ? fuels : []).map(function (f) {
     var g = GENERATORS[f.gen], p = generatorPlan(f, mw, balState.genClock);
     return genCardHtml(f, p.count + "台", [
       g.ja + "（" + generatorClockText(p.clock) + "）、燃料 " + fmt(p.rate) + " " + unit(f.id)
@@ -46,7 +49,7 @@ function renderGenNeed() {
         + (p.waste > 0 ? "、" + ITEMS[f.waste].ja + " " + fmt(p.waste) + " 個/分" : "")].concat(!f.biomass ? [] :
       "原料：" + BIOMASS_SOURCES.map(function (b) {
         return b.ja + " " + fmt(Math.ceil(p.rate * f.biomass * b.per * 100 - 1e-6) / 100);
-      }).join("、") + " 個/分のどれか1種類"), "target");
+      }).join("、") + " 個/分のどれか1種類").concat(locked(f) ? "ティア" + f.tier + "で解放（今はティア" + state.tier + "）" : []), "target", locked(f));
   }).join("");
 }
 function renderGenBest() {

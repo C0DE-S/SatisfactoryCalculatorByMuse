@@ -27065,9 +27065,12 @@
       }
       function renderGenNeed() {
         var geo = geothermalPlan(balState.geysers), mw = genFuelNeed();
+        /* what the current tier can burn comes first */
+        function locked(f) { return f.tier > state.tier && !state.useTierAlt; }
+        var fuels = POWER_FUELS.filter(function (f) { return !locked(f); }).concat(POWER_FUELS.filter(locked));
         document.getElementById("gen-need").innerHTML = !(balState.genMw > 0)
           ? '<p class="gh-status">必要な電力を入力すると、燃料ごとの台数と量が出ます。</p>'
-          : (geo.count ? geoCardHtml(geo, mw) : "") + (mw > 0 ? POWER_FUELS : []).map(function (f) {
+          : (geo.count ? geoCardHtml(geo, mw) : "") + (mw > 0 ? fuels : []).map(function (f) {
           var g = GENERATORS[f.gen], p = generatorPlan(f, mw, balState.genClock);
           return genCardHtml(f, p.count + "台", [
             g.ja + "（" + generatorClockText(p.clock) + "）、燃料 " + fmt(p.rate) + " " + unit(f.id)
@@ -27075,7 +27078,7 @@
               + (p.waste > 0 ? "、" + ITEMS[f.waste].ja + " " + fmt(p.waste) + " 個/分" : "")].concat(!f.biomass ? [] :
             "原料：" + BIOMASS_SOURCES.map(function (b) {
               return b.ja + " " + fmt(Math.ceil(p.rate * f.biomass * b.per * 100 - 1e-6) / 100);
-            }).join("、") + " 個/分のどれか1種類"), "target");
+            }).join("、") + " 個/分のどれか1種類").concat(locked(f) ? "ティア" + f.tier + "で解放（今はティア" + state.tier + "）" : []), "target", locked(f));
         }).join("");
       }
       function renderGenBest() {
@@ -28081,17 +28084,19 @@
           var parts = FP_MACHINES.filter(function (m) { return counts[m.id] || Object.prototype.hasOwnProperty.call(f.need, m.id); })
             .map(function (m) {
               return m.ja + " <b>" + (counts[m.id] || 0) + "</b>台"
-                + (Object.prototype.hasOwnProperty.call(f.need, m.id) ? "（残り" + fpRemaining(m.id, lacking) + "）" : "");
+                + (fpRemaining(m.id, lacking) > 0 && Object.prototype.hasOwnProperty.call(f.need, m.id)
+                  ? "（残り" + fpRemaining(m.id, lacking) + "）" : "");
             });
           st.innerHTML = "土台 <b>" + f.cols + "×" + f.rows + " = "
             + (f.cols * f.rows) + "</b>枚"
             + (f.floors.length > 1 ? " × <b>" + f.floors.length + "</b>階" : "")
-            + " ・ 機械 <b>" + total + "</b>台（この階 " + floorMach + "台）"
-            + (hasNeed ? " ・ 残り <b>" + left + "</b>台" : "")
+            + " ・ 機械 <b>" + total + "</b>台" + (f.floors.length > 1 ? "（この階 " + floorMach + "台）" : "")
+            + (left ? " ・ 残り <b>" + left + "</b>台" : "")
             + (parts.length ? "<br>" + parts.join(" ・ ") : "");
         }
         fpSyncView();
         fpSyncStart();
+        fpSyncSaveName();
       }
       /* the two ways to begin, in the middle of a plan with nothing
          on it yet, until one is taken */
@@ -29505,6 +29510,22 @@
           floor: JSON.parse(JSON.stringify(balState.floor))
         };
       }
+      /* the name used when none is typed: what the plan makes, or
+         the date on a plan with no known product, numbered past
+         the ones already saved */
+      function fpDefaultName() {
+        var last = null, taken = {};
+        balState.floor.make.forEach(function (m) { if (m.p) last = m.p; });
+        var base = last ? ITEMS[last].ja + "の工場" : "配置レイアウト_" + saveStamp();
+        Object.keys(localFloorPlans || {}).forEach(function (key) { taken[key] = true; });
+        (ghFloorIndex || []).forEach(function (f) { taken[f.file.replace(/\.json$/i, "")] = true; });
+        for (var n = 1, name = base; taken[ghSafeName(name)]; name = base + ++n);
+        return name;
+      }
+      function fpSyncSaveName() {
+        var nameEl = document.getElementById("fp-save-name");
+        if (nameEl) nameEl.placeholder = fpDefaultName();
+      }
       function renderFpSaveList() {
         var listEl = document.getElementById("fp-save-list");
         if (!listEl) return;
@@ -29522,10 +29543,8 @@
             && memoEl.value !== (balState.floor.memo || "")) {
           memoEl.value = balState.floor.memo || "";
         }
-        var nameEl = document.getElementById("fp-save-name");
-        if (nameEl && !nameEl.placeholder) {
-          nameEl.placeholder = "配置レイアウト_" + saveStamp();
-        }
+        fpSyncSaveName();
+        document.getElementById("fp-save-refresh").hidden = !configured;
         var entries = [];
         Object.keys(localFloorPlans).forEach(function (key) {
           var p = localFloorPlans[key];
@@ -29696,7 +29715,7 @@
       function requestSaveFpPlan() {
         var nameEl = document.getElementById("fp-save-name");
         var name = nameEl ? nameEl.value.trim() : "";
-        if (!name) name = (nameEl && nameEl.placeholder) || ("配置レイアウト_" + saveStamp());
+        if (!name) name = fpDefaultName();
         var safe = ghSafeName(name);
         if (fpSaveDest === "local") {
           localFloorPlans = rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans);
@@ -29730,6 +29749,8 @@
         });
       }
       function doSaveFpPlan(dest, name, safe, sha) {
+        /* saving again goes to the same name */
+        document.getElementById("fp-save-name").value = name;
         var payload = fpPlanPayload(name);
         if (dest === "local") {
           localFloorPlans = rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans);

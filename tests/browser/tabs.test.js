@@ -156,7 +156,7 @@ test("道具：配置タブの台数を配置レイアウトに読み込む", as
   await page.locator("#fp-import").click();
   assert.match(await page.locator("#fp-stats").textContent(), /製作機 0台（残り3）/);
   await page.locator("#fp-auto").click();
-  assert.match(await page.locator("#fp-stats").textContent(), /製作機 3台（残り0）/);
+  assert.match(await page.locator("#fp-stats").textContent(), /製作機 3台$/);
   assert.equal(await page.locator("#fp-auto").isVisible(), false);
   assert.deepEqual(await page.locator("#fp-grid .fp-cap").allTextContents(), ["鉄のインゴット ×3 100%", "鉄板 ×3 100%"]);
   await page.locator("#fp-undo").click();
@@ -365,4 +365,30 @@ test("道具：配置レイアウトの品目名をつかむと列ごと動き�
   assert.equal(await page.evaluate(() => balState.floor.cur), 1);
   await page.locator("#fp-undo").click();
   assert.deepEqual(await page.evaluate(() => balState.floor.floors.map((fl) => fl.items.length)), [8]);
+});
+
+test("道具：発電計算は今のティアで使える燃料から並べる", async (t) => {
+  const page = await openApp(t, { conditions: { tier: 3 } });
+  await tab(page, "tools");
+  await page.locator("#toolsw-gen").click();
+  const cards = await page.locator("#gen-need .gen-card").evaluateAll((els) => els.map((el) => el.innerText));
+  const locked = cards.map((c) => /で解放/.test(c));
+  assert.equal(locked.indexOf(true), 4); // 石炭・圧縮石炭・バイオマス・固形バイオ燃料が先
+  assert.ok(locked.slice(4).every(Boolean));
+});
+
+test("道具：配置レイアウトの保存名は作るものから付き、同じ名前は番号で分ける", async (t) => {
+  const page = await openApp(t);
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-plan").click();
+  const name = page.locator("#fp-save-name");
+  assert.equal(await name.getAttribute("placeholder"), "強化鉄板の工場");
+  await page.locator("#fp-save-go").click();
+  assert.equal(await name.inputValue(), "強化鉄板の工場");
+  assert.equal(await page.locator("#fp-save-list .gh-tree-name").innerText(), "強化鉄板の工場");
+  await name.fill("");
+  await page.locator("#fp-save-go").click();
+  assert.equal(await page.locator("#fp-save-list .gh-tree-name").count(), 2);
+  assert.equal(await name.inputValue(), "強化鉄板の工場2");
 });
