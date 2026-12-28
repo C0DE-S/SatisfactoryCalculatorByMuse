@@ -47,7 +47,7 @@
    recomputed from those clocks (clockErrorFor). The
    nominal rate stands when the largest relative
    imbalance is at most 1ppm (CLOCK_ERROR_LIMIT_PPM,
-   0.0001%), shown beside the rate as 最大誤差0.25ppm
+   0.0001%), named in a note under the plan
    and never called exact; a 45/min machine at
    133.3333% for a nominal 60/min is 0.25ppm, one item
    of drift in about 46 days. Belt / pipe capacity is

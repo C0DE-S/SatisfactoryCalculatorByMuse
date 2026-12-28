@@ -13,7 +13,7 @@
    covers it (the nominal supply the plan balances
    against; under the clock tolerance the dialled
    clock is the nearest grid value and the plan's
-   最大誤差 names the drift), and the whole capacity
+   a note names the drift), and the whole capacity
    under a shortfall. The displayed clock is that
    nearest grid value, never past 100% and floored
    where rounding up would pass a belt / pipe line
