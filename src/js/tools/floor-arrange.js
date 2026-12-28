@@ -313,7 +313,8 @@ function fpRearrange(size, floors) {
    them, so that they can be laid out anew without asking */
 function fpUntouched() {
   var f = balState.floor;
-  return !!f.auto && Object.keys(f.need).length > 0 && f.auto.mark === fpArrangedMark();
+  return !!f.auto && Object.keys(f.need).length > 0 && f.auto.mark === fpArrangedMark()
+    && !f.floors.some(function (fl) { return fl.items.some(function (it) { return it.b; }); });
 }
 /* stay: asked for in the settings window, which then stays open */
 function fpAutoArrange(fixed, floors, stay) {

@@ -351,6 +351,7 @@ function doSaveFpPlan(dest, name, safe, sha) {
     var name = document.getElementById("fp-save-name");
     var floor = JSON.parse(JSON.stringify(balState.floor));
     delete floor.memo;
+    floor.floors.forEach(function (fl) { fl.items.forEach(function (it) { delete it.b; }); });
     shareOut({ v: 1, name: name.value.trim() || fpDefaultName(), floor: floor }, function (msg) {
       fpSaveStatus(msg && msg + (/コピーしました/.test(msg) ? "メモは含みません。" : ""));
     }, function (url) { name.value = url; name.focus(); name.select(); });

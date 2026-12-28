@@ -357,6 +357,7 @@ function balNormalize(t) {
           y: Math.round(Number(it.y) * 2) / 2, r: ((r % 8) + 8) % 8 };
         if (typeof it.p === "string" && Object.prototype.hasOwnProperty.call(ITEMS, it.p)) out.p = it.p;
         if (out.p && typeof it.a === "string" && it.a && ALT_BY_ID[it.a] && ALT_BY_ID[it.a].out === out.p) out.a = it.a;
+        if (it.b === true && it.t !== "blocked") out.b = true; /* built in the game */
         if (it.t === "blocked") {
           var bw = Number(it.w), bh = Number(it.h);
           out.w = isFinite(bw) ? Math.min(240, Math.max(0.5,
