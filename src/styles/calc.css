@@ -129,6 +129,7 @@
   display: inline-flex; align-items: center; gap: 6px;
 }
 .default-rate-btn:active { background: var(--orange); color: var(--orange-ink); border-color: var(--orange); }
+.default-rate-btn[hidden] { display: none; }
 .target-echo { margin: 12px 0 0; font-size: 13.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .target-echo img { width: 30px; height: 30px; object-fit: contain; flex: none; }
 .target-echo strong { color: var(--orange); font-size: 16px; }

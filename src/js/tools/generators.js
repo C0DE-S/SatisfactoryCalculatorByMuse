@@ -24,7 +24,7 @@ function genCardHtml(f, value, lines, button, off) {
 /* the MW left for the fuel generators once the geysers gave
    their average */
 function genFuelNeed() {
-  return Math.max(0, balState.genMw - geothermalPlan(balState.geysers).mw);
+  return Math.max(0, genMwNow() - geothermalPlan(balState.geysers).mw);
 }
 function geoCardHtml(geo, left) {
   return '<div class="gen-card"><img src="' + ICON_DATA.geothermal + '" alt="" />'
@@ -34,18 +34,32 @@ function geoCardHtml(geo, left) {
     + "<p>" + (left > 0 ? "残り " + fmtMw(left) + " MWを燃料で補う場合は、次のとおりです。"
       : "必要な電力を平均で賄えます。") + "</p></div><span></span></div>";
 }
+/* the figure follows the calc tab's plan until one is typed */
+function genMwNow() {
+  return balState.genAuto && genPlanMw() || balState.genMw;
+}
+function genPlanMw() {
+  return Math.min(GEN_MAX_MW, Math.ceil(planTotals(computePlan(),
+    { tier: state.tier, useTierAlt: state.useTierAlt }).mw * 10) / 10);
+}
+function genFollowPlan() {
+  var mw = balState.genAuto ? genPlanMw() : 0, note = document.getElementById("gen-auto-note");
+  note.hidden = !(mw > 0);
+  note.textContent = "計算中の工場（" + calcBarTitle(computePlan()) + "）の消費電力です。ほかの値に書き換えられます。";
+  document.getElementById("gen-from-plan").hidden = mw > 0;
+}
 function renderGenNeed() {
   var geo = geothermalPlan(balState.geysers), mw = genFuelNeed();
   /* what the current tier can burn comes first */
   function locked(f) { return f.tier > state.tier && !state.useTierAlt; }
   var fuels = POWER_FUELS.filter(function (f) { return !locked(f); }).concat(POWER_FUELS.filter(locked));
-  document.getElementById("gen-need").innerHTML = !(balState.genMw > 0)
+  document.getElementById("gen-need").innerHTML = !(genMwNow() > 0)
     ? '<p class="gh-status">必要な電力を入力すると、燃料ごとの台数と量が出ます。</p>'
     : (geo.count ? geoCardHtml(geo, mw) : "") + (mw > 0 ? fuels : []).map(function (f) {
     var g = GENERATORS[f.gen], p = generatorPlan(f, mw, balState.genClock);
     return genCardHtml(f, p.count + "台", [
       g.ja + "（" + generatorClockText(p.clock) + "）、燃料 " + fmt(p.rate) + " " + unit(f.id)
-        + (p.water > 0 ? "、水 " + fmt(p.water) + " m³/分" : "")
+        + (p.water > 0 ? "、水 " + fmt(p.water) + " m³/分（揚水ポンプ " + Math.ceil(p.water / 120 - 1e-6) + "台）" : "")
         + (p.waste > 0 ? "、" + ITEMS[f.waste].ja + " " + fmt(p.waste) + " 個/分" : "")].concat(!f.biomass ? [] :
       "原料：" + BIOMASS_SOURCES.map(function (b) {
         return b.ja + " " + fmt(Math.ceil(p.rate * f.biomass * b.per * 100 - 1e-6) / 100);
@@ -72,8 +86,9 @@ function renderGenBest() {
   }).join("");
 }
 function renderGen() {
+  genFollowPlan();
   var input = document.getElementById("gen-mw");
-  if (document.activeElement !== input) input.value = fmt(balState.genMw);
+  if (document.activeElement !== input) input.value = fmt(genMwNow());
   document.getElementById("gen-clock").value = String(balState.genClock);
   GEYSERS.forEach(function (g) {
     document.getElementById("gen-geyser-" + g.key).value = String(balState.geysers[g.key] || 0);
@@ -109,6 +124,8 @@ function compareFuels() {
    button brings the replaced targets back */
 function useFuelAsTarget(id, mode) {
   historyCommitPending(); /* its own undo step, for the toast's button */
+  balState.genMw = genMwNow();
+  balState.genAuto = false; /* the fuel's own factory is not what needs the power */
   var f = powerFuel(id);
   var rate = mode === "target" ? fuelRateFor(f, genFuelNeed()) : ITEMS[id].recipe.out;
   state.targets = normTargets([{ id: id, rate: rate }], true);
@@ -131,10 +148,12 @@ function initGen() {
     if (!v && text.trim()) return; /* not a number: the last value stays */
     if (v && v.value > GEN_MAX_MW) showToast("必要な電力は" + fmtInt(GEN_MAX_MW) + " MWまでです。");
     balState.genMw = v ? Math.min(GEN_MAX_MW, v.value) : 0;
+    balState.genAuto = false;
     saveState();
+    genFollowPlan();
     renderGenNeed();
   });
-  input.addEventListener("blur", function () { input.value = fmt(balState.genMw); });
+  input.addEventListener("blur", function () { input.value = fmt(genMwNow()); });
   document.getElementById("gen-clock").addEventListener("change", function (e) {
     balState.genClock = Number(e.target.value);
     saveState();
@@ -155,9 +174,7 @@ function initGen() {
     geyserRow.appendChild(sel);
   });
   document.getElementById("gen-from-plan").addEventListener("click", function () {
-    var plan = computePlan();
-    balState.genMw = Math.min(GEN_MAX_MW, Math.ceil(planTotals(plan,
-      { tier: state.tier, useTierAlt: state.useTierAlt }).mw * 10) / 10);
+    balState.genAuto = true;
     saveState();
     renderGen();
   });

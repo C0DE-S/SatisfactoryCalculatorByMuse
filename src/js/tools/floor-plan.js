@@ -2231,7 +2231,7 @@ function initFloor() {
     if (balState.tool !== "balancer") { balState.tool = "balancer"; saveState(); renderTools(); }
   });
   document.getElementById("toolsw-power").addEventListener("click", function () {
-    if (balState.tool !== "power") { balState.tool = "power"; saveState(); renderTools(); }
+    if (balState.tool !== "power") { balState.tool = "power"; saveState(); renderTools(); renderToolOfPlan(); }
   });
   document.getElementById("toolsw-gen").addEventListener("click", function () {
     if (balState.tool !== "gen") { balState.tool = "gen"; saveState(); renderTools(); }
@@ -2250,6 +2250,7 @@ function initFloor() {
     prc.innerHTML = ps;
     prc.addEventListener("change", function () {
       var n = Number(prc.value);
+      powFreeze();
       while (balState.powRows.length < n) balState.powRows.push(6);
       balState.powRows.length = n;
       balState.powItems.length = Math.min(n, balState.powItems.length);

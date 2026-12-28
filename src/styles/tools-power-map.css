@@ -29,3 +29,8 @@
 #pow-rows .bal-set-label { overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
 #pow-rows .bal-set-label img { width: 22px; height: 22px; margin-right: 4px; vertical-align: middle; object-fit: contain; }
 #pow-rows .bal-set-label.item { width: 152px; }
+.pow-fold { margin-top: 12px; border: 1px solid var(--line); border-radius: 4px; }
+.pow-fold summary { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; cursor: pointer; font-weight: 700; font-size: 13.5px; }
+.pow-fold summary::before { content: "▶"; color: var(--orange); font-size: 10px; }
+.pow-fold[open] summary::before { transform: rotate(90deg); }
+.pow-fold > :not(summary) { margin-inline: 12px; }

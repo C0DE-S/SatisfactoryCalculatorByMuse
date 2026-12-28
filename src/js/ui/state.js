@@ -197,7 +197,7 @@ function renderStoreNotice() {
 var adoptingSave = false;
 var adoptRenderDue = false;
 function savedTools() {
-  return { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powItems: balState.powItems.slice(), powMk: balState.powMk, genMw: balState.genMw, genClock: balState.genClock, geysers: Object.assign({}, balState.geysers), floor: JSON.parse(JSON.stringify(balState.floor)) };
+  return { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powItems: balState.powItems.slice(), powMk: balState.powMk, powAuto: balState.powAuto, genMw: balState.genMw, genAuto: balState.genAuto, genClock: balState.genClock, geysers: Object.assign({}, balState.geysers), floor: JSON.parse(JSON.stringify(balState.floor)) };
 }
 function idMap(list, known) {
   var out = {};
@@ -284,11 +284,13 @@ var FP_MAX_ITEMS = 400; /* per floor */
 var POW_MAX_ROWS = 40, POW_MAX_PER = 30;
 var GEN_MAX_MW = 10000000;
 function balNormalize(t) {
-  var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powItems: [], powMk: 1, genMw: 1000, genClock: 1, geysers: {},
+  var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powItems: [], powMk: 1, powAuto: true, genMw: 1000, genAuto: true, genClock: 1, geysers: {},
     floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {}, make: [], rot45: true, snap1m: true, memo: "" } };
   if (!t || typeof t !== "object") return d;
   if (t.tool === "power" || t.tool === "gen" || t.tool === "floor") d.tool = t.tool;
   if (typeof t.genMw === "number" && t.genMw >= 0 && isFinite(t.genMw)) d.genMw = Math.min(GEN_MAX_MW, t.genMw);
+  /* before v1.9.90 1000 was only the figure to begin with */
+  d.genAuto = typeof t.genAuto === "boolean" ? t.genAuto : d.genMw === 1000;
   if ([1, 1.5, 2, 2.5].indexOf(t.genClock) !== -1) d.genClock = t.genClock;
   GEYSERS.forEach(function (g) {
     var c = Math.floor(Number((t.geysers || {})[g.key]));
@@ -313,6 +315,8 @@ function balNormalize(t) {
       var x = Math.floor(Number(v)); return isFinite(x) ? Math.min(POW_MAX_PER, Math.max(0, x)) : 0;
     });
   }
+  /* before v1.9.90 two rows of six were only what it began with */
+  d.powAuto = typeof t.powAuto === "boolean" ? t.powAuto : d.powRows.join() === "6,6" && !(t.powItems || []).length;
   /* what each row makes, when the rows came from a plan */
   if (Array.isArray(t.powItems)) {
     d.powItems = t.powItems.slice(0, d.powRows.length).map(function (id) {

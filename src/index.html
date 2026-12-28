@@ -479,15 +479,19 @@
         </div>
         <div class="panel-body">
           <p class="gh-status">並べた機械の台数から、必要な電柱と電線の数、そのつなぎ方を図にします。1列は30台まで、列は機械を並べる1本の並びです。</p>
-          <button class="default-rate-btn from-plan" id="pow-from-plan" type="button">計算した工場の機械を入れる</button>
-          <div class="bal-set-row"><span class="bal-set-label">列数</span><select class="bal-select" id="pow-rowcount" aria-label="列数"></select></div>
-          <div id="pow-rows"></div>
+          <button class="default-rate-btn from-plan" id="pow-from-plan" type="button">計算した工場の機械に合わせる</button>
+          <p class="gh-status" id="pow-auto-note" hidden></p>
           <div class="bal-set-row"><span class="bal-set-label">電柱</span><select class="bal-select" id="pow-pole" aria-label="電柱の種類">
             <option value="1">Mk.1（4接続）</option>
             <option value="2">Mk.2（7接続）</option>
             <option value="3">Mk.3（10接続）</option>
           </select></div>
           <div id="pow-stats" style="margin-top:12px"></div>
+          <details class="pow-fold" id="pow-fold">
+          <summary id="pow-fold-lab">列ごとの台数</summary>
+          <div class="bal-set-row"><span class="bal-set-label">列数</span><select class="bal-select" id="pow-rowcount" aria-label="列数"></select></div>
+          <div id="pow-rows"></div>
+          </details>
         </div>
       </section>
       <!-- the map card is filled by renderPowOutput, outside the
@@ -528,6 +532,8 @@
         <div class="panel-body">
           <p class="gh-status">必要な電力を賄う発電機の台数と燃料の量を、燃料ごとに計算します。</p>
           <div class="bal-set-row"><span class="bal-set-label">必要な電力</span><input class="bal-rate-input num" id="gen-mw" type="text" inputmode="decimal" autocomplete="off" aria-label="必要な電力（MW）" /><span class="bal-unit">MW</span></div>
+          <p class="gh-status" id="gen-auto-note" hidden></p>
+          <button class="default-rate-btn" id="gen-from-plan" type="button">計算中の工場の消費電力に合わせる</button>
           <div class="bal-set-row"><span class="bal-set-label">クロック上限</span><select class="bal-select" id="gen-clock" aria-label="発電機のクロック上限">
             <option value="1">100%</option>
             <option value="1.5">150%（シャード1個）</option>
@@ -535,7 +541,6 @@
             <option value="2.5">250%（3個）</option>
           </select></div>
           <div class="bal-set-row" id="gen-geysers"><span class="bal-set-label">地熱発電に使う間欠泉の数</span></div>
-          <button class="default-rate-btn" id="gen-from-plan" type="button">計算中の工場の消費電力を入れる</button>
           <div id="gen-need"></div>
         </div>
       </section>
