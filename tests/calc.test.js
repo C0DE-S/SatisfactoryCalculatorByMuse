@@ -169,6 +169,72 @@ test("探索「小」は限界率を下げず、収支も保つ", () => {
   assertBalanced(p, 1);
 });
 
+// レシピの併用（1品目を複数レシピで並行して作る）で使う資源。
+const MIX = { mode: "limit", tier: 9, ocCap: 1, useTierAlt: true,
+  useUnacquiredAlt: true, useUnresearchedAlt: true,
+  nodeSpec: {
+    iron_ore: { pure: 2, normal: 2 }, copper_ore: { pure: 1, normal: 2 },
+    limestone: { normal: 3 }, coal: { pure: 2, normal: 1 },
+    caterium_ore: { normal: 2 }, raw_quartz: { normal: 2 },
+    crude_oil: { normal: 3 }, water: { count: 20 }, bauxite: { normal: 2 },
+    sulfur: { normal: 1 }, nitrogen_gas: { normal: 4 }
+  } };
+const MIX_PPM = 100; // 併用プランのクロック誤差の上限（0.01%）
+const isMixed = (p) => p.res.rows.some((r) => r.id !== r.itemId);
+
+for (const nodeMaximize of [false, true]) {
+  test(`レシピの併用：1品目1レシピより多く作り、収支と供給を守る（ノード最大化 ${nodeMaximize ? "ON" : "OFF"}）`, () => {
+    for (const id of ["rotor", "motor", "circuit_board"]) {
+      const run = (recipeMix) => {
+        const app = loadApp();
+        app.searchDepth = "small";
+        return { app, p: plan(app, { ...MIX, nodeMaximize, recipeMix, targets: [{ id, rate: 1 }] }) };
+      };
+      const one = run(false).p, { app, p } = run(true);
+      assert.ok(!isMixed(one), `${id}：併用OFFなのに併用している`);
+      assert.ok(isMixed(p), `${id}：併用していない`);
+      assert.ok(p.rate > one.rate * 1.1, `${id}：${p.rate} <= ${one.rate}`);
+      assert.ok(p.clockGridOk && p.clockErrorPpm <= MIX_PPM, `${id}：クロック誤差 ${p.clockErrorPpm}ppm`);
+      assertWithinSupply(app, p);
+      assertBalanced(p, 1);
+    }
+  });
+}
+
+test("レシピの併用：資源から計算した上限を超えず、互いの副産物を使う工程も釣り合う", () => {
+  const app = loadApp();
+  app.searchDepth = "small";
+  const p = plan(app, { ...MIX, ocCap: 2.5, nodeMaximize: true, recipeMix: true,
+    targets: [{ id: "motor", rate: 1 }] });
+  const best = app.recipeProgram().solve({}, false).values;
+  const supply = app.specifiedNodeSupply();
+  const used = p.res.raws.reduce((sum, r) => sum + r.rate / supply[r.id], 0);
+  assert.ok(used <= best[0] * (1 + PPM), `${used} > ${best[0]}`);
+  assert.ok(used >= best[0] * 0.95, `${used} は上限 ${best[0]} から遠い`);
+});
+
+test("レシピの併用：保存した組み合わせから同じ計画に戻る", () => {
+  const app = loadApp();
+  app.searchDepth = "small";
+  const p = plan(app, { ...MIX, recipeMix: true, targets: [{ id: "rotor", rate: 1 }] });
+  const back = app.runPlan(app.ovrFromAltMap(plain(app.autoAltMap(app.optimizedOverrides()))));
+  assertClose(back.rate, p.rate, "限界率");
+  assert.deepEqual(plain(back.res.rows.map((r) => r.id)), plain(p.res.rows.map((r) => r.id)));
+});
+
+test("並列探索のWorkerに、必要な関数と変数がそろっている", () => {
+  const app = loadApp();
+  const source = app.exactWorkerSource();
+  // 探索の準備と結果の確定は画面側だけで行う。unit は同名のローカル変数。
+  const mainOnly = ["runPlan", "seedAssignments", "chooseAltOverrides", "structureFloor", "unit"];
+  const defined = (name) => new RegExp(`(function |[\\s,(]var |,)${name}\\b`).test(source);
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/"(?:[^"\\\n]|\\.)*"/g, '""');
+  const missing = Object.keys(app).filter((name) => typeof app[name] !== "undefined"
+    && !(name in globalThis) && !["document", "localStorage", ...mainOnly].includes(name)
+    && new RegExp(`(^|[^.\\w])${name}\\b(?!\\s*:)`).test(code) && !defined(name));
+  assert.deepEqual(missing, []);
+});
+
 test("レート入力：小数・分数・全角を読み、不正な値を拒む", () => {
   const { parseRateText } = loadApp();
   assert.deepEqual(plain(parseRateText("7.5")), { value: 7.5, fraction: false });
