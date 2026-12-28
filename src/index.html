@@ -87,10 +87,11 @@
       </div>
 
       <div id="tab-calc" role="tabpanel">
-      <!-- one column on a phone. From 1024px two: what to make
-           (01, 02) on the left; on the right, pinned, what is
-           checked when generating: the conditions (03), the result
-           (04) and the bar with the generate button -->
+      <!-- one column on a phone. From 1024px two, filling the window
+           and each scrolling by itself: what to make (01, 02) on the
+           left; on the right what is checked when generating: the
+           conditions (03), the result (04) and, below them, the bar
+           with the generate button -->
       <div class="calc-cols">
       <div class="calc-inputs">
       <!-- 01 NODES: node specification first, before the targets;
@@ -179,19 +180,6 @@
           <div id="output"></div>
         </div>
       </section>
-      </div><!-- /calc-side-scroll -->
-      <!-- the result's headline and the generate button. Below 1024px
-           it is pinned to the screen's foot until the result's own
-           button scrolls into view (see syncCalcBar); from 1024px it
-           is the foot of this column and the one generate button -->
-      <div class="calc-bar" id="calc-bar" hidden>
-        <div class="calc-bar-inner">
-          <button class="calc-bar-info" id="calc-bar-info" type="button"><span class="t" id="calc-bar-title"></span><span class="s" id="calc-bar-sub"></span></button>
-          <button class="gen-btn" id="calc-bar-gen" type="button"><span class="long">生産ツリーを</span>生成</button>
-        </div>
-      </div>
-      </div><!-- /calc-side -->
-      </div><!-- /calc-cols -->
 
       <!-- standing explanations live behind one fold: read once,
            they stay out of the way (same pattern as the layout
@@ -251,6 +239,19 @@
           </div>
         </div>
       </div>
+      </div><!-- /calc-side-scroll -->
+      <!-- the result's headline and the generate button. Below 1024px
+           it is pinned to the screen's foot until the result's own
+           button scrolls into view (see syncCalcBar); from 1024px it
+           is the foot of this column and the one generate button -->
+      <div class="calc-bar" id="calc-bar" hidden>
+        <div class="calc-bar-inner">
+          <button class="calc-bar-info" id="calc-bar-info" type="button"><span class="t" id="calc-bar-title"></span><span class="s" id="calc-bar-sub"></span></button>
+          <button class="gen-btn" id="calc-bar-gen" type="button"><span class="long">生産ツリーを</span>生成</button>
+        </div>
+      </div>
+      </div><!-- /calc-side -->
+      </div><!-- /calc-cols -->
       </div><!-- /tab-calc -->
 
       <div id="tab-layout" role="tabpanel" hidden>

@@ -15,7 +15,7 @@ for (const name of ["合流と分岐のある工場", "液体と余剰のある�
   });
 }
 
-test("計算タブ：PCでは条件設定・計算結果・生成ボタンが右側にあり、低い画面でも生成ボタンが見える", async (t) => {
+test("計算タブ：PCでは条件設定・計算結果・生成ボタンが右側にあり、低い画面でもページをスクロールせずに使える", async (t) => {
   const page = await openApp(t, { viewport: { width: 1366, height: 700 }, conditions: cases["合流と分岐のある工場"] });
   const seen = () => page.evaluate(() => {
     const at = (el) => el.getBoundingClientRect();
@@ -27,9 +27,29 @@ test("計算タブ：PCでは条件設定・計算結果・生成ボタンが右
     };
   });
   assert.deepEqual(await seen(), { right: true, button: true });
-  await page.evaluate(() => scrollTo(0, 400));
-  await page.waitForFunction(() => scrollY > 0);
+  // ページは動かず、左右の列がそれぞれの枠の中でスクロールする
+  for (const x of [300, 1200]) {
+    const pane = page.locator(x < 600 ? ".calc-inputs" : "#calc-side-scroll");
+    await page.mouse.move(x, 400);
+    await page.mouse.wheel(0, 300);
+    await page.waitForFunction((el) => el.scrollTop > 0, await pane.elementHandle());
+  }
+  assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && scrollY === 0), true);
   assert.deepEqual(await seen(), { right: true, button: true });
+  // 目標を追加するとき、選ぶ品目が左の枠の中に見える（一覧を閉じているときは候補が出る）
+  const choice = async (list) => {
+    const at = await page.locator(list + ' [data-item="motor"]').boundingBox();
+    return at.y > 100 && at.y + at.height < 700;
+  };
+  await page.locator("#btn-add-target").click();
+  await page.locator("#picker-search").fill("モーター");
+  assert.ok(await choice("#picker"));
+  await page.locator("#picker-fold-head").click();
+  await page.locator("#picker-search").fill("モータ");
+  assert.ok(await choice("#picker-suggest"));
+  await page.locator('#picker-suggest [data-item="motor"]').click();
+  assert.match(await page.locator("#target-rows .active").textContent(), /モーター/);
+  assert.ok((await page.locator("#target-rows .active").boundingBox()).y > 100);
   // 設定の説明は、押したときだけ出す
   const desc = page.locator("#depth-panel .alt-setting-desc").first();
   assert.equal(await desc.isVisible(), false);

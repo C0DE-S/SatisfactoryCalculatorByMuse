@@ -528,7 +528,7 @@ window.addEventListener("resize", syncCalcBar);
 document.getElementById("calc-bar-gen").addEventListener("click", function () { startGeneration(); });
 document.getElementById("calc-bar-info").addEventListener("click", function () {
   var res = document.getElementById("calc-result"), side = document.getElementById("calc-side-scroll");
-  /* on a wide screen only the pinned column scrolls, not the page */
+  /* on a wide screen only the column scrolls, not the page */
   if (getComputedStyle(side).overflowY === "auto")
     side.scrollTo({ top: res.offsetTop - side.offsetTop, behavior: "smooth" });
   else res.scrollIntoView({ behavior: "smooth", block: "start" });

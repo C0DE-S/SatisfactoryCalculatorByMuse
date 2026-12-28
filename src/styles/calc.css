@@ -6,8 +6,8 @@
    conversion candidates, one full-width row per item */
 .picker-search-wrap { position: relative; margin-bottom: 10px; }
 .picker-search-wrap .picker-search { margin-bottom: 0; }
-.picker-suggest { position: absolute; left: 0; right: 0;
-  top: calc(100% + 2px); z-index: 30;
+/* in the flow: laid over, it would be cut off at the panel's foot */
+.picker-suggest { margin-top: 2px;
   border: 1px solid var(--line); border-radius: 4px;
   overflow: hidden auto; max-height: 336px;
   background: #101114; box-shadow: 0 10px 28px rgba(0,0,0,.55); }
