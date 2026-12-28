@@ -786,6 +786,8 @@ function renderFloor() {
     auto.hidden = !left;
     auto.textContent = "残り" + left + "台を自動で並べる";
   }
+  var over = fpSurplus(), again = document.getElementById("fp-again");
+  if (again) again.hidden = !over;
   /* palette */
   var pal = document.getElementById("fp-palette");
   if (pal) {
@@ -802,7 +804,8 @@ function renderFloor() {
         + m.g + "</span>"
         + m.ja + '<span class="fp-dim">' + m.mw + "×" + m.md + "m</span>"
         + (remain !== null
-          ? '<span class="fp-remain">残り' + remain + "</span>" : "")
+          ? '<span class="fp-remain">' + (placed[m.id] > f.need[m.id] ? (placed[m.id] - f.need[m.id]) + "台多い"
+            : "残り" + remain) + "</span>" : "")
         + "</button>";
     }).join("");
     pal.querySelectorAll("[data-fp-pick]").forEach(function (btn) {
@@ -913,6 +916,7 @@ function renderFloor() {
       + (f.floors.length > 1 ? " × <b>" + f.floors.length + "</b>階" : "")
       + " ・ 機械 <b>" + total + "</b>台" + (f.floors.length > 1 ? "（この階 " + floorMach + "台）" : "")
       + (left ? " ・ 残り <b>" + left + "</b>台" : "")
+      + (over ? " ・ 計画より <b>" + over + "</b>台多い" : "")
       + (parts.length ? "<br>" + parts.join(" ・ ") : "");
   }
   fpSyncView();
@@ -1342,6 +1346,11 @@ function initFloor() {
   document.getElementById("fp-delete").addEventListener("click", fpDeleteSel);
   document.getElementById("fp-dup").addEventListener("click", function () { historyCommitPending(); fpDuplicateSel(); });
   document.getElementById("fp-auto").addEventListener("click", fpAutoArrange);
+  document.getElementById("fp-again").addEventListener("click", function () {
+    fpRearrange();
+    fpNotice += "（「戻す」で前の配置に戻せます）";
+    renderFloor();
+  });
   document.getElementById("fp-start-plan").addEventListener("click", openFloorWithPlan);
   document.getElementById("fp-start-hand").addEventListener("click", function (ev) {
     fpStarted = true;

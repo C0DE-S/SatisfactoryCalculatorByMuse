@@ -228,6 +228,35 @@ test("配置タブから、計算した機械を土台の上に並べる", async
   assert.equal(await page.locator("#fp-auto").textContent(), "残り2台を自動で並べる");
 });
 
+test("配置レイアウト：計画が変わると、触っていない配置は並べ直し、動かした配置は残す", async (t) => {
+  const page = await openApp(t, { conditions: { targets: [{ id: "iron_plate", rate: 60 }] } });
+  const plan = async (rate) => {
+    await page.evaluate((r) => SatCalc.setConditions({ targets: [{ id: "iron_plate", rate: r }] }), rate);
+    await tab(page, "calc");
+    await generate(page);
+    await page.locator("#btn-to-floor").click();
+  };
+  const machines = page.locator("#fp-grid .fp-mach");
+  const size = () => page.evaluate(() => [balState.floor.cols, balState.floor.rows]);
+  await plan(60);
+  const base = await size();
+  await plan(600); // 並べたままの配置は、足さずに置き換える
+  assert.equal(await machines.count(), 60);
+  assert.notDeepEqual(await size(), base);
+  await page.reload();
+  await plan(60);
+  assert.equal(await machines.count(), 6);
+  assert.deepEqual(await size(), base, "広げた土台も元の大きさに戻る");
+
+  await page.evaluate(() => { fpItems()[5].x += 8; fpItems().push({ t: "storage", x: 60, y: 50, r: 0 }); });
+  await plan(20); // 自分で動かした配置は消さない
+  assert.equal(await machines.count(), 7);
+  assert.match(await page.locator("#fp-stats").textContent(), /計画より 4台多い/);
+  await page.locator("#fp-again").click();
+  assert.equal(await machines.count(), 3); // 計画にない貯蔵コンテナは残る
+  assert.equal(await page.locator("#fp-again").isVisible(), false);
+});
+
 test("道具：何も置いていない配置レイアウトは、始め方を2つ出す", async (t) => {
   const page = await openApp(t, { phone: true });
   await tab(page, "tools");
