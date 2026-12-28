@@ -520,3 +520,40 @@ test("道具：発電計算の必要な電力は、書き換えるまで計算�
   await tab(page, "tools");
   assert.equal(await value(), before);
 });
+
+test("配置レイアウト：機械を選んで図の上をドラッグすると、一列に並ぶ", async (t) => {
+  const page = await openApp(t);
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  await page.locator('[data-fp-pick="constructor"]').click();
+  const grid = await page.locator("#fp-grid").boundingBox();
+  const at = (mx, my) => [grid.x + mx / 80 * grid.width, grid.y + my / 64 * grid.height];
+  const drag = async (from, to) => {
+    await page.mouse.move(...at(...from));
+    await page.mouse.down();
+    await page.mouse.move(...at(...to), { steps: 5 });
+  };
+  const items = () => page.evaluate(() => fpItems().map((it) => [it.x, it.y]));
+  await drag([4, 5], [37, 6]);
+  assert.equal(await page.locator("#fp-grid .fp-ghost").count(), 5);
+  await page.mouse.up();
+  assert.deepEqual(await items(), [4, 12, 20, 28, 36].map((x) => [x, 5]));
+  // 途中の1台を複製しても、列の端に足す
+  await page.waitForTimeout(80);
+  await page.locator("#fp-grid .fp-mach").nth(1).click();
+  await page.locator("#fp-dup").click();
+  assert.deepEqual((await items()).pop(), [44, 5]);
+  await page.locator("#fp-delete").click();
+  await page.locator('[data-fp-pick="constructor"]').click();
+  await page.waitForTimeout(80);
+  await drag([68, 45], [68, 6]); // 上へも並ぶ
+  await page.mouse.up();
+  assert.equal((await items()).length, 10);
+  await page.waitForTimeout(80);
+  await drag([4, 30], [40, 30]);
+  await page.keyboard.press("Escape"); // 途中でやめると置かない
+  await page.mouse.up();
+  assert.equal((await items()).length, 10);
+  await page.locator("#fp-undo").click();
+  assert.equal((await items()).length, 5);
+});
