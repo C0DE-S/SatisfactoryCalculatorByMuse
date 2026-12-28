@@ -199,9 +199,14 @@ test("倉庫：保存・名前の変更・読み込み・削除", async (t) => {
   await page.locator("#rename-go").click();
   await row.getByText("新しい名前").waitFor();
   await row.getByText("読み込み").click();
-  await page.locator("#confirm-yes").click();
+  await page.locator("#confirm-yes").click(); // 保存していない配置が消える前に確かめる
   await page.locator("#bus-plan").waitFor();
   assert.equal(await diagram(page), saved);
+
+  await tab(page, "depot");
+  await row.getByText("読み込み").click(); // 保存してあるものの入れ替えは聞かない
+  await page.locator("#bus-plan").waitFor();
+  assert.equal(await page.locator("#confirm-modal").isVisible(), false);
 
   await tab(page, "depot");
   await row.getByText("削除").click();

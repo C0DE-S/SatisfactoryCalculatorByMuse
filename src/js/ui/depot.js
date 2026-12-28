@@ -153,6 +153,7 @@ function applyTreeSnapshot(snap) {
   layoutClockPin = null;
   layoutCapPin = null;
   render();
+  layoutKept = layoutSnapshot;
   switchTab("layout");
 }
 
@@ -178,13 +179,15 @@ function renderDepotUsage() {
   try { raw = localStorage.getItem(LOCAL_TREES_KEY) || ""; } catch (e) { raw = ""; }
   var bytes = 0;
   if (raw) bytes = window.TextEncoder ? new TextEncoder().encode(raw).length : unescape(encodeURIComponent(raw)).length;
+  el.hidden = !count;
   var txt = "この端末の保存：" + count + "件 ・ 約" + fmtBytes(bytes);
   el.textContent = txt;
   if (navigator.storage && navigator.storage.estimate) {
     navigator.storage.estimate().then(function (est) {
       if (est && est.quota) {
         var pct = Math.round((est.usage || 0) / est.quota * 1000) / 10;
-        el.textContent = txt + "（保存領域の使用率は約" + pct + "%）";
+        /* only worth a word when it is filling up */
+        if (pct >= 50) el.textContent = txt + "（保存領域の使用率は約" + pct + "%）";
       }
     }).catch(function () { /* the estimate is a nicety only */ });
   }
@@ -285,6 +288,10 @@ function renderDepotList() {
   renderDepotUsage();
   var refresh = document.getElementById("depot-refresh");
   if (refresh) refresh.hidden = !ghConfigured();
+  /* saved floor plans have their own list, beside their tool */
+  var plans = Object.keys(localFloorPlans || {}).length, plansEl = document.getElementById("depot-plans");
+  plansEl.hidden = !plans;
+  plansEl.querySelector("span").textContent = "保存した配置レイアウト（" + plans + "件）は、道具タブの配置レイアウトにあります。";
   var entries = [];
   Object.keys(localTrees).forEach(function (key) {
     var p = localTrees[key];
@@ -310,8 +317,9 @@ function renderDepotList() {
     row.className = "gh-tree-row";
     var info = document.createElement("div");
     info.className = "gh-tree-info";
+    if (t.target && ITEMS[t.target]) row.insertAdjacentHTML("beforeend", iconImg(t.target, ""));
     var dateTxt = "";
-    if (t.savedAt) { var d = new Date(t.savedAt); if (!isNaN(d.getTime())) dateTxt = d.toLocaleString("ja-JP"); }
+    if (t.savedAt) { var d = new Date(t.savedAt); if (!isNaN(d.getTime())) dateTxt = d.toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" }); }
     var html = '<span class="gh-tree-name">' + esc(t.name) + "</span> "
       + '<span class="src-badge' + (t.src === "github" ? " gh" : "") + '">' + (t.src === "github" ? "GitHub" : "端末") + "</span>"
       + (dateTxt ? ' <span class="gh-tree-date">' + esc(dateTxt) + "</span>" : "");
@@ -320,7 +328,7 @@ function renderDepotList() {
          target rate, so the list names the mode instead */
       var tList = normTargets(t.targets);
       html += '<span class="gh-tree-meta">' + esc(ITEMS[t.target].ja)
-        + (tList && tList.length > 1 ? " 他" + (tList.length - 1) + "件" : "")
+        + (tList && tList.length > 1 ? " ほか" + (tList.length - 1) + "件" : "")
         + " ・ "
         + (t.mode === "limit" ? "ノード限界" : fmt(t.rate) + " " + unit(t.target))
         + (t.ocCap > 1 ? " ・ クロック上限" + Math.round(t.ocCap * 100) + "%" : "")
@@ -374,10 +382,14 @@ function closeConfirm(which) {
 }
 
 /* ---- load / delete from the depot list ---- */
+/* the layout on screen as saved or loaded last: while it is
+   still that one, another can take its place without asking */
+var layoutKept = null;
 function confirmLoadTree(t) {
+  if (!layoutSnapshot || layoutSnapshot === layoutKept) { loadTree(t); return; }
   showConfirm({
     title: "ツリーの読み込み",
-    bodyHtml: "ツリー「" + esc(t.name) + "」を読み込みます。<br>今の配置は、このツリーの内容に置き換わります。",
+    bodyHtml: "ツリー「" + esc(t.name) + "」を読み込みます。<br>保存していない今の配置は、このツリーの内容に置き換わります。",
     yesLabel: "読み込む",
     onYes: function () { loadTree(t); }
   });
@@ -586,8 +598,9 @@ function defaultTreeName() {
   var it = ITEMS[layoutSnapshot.target];
   var list = normTargets(layoutSnapshot.targets);
   var name = (it ? it.ja : layoutSnapshot.target)
-    + (list && list.length > 1 ? "_他" + (list.length - 1) + "件" : "")
-    + "_" + fmt(layoutSnapshot.rate);
+    + (list && list.length > 1 ? " ほか" + (list.length - 1) + "件" : "")
+    /* a node-limit plan has no rate of its own */
+    + (layoutSnapshot.mode === "limit" ? " ノード限界" : " 毎分" + fmt(layoutSnapshot.rate) + (it && it.fluid ? "m³" : "個"));
   return freeSaveName(name, localTrees, ghTreeIndex);
 }
 /* the name itself, or numbered past the ones already saved here
@@ -677,7 +690,7 @@ function showSaveConfirm(dest, name, path, exists, sha, changed) {
   });
 }
 function doSaveTree(dest, name, path, sha) {
-  var payload = treePayload(name);
+  var payload = treePayload(name), saving = layoutSnapshot;
   var file = path.split("/").pop();
   if (dest === "local") {
     var localKey = ghSafeName(name);
@@ -695,12 +708,14 @@ function doSaveTree(dest, name, path, sha) {
       });
       return;
     }
+    layoutKept = saving;
     renderDepotList();
     showToast("ツリー「" + name + "」をこの端末に保存しました。");
     return;
   }
   ghPutNamed(path, payload, sha).then(function (res) {
     if (res && res.content && res.content.sha) ghTreeSha[file] = res.content.sha;
+    layoutKept = saving;
     ghNoteTreeOp({ kind: "save", entry: { file: file, name: name,
       savedAt: payload.savedAt || "", target: payload.target,
       rate: payload.rate, targets: payload.targets,
@@ -714,6 +729,14 @@ function doSaveTree(dest, name, path, sha) {
   });
 }
 (function initDepot() {
+  document.getElementById("depot-plans-open").addEventListener("click", function () {
+    balState.tool = "floor";
+    switchTab("tools");
+    renderTools();
+    renderFloor();
+    floorWinCtrl.setMinimized(false);
+    document.getElementById("fp-save-list").scrollIntoView({ block: "center" });
+  });
   var saveBtn = document.getElementById("btn-save-tree");
   if (saveBtn) saveBtn.addEventListener("click", function () { openSaveModal(false); });
   syncSaveBar();

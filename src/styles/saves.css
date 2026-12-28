@@ -16,7 +16,11 @@
 /* ---------- depot tab （倉庫） ---------- */
 .depot-usage { font-size: 12.5px; color: var(--muted); margin: 0 0 6px;
   line-height: 1.6; min-height: 1.6em; }
-.gh-tree-info { min-width: 0; }
+.gh-tree-info { flex: 1 1 180px; min-width: 0; }
+.gh-tree-row > img { flex: none; width: 32px; height: 32px; object-fit: contain; }
+.gh-tree-row .gh-tree-date { display: block; }
+.depot-plans { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.depot-plans[hidden] { display: none; }
 .gh-status a { color: var(--orange); }
 .depot-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .depot-top .alt-action { flex: none; }
