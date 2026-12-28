@@ -1,0 +1,133 @@
+/* one independent line of a split stage (only drawn when a stage is
+   split into 2+ lines): dashed boundary groups that line's rows */
+.dline { border: 1px dashed #3a3f47; border-radius: 4px; padding: 8px 6px; margin-bottom: 10px; }
+.dline:last-child { margin-bottom: 0; }
+/* manifold: ONE continuous bar per line (no per-column segments, so no
+   seams), with the rate/Mk label of each run centered between the two
+   nodes it connects (entry->splitter, splitter->splitter, ...), and
+   the vertical branch bars overlapping the main bar so each bend is a
+   filled corner instead of stacked separate parts */
+/* manifold blocks must span the whole plate: as plain grid items they
+   were squeezed into a single column and every label/box overlapped */
+.mani-wrap { grid-column: 1 / -1; min-width: 0; }
+/* segment labels (rate number + Mk chip) form ONE tight block: the
+   two rows are flex-stacked with a 2px gap, so no blank band opens
+   between them (an inline chip would inherit the page line-height
+   and get pushed down). The block sits in the zone OUTSIDE the
+   split/merge marker plates: entrance labels entirely above the
+   plate top, exit labels entirely below the plate bottom. The
+   15px plates straddle the 8px bar by 3.5px on each side, so the
+   label zone is offset 6px from the track edge — past the plate
+   edge, with room to spare — instead of spilling onto the line. */
+.mani-labels { position: relative; height: 30px; }
+.mani-labels.in { margin-bottom: 6px; }
+.mani-labels.out { margin-top: 6px; }
+.mani-labels .lab { position: absolute; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1; text-align: center; }
+/* default: every segment label at the SAME height — rate numbers in
+   one straight row, Mk chips in a second straight row under them.
+   The two-level stagger below is applied ONLY when a line's labels
+   would actually overlap at the current plate width (segLabels
+   measures them); non-overlapping lines are never staggered */
+.mani-labels.stagger { height: 60px; }
+.mani-labels.stagger .lab.alt { top: 30px; }
+/* with the Mk colour scheme on, the Mk chips are gone (the Mk
+   is read off the bar's own digit pattern), so a label block is
+   just the one rate row and takes half the height */
+.mani-labels.flat { height: 15px; }
+.mani-labels.flat.stagger { height: 30px; }
+.mani-labels.flat.stagger .lab.alt { top: 15px; }
+/* an over-cap segment keeps its warning row even with the
+   Mk scheme on: the label block takes the two-row height
+   again */
+.mani-labels.flat.tall { height: 30px; }
+.mani-labels.flat.tall.stagger { height: 60px; }
+.mani-labels.flat.tall.stagger .lab.alt { top: 30px; }
+.mani-labels .srate { display: block; font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 11.5px; line-height: 1.15; color: var(--ink); white-space: nowrap; }
+.mani-labels .sover { display: block; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 10px; line-height: 1.35; color: var(--bad); white-space: nowrap; }
+.mani-labels .sbundle { display: block; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 10px; line-height: 1.35; color: var(--muted); white-space: nowrap; }
+.mani-labels .smk { display: inline-block; font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 10px; color: var(--orange-ink); background: var(--orange); border-radius: 2px; padding: 0 4px; line-height: 1.4; white-space: nowrap; }
+.mani-labels .lab.pipe .smk { background: var(--fluid); color: #0a141b; }
+/* junction geometry is declared ONCE, as custom properties on the
+   track (bar height, track height, drop width). The bar, the drops
+   and the ●/▶ marker plates all derive their placement from these vars,
+   so resizing any one part re-centres the rest by construction:
+   a marker's centre always lands on the bar's vertical centreline
+   and on its column drop's horizontal centre */
+.mani-track { position: relative; --track-h: 20px; --bar-h: 8px; --drop-w: 8px; height: var(--track-h); }
+.mani-bar { position: absolute; top: 0; height: var(--bar-h); background: #d7dbe0; overflow: hidden; }
+/* z-index 1 on INPUT bars only, so a bar paints over the
+   through runs (.mani-thru) that cross it; in the layout plan
+   the bar's bridge shadow (below) opens the gap around it */
+.mani-bar.in { z-index: 1; }
+.mani-bar.in { border-radius: 2px 0 0 2px; }
+.mani-bar.out { top: calc(var(--track-h) - var(--bar-h)); border-radius: 0 2px 2px 0; }
+.mani-track.pipe .mani-bar { background: var(--fluid); }
+/* branch bars run the full track height so they overlap the main bar:
+   the bend reads as one continuous belt turning the corner. Each
+   drop centres ITSELF on its column centre (left = column centre,
+   translateX(-50%)), never a fixed half-width margin */
+.mani-drop { position: absolute; top: 0; width: var(--drop-w); height: var(--track-h); transform: translateX(-50%); background: #d7dbe0; overflow: hidden; }
+.mani-track.in .mani-drop { border-radius: 0 0 2px 2px; }
+.mani-track.out .mani-drop { border-radius: 2px 2px 0 0; }
+.mani-track.pipe .mani-drop { background: var(--fluid); }
+/* through runs: with several inputs threaded past each other, an
+   upper input's branch continues as ONE element from its own
+   track down to the machines' top edge, at its computed drop
+   x. It paints behind the lower input bars and label chips:
+   each bar's bridge shadow opens a background gap above and
+   below the bar, so the bar reads as a bridge straddling the
+   run instead of melting into a plain cross joint. Same 8px
+   width, same belt gray / pipe blue and the same downward
+   chevrons as the drops */
+.mani-thru { position: absolute; width: 8px; transform: translateX(-50%); background: #d7dbe0; overflow: hidden; pointer-events: none; }
+.mani-thru.pipe { background: var(--fluid); }
+.mani-thru.pipe .chevs-v { background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.2 3.5 L6 8.5 L9.8 3.5' fill='none' stroke='%23eef4f8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+/* splitter / merger / junction markers: a 15px plate straddling
+   the main line itself, covering the bend joint — the same size
+   as the plain markers that preceded it. The plate copies
+   the machine box without its orange top edge — ground
+   var(--panel-3), a 2px var(--line) border on every side, 3px
+   radius — so the symbol inside stays readable on the pale Mk
+   bars. The circles are 9px and the merge triangle is 8px,
+   centred in the plate: an
+   orange circle for a belt split, an orange triangle for a belt
+   merge (pointing along the flow: right on a horizontal bar,
+   down on a vertical run), and a blue circle for pipes — split
+   and merge alike. No text inside. */
+.nd { width: 15px; height: 15px; background: var(--panel-3); border: 2px solid var(--line); border-radius: 3px; flex: none; box-sizing: border-box; position: relative; display: flex; align-items: center; justify-content: center; }
+/* the symbol is a plain flex item of the plate (never positioned
+   by hand): flex centring puts its outer box exactly on the
+   plate's centre on both axes by construction, so no percentage
+   or translate offset can drift it sideways */
+.nd::after { content: ""; flex: none; width: 9px; height: 9px; background: var(--orange); border-radius: 50%; }
+/* belt merge: triangle pointing right (horizontal flow) */
+.mani-track.out:not(.pipe) .nd::after, .lg-node:not(.pipe) .nd.merge::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+/* belt merge on a vertical run: the same triangle pointing down */
+.nd.merge-v::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+/* one marker rule everywhere in the layout tab: the
+   triangle's back is the IN side and its tip points
+   along the OUT direction — a splitter's tip follows
+   the incoming flow's travel direction, a merger's
+   tip follows the outgoing flow. Direction classes
+   name where the tip points, for split and merge
+   alike, on plate bars, feed runs and spines */
+.nd.split-r::after, .nd.merge-r::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.nd.split-l::after, .nd.merge-l::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.nd.split-v::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.nd.split-v-up::after, .nd.merge-v-up::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 100%, 100% 100%, 50% 0); }
+/* pipe markers keep the pipe blue family, the same
+   triangles as belts so IN / OUT reads the same way */
+.mani-track.pipe .nd::after, .lg-node.pipe .nd::after,
+.nd.pipe::after { background: var(--fluid); }
+.mani-track .nd { position: absolute; transform: translate(-50%, -50%); z-index: 2; }
+/* marker centre = the bar's vertical centre, derived from the
+   track's geometry vars (never a hard-coded px offset): the input
+   bar sits at the track top, the output bar at the track bottom */
+.mani-track.in .nd { top: calc(var(--bar-h) * 0.5); }
+.mani-track.out .nd { top: calc(var(--track-h) - var(--bar-h) * 0.5); }
+.lg-node { position: relative; width: 44px; height: 8px; flex: none; background: #d7dbe0; border-radius: 2px; }
+.lg-node.pipe { background: var(--fluid); }
+.lg-node .nd { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+/* legend rows give the 15px plates room to straddle their 8px
+   sample bars without touching the rows above and below */
+.legend .li:has(.lg-node) { min-height: 15px; }

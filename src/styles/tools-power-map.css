@@ -1,0 +1,25 @@
+/* ---------- tools tab: power map ----------
+   The map is one inline SVG inside the usual stage plate: the
+   abstract grid is fixed geometry (square 54-unit machine
+   boxes on a 66-unit pitch: the box plus the same 12-unit
+   gap the tall boxes had), so every coordinate derives
+   from the column / machine
+   indices and nothing is measured or hand-placed. Machine
+   boxes copy the .mbox treatment (panel-3 ground, line
+   border, orange top edge, gray number badge); poles are the
+   .nd-style node (a panel-3 plate with an orange centre)
+   drawn on the trunk line */
+.pw-svg { display: block; width: 100%; height: auto; }
+.pw-spine, .pw-trunk { stroke: #8b939e; stroke-width: 3.5; stroke-linecap: round; }
+.pw-wire { stroke: #69707a; stroke-width: 2.5; }
+.pw-tap { fill: #8b939e; }
+.pw-pole { fill: var(--panel-3); stroke: var(--line); stroke-width: 2; }
+.pw-pole-dot { fill: var(--orange); }
+.pw-lab { font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 15px; fill: var(--muted); text-anchor: middle; }
+.pw-mach { fill: var(--panel-3); stroke: var(--line); stroke-width: 1.5; }
+.pw-mach-top { fill: var(--orange-deep); }
+.pw-mnum { fill: #5d646e; }
+.pw-mnum-t { font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 12.5px; fill: #fff; text-anchor: middle; }
+.pw-col-lab { font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 14px; fill: var(--orange); text-anchor: middle; letter-spacing: .05em; }
+.pw-in { fill: var(--orange); }
+.pw-in-lab { font-weight: 700; font-size: 14px; fill: var(--ink); }

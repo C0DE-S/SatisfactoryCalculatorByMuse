@@ -1,0 +1,191 @@
+/* ---------- coordinate diagram (layout plan) ----------
+   The plan is drawn in ONE coordinate space, the balancer's
+   manner: every plate is absolutely placed at a computed
+   (left, top, width, height), every band inside a plate has
+   a fixed height from the renderer's band stack, and every
+   belt run spans exactly the distance between the two node
+   anchors it joins. Nothing is measured after layout, so
+   the text bands below are fixed-height with nowrap /
+   ellipsis: a long name shortens inside its own band and
+   can never push a port off its computed coordinate. The
+   sizes are the diagram's natural sizes at any viewport
+   (the viewport scales the whole canvas), so the phone
+   media query's smaller parts are overridden back here. */
+.bus-plan .stage { position: absolute; margin: 0; }
+/* off-screen plates skip rendering while zooming/panning the
+   diagram (Safari 18+; older browsers render as before).
+   Every plate carries its computed width/height inline, so a
+   skipped plate keeps its exact box and the canvas size and
+   plate positions never move */
+.bus-plan > .stage { content-visibility: auto; }
+/* one line only: STEP, icon, item name and any identity /
+   warning tag — machine count, clock and rate live on the
+   machine cards and the footer, not repeated here */
+.bus-plan .stage-head { height: 48px; flex-wrap: nowrap; align-content: center; overflow: hidden; }
+.bus-plan .stage-head .st-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bus-plan .stage-head .alt-tag, .bus-plan .stage-head .src-tag { flex: 0 1 auto; min-width: 0; max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bus-plan .in-label { height: 26px; margin: 0; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+.bus-plan .in-chip { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 7px; background: #14161a; padding-right: 6px; min-width: 0; }
+.bus-plan .in-chip > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a vertical run that passes THROUGH a manifold bar —
+   the serial trunk's turns, the through runs — reads as
+   passing under it: applyCrossGaps lays a plate-coloured
+   mask (.cross-gap) over the run at the crossing alone,
+   3px above and below the bar, so the run breaks there
+   and never melts into a plain cross joint. The mask is
+   local to the crossing on purpose: the earlier form, a
+   box-shadow stripe along the bar's whole length, also
+   cut every run that CONNECTS to the bar (the trunk's
+   corner, a through run's end) 3px short of it, so lines
+   that must join looked broken. Runs that end at the bar
+   now stay continuous; only a through crossing breaks */
+.bus-plan .mani-bar { z-index: 1; }
+.bus-plan .mani-bar.over { box-shadow: inset 0 0 0 2px var(--bad); }
+.bus-plan .cross-gap { position: absolute; z-index: 0;
+  background: #14161a; pointer-events: none; }
+/* measuring pass for applyCrossGaps: off-screen plates
+   must lay out their children once so crossings can be
+   found; removed again in the same frame */
+.bus-plan.measuring > .stage { content-visibility: visible; }
+/* the serial trunk's turn between two machine rows: one
+   vertical run at the row's turn edge (or one channel
+   out, where turns overlap), painted under the bars,
+   tiles and heading chips it passes, so a crossing
+   reads as passing under — the same bridge reading the
+   through runs get. It crosses the dashed line frame
+   over it: the trunk is one line across the frame */
+.bus-plan .snake-run { position: absolute; width: 8px; transform: translateX(-50%); z-index: 0; overflow: hidden; background: #d7dbe0; pointer-events: none; }
+.bus-plan .snake-run.pipe { background: var(--fluid); }
+.bus-plan .mani-drop { z-index: 2; }
+.bus-plan .mani-track .nd { z-index: 3; }
+.bus-plan .mani-thru { z-index: 0; }
+.bus-plan .mbox { height: 54px; overflow: hidden; width: calc(100% - 8px); max-width: 132px; justify-self: center; }
+.bus-plan .mbox img { width: 28px; height: 28px; }
+.bus-plan .mbox .mn { overflow-wrap: anywhere; }
+.bus-plan .mbox .mi { font-size: 10px; }
+.bus-plan .plug-inputs { gap: 0; }
+/* the plug area's height is computed from the input count
+   (plugInputsH) and set inline on .plug-inputs; each column
+   fills it, its label pinned to the top band and its bar —
+   whose height is likewise computed, from its own corner
+   cell down to the machine's top edge — to the bottom */
+.bus-plan .plug-col { height: 100%; justify-content: flex-end; }
+/* every belt part in the plan is square-ended: a corner is
+   one shared cell (the horizontal run spans the vertical
+   run's full width, flush with its far edge), and a rounded
+   end would notch that cell or the butt joint between two
+   segments. The balancer keeps its own rounded ends — these
+   overrides are scoped to the plan */
+.bus-plan .mani-bar, .bus-plan .mani-drop, .bus-plan .plug-bar,
+.bus-plan .line-sample { border-radius: 0; }
+/* the exit sample sits inside the row's label, between
+   the kind word and its colon — 出力 [sample]：… — the
+   same on every plate, STEP 0 included, whichever side
+   the gutter is on: it names the belt the row's rate
+   rides on, and the connector itself joins the
+   collection bar's end, never this sample. The
+   terminal-byproduct row is the one other form: its
+   sample butts the tag and the pair centres as one
+   unit, the belt running into its destination */
+.bus-plan .plug-label { height: 54px; overflow: hidden; justify-content: flex-end; }
+.bus-plan .plug-name { font-size: 12px; }
+.bus-plan .plug-name img { width: 20px; height: 20px; }
+.bus-plan .plug-rate { font-size: 11.5px; }
+.bus-plan .plug-bar { height: 26px; z-index: 2; }
+.bus-plan .plug-input-one { height: 50px; }
+.bus-plan .plug-output { height: 26px; }
+.bus-plan .plug-one-label { height: 24px; margin-top: 0; flex-wrap: nowrap; overflow: hidden; }
+.bus-plan .plug-one-label .plug-name { white-space: nowrap; }
+.bus-plan .stage-foot { padding: 8px 12px; display: block; }
+.bus-plan .foot-row { height: 30px; display: flex; align-items: center; gap: 7px; white-space: nowrap; overflow: hidden; }
+/* the label is a flex row wherever it stands — stage
+   footer and STEP 0 exit row alike — so the sample
+   between 出力 and ： keeps its 60x8 box (an inline
+   span would collapse it) */
+.bus-plan .foot-row .out-line { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* an exit label naming several drawn lines (ベルト
+   Mk.1（60/分×12ライン）) does not fit beside the total
+   and the sample without ellipsising the total, so it
+   takes its own 16px sub-row under the row — the sample
+   stays in the 30px row above it, between 出力 and ： */
+.bus-plan .foot-sub { height: 16px; display: flex; align-items: center; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.bus-plan .foot-row .line-sample { flex: none; }
+/* a terminal tag is the belt's destination, never a label
+   beside a belt that leaves the plate: a one-row plate
+   centres the tag under its collection point and the
+   collected belt drops straight into the tag's top edge
+   (.term-drop); a stacked plate collects along its edge
+   channel and the tag sits under that channel, widened
+   (--term-w) so every channel drop lands on it; an
+   untapped byproduct's belt sample butts the tag's side
+   with its chevrons running into the tag */
+.bus-plan .foot-row.term-center { justify-content: center; }
+.bus-plan .foot-row.term-by { justify-content: center; gap: 0; }
+.bus-plan .foot-row.term-edge-l { justify-content: flex-start; margin-left: -6px; }
+.bus-plan .foot-row.term-edge-r { justify-content: flex-end; margin-right: -6px; }
+.bus-plan .foot-row.term-edge .exit-term { min-width: var(--term-w, 0px); }
+.bus-plan .term-drop, .bus-plan .term-bar { position: absolute; z-index: 5; overflow: hidden; background: #d7dbe0; }
+.bus-plan .term-drop { transform: translateX(-50%); }
+.bus-plan .term-bar { height: 8px; }
+.bus-plan .term-drop.pipe, .bus-plan .term-bar.pipe { background: var(--fluid); }
+.bus-plan .term-nd { position: absolute; z-index: 6; transform: translate(-50%, -50%); }
+/* STEP 0: one group per raw resource in the production
+   plate's construction — head line, extractor tiles (one
+   per node in use) over their output manifold bar, and an
+   exit row under each line's bar. Heights are the model
+   bands extractionModel computes: 6px padding, 26px head,
+   tile + manifold bands, 30px exit row */
+.bus-plan .ext-group { padding: 6px 0; border-bottom: 1px solid var(--line-soft); background: var(--panel); overflow: hidden; }
+.bus-plan .ext-group:last-child { border-bottom: 0; }
+.bus-plan .ext-main { height: 26px; padding: 0 12px; display: flex; align-items: center; gap: 9px; white-space: nowrap; overflow: hidden; }
+.bus-plan .ext-main img { width: 24px; height: 24px; object-fit: contain; flex: none; }
+.bus-plan .ext-main .em { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bus-plan .ext-group .ext-line { display: block; height: 18px; line-height: 18px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bus-plan .ext-exit { padding: 0 12px; }
+.bus-plan .ext-sub { padding: 0 12px; }
+.bus-plan .ext-main .em2 { color: var(--muted); font-size: 11.5px; margin-left: auto; flex: none; }
+/* bus overlay layers: connectors under the spines (a crossing
+   connector is masked with a bridge gap at the lane it
+   crosses, computed from the lane coordinates), spines over
+   them as ONE element per lane, markers and labels on top */
+.bus-overlay .bus-hbar { z-index: 1; }
+.bus-overlay .bus-vrun { position: absolute; transform: translateX(-50%); z-index: 2; }
+.bus-overlay .bus-vpart { position: absolute; left: 50%; transform: translateX(-50%); overflow: hidden; border-radius: 0; }
+.bus-overlay .nd { z-index: 3; }
+/* overlay markers take the same direction classes:
+   tip along the OUT direction, back toward the IN */
+.bus-overlay .nd.pipe::after { background: var(--fluid); }
+.bus-head { transform: translateX(-50%); }
+/* ---------- guide blocks: explanations are written as short
+   headed sections and bullet lines, never one unbroken
+   paragraph — the same structure in every tab ---------- */
+.guide { margin-top: 14px; font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+.legend-body .guide { margin-top: 0; }
+.guide-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 900; letter-spacing: .1em; color: var(--ink); }
+.guide-title .tick { width: 8px; height: 8px; background: var(--orange); flex: none; }
+.guide-h { margin: 13px 0 3px; font-size: 12px; font-weight: 900; letter-spacing: .08em; color: var(--ink); }
+.guide-h:first-child { margin-top: 2px; }
+.guide-title + .guide-h { margin-top: 10px; }
+.guide p { margin: 0 0 3px; }
+.guide p:last-child, .guide ul:last-child { margin-bottom: 0; }
+.guide ul { margin: 0; padding: 0; list-style: none; }
+.guide li { position: relative; padding-left: 13px; margin-bottom: 2px; }
+.guide li:last-child { margin-bottom: 0; }
+.guide li::before { content: ""; position: absolute; left: 1px; top: .66em; width: 5px; height: 5px; background: var(--faint); border-radius: 1px; }
+.guide li b, .guide p b { color: var(--ink); }
+.guide a { color: var(--muted); }
+@media (max-width: 560px) {
+  .stats { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .stat { padding: 7px; }
+  .stat .v { font-size: 18.5px; }
+  .stat .v .u { font-size: 11px; margin-left: 2px; }
+  .chain-head, .row { grid-template-columns: minmax(0, 1.35fr) minmax(0, .95fr) minmax(0, .95fr) minmax(0, .8fr); padding: 8px 9px; gap: 6px; }
+  .row .rate { font-size: 16px; }
+  .row .rate .u { display: block; font-size: 10px; }
+  .row .count .big { font-size: 18px; }
+  .items { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); }
+  .item-btn { gap: 7px; padding: 7px 8px; }
+  .item-btn img { width: 30px; height: 30px; }
+  .item-btn .sub { font-size: 10.5px; letter-spacing: 0; }
+  .row .name img { width: 28px; height: 28px; }
+}

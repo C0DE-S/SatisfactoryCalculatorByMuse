@@ -1,0 +1,134 @@
+/* compact machine tile: the number and clock badges ride the
+   top corners, and below them the item icon stands left of the
+   machine name / rate pair, the whole group centred in the box
+   so a wide plug-in tile (stretched so every input bar lands
+   on its top edge) keeps the same reading. The name may wrap
+   to a second line inside its own column — the longest name
+   in a narrow manifold column — instead of truncating; the
+   rate stays on one line. The box height is the renderer's
+   LAY.machine band, kept in step in .bus-plan below */
+.mbox { position: relative; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0 4px; background: var(--panel-3); border: 1px solid var(--line); border-top: 3px solid var(--orange-deep); border-radius: 3px; padding: 12px 6px 2px; display: grid; grid-template-columns: 28px minmax(0, max-content); grid-template-rows: auto auto; column-gap: 5px; justify-content: center; align-content: center; text-align: left; }
+/* machine number: gray rounded-square badge with white text, tucked
+   into the box's very top-left corner so it overlaps the item icon
+   as little as possible, still layered in front of it */
+.mbox .mnum { position: absolute; top: 0; left: 0; z-index: 2; min-width: 15px; height: 14px; padding: 0 3px; display: inline-flex; align-items: center; justify-content: center; background: #5d646e; color: #fff; border-radius: 2px 2px 5px 2px; font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 9.5px; line-height: 1; }
+/* clock mark: a machine off 100% carries its clock % in the
+   tile's top-right corner (the number badge's mirror) and
+   recolours the tile's top edge to match — fluid blue for
+   underclock, red for overclock; no badge means 100% */
+.mbox.under { border-top-color: var(--fluid); }
+.mbox.over { border-top-color: var(--bad); }
+.mclock { display: inline-flex; align-items: center; justify-content: center; height: 14px; padding: 0 4px; font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 9.5px; line-height: 1; white-space: nowrap; }
+.mclock.under { background: var(--fluid); color: #0a141b; }
+.mclock.over { background: var(--bad); color: #1a0d0a; }
+/* the STEP 0 card states 100% too (its clock is a setting
+   like any other), in the machine-number badge's gray */
+.mclock.exact { background: #5d646e; color: #fff; }
+.mbox .mclock { position: absolute; top: 0; right: 0; z-index: 2; border-radius: 2px 2px 2px 5px; }
+.mbox img { grid-row: 1 / 3; align-self: center; width: 28px; height: 28px; object-fit: contain; min-width: 0; max-width: 100%; }
+.mbox .mn { display: block; min-width: 0; max-width: 100%; align-self: end; font-size: 10.5px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.mbox .mi { display: block; min-width: 0; max-width: 100%; align-self: start; font-family: "Rajdhani", sans-serif; font-size: 10px; color: var(--muted); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ---------- single-machine stages: plug-in columns (A案) ----------
+   A stage (or one split line) with exactly ONE machine has no
+   distribution / merger manifold at all: each input is a column
+   whose label (icon + name / rate, plus the Mk chip while the
+   Mk colour scheme is off) stacks vertically and
+   whose 8px vertical bar — the same belt gray / pipe blue and the
+   same downward chevrons as the manifold drops — plugs straight
+   into the machine's top edge. The columns sit side by side, so
+   the plate height does not grow with the input count (1 to 4).
+   The exit is a short vertical bar out of the machine's
+   bottom edge with no heading of its own — the product and
+   its rate are read off the plate footer's 出力 row, the
+   same for manifold lines, which carry no output heading
+   either. Every line, plug-in or manifold, instead heads
+   each of its inputs (icon + name + rate) above the
+   machines. Column labels
+   wrap inside their own column (min-width:0 + overflow-wrap), so
+   a long item name can never spill into the next column. */
+.plug-inputs { grid-column: 1 / -1; display: grid; gap: 4px; min-width: 0; }
+.plug-col { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.plug-label { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1; text-align: center; min-width: 0; width: 100%; padding: 0 1px; }
+.plug-name { display: flex; align-items: flex-start; justify-content: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.3; min-width: 0; max-width: 100%; }
+.plug-name img { width: 20px; height: 20px; object-fit: contain; flex: none; margin-top: 1px; }
+.plug-name .pname { min-width: 0; overflow-wrap: anywhere; }
+.plug-rate { display: block; font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 11.5px; line-height: 1.15; color: var(--ink); white-space: nowrap; }
+.plug-rate .pu { font-size: 10px; color: var(--muted); font-weight: 600; }
+.plug-mk { display: inline-block; font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 10px; color: var(--orange-ink); background: var(--orange); border-radius: 2px; padding: 0 4px; line-height: 1.4; white-space: nowrap; }
+.plug-mk.pipe { background: var(--fluid); color: #0a141b; }
+.plug-bar { position: relative; width: 8px; height: 26px; flex: none; margin-top: 5px; background: #d7dbe0; border-radius: 2px 2px 0 0; overflow: hidden; }
+/* columns in one row stretch to the tallest label; the auto top
+   margin pins every input bar to the row's bottom edge, so all
+   bars plug into the machine's top edge at the same height even
+   when a neighbouring column's name wraps to more lines (the
+   label's own bottom padding keeps the minimum label-bar gap) */
+.plug-col .plug-label { padding-bottom: 5px; }
+.plug-col .plug-bar { margin-top: auto; }
+.plug-bar.pipe { background: var(--fluid); }
+.plug-bar.pipe .chevs-v { background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.2 3.5 L6 8.5 L9.8 3.5' fill='none' stroke='%23eef4f8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.plug-output { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+/* single-input plug-in line: the input heading takes a
+   horizontal one-row form (.plug-one-label) above the
+   machine, then the same vertical bar plugs into the top edge */
+.plug-input-one { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+/* a stage split into single-machine lines only: the machines
+   stand in one row, each its own plug-in unit, instead of
+   stacking dashed line frames — the split is in the feeds
+   (each machine's inputs arrive on their own line because
+   their total exceeds one belt), not in the arrangement.
+   Tile tops align and the input headings stand once in
+   one band at the top; below it the input connector
+   levels nest at one pitch per (line, input), farthest
+   line highest, so a far unit's runs pass just clear of
+   the nearer units instead of wrapping around them (the
+   multi-input nesting rule, one level up). The output
+   is one item and needs no nesting: lines collecting
+   into one feed segment share one level below the
+   tiles, the far run straight toward the exit corner
+   with the nearer drops merging into it; only separate
+   feed segments step at the same pitch */
+.plug-row { display: grid; min-width: 0; }
+/* the row's one shared input heading band, centred over
+   the units it names */
+.plug-row-head { display: flex; align-items: center; justify-content: center; min-width: 0; }
+.plug-unit { display: flex; flex-direction: column; min-width: 0; }
+.plug-unit .mbox { align-self: center; }
+.plug-input-one .plug-one-label { margin-top: 0; }
+.plug-bar.out { margin-top: 0; border-radius: 0 0 2px 2px; }
+.plug-one-label { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 3px 7px; margin-top: 5px; text-align: center; min-width: 0; max-width: 100%; line-height: 1.2; }
+.plug-one-label .plug-name { align-items: center; }
+.plug-one-label .plug-name img { margin-top: 0; }
+.in-label { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; color: var(--muted); margin: 9px 0 2px; flex-wrap: wrap; }
+.in-label img { width: 20px; height: 20px; object-fit: contain; flex: none; }
+/* the manifold input heading is the plug-in heading's
+   one-row form — icon + name + rate, no transport note —
+   so both line kinds read the same above the machines */
+.in-chip .plug-name { align-items: center; }
+.in-chip .plug-name img { margin-top: 0; }
+.stage-foot { padding: 9px 12px; border-top: 1px solid var(--line-soft); font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.stage-foot .out-line { display: flex; align-items: center; gap: 7px; }
+.ext-row { display: flex; align-items: center; gap: 9px; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; background: var(--panel); }
+.ext-row:last-child { border-bottom: 0; }
+.ext-row img { width: 28px; height: 28px; object-fit: contain; flex: none; }
+.ext-row .en2 { font-weight: 700; font-size: 13.5px; }
+.ext-row .em { font-size: 11.5px; color: var(--muted); font-family: "Rajdhani", "Noto Sans JP", sans-serif; }
+/* the clock is the setting to dial in: ink and bold against
+   the muted description around it, 100% included */
+.ext-row .ext-clock { color: var(--ink); }
+.ext-row .flow { display: flex; align-items: center; gap: 7px; margin-left: auto; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .mani-labels .srate { font-size: 10px; }
+  .mani-labels .smk { font-size: 9px; padding: 0 3px; }
+  .plug-name { font-size: 11px; gap: 4px; }
+  .plug-name img { width: 17px; height: 17px; }
+  .plug-rate { font-size: 10px; }
+  .plug-rate .pu { font-size: 9px; }
+  .plug-mk { font-size: 9px; padding: 0 3px; }
+  .plug-bar { height: 22px; }
+  .mbox img { width: 28px; height: 28px; }
+  .mbox .mi { font-size: 10px; }
+  .stage-head .st-meta { margin-left: 0; text-align: left; width: 100%; }
+  .toc-names { flex: 1 1 84px; min-width: 72px; }
+  .toc-meta { flex: 0 1 auto; min-width: 0; max-width: 58%; white-space: normal; font-size: 11px; }
+  .ext-row .flow { margin-left: 0; }
+}

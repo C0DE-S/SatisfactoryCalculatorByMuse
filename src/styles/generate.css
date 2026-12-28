@@ -1,0 +1,58 @@
+/* ---------- generate button ---------- */
+.gen-btn {
+  appearance: none; cursor: pointer; width: 100%; margin-top: 16px; min-height: 54px; padding: 12px;
+  background: linear-gradient(180deg, var(--orange), var(--orange-deep)); color: var(--orange-ink);
+  border: 1px solid #000; border-radius: 4px;
+  font-family: inherit; font-size: 16px; font-weight: 900; letter-spacing: .06em;
+}
+.gen-btn:active { filter: brightness(1.12); }
+.gen-btn[disabled] { opacity: .45; cursor: default; }
+.gen-btn[disabled]:active { filter: none; }
+/* the node-limit diagnosis (no resource specified / the
+   specified resources cannot make the target): the depth
+   box's panel construction, one short paragraph */
+.limit-diag { border: 1px solid var(--line); border-radius: 4px; background: #101114; padding: 10px 12px; margin-top: 14px; font-size: 13.5px; line-height: 1.7; color: var(--ink); }
+.limit-diag strong { color: var(--orange); }
+/* the shortage reasons under the diagnosis heading: the
+   guide's list construction (the layout prerequisites'
+   form), at the panel's own size and ink */
+.limit-diag .guide { margin-top: 4px; font-size: 13.5px; color: var(--ink); }
+
+/* ---------- search depth slider (with the generate button) ---------- */
+.depth-box { --thumb-d: 28px; border: 1px solid var(--line); border-radius: 4px; background: #101114; padding: 10px 12px 12px; margin-top: 16px; }
+.depth-box + .gen-btn { margin-top: 10px; }
+.depth-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.depth-label { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
+.depth-current { flex: none; min-width: 52px; text-align: center; font-size: 13.5px; font-weight: 900; letter-spacing: .06em; color: var(--orange-ink); background: var(--orange); border-radius: 3px; padding: 2px 10px; }
+.depth-slider { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 2px 0 0; padding: 0; background: transparent; cursor: pointer; }
+.depth-slider::-webkit-slider-runnable-track { height: 8px; background: var(--panel-3); border: 1px solid var(--line); border-radius: 99px; }
+.depth-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: var(--thumb-d); height: var(--thumb-d); margin-top: -11px; border-radius: 50%; background: var(--orange); border: 2px solid #000; box-shadow: inset 0 0 0 2px rgba(26,18,8,.28); }
+.depth-slider::-moz-range-track { height: 8px; background: var(--panel-3); border: 1px solid var(--line); border-radius: 99px; }
+.depth-slider::-moz-range-thumb { width: var(--thumb-d); height: var(--thumb-d); border-radius: 50%; background: var(--orange); border: 2px solid #000; box-shadow: inset 0 0 0 2px rgba(26,18,8,.28); }
+.depth-slider:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 4px; }
+/* each label sits exactly over its snap point: the thumb centre
+   travels from half a thumb in from the left edge to half a thumb
+   in from the right edge, so the labels are placed by that same
+   formula (--p = the step's fraction along the travel) instead of
+   an equal grid, whose cell centres never match the snap points */
+.depth-scale { position: relative; height: 40px; margin-top: 1px; }
+.depth-scale-btn { position: absolute; top: 0; left: calc(var(--thumb-d) / 2 + (100% - var(--thumb-d)) * var(--p, 0)); transform: translateX(-50%); appearance: none; cursor: pointer; background: transparent; border: 0; padding: 3px 14px 4px; margin: 0; font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--faint); text-align: center; white-space: nowrap; min-height: 40px; }
+.depth-scale-btn.active { color: var(--orange); }
+.depth-hint { margin: 6px 0 2px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+/* the unacquired-alternates setting lives directly under the
+   depth slider (moved here from the alt tab): a plain row split
+   from the slider by a hairline, not a nested card */
+.depth-setting { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line-soft); margin-top: 10px; padding-top: 10px; }
+/* search progress bar: same parts as .alt-bar */
+.prog-bar { height: 8px; background: var(--panel-3); border-radius: 99px; overflow: hidden; border: 1px solid var(--line-soft); }
+.prog-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--orange-deep), var(--orange)); transition: width .25s ease-out; }
+/* before a measurable search starts (or while a fast
+   generation runs) the bar is indeterminate: a segment
+   sliding across, so the press visibly registers */
+.prog-bar.indeterminate i { width: 40%; transition: none;
+  animation: prog-slide .9s ease-in-out infinite alternate; }
+@keyframes prog-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(150%); }
+}
+

@@ -1,0 +1,101 @@
+:root {
+  color-scheme: dark;
+  --bg: #0d0e10;
+  --panel: #16181c;
+  --panel-2: #1d2025;
+  --panel-3: #23262d;
+  --line: #2e323a;
+  --line-soft: #262a30;
+  --ink: #edeae4;
+  --muted: #9aa1ab;
+  --faint: #8b929c;
+  --orange: #fa9549;
+  --orange-deep: #e87722;
+  --orange-ink: #1a1208;
+  --good: #7fc97f;
+  --bad: #ff6b5e;
+  --fluid: #79b8d8;
+  --radius: 6px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+/* every tab shares the one .wrap column; keep its width and
+   centring identical no matter which tab is showing: reserve the
+   scrollbar gutter even on tabs too short to scroll (otherwise
+   the column shifts sideways when the scrollbar comes and goes),
+   and never let a stray wide element stretch the page sideways */
+html { scrollbar-gutter: stable; overflow-x: hidden; overflow-x: clip; background-color: var(--bg); }
+body { overflow-x: hidden; overflow-x: clip; }
+/* zoom gestures are suppressed app-wide (this is a tool, not a
+   document): touch-action: manipulation removes the double-tap
+   zoom while leaving vertical scrolling, taps and drags alone,
+   overscroll-behavior-x stops sideways rubber-banding from
+   shifting the page, and the script's gesture handlers cover
+   the pinch itself (see the top of the script) */
+body { touch-action: manipulation; overscroll-behavior-x: none; }
+body {
+  background:
+    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px),
+    radial-gradient(1200px 500px at 50% -120px, #1c1e22 0%, var(--bg) 60%);
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: "Noto Sans JP", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+}
+.num { font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.wrap { max-width: 920px; margin: 0 auto; padding: 14px 9px 40px; }
+
+/* ---------- industrial chrome ---------- */
+.hazard { height: 10px; background: repeating-linear-gradient(45deg, var(--orange) 0 14px, #101114 14px 28px); border: 1px solid #000; }
+.panel {
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin-top: 14px;
+  overflow: hidden;
+}
+.panel-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px;
+  background: #101114;
+  border-bottom: 1px solid var(--line);
+}
+.panel-head .no {
+  font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 13px;
+  color: var(--orange-ink); background: var(--orange);
+  padding: 2px 8px; border-radius: 3px; letter-spacing: .08em;
+}
+.panel-head h2 { margin: 0; font-size: 15px; font-weight: 900; letter-spacing: .06em; }
+.panel-head .en { margin-left: auto; font-family: "Rajdhani", sans-serif; font-weight: 600; font-size: 11px; letter-spacing: .22em; color: var(--faint); text-transform: uppercase; }
+.panel-body { padding: 14px 11px; }
+.share-code-box { margin-top: 14px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
+.share-code-input { width: 100%; box-sizing: border-box; resize: vertical; word-break: break-all; }
+/* foldable panel / section heads: the whole head is the
+   button, the SVG triangle sits at its left end at about
+   the heading's own height (closed = pointing right,
+   open = pointing down), same manner as .tier-head */
+.fold-toggle { appearance: none; cursor: pointer; width: 100%;
+  font-family: inherit; color: inherit; text-align: left; }
+.fold-toggle .chev { flex: none; width: 20px; height: 20px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--orange); transition: transform .15s; }
+.fold-toggle .chev svg { width: 18px; height: 18px; display: block; flex: none; }
+.fold-toggle[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+.fold-toggle .fold-sum { margin-left: auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px; font-weight: 700; color: var(--muted); }
+button.sub-head { appearance: none; cursor: pointer; width: 100%;
+  background: none; border: 0; padding: 6px 0; font-family: inherit;
+  text-align: left; min-height: 44px; }
+button.sub-head .chev { flex: none; width: 18px; height: 18px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--orange); transition: transform .15s; }
+button.sub-head .chev svg { width: 16px; height: 16px; display: block; flex: none; }
+button.sub-head[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+button.sub-head .fold-sum { font-size: 11.5px; font-weight: 700;
+  color: var(--faint); letter-spacing: .04em; }
+
