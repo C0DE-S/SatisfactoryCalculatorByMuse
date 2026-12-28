@@ -14,6 +14,7 @@ function renderToolsAll() {
 function renderToolOfPlan() {
   if (balState.tool === "balancer") renderBalPlan(true);
   if (balState.tool === "gen") renderGen();
+  if (balState.tool === "floor") fpSyncStale();
   if (balState.tool === "power") { renderPowSettings(); renderPowOutput(); }
 }
 /* the label stagger is estimated from the plate width, so a

@@ -294,7 +294,7 @@ var POW_MAX_ROWS = 40, POW_MAX_PER = 30;
 var GEN_MAX_MW = 10000000;
 function balNormalize(t) {
   var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powItems: [], powMk: 1, powAuto: true, genMw: 1000, genAuto: true, genClock: 1, geysers: {},
-    floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {}, make: [], rot45: true, snap1m: true, memo: "" } };
+    floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {}, make: [], goal: "", rot45: true, snap1m: true, memo: "" } };
   if (!t || typeof t !== "object") return d;
   if (t.tool === "power" || t.tool === "gen" || t.tool === "floor") d.tool = t.tool;
   if (typeof t.genMw === "number" && t.genMw >= 0 && isFinite(t.genMw)) d.genMw = Math.min(GEN_MAX_MW, t.genMw);
@@ -377,6 +377,8 @@ function balNormalize(t) {
     var cur = Math.floor(Number(t.floor.cur));
     if (isFinite(cur)) d.floor.cur = Math.min(d.floor.floors.length - 1, Math.max(0, cur));
     if (typeof t.floor.memo === "string") d.floor.memo = t.floor.memo.slice(0, 4000);
+    /* which calculation the machines are of: see fpGoalOf */
+    if (typeof t.floor.goal === "string") d.floor.goal = t.floor.goal.slice(0, 12);
     d.floor.rot45 = t.floor.rot45 === true;
     d.floor.snap1m = t.floor.snap1m === true;
     /* what the imported count's machines make: { t: machine,

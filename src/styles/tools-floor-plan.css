@@ -322,6 +322,12 @@
 @media (prefers-reduced-motion: reduce) { .fp-lines path { animation: none; } }
 .fp-grid.moving .fp-lines { visibility: hidden; }
 @media (max-width: 1023px) { .fp-flow { bottom: 58px; } }
+.fp-stale { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px);
+  padding: 6px 6px 6px 12px; border: 1px solid var(--orange); border-radius: 6px; background: rgba(16,17,20,.95); font-size: 13px; font-weight: 700; }
+.fp-stale[hidden] { display: none; }
+.fp-stale #fp-stale-go { flex: none; background: var(--orange); color: var(--orange-ink); }
+.fp-stale #fp-stale-x { flex: none; min-width: 38px; }
 .fp-flow.left { right: auto; left: 10px; }
 .fp-flow.up { top: 10px; bottom: auto; }
+.fp-stale:not([hidden]) ~ .fp-flow.up { top: 66px; }
 .fp-grid.moving ~ .fp-flow { visibility: hidden; }

@@ -2444,8 +2444,14 @@
       @media (prefers-reduced-motion: reduce) { .fp-lines path { animation: none; } }
       .fp-grid.moving .fp-lines { visibility: hidden; }
       @media (max-width: 1023px) { .fp-flow { bottom: 58px; } }
+      .fp-stale { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px);
+        padding: 6px 6px 6px 12px; border: 1px solid var(--orange); border-radius: 6px; background: rgba(16,17,20,.95); font-size: 13px; font-weight: 700; }
+      .fp-stale[hidden] { display: none; }
+      .fp-stale #fp-stale-go { flex: none; background: var(--orange); color: var(--orange-ink); }
+      .fp-stale #fp-stale-x { flex: none; min-width: 38px; }
       .fp-flow.left { right: auto; left: 10px; }
       .fp-flow.up { top: 10px; bottom: auto; }
+      .fp-stale:not([hidden]) ~ .fp-flow.up { top: 66px; }
       .fp-grid.moving ~ .fp-flow { visibility: hidden; }
     </style>
   </head>
@@ -3070,6 +3076,7 @@
           <span class="fp-sel-lab" id="fp-sel-lab" role="status"></span>
         </div>
         <div class="fp-grid-wrap bal-view" id="fp-grid-wrap" role="group" aria-label="土台グリッドの表示"><div class="fp-grid bal-canvas" id="fp-grid" aria-label="土台グリッド"></div>
+        <div class="fp-stale" id="fp-stale" hidden><span id="fp-stale-text"></span><button class="bal-zbtn" id="fp-stale-go" type="button">並べ直す</button><button class="bal-zbtn" id="fp-stale-x" type="button" aria-label="このままにする" title="このままにする">×</button></div>
         <div class="fp-flow" id="fp-flow" hidden></div>
         <div class="fp-start" id="fp-start" hidden>
           <button class="fp-start-btn main" id="fp-start-plan" type="button">計算した工場を並べる<small>計算タブの機械を実寸で自動配置</small></button>
@@ -11207,7 +11214,7 @@
       var GEN_MAX_MW = 10000000;
       function balNormalize(t) {
         var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powItems: [], powMk: 1, powAuto: true, genMw: 1000, genAuto: true, genClock: 1, geysers: {},
-          floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {}, make: [], rot45: true, snap1m: true, memo: "" } };
+          floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {}, make: [], goal: "", rot45: true, snap1m: true, memo: "" } };
         if (!t || typeof t !== "object") return d;
         if (t.tool === "power" || t.tool === "gen" || t.tool === "floor") d.tool = t.tool;
         if (typeof t.genMw === "number" && t.genMw >= 0 && isFinite(t.genMw)) d.genMw = Math.min(GEN_MAX_MW, t.genMw);
@@ -11290,6 +11297,8 @@
           var cur = Math.floor(Number(t.floor.cur));
           if (isFinite(cur)) d.floor.cur = Math.min(d.floor.floors.length - 1, Math.max(0, cur));
           if (typeof t.floor.memo === "string") d.floor.memo = t.floor.memo.slice(0, 4000);
+          /* which calculation the machines are of: see fpGoalOf */
+          if (typeof t.floor.goal === "string") d.floor.goal = t.floor.goal.slice(0, 12);
           d.floor.rot45 = t.floor.rot45 === true;
           d.floor.snap1m = t.floor.snap1m === true;
           /* what the imported count's machines make: { t: machine,
@@ -27822,8 +27831,8 @@
          With no generated layout yet, the current conditions
          are counted, as before. In building order: { t: machine,
          p: item, n: count, c: clock, 0 when it is not one figure } */
-      function planMachineList() {
-        var snap = layoutSnapshot, keep = null;
+      function planMachineList(ofCalc) {
+        var snap = ofCalc ? null : layoutSnapshot, keep = null;
         if (snap) {
           keep = { target: state.target, rate: state.rate, rateText: state.rateText,
             targets: JSON.parse(JSON.stringify(state.targets)), mode: state.mode,
@@ -27906,12 +27915,37 @@
         });
         return make;
       }
-      function fpImport() {
-        var snap = layoutSnapshot, need = Object.create(null);
+      /* what a plan is for: the targets, the mode, the clock limit
+         and the nodes. The rest (tier, acquired recipes) moves on as
+         the game is played, and the layout stays what it is */
+      function fpGoalOf(cond) {
+        var key = JSON.parse(conditionsKey(cond)), text = JSON.stringify([key[0], key[1], key[2], key[9]]), h = 5381;
+        for (var i = 0; i < text.length; i++) h = (h * 33 ^ text.charCodeAt(i)) >>> 0;
+        return h.toString(36);
+      }
+      function fpCalcMoved() {
+        return !!layoutSnapshot && fpGoalOf(snapshotConditions(layoutSnapshot)) !== fpGoalOf(currentConditions());
+      }
+      /* over the grid while it shows machines of an earlier
+         calculation: one press for today's */
+      function fpSyncStale() {
+        var box = document.getElementById("fp-stale"), f = balState.floor;
+        if (!box) return;
+        box.hidden = !f.goal || fpByHand() || f.goal === fpGoalOf(currentConditions());
+        if (box.hidden) return;
+        document.getElementById("fp-stale-text").textContent = "今の計算：" + calcBarTitle(computePlan());
+      }
+      function fpImport(ofCalc) {
+        fpTakePlan(ofCalc);
+        saveState();
+        renderFloor();
+      }
+      function fpTakePlan(ofCalc) {
+        var snap = ofCalc ? null : layoutSnapshot, need = Object.create(null);
         var idMap = Object.create(null);
         idMap.particle_accelerator = "accelerator";
         idMap.quantum_encoder = "quantum";
-        var make = planMachineList();
+        var make = planMachineList(ofCalc);
         make.forEach(function (m) {
           m.t = idMap[m.t] || m.t;
           need[m.t] = (need[m.t] || 0) + m.n;
@@ -27920,11 +27954,10 @@
         Object.keys(need).forEach(function (t) { if (!FP_BY_ID[t]) delete need[t]; });
         balState.floor.need = need;
         balState.floor.make = make;
+        balState.floor.goal = fpGoalOf(snap ? snapshotConditions(snap) : currentConditions());
         var needSum = Object.keys(need).reduce(function (n, k) { return n + need[k]; }, 0);
         fpNotice = !needSum ? "読み込める機械がありません。計算タブで目標を設定してください"
           : needSum + "台を読み込みました（" + (snap ? "配置タブの図" : "計算タブの条件") + "）";
-        saveState();
-        renderFloor();
       }
       /* the machine's box in grid percent: the footprint edges
          land exactly on the grid lines they occupy (no inset),
@@ -28593,6 +28626,7 @@
           focusSel = focused.dataset.fpPick ? '[data-fp-pick="' + focused.dataset.fpPick + '"]'
             : '[data-fp-floor="' + focused.dataset.fpFloor + '"]';
         if (!fpPick) fpPlacedNow = [];
+        fpSyncStale();
         fpGhostCell = null; /* the rebuild below wipes the ghost DOM */
         var ctxEl = document.getElementById("fp-ctx");
         if (ctxEl) ctxEl.hidden = true;
@@ -28993,7 +29027,7 @@
             },
             onPinchStart: function () { if (fpDragRef.cancel) fpDragRef.cancel(); },
             suppressClickAfterDrag: true });
-        document.getElementById("fp-import").addEventListener("click", fpImport);
+        document.getElementById("fp-import").addEventListener("click", function () { fpImport(fpCalcMoved()); });
         document.getElementById("fp-block-pick").addEventListener("click", function () {
           var bw = Number(document.getElementById("fp-block-w").value);
           var bh = Number(document.getElementById("fp-block-h").value);
@@ -29235,7 +29269,19 @@
           fpNotice += "（「戻す」で前の配置に戻せます）";
           renderFloor();
         });
-        document.getElementById("fp-start-plan").addEventListener("click", openFloorWithPlan);
+        document.getElementById("fp-start-plan").addEventListener("click", function () { openFloorWithPlan(fpCalcMoved()); });
+        document.getElementById("fp-stale-go").addEventListener("click", function () {
+          fpPick = null; fpPasteGroup = null; fpClearSel();
+          fpTakePlan(true);
+          fpRearrange();
+          fpNotice += "（「戻す」で前の配置に戻せます）";
+          renderFloor();
+        });
+        document.getElementById("fp-stale-x").addEventListener("click", function () {
+          /* shown again when the calculation changes once more */
+          balState.floor.goal = fpGoalOf(currentConditions());
+          saveState(); renderFloor();
+        });
         document.getElementById("fp-start-hand").addEventListener("click", function (ev) {
           fpStarted = true;
           fpNotice = "";
@@ -30174,6 +30220,7 @@
       function renderToolOfPlan() {
         if (balState.tool === "balancer") renderBalPlan(true);
         if (balState.tool === "gen") renderGen();
+        if (balState.tool === "floor") fpSyncStale();
         if (balState.tool === "power") { renderPowSettings(); renderPowOutput(); }
       }
       /* the label stagger is estimated from the plate width, so a
@@ -30528,13 +30575,13 @@
          that were laid out the same way and not touched since. One
          arranged by hand is only given the count, and the buttons
          to add to it or start over */
-      function openFloorWithPlan() {
+      function openFloorWithPlan(ofCalc) {
         var untouched = fpUntouched();
         showToast(""); /* 「配置を生成しました」 is about the tab being left */
         balState.tool = "floor";
         switchTab("tools");
         renderTools();
-        fpImport();
+        fpImport(ofCalc === true);
         if (!balState.floor.floors.some(function (fl) {
           return fl.items.some(function (it) { return it.t !== "blocked"; });
         })) { fpAutoArrange(); return; }
@@ -30714,6 +30761,7 @@
         }
         historyCommitPending();
         balState.floor = balNormalize({ floor: data.floor }).floor;
+        balState.floor.goal = ""; /* a saved factory is its own, whatever is being calculated */
         fpPick = null;
         fpClearSel();
         fpPasteGroup = null;

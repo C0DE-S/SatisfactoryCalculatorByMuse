@@ -161,6 +161,7 @@ function applyFpPlan(data, name) {
   }
   historyCommitPending();
   balState.floor = balNormalize({ floor: data.floor }).floor;
+  balState.floor.goal = ""; /* a saved factory is its own, whatever is being calculated */
   fpPick = null;
   fpClearSel();
   fpPasteGroup = null;
