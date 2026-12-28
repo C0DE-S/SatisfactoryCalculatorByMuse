@@ -2196,10 +2196,11 @@
             </ul>
             <h4 class="guide-h">代替レシピの探索</h4>
             <ul>
-              <li>代替レシピは「進捗」タブで登録します。対象は、現在のティア以下で獲得済み、かつ前提のMAM研究が完了しているものです。探索の深度の下にある「未解放ティアを含める」「未獲得の代替レシピを含める」「未研究のレシピを含める」をONにすると、それぞれの条件を外して対象にできます。ティアは同じ場所の「現在のティア」の −／＋ で選びます。</li>
+              <li>代替レシピは「進捗」タブで登録します。対象は、現在のティア以下で獲得済み、かつ前提のMAM研究が完了しているものです。残留プラスチック・残留ゴム・残留燃料はハードドライブが不要な標準レシピなので、登録しなくてもティア5から使います。探索の深度の下にある「未解放ティアを含める」「未獲得の代替レシピを含める」「未研究のレシピを含める」をONにすると、それぞれの条件を外して対象にできます。ティアは同じ場所の「現在のティア」の −／＋ で選びます。</li>
               <li>探索では、どちらのモードでも、名目レートが最も高い組み合わせを先に選び（ノード限界モードでは、優先目標の確保量、チェックなし目標の割合の合計、割合の小さい順に比べます）、次に厳密に釣り合う組み合わせ、最大誤差が小さい組み合わせ、工程数・機械台数・土台枚数が少ない組み合わせの順に選びます。工程数が最小の組み合わせを探しているわけではなく、工程数はレートの後の評価です。「ノード最大化」をONにすると、優先目標の確保量の次に、指定したノードのうち実際に使う資源の種類数、各資源の使用率（使用量÷指定供給量、上限100%）の合計、一番使えていない資源の使用率の順に多い組み合わせを優先し、そのうえで目標レート、工程数・機械台数・土台枚数の順に比べます。ノードを多く使う組み合わせは、目標レートが少し下がったり工程数が増えたりしても選ばれることがあります。目標生産数モードでノードを指定した場合は、指定した供給で目標を達成できる組み合わせを、達成できない組み合わせより優先します（達成できない組み合わせ同士では、到達できる実レートが高い方を優先します）。ノード限界モードでは、指定した資源だけで作れる組み合わせの中から選びます。使った代替は、工程ごとにレシピ名のタグで表示します。</li>
+              <li>リサイクル・プラスチックとリサイクル・ゴムのように、互いを材料にする循環レシピも使います。使うのは、作る量が戻す量を上回る循環だけです。工程の生産量には、循環で戻る分を含みます。循環の外から供給がない場合は、最初の稼働時に投入が必要な品目を計算結果に表示します。</li>
               <li>候補は、現在のチェーンに出る品目だけでなく、代替レシピの入力品目まで広げます。広げる範囲は、通常は獲得済みの代替レシピだけです。「未獲得の代替レシピを含める」がONの間は、未獲得を含む全範囲へ広げます。ティアとMAM研究の条件は、別に効きます。</li>
-              <li>深度は「生産ツリーを生成」ボタンの近くで選べます。設定は保存されず、開くたびに「オフ」に戻ります。</li>
+              <li>深度は「生産ツリーを生成」ボタンの近くで選べます。設定は保存されず、開くたびに「小」に戻ります。</li>
               <li><b>オフ</b>：代替レシピを使わず、標準レシピで計算します。</li>
               <li><b>小</b>：1品目ずつ入れ替える速い探索です。代替レシピで新たに必要になる品目も、続けて入れ替えを試します。計算タブの表示にも反映されますが、最良の保証はありません。</li>
               <li><b>中</b>：分枝限定探索です（上限の目安は5万ノード／10秒）。上限の中で探索が終われば、探索した構成の範囲で最良の組み合わせが保証されます。</li>
@@ -3450,9 +3451,9 @@
         { id: "crystal_computer", ja: "クリスタル・コンピューター", en: "Crystal Computer", out: "computer", m: "assembler", in: { crystal_oscillator: 5 / 3, circuit_board: 5 }, outRate: 10 / 3 },
         { id: "caterium_computer", ja: "カテリウム・コンピューター", en: "Caterium Computer", out: "computer", m: "manufacturer", in: { circuit_board: 15, quickwire: 52.5, rubber: 22.5 }, outRate: 3.75 },
         { id: "recycled_plastic", ja: "リサイクル・プラスチック", en: "Recycled Plastic", out: "plastic", m: "refinery", in: { rubber: 30, fuel: 30 }, outRate: 60 },
-        { id: "residual_plastic", ja: "残留プラスチック", en: "Residual Plastic", out: "plastic", m: "refinery", in: { polymer_resin: 60, water: 20 }, outRate: 20 },
+        { id: "residual_plastic", std: true, ja: "残留プラスチック", en: "Residual Plastic", out: "plastic", m: "refinery", in: { polymer_resin: 60, water: 20 }, outRate: 20 },
         { id: "recycled_rubber", ja: "リサイクル・ゴム", en: "Recycled Rubber", out: "rubber", m: "refinery", in: { plastic: 30, fuel: 30 }, outRate: 60 },
-        { id: "residual_rubber", ja: "残留ゴム", en: "Residual Rubber", out: "rubber", m: "refinery", in: { polymer_resin: 40, water: 40 }, outRate: 20 },
+        { id: "residual_rubber", std: true, ja: "残留ゴム", en: "Residual Rubber", out: "rubber", m: "refinery", in: { polymer_resin: 40, water: 40 }, outRate: 20 },
         { id: "diluted_fuel", ja: "希釈燃料", en: "Diluted Fuel", out: "fuel", m: "blender", in: { heavy_oil_residue: 50, water: 100 }, outRate: 100 },
         { id: "fine_concrete", ja: "上質コンクリート", en: "Fine Concrete", out: "concrete", m: "assembler", in: { silica: 15, limestone: 60 }, outRate: 50 },
         { id: "wet_concrete", ja: "生コンクリート", en: "Wet Concrete", out: "concrete", m: "refinery", in: { limestone: 120, water: 100 }, outRate: 80 },
@@ -3507,7 +3508,7 @@
         { id: "radio_connection_unit", ja: "無線接続ユニット", en: "Radio Connection Unit", out: "radio_control_unit", m: "manufacturer", in: { heat_sink: 15, high_speed_connector: 7.5, quartz_crystal: 45 }, outRate: 3.75 },
         { id: "alt_heavy_oil_residue", ja: "廃重油", en: "Heavy Oil Residue", out: "heavy_oil_residue", m: "refinery", in: { crude_oil: 30 }, outRate: 40, by: { polymer_resin: 20 } },
         { id: "alt_polymer_resin", ja: "合成樹脂", en: "Polymer Resin", out: "polymer_resin", m: "refinery", in: { crude_oil: 60 }, outRate: 130, by: { heavy_oil_residue: 20 } },
-        { id: "residual_fuel", ja: "残留燃料", en: "Residual Fuel", out: "fuel", m: "refinery", in: { heavy_oil_residue: 60 }, outRate: 40 },
+        { id: "residual_fuel", std: true, ja: "残留燃料", en: "Residual Fuel", out: "fuel", m: "refinery", in: { heavy_oil_residue: 60 }, outRate: 40 },
         { id: "electrode_aluminum_scrap", ja: "電極アルミのスクラップ", en: "Electrode Aluminum Scrap", out: "aluminum_scrap", m: "refinery", in: { alumina_solution: 180, petroleum_coke: 60 }, outRate: 300, by: { water: 105 } },
         { id: "alclad_casing", ja: "アルクラッド筐体", en: "Alclad Casing", out: "aluminum_casing", m: "assembler", in: { aluminum_ingot: 150, copper_ingot: 75 }, outRate: 112.5 },
         { id: "heat_exchanger", ja: "熱交換器", en: "Heat Exchanger", out: "heat_sink", m: "assembler", in: { aluminum_casing: 30, rubber: 30 }, outRate: 10 },
@@ -5307,9 +5308,12 @@
           return std;
         }
         function hasRecipe(id) { return !!recipeOf(id); }
-        var dmemo = {};
+        var dmemo = {}, looped = false;
         function dep(id) {
-          if (dmemo[id] !== undefined) return dmemo[id];
+          if (dmemo[id] !== undefined) {
+            if (dmemo[id] < 0) looped = true;
+            return dmemo[id];
+          }
           var r = recipeOf(id);
           if (!r) { dmemo[id] = 0; return 0; }
           dmemo[id] = -1; /* cycle guard */
@@ -5329,8 +5333,35 @@
           if (via) for (var need in via.in) if (!reach[need]) stack.push(need);
         }
         var ids = Object.keys(ITEMS).filter(function (id) { return reach[id] && hasRecipe(id); });
+        /* from the demands down, so that in a loop of recipes the
+           item the rest of the plan asks for stands last */
+        Object.keys(demands).forEach(function (id) { if (demands[id] > 0) dep(id); });
+        ids.forEach(dep);
+        /* recipes that feed each other (recycled plastic and rubber)
+           are made together: loopOf names an item's loop, and the
+           walk's order takes a whole loop as one step, after all its
+           users and before all its inputs */
+        var loopOf = {}, walkDep = dmemo;
+        if (looped) {
+          var loops = recipeLoops(ids, recipeOf);
+          if (loops.every(function (loop) { return loopGains(loop, recipeOf); })) {
+            loops.forEach(function (loop) { loop.forEach(function (id) { loopOf[id] = loop; }); });
+            walkDep = {};
+            var stepDep = function (id) {
+              if (walkDep[id] !== undefined) return walkDep[id];
+              var d = 0, group = loopOf[id] || [id];
+              group.forEach(function (g) {
+                var r = recipeOf(g);
+                if (r) for (var k in r.in) if (group.indexOf(k) < 0) d = Math.max(d, stepDep(k));
+              });
+              group.forEach(function (g) { walkDep[g] = recipeOf(g) ? d + 1 : 0; });
+              return walkDep[id];
+            };
+            ids.forEach(stepDep);
+          } else looped = false;
+        }
         ids.sort(function (a, b) {
-          var dd = dep(b) - dep(a);
+          var dd = walkDep[b] - walkDep[a];
           if (dd) return dd;
           var ba = ITEMS[a].viaByproduct ? 0 : 1, bb = ITEMS[b].viaByproduct ? 0 : 1;
           if (ba !== bb) return ba - bb;
@@ -5361,7 +5392,44 @@
           if (hasRecipe(id)) demand[id] = (demand[id] || 0) + amt;
           else rawNet[id] = (rawNet[id] || 0) + amt;
         });
+        /* the amounts of one loop's items, each covering the demand
+           from outside and what the others take of it, less the
+           byproducts at hand. An item its byproducts cover whole is
+           not made at all, and the others are solved without it */
+        function balanceLoop(loop) {
+          var live = loop.slice(), amount = {};
+          function solveLive() {
+            var x = solveLinear(live.map(function (id) {
+              return live.map(function (by) {
+                var r = recipeOf(by);
+                return (id === by ? 1 : 0) - (r.in[id] || 0) / r.out;
+              });
+            }), live.map(function (id) { return (demand[id] || 0) - Math.max(0, pool[id] || 0); }));
+            amount = {};
+            live.forEach(function (id, i) { amount[id] = x ? x[i] : 0; });
+          }
+          solveLive();
+          for (;;) {
+            var kept = live.filter(function (id) { return amount[id] > 0; });
+            if (kept.length === live.length) break;
+            live = kept;
+            solveLive();
+          }
+          loop.forEach(function (by) {
+            var r = recipeOf(by);
+            loop.forEach(function (id) {
+              if (amount[by] > 0 && r.in[id]) taken[id] = (taken[id] || 0) + amount[by] * r.in[id] / r.out;
+            });
+          });
+          loop.forEach(function (id) { demand[id] = (demand[id] || 0) + (taken[id] || 0); });
+        }
+        var taken = {}, balanced = {};
         ids.forEach(function (id) {
+          var loop = loopOf[id];
+          if (loop && !balanced[id]) {
+            balanceLoop(loop);
+            loop.forEach(function (k) { balanced[k] = true; });
+          }
           var need = demand[id] || 0;
           if (credit && credit[id]) give(credit[id], -1);
           if (need <= 0) return;
@@ -5399,7 +5467,7 @@
               /* raw demand is netted against raw surplus (e.g. water) at the end */
               rawNet[k] = (rawNet[k] || 0) + amt;
               demand[k] = (demand[k] || 0) + amt;
-            } else {
+            } else if (!loop || loop.indexOf(k) < 0) {
               demand[k] = (demand[k] || 0) + amt;
             }
           }
@@ -5414,14 +5482,58 @@
         });
         return drawn;
         }
-        if (!Object.keys(ovr).some(function (id) { return ovr[id].mix; })) walk(null);
+        /* the byproducts of a looped plan, found at once: every item's
+           amount is its demand plus what the others use of it less
+           what they give off of it, and an item the byproducts cover
+           is not made. Walking towards that can swing back and forth
+           for ever, since more of a loop also means more byproduct
+           for it. Null when no set of made items settles */
+        function loopCredit() {
+          var live = {}, x = {};
+          ids.forEach(function (id) { live[id] = true; });
+          function use(id, by) {
+            var r = recipeOf(by);
+            return ((r.in[id] || 0) - (r.by && r.by[id] || 0)) / r.out;
+          }
+          for (var round = 0; round < 60; round++) {
+            var on = ids.filter(function (id) { return live[id]; });
+            var sol = solveLinear(on.map(function (id) {
+              return on.map(function (by) { return (id === by ? 1 : 0) - use(id, by); });
+            }), on.map(function (id) { return demands[id] || 0; }));
+            if (!sol) return null;
+            x = {};
+            on.forEach(function (id, i) { x[id] = sol[i]; });
+            var drop = on.filter(function (id) { return x[id] < -1e-9; });
+            var add = drop.length ? [] : ids.filter(function (id) {
+              if (live[id]) return false;
+              var need = demands[id] || 0;
+              on.forEach(function (by) { need += x[by] * use(id, by); });
+              return need > 1e-9;
+            });
+            if (!drop.length && !add.length) {
+              var out = {};
+              on.forEach(function (id) {
+                var by = recipeOf(id).by;
+                if (!by || !(x[id] > 0)) return;
+                out[id] = {};
+                Object.keys(by).forEach(function (k) { out[id][k] = x[id] * by[k] / recipeOf(id).out; });
+              });
+              return out;
+            }
+            drop.forEach(function (id) { live[id] = false; });
+            add.forEach(function (id) { live[id] = true; });
+          }
+          return null;
+        }
+        var settled = true;
+        if (!looped && !Object.keys(ovr).some(function (id) { return ovr[id].mix; })) walk(null);
         else {
-          /* a mixed plan is balanced to its resources, so no
+          /* a mixed or looped plan is balanced to its resources, so no
              byproduct may be lost to the walking order: walk again
              with the byproducts found until they stop moving.
              Plans of one recipe per item keep the single walk
              they were always calculated (and saved) with */
-          var credit = {}, older = {}, drawn = {}, moved = true;
+          var credit = (looped && loopCredit()) || {}, older = {}, drawn = {}, moved = true;
           for (var pass = 0; moved && pass < 200; pass++) {
             drawn = walk(credit);
             moved = Object.keys(Object.assign({}, credit, made)).some(function (id) {
@@ -5445,6 +5557,7 @@
             older = credit;
             credit = made;
           }
+          settled = !looped || !moved;
           Object.keys(drawn).forEach(function (id) {
             if (surplus[id]) surplus[id] = Math.max(0, surplus[id] - drawn[id]);
           });
@@ -5466,7 +5579,7 @@
 
         /* the allocation solves probe many scales and read only the
            resource balance off each */
-        if (opts.flowsOnly) return { rows: [], raws: raws, surplus: surplusList };
+        if (opts.flowsOnly) return { rows: [], raws: raws, surplus: surplusList, settled: settled };
 
         var rowList = Object.keys(rows).map(function (key) {
           var rec = rows[key];
@@ -5504,7 +5617,7 @@
 
         var totalMw = 0, totalCeil = 0, totalShards = 0;
         rowList.forEach(function (r) { totalMw += r.mw; totalCeil += r.count; totalShards += r.shards; });
-        return { rows: rowList, raws: raws, surplus: surplusList, totalMw: totalMw, totalCeil: totalCeil, totalShards: totalShards };
+        return { rows: rowList, raws: raws, surplus: surplusList, settled: settled, totalMw: totalMw, totalCeil: totalCeil, totalShards: totalShards };
       }
 
       function solve(targetId, rate) {
@@ -5554,10 +5667,17 @@
         }
         return true;
       }
+      /* a few entries of the alternate table are second standard
+         recipes of their item (residual plastic / rubber / fuel):
+         their milestone unlocks them, no hard drive is involved, so
+         only the tier gate applies */
+      function altOwned(id) {
+        return !!altAcquired[id] || !!(ALT_BY_ID[id] && ALT_BY_ID[id].std);
+      }
       function altUsable(id) {
         var t = ALT_TIER[id];
         if (t != null && t > tierCap()) return false;
-        if (!altAcquired[id] && !state.useUnacquiredAlt) return false;
+        if (!altOwned(id) && !state.useUnacquiredAlt) return false;
         if (!state.useUnresearchedAlt && !altResearchOk(id)) return false;
         return true;
       }
@@ -6784,7 +6904,7 @@
          closure candidates. Every node scores real
          completions of the partial assignment with one solve at the
          standard plan's rate, and prunes assignments that no
-         completion can make valid (a cycle running only through
+         completion can make valid (a loop without a gain running only through
          fixed recipes, or an item every completion demands but
          none can produce or cover with a byproduct). The step
          bound (exact rows outside the region that can still
@@ -6802,9 +6922,9 @@
          in resumable chunks when a layout is generated. The winning
          assignment is then run through the full plan, so every
          displayed number stays exact. An assignment is rejected when its input
-         graph cycles (the solver walks the chain in depth order and
-         cannot settle a loop, e.g. recycled plastic and recycled
-         rubber together) or when it would leave an item that has no
+         graph has a loop that puts out no more than it takes in (one
+         that gains, e.g. recycled plastic and recycled rubber
+         together, is balanced by the solver) or when it would leave an item that has no
          recipe of its own as a "raw" input (polymer resin without its
          alternate, for instance). */
       function altAsOvr(a) { return { m: a.m, mw: a.mw, in: a.in, out: a.outRate, by: a.by || null, altId: a.id }; }
@@ -6827,25 +6947,73 @@
         });
         return out;
       }
-      function assignmentHasCycle(ovr) {
-        var color = {};
-        function inputsOf(id) {
-          var r = ovr[id] || (ITEMS[id] && ITEMS[id].recipe);
-          return r ? r.in : null;
-        }
-        function visit(id) {
-          color[id] = 1;
-          var ins = inputsOf(id), k;
-          if (ins) for (k in ins) {
-            if (!ITEMS[k]) continue;
-            if (color[k] === 1) return true;
-            if (!color[k] && visit(k)) return true;
+      /* solve the square system m x = v by elimination with row
+         pivoting; null when it is singular */
+      function solveLinear(m, v) {
+        var n = v.length, i, j, k;
+        var rows = m.map(function (row, ri) { return row.concat([v[ri]]); });
+        for (i = 0; i < n; i++) {
+          var top = i;
+          for (j = i + 1; j < n; j++) if (Math.abs(rows[j][i]) > Math.abs(rows[top][i])) top = j;
+          if (Math.abs(rows[top][i]) < 1e-9) return null;
+          var held = rows[i]; rows[i] = rows[top]; rows[top] = held;
+          for (j = i + 1; j < n; j++) {
+            var f = rows[j][i] / rows[i][i];
+            if (f) for (k = i; k <= n; k++) rows[j][k] -= f * rows[i][k];
           }
-          color[id] = 2;
-          return false;
         }
-        for (var id in ITEMS) if (!color[id] && visit(id)) return true;
-        return false;
+        var x = [];
+        for (i = n - 1; i >= 0; i--) {
+          var sum = rows[i][n];
+          for (k = i + 1; k < n; k++) sum -= rows[i][k] * x[k];
+          x[i] = sum / rows[i][i];
+        }
+        return x;
+      }
+      /* the recipe loops among some items: the groups of items that
+         feed each other (recycled plastic and recycled rubber), each
+         as a list of ids. recipeOf gives an item's recipe, or null
+         where it has none (or none decided yet) */
+      function recipeLoops(ids, recipeOf) {
+        var index = {}, low = {}, onStack = {}, stack = [], next = 0, loops = [];
+        function visit(id) {
+          index[id] = low[id] = next++;
+          stack.push(id); onStack[id] = true;
+          var r = recipeOf(id), self = false, k;
+          if (r) for (k in r.in) {
+            if (k === id) self = true;
+            if (!ITEMS[k]) continue;
+            if (index[k] === undefined) { visit(k); low[id] = Math.min(low[id], low[k]); }
+            else if (onStack[k]) low[id] = Math.min(low[id], index[k]);
+          }
+          if (low[id] !== index[id]) return;
+          var group = [], at;
+          do { at = stack.pop(); onStack[at] = false; group.push(at); } while (at !== id);
+          if (group.length > 1 || self) loops.push(group);
+        }
+        ids.forEach(function (id) { if (index[id] === undefined) visit(id); });
+        return loops;
+      }
+      /* does a loop put out more of its items than it takes back in?
+         Only then can it deliver anything: every item can be made at
+         one unit net with finite, positive amounts of all of them */
+      function loopGains(loop, recipeOf) {
+        var made = solveLinear(loop.map(function (id) {
+          return loop.map(function (by) {
+            var r = recipeOf(by);
+            return (id === by ? 1 : 0) - (r.in[id] || 0) / r.out;
+          });
+        }), loop.map(function () { return 1; }));
+        return !!made && made.every(function (x) { return x > 0 && x < 1e6; });
+      }
+      /* an assignment that cannot run because some of its recipes
+         feed each other without a gain. A loop that gains is fine:
+         solveMulti balances it */
+      function assignmentHasCycle(ovr) {
+        function recipeOf(id) { return ovr[id] || (ITEMS[id] && ITEMS[id].recipe) || null; }
+        return recipeLoops(Object.keys(ITEMS), recipeOf).some(function (loop) {
+          return !loopGains(loop, recipeOf);
+        });
       }
       /* one assignment's objective, or null when the assignment is
          not a buildable plan under the current mode. The vector
@@ -7239,7 +7407,8 @@
         var prio = allocationActive() ? prioritySolve(ovr) : null;
         var effDemands = prio ? prio.demands : demands;
         var res = solveMulti(effDemands, { targetId: state.target, targetIds: targetIdsOf(effDemands), ovr: ovr });
-        var i, phantom = false;
+        /* a loop whose amounts never settle is no plan either */
+        var i, phantom = !res.settled;
         for (i = 0; i < res.raws.length; i++) {
           if (!ITEMS[res.raws[i].id].raw && !ITEMS[res.raws[i].id].recipe) phantom = true;
         }
@@ -7634,13 +7803,25 @@
         }
         return 0;
       }
-      /* the solver walks the chain in depth order and cannot run a
-         loop of recipes (recycled plastic and rubber feeding each
-         other), so a loop in the program's answer has to be cut:
+      /* a program result as solver overrides */
+      function programOverrides(sol) {
+        var ovr = {};
+        Object.keys(sol.used).forEach(function (id) {
+          var o = mixOvr(sol.used[id].map(function (u) {
+            return { recipe: u.rec.recipe, share: u.amount };
+          }));
+          if (o.mix || o.altId) ovr[id] = o;
+        });
+        return ovr;
+      }
+      /* the solver runs a loop of recipes (recycled plastic and
+         rubber feeding each other) only while it gains by itself.
+         One that lives off byproducts from outside has to be cut:
          the recipes on one loop, one group per step of it. Leaving
          out any one group cuts it. A spilled byproduct is resolved
-         the same way: all of it used, or none of it made */
-      function programLoop(sol) {
+         the same way: all of it used, or none of it made. With all
+         set, loops that gain are named as well */
+      function programLoop(sol, all) {
         var used = sol.used;
         if (sol.spill) return [["=" + sol.spill],
           used[sol.spill].map(function (u) { return u.rec.key; })];
@@ -7657,7 +7838,7 @@
           path.pop(); color[id] = 2;
         }
         Object.keys(used).forEach(function (id) { if (!color[id] && !found) visit(id); });
-        if (!found) return null;
+        if (!found || (!all && !assignmentHasCycle(programOverrides(sol)))) return null;
         return found.slice(0, -1).map(function (id, i) {
           return used[id].filter(function (u) { return found[i + 1] in u.rec.recipe.in; })
             .map(function (u) { return u.rec.key; });
@@ -7728,14 +7909,7 @@
             banned = bans2; sol = less;
           }
         }
-        var ovr = {};
-        Object.keys(sol.used).forEach(function (id) {
-          var o = mixOvr(sol.used[id].map(function (u) {
-            return { recipe: u.rec.recipe, share: u.amount };
-          }));
-          if (o.mix || o.altId) ovr[id] = o;
-        });
-        return ovr;
+        return programOverrides(sol);
       }
       /* the best assignment of one recipe per item: branch and
          bound on the program, splitting on an item it answers with
@@ -7759,10 +7933,18 @@
         var open = [{ banned: {}, sol: root }], best = null;
         var floor = program.solve(fixed, false);
         if (floor) best = { sol: floor, known: true };
-        for (var solves = 0; open.length && solves < 120;) {
+        for (var solves = 0, cutLoops = false; ; ) {
+          /* out of solves with branches left: once more from the
+             top without any loops, a smaller tree that can hold a
+             better answer than the part of the full one seen */
+          if (open.length && solves >= 120 && !cutLoops) {
+            cutLoops = true; solves = 0;
+            open = [{ banned: {}, sol: root }];
+          }
+          if (!open.length || solves >= 120) break;
           var node = open.pop();
           if (best && programCompare(node.sol, best.sol, 1e-7) <= 0) continue;
-          var groups = programLoop(node.sol);
+          var groups = programLoop(node.sol, cutLoops);
           if (!groups) {
             var split = null, splitShare = 0;
             Object.keys(node.sol.used).forEach(function (id) {
@@ -8226,7 +8408,7 @@
           var res = solveMulti(effDemands, { targetId: state.target, targetIds: targetIdsOf(effDemands), ovr: o });
           out.res = res;
           if (!assignmentHasCycle(o)) {
-            var bad = false, i;
+            var bad = !res.settled, i;
             for (i = 0; i < res.raws.length; i++) if (!ITEMS[res.raws[i].id].raw && !ITEMS[res.raws[i].id].recipe) { bad = true; break; }
             if (!bad && !(prio && (prio.priorityForbidden.length
                 || !(prio.repRate > 0)))) {
@@ -8453,7 +8635,7 @@
 
         /* sound whole-subtree validity prunes, checked before any
            completion is evaluated:
-           - a cycle that runs only through fixed recipes (decided
+           - a loop without a gain that runs only through fixed recipes (decided
              candidates / non-candidate items) is present
              in every completion, so none of them can be valid;
            - an item that is force-demanded (reachable from the demands
@@ -8464,27 +8646,18 @@
              outside the specified resources that no completion can
              produce and no byproduct in the closure can cover makes
              every completion infeasible the same way. */
-        function fixedEdges(id) {
+        function fixedRecipe(id) {
           if (candSet[id] && !(id in assign)) return null; /* can still change */
-          var opts = optionsNow(id);
-          return opts.length ? Object.keys(opts[0].in) : [];
+          return optionsNow(id)[0] || null;
+        }
+        function fixedEdges(id) {
+          var r = fixedRecipe(id);
+          return r ? Object.keys(r.in) : [];
         }
         function hasFixedCycle() {
-          var color = {};
-          function visit(id) {
-            color[id] = 1;
-            var es = fixedEdges(id);
-            if (es) for (var i = 0; i < es.length; i++) {
-              var k = es[i];
-              if (!ITEMS[k]) continue;
-              if (color[k] === 1) return true;
-              if (!color[k] && visit(k)) return true;
-            }
-            color[id] = 2;
-            return false;
-          }
-          for (var id in inClosure) if (!color[id] && visit(id)) return true;
-          return false;
+          return recipeLoops(Object.keys(inClosure), fixedRecipe).some(function (loop) {
+            return !loopGains(loop, fixedRecipe);
+          });
         }
         /* possible-reachable (items some completion may demand)
            and forced-reachable (items every completion demands,
@@ -8513,7 +8686,7 @@
               });
               es = inter ? Object.keys(inter) : [];
             } else {
-              es = fixedEdges(y) || [];
+              es = fixedEdges(y);
             }
             es.forEach(function (k) { if (!forced[k]) q2.push(k); });
           }
@@ -8883,8 +9056,8 @@
           typedDemands, targetDifficulty, targetWeight, uncheckedActive, allocationActive,
           scaleDemands, representativeRate, priorityScaleLimit,
           waterfillUnchecked, prioritySolve, targetIdsOf,
-          tierCap, researchNameDone, altResearchOk, altUsable, searchScaleRate,
-          altAsOvr, assignmentHasCycle, objectiveOf, evalAssignment, evalAssignmentSoft, objBetter,
+          tierCap, researchNameDone, altResearchOk, altOwned, altUsable, searchScaleRate,
+          altAsOvr, solveLinear, recipeLoops, loopGains, assignmentHasCycle, objectiveOf, evalAssignment, evalAssignmentSoft, objBetter,
           stageFoundations, bestSnapBetter, createExactSearch];
         return "\"use strict\";\n"
           + "var MACHINES=null,FOOTPRINTS=null,ITEMS=null,ALT_RECIPES=[],ALT_TIER={},ALT_ROUTES={},"
@@ -9184,13 +9357,13 @@
          that was generated, without re-running the search */
       var layoutOvrPin = null;
       /* the search depth picked next to the generate button. It is
-         deliberately NOT persisted: every page load starts at "off".
+         deliberately NOT persisted: every page load starts at "small".
          The calc tab's own calculation only ever uses the light end
          of it — "off" is the plain standard-recipe plan and
          anything above it is the fast small search — while the exact
          searches （中 / 大 / 最大） run only from the generate button,
          in the generation flow further down. */
-      var searchDepth = "off";
+      var searchDepth = "small";
       var DEPTH_LEVELS = [
         { id: "off", ja: "オフ" }, { id: "small", ja: "小" }, { id: "mid", ja: "中" },
         { id: "large", ja: "大" }, { id: "max", ja: "最大" }
@@ -10483,7 +10656,7 @@
       /* the depth slider and, directly under it, the tier stepper and
          the three "include" settings for the alternate gates. All sit
          with the generate button they belong to. The depth is NOT
-         saved (every load starts back at オフ); the tier and the
+         saved (every load starts back at 小); the tier and the
          settings ARE saved. This box is rendered by render() —
          including on the empty-rate branch — so there is exactly one
          copy of each control in the calc tab, bound fresh by
@@ -10965,6 +11138,26 @@
           return it.ja + "：レシピが使えないため、外部供給として扱われます。";
         });
       }
+      /* one note per recipe loop in a result. A loop none of whose
+         items comes from anywhere else stands still until someone
+         puts the first items in by hand, so that is said */
+      function loopNotes(res) {
+        var needs = {};
+        res.rows.forEach(function (r) {
+          var need = needs[r.itemId] = needs[r.itemId] || { in: {}, out: 1 };
+          Object.keys(r.inputs).forEach(function (k) { need.in[k] = 1; });
+        });
+        return recipeLoops(Object.keys(needs), function (id) { return needs[id] || null; }).map(function (loop) {
+          var names = loop.map(function (id) { return ITEMS[id].ja; });
+          var fed = res.rows.some(function (r) {
+            return (loop.indexOf(r.itemId) >= 0
+                && !loop.some(function (id) { return id in r.inputs; }))
+              || (r.by && loop.some(function (id) { return id in r.by; }));
+          });
+          return names.join("と") + "は、互いを材料にする循環レシピで作ります。"
+            + (fed ? "" : "循環の外からの供給がないため、最初の稼働時だけ" + names.join("か") + "を手で投入してください。");
+        });
+      }
       function shortageListHtml(lines) {
         if (!lines.length) return "";
         return '<div class="guide"><ul>'
@@ -11003,9 +11196,9 @@
           if (!a) return;
           var t = ALT_TIER[altId];
           if (t != null && t > state.tier) {
-            tierLines.push({ tier: t, text: "代替『" + a.ja + "』：ティア" + t + "で解放" });
+            tierLines.push({ tier: t, text: (a.std ? "『" : "代替『") + a.ja + "』：ティア" + t + "で解放" });
           }
-          if (!altAcquired[altId]) {
+          if (!altOwned(altId)) {
             acqLines.push("ハードドライブで代替『" + a.ja + "』の解放が必要です。");
           }
           (ALT_ROUTES[altId] || []).forEach(function (r) {
@@ -11542,7 +11735,7 @@
         /* notes live with the result and appear only when they apply to
            this calculation: a variable-power machine in the chain, or
            hand-gathered / external supplies among the raw resources */
-        var notes = [];
+        var notes = loopNotes(res);
         /* the clock-grid note: only when the tolerance stands
            at the nominal rate, when the scale actually cut
            the rate, or when no feasible grid rate was found at
@@ -11592,7 +11785,7 @@
 
         /* the depth slider sits with the generate button it belongs
            to: it only affects what the button does, it is not saved,
-           and every load starts back at オフ. The unacquired-alternates
+           and every load starts back at 小. The unacquired-alternates
            switch rides directly under the slider, inside the same box. */
         html += depthBoxHtml();
         html += genButtonHtml(plan);
@@ -12250,9 +12443,12 @@
         var empty = document.getElementById("alt-empty");
         if (!grid) return;
         /* the progress bar counts only the alternates at or below
-           the current tier cap (all 105 while the cap is lifted) */
+           the current tier cap (all of them while the cap is
+           lifted); the table's second standard recipes need no
+           hard drive and are not listed */
+        var list = ALT_RECIPES.filter(function (r) { return !r.std; });
         var cap = tierCap();
-        var inScope = ALT_RECIPES.filter(function (r) { return (ALT_TIER[r.id] || 0) <= cap; });
+        var inScope = list.filter(function (r) { return (ALT_TIER[r.id] || 0) <= cap; });
         var got = inScope.filter(function (r) { return altAcquired[r.id]; }).length;
         var total = inScope.length;
         var countEl = document.getElementById("alt-count");
@@ -12265,7 +12461,7 @@
         if (barEl) barEl.style.width = pct + "%";
         if (wrapEl) wrapEl.setAttribute("aria-valuenow", String(pct));
         var q = altSearch.trim().toLowerCase();
-        var visible = ALT_RECIPES.filter(function (r) {
+        var visible = list.filter(function (r) {
           var isGot = !!altAcquired[r.id];
           if (altFilter === "got" && !isGot) return false;
           if (altFilter === "not" && isGot) return false;
@@ -21206,6 +21402,9 @@
           + '</div></div></div></div>';
 
         var notesHtml = "";
+        var loopText = plan.rate > 0 ? loopNotes(res) : [];
+        if (loopText.length) notesHtml += '<div class="calc-notes">'
+          + loopText.map(function (n) { return "<p>" + esc(n) + "</p>"; }).join("") + "</div>";
         if (plan.rate > 0 && plan.clockGridOk === false && layoutClockPin !== "legacy") {
           notesHtml += '<div class="calc-notes"><p>' + (plan.priorityKept
             ? "優先目標を設定した数で確保するため、ライン全体は下げていません。全機械のクロックを0.0001%刻みにそろえられる組み合わせが見つからなかったため、表示のクロックは0.0001%刻みに丸めています。"
@@ -21248,7 +21447,7 @@
           + '<li><b>分岐・合流</b>：分岐で消費STEPへ取り出し、生産物は合流して戻ります。丸＝分配器、三角＝合流器です（曲がり角には付きません）。生産が消費より下にある幹線は上向きに流れ、流量は取り出すと減り、合流すると増えます。</li>'
           + '<li><b>終端タグ</b>：ラインの終わりのアイコンと流量です。橙色は完成品、緑色は余剰・副産物です。</li>'
           + '<li><b>並行ライン</b>：流量が1本の上限を超える幹線は、複数本の縦線として並びます。各ラインの流量は幹線タグの下の小タグ、終端タグもラインごとです。合流・分岐は分配器・合流器の印の所でラインへ分かれて入ります。合計流量を1本で運ぶ区間はありません。流量のない区間は描かれないため、縦線が途中で終わって次の合流・分岐から始まることがあります。</li>'
-          + (busModel.reverse ? '<li><b>上向きの区間</b>：下流の副産物が上流へ戻る流れです。</li>' : '')
+          + (busModel.reverse ? '<li><b>上向きの区間</b>：下流の副産物や循環レシピの材料が、上流へ戻る流れです。</li>' : '')
           + '</ul>'
           + '<h4 class="guide-h">プレート内の本線</h4>'
           + '<ul>'
@@ -21390,8 +21589,8 @@
         Object.keys(usedAlts).forEach(function (altId) {
           var a = ALT_BY_ID[altId];
           var t = ALT_TIER[altId];
-          if (t != null && t > state.tier) tierLines.push({ tier: t, text: "代替『" + a.ja + "』：ティア" + t + "で解放" });
-          if (!altAcquired[altId]) acqLines.push("ハードドライブで代替『" + a.ja + "』の解放が必要");
+          if (t != null && t > state.tier) tierLines.push({ tier: t, text: (a.std ? "『" : "代替『") + a.ja + "』：ティア" + t + "で解放" });
+          if (!altOwned(altId)) acqLines.push("ハードドライブで代替『" + a.ja + "』の解放が必要");
           /* every dependency on the alternate's schematic must
              hold (see altResearchOk), so each unfinished research
              entry is due a line, whatever the tier already covers */

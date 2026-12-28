@@ -160,6 +160,7 @@ test("探索「小」は限界率を下げず、収支も保つ", () => {
   const app = loadApp();
   const cond = { ...LIMIT, useUnacquiredAlt: true, useUnresearchedAlt: true,
     targets: [{ id: "modular_frame", rate: 1 }] };
+  app.searchDepth = "off";
   const off = plan(app, cond).rate;
   app.searchDepth = "small";
   const p = plan(app, cond);
@@ -220,6 +221,73 @@ test("レシピの併用：保存した組み合わせから同じ計画に戻�
   const back = app.runPlan(app.ovrFromAltMap(plain(app.autoAltMap(app.optimizedOverrides()))));
   assertClose(back.rate, p.rate, "限界率");
   assert.deepEqual(plain(back.res.rows.map((r) => r.id)), plain(p.res.rows.map((r) => r.id)));
+});
+
+// 再生プラスチックと再生ゴムの循環。原油だけを制限にする。
+const LOOP = { ...ALL_OPEN, mode: "limit", ocCap: 2.5, useUnacquiredAlt: true,
+  nodeSpec: { crude_oil: { normal: 1 }, water: { count: 20 } } };
+const alts = (app, map) => app.ovrFromAltMap(map);
+
+for (const recipeMix of [false, true]) {
+  test(`循環レシピ：原油からの理論上限までプラスチックを作る（併用 ${recipeMix ? "ON" : "OFF"}）`, () => {
+    const app = loadApp();
+    app.searchDepth = "small";
+    const p = plan(app, { ...LOOP, recipeMix, targets: [{ id: "plastic", rate: 1 }] });
+    // 原油30→廃重油40→希釈燃料80→（循環で燃料と同量の）プラスチック80。残りは合成樹脂20から。
+    const crude = app.specifiedNodeSupply().crude_oil;
+    assert.ok(p.rate >= crude * 80 / 30 * (1 - PPM), `${p.rate}`);
+    assert.ok(p.rate <= app.recipeProgram().solve({}, false).values[0] * (1 + PPM), `${p.rate}`);
+    assertWithinSupply(app, p);
+    assertBalanced(p, 2.5);
+  });
+}
+
+test("循環レシピ：循環の材料が循環自身の副産物を増やす場合も、収支が合う", () => {
+  const app = loadApp();
+  plan(app, { ...LOOP, targets: [{ id: "plastic", rate: 60 }] });
+  // 標準の廃重油は、原油30から廃重油10とプラスチック20。純生産60に対し、
+  // 循環の総生産pは p + 0.75p = 60 + 0.25p から40になる。
+  const ovr = alts(app, { plastic: "recycled_plastic", rubber: "recycled_rubber", fuel: "diluted_fuel" });
+  const res = app.solveMulti({ plastic: 60 }, { ovr });
+  const made = Object.fromEntries(res.rows.map((r) => [r.id, r.produced]));
+  assert.ok(res.settled);
+  assertClose(made.plastic, 40, "プラスチック");
+  assertClose(made.rubber, 20, "ゴム");
+  assertClose(made.fuel, 30, "燃料");
+  assertClose(made.heavy_oil_residue, 15, "廃重油");
+});
+
+test("循環レシピ：作る量が戻す量を上回らない循環は使わない", () => {
+  const app = loadApp();
+  const map = { plastic: "recycled_plastic", rubber: "recycled_rubber" };
+  assert.equal(app.assignmentHasCycle(alts(app, map)), false);
+  app.ALT_BY_ID.recycled_plastic.outRate = app.ALT_BY_ID.recycled_rubber.outRate = 30;
+  assert.equal(app.assignmentHasCycle(alts(app, map)), true);
+});
+
+test("循環レシピ：外からの供給がない循環だけ、最初の投入を案内する", () => {
+  const app = loadApp();
+  plan(app, { ...LOOP, targets: [{ id: "plastic", rate: 60 }] });
+  const notes = (map) => plain(app.loopNotes(app.solveMulti({ plastic: 60 }, { ovr: alts(app, map) })));
+  const loop = { plastic: "recycled_plastic", rubber: "recycled_rubber", fuel: "diluted_fuel" };
+  assert.deepEqual(notes({}), []);
+  assert.match(notes({ ...loop, heavy_oil_residue: "alt_heavy_oil_residue" })[0], /手で投入/);
+  assert.doesNotMatch(notes(loop)[0], /手で投入/);
+});
+
+test("標準レシピの残留プラスチック・ゴム・燃料は、獲得の登録なしでティア5から使える", () => {
+  const app = loadApp();
+  for (const id of ["residual_plastic", "residual_rubber", "residual_fuel"]) {
+    app.state.tier = 4;
+    assert.equal(app.altUsable(id), false, id);
+    app.state.tier = 5;
+    assert.equal(app.altUsable(id), true, id);
+  }
+  assert.equal(app.altUsable("recycled_plastic"), false);
+});
+
+test("探索の深度の初期値は「小」", () => {
+  assert.equal(loadApp().searchDepth, "small");
 });
 
 test("並列探索のWorkerに、必要な関数と変数がそろっている", () => {
