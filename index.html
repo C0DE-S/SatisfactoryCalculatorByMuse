@@ -471,7 +471,7 @@
          primary button copies .gen-btn */
       .modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(5,6,8,.72); display: flex; align-items: center; justify-content: center; padding: 18px; }
       .modal-backdrop[hidden] { display: none; }
-      .modal { width: 100%; max-width: 420px; background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+      .modal { width: 100%; max-width: 420px; background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden auto; max-height: calc(100dvh - 36px); }
       .modal-body { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.7; }
       .modal-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
       .modal:focus { outline: none; }
@@ -483,6 +483,8 @@
         box-shadow: 0 6px 20px rgba(0,0,0,.5); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere;
       }
       .toast:empty { display: none; }
+      .toast button { pointer-events: auto; margin-left: 12px; min-height: 36px; padding: 4px 12px; background: var(--panel-3);
+        color: var(--orange); border: 1px solid var(--orange-deep); border-radius: 4px; font: inherit; font-weight: 700; cursor: pointer; }
       @media (min-width: 1024px) { .toast { bottom: 28px; } }
       .modal-btn { appearance: none; cursor: pointer; min-height: 40px; padding: 6px 14px; background: var(--panel-3); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 600; font-size: 15px; }
       .modal-btn:active { border-color: var(--orange); color: var(--orange); }
@@ -1688,8 +1690,8 @@
            other side instead of swapping columns */
         #layout-stages #layout-view { height: calc(100dvh - 188px); min-height: 420px; }
         .layout-plan-panel { max-height: calc(100dvh - 212px); }
-        .floor-window { max-height: calc(100dvh - 212px); }
-        .fp-grid-wrap { max-height: calc(100dvh - 286px); }
+        .floor-window { max-height: calc(100dvh - 265px); }
+        .fp-grid-wrap { max-height: calc(100dvh - 339px); }
         /* the guide under the two columns: the title spans the
            whole width and the headed sections flow down balanced
            text columns. Which of 3 or 4 columns stands shorter
@@ -2013,14 +2015,14 @@
          opening, minimising or moving never shifts the grid */
       #tool-floor { position: relative; min-width: 0; max-width: 100%; box-sizing: border-box; }
       .floor-window {
-        top: 71px; left: 8px;
+        top: 124px; left: 8px;
         width: min(420px, calc(100% - 16px));
-        max-height: calc(100dvh - 292px);
+        max-height: calc(100dvh - 330px);
       }
       .fp-grid-card .bal-zoom { margin-left: auto; }
       /* phone: the grid head wraps the zoom buttons to a second
          row, so the window starts below that taller head */
-      @media (max-width: 1023px) { .floor-window { top: 92px; } }
+      @media (max-width: 1023px) { .floor-window { top: 178px; } }
       .fp-size-row { display: flex; gap: 10px; }
       @media (max-width: 560px) {
         .fp-size-row { gap: 6px; }
@@ -2036,6 +2038,16 @@
       /* the status line keeps its own row whether or not it has
          anything to say: appearing text must never push the
          buttons and grid below it down (no layout shift) */
+      .fp-bar { display: flex; align-items: center; gap: 6px; height: 53px;
+        margin: 0; padding: 0 12px; border-bottom: 1px solid var(--line); }
+      .fp-bar .bal-zbtn { flex: none; }
+      .fp-bar .fp-sel-lab { flex: 1 1 0; margin-left: 8px; }
+      @media (max-width: 1023px) {
+        .fp-bar { flex-wrap: wrap; align-content: center; height: 86px; padding: 0 8px; }
+        .fp-bar .fp-sel-lab { flex: 0 0 100%; order: -1; margin-left: 0; font-size: 12px; }
+        .fp-bar .bal-zbtn { flex: 1 1 0; justify-content: center; padding: 4px 2px; white-space: nowrap; }
+        .fp-bar .fp-ico, .fp-bar .fp-key { display: none; }
+      }
       .fp-sel-lab { flex: 0 0 100%; min-width: 0; min-height: 1.5em;
         font-size: 12.5px; font-weight: 700; color: var(--muted);
         line-height: 1.5; white-space: nowrap; overflow: hidden;
@@ -2544,6 +2556,7 @@
           <span class="en">Load Balancer</span>
         </div>
         <div class="panel-body">
+          <p class="gh-status">ベルトの流れを決まった本数へ均等に分ける、分配器と合流器のつなぎ方を図にします。</p>
           <div class="bal-set-row"><span class="bal-set-label">入力ベルト</span><select class="bal-select" id="bal-incount" aria-label="入力ベルトの本数"></select></div>
           <div id="bal-inputs"></div>
           <div class="bal-set-row"><span class="bal-set-label">出力（分割数）</span><select class="bal-select" id="bal-outcount" aria-label="出力ベルトの本数（分割数）"></select></div>
@@ -2582,6 +2595,7 @@
           <span class="en">Power Map</span>
         </div>
         <div class="panel-body">
+          <p class="gh-status">並べた機械の台数から、必要な電柱と電線の数、そのつなぎ方を図にします。1列は30台までです。</p>
           <div class="bal-set-row"><span class="bal-set-label">列数</span><select class="bal-select" id="pow-rowcount" aria-label="列数"></select></div>
           <div id="pow-rows"></div>
           <div class="bal-set-row"><span class="bal-set-label">電柱</span><select class="bal-select" id="pow-pole" aria-label="電柱の種類">
@@ -2628,6 +2642,7 @@
           <span class="en">Power Generation</span>
         </div>
         <div class="panel-body">
+          <p class="gh-status">必要な電力を賄う発電機の台数と燃料の量を、燃料ごとに計算します。</p>
           <div class="bal-set-row"><span class="bal-set-label">必要な電力</span><input class="bal-rate-input num" id="gen-mw" type="text" inputmode="decimal" autocomplete="off" aria-label="必要な電力（MW）" /><span class="bal-unit">MW</span></div>
           <div class="bal-set-row"><span class="bal-set-label">クロック上限</span><select class="bal-select" id="gen-clock" aria-label="発電機のクロック上限">
             <option value="1">100%</option>
@@ -2685,6 +2700,7 @@
         </div>
         <div class="modal-body">
         <div class="panel-body">
+          <p class="gh-status">機械を土台の上に自分で並べる下書きです。計算結果から自動で作る配置図は「配置」タブにあります。</p>
           <div class="fp-size-row">
             <div class="bal-set-row"><span class="bal-set-label">横</span><select class="bal-select" id="fp-cols" aria-label="土台の横マス数"></select></div>
             <div class="bal-set-row"><span class="bal-set-label">縦</span><select class="bal-select" id="fp-rows" aria-label="土台の縦マス数"></select></div>
@@ -2705,10 +2721,6 @@
             <button class="bal-zbtn" id="fp-block-pick" type="button" aria-pressed="false">エリアを置く</button>
           </div>
           <div class="fp-actions">
-            <span class="fp-sel-lab" id="fp-sel-lab"></span>
-            <button class="bal-zbtn" id="fp-rotate-left" type="button" aria-label="左回転（45°、Qキー）" title="左回転（Q）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>左回転<span class="fp-key" aria-hidden="true">Q</span></button>
-            <button class="bal-zbtn" id="fp-rotate-right" type="button" aria-label="右回転（45°、Eキー）" title="右回転（E）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>右回転<span class="fp-key" aria-hidden="true">E</span></button>
-            <button class="bal-zbtn" id="fp-delete" type="button" aria-label="削除（Deleteキー）" title="削除（Del）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>削除<span class="fp-key" aria-hidden="true">Del</span></button>
             <button class="bal-zbtn" id="fp-clear" type="button">この階を消去</button>
             <button class="bal-zbtn" id="fp-multi" type="button" aria-pressed="false" title="タップで追加選択、空きドラッグで範囲選択">複数選択</button>
           </div>
@@ -2740,6 +2752,14 @@
            the window is minimised -->
       <div class="stage fp-grid-card" id="fp-grid-card">
         <div class="stage-head"><span class="step">図</span><span class="st-name">土台グリッド</span><span class="bal-zoom" role="group" aria-label="土台グリッドの表示倍率"><button class="bal-zbtn" id="fp-zout" type="button" aria-label="縮小">−</button><button class="bal-zbtn" id="fp-zin" type="button" aria-label="拡大">+</button><button class="bal-zbtn fit" id="fp-zhome" type="button">初期位置</button><button class="bal-zbtn fit" id="fp-zfit" type="button">全体表示</button></span></div>
+        <div class="fp-actions fp-bar" role="group" aria-label="配置の操作">
+          <button class="bal-zbtn" id="fp-undo" type="button" title="元に戻す（Ctrl+Z）">戻す</button>
+          <button class="bal-zbtn" id="fp-redo" type="button" title="やり直す（Ctrl+Y）">やり直す</button>
+          <button class="bal-zbtn" id="fp-rotate-left" type="button" aria-label="左回転（45°、Qキー）" title="左回転（Q）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>左回転<span class="fp-key" aria-hidden="true">Q</span></button>
+          <button class="bal-zbtn" id="fp-rotate-right" type="button" aria-label="右回転（45°、Eキー）" title="右回転（E）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>右回転<span class="fp-key" aria-hidden="true">E</span></button>
+          <button class="bal-zbtn" id="fp-delete" type="button" aria-label="削除（Deleteキー）" title="削除（Del）"><svg class="fp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>削除<span class="fp-key" aria-hidden="true">Del</span></button>
+          <span class="fp-sel-lab" id="fp-sel-lab" role="status"></span>
+        </div>
         <div class="fp-grid-wrap bal-view" id="fp-grid-wrap" role="group" aria-label="土台グリッドの表示"><div class="fp-grid bal-canvas" id="fp-grid" aria-label="土台グリッド"></div></div>
       </div>
       <div class="legend-panel">
@@ -2753,9 +2773,9 @@
             </ul>
             <h4 class="guide-h">操作</h4>
             <ul>
-              <li>操作類はグリッドの上に重なる窓に入っています。見出しをドラッグで移動、「閉じる」「開く」で最小化・復元できます（スマホでは最初は最小化され、機械を選ぶと自動で最小化されます）。拡縮はグリッド見出しのボタンです。</li>
+              <li>操作類はグリッドの上に重なる窓に入っています。見出しをドラッグで移動、「閉じる」「開く」で最小化・復元できます（スマホでは最初は最小化され、機械を選ぶと自動で最小化されます）。グリッドの上の帯には、戻す・やり直す・回転・削除のボタンと、次にする操作の案内が出ます。拡縮はグリッド見出しのボタンです。</li>
               <li>機械を選んでマスをタップすると置けます。置く位置は機械の中心が50cm刻みにスナップし、カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択できます（選択しただけでは薄い表示は出ません）。ドラッグで動かすと着地位置が薄く表示され、重なる位置では赤くなります。選択して別のマスをタップして移すこともできます。他の配置物と重なっていなければ置けます（土台からはみ出す位置は不可です）。機械名は回転しても水平に表示されます。</li>
-              <li>回転は選択中の機械、または置く前の向きに効きます。置いた機械は右クリック（スマホでは長押し）でも左回転・右回転・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（Ctrl+Zで戻せます）。</li>
+              <li>回転は選択中の機械、または置く前の向きに効きます。置いた機械は右クリック（スマホでは長押し）でも左回転・右回転・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（「戻す」で戻せます）。</li>
               <li>「配置タブの台数を読み込む」と、今の条件で必要な機械台数が残数として出ます。置くたびに減り、消すと戻ります。残数は全階の合計で数えます。</li>
               <li>配置不可エリアは横×縦のメートルを指定して置けます。エリアと重なる機械は置けず、機械と重なるエリアも置けません。移動・回転・削除・保存は機械と同じです。小さい機械は色と1文字の印で見分けられます（パレットの色付き印と同じ色・文字です）。</li>
               <li>複数選択もできます。空きをドラッグすると範囲選択です（Shift併用で今の選択に追加）。ShiftまたはCtrlを押しながらクリックでも追加選択できます。「複数選択」ボタンを入れると、タップで追加・解除、空きドラッグで範囲選択になります（スマホはこちら）。選択したままドラッグでまとめて移動、回転・削除・コピー・切り取りもまとめて効きます。回転は選択全体の中心を中心にまとめて回り（機械の向きも一緒に回ります）、全部収まる時だけ回ります。図の移動はスペースキーを押しながらドラッグです（スマホではそのままドラッグで移動できます）。</li>
@@ -10488,7 +10508,8 @@
          "tools" field; saves written before it existed simply lack
          the field and fall back to the defaults here). Declared next
          to saveState because saveState reads it. */
-      var BAL_MAX_IN = 8;
+      var BAL_MAX_IN = 8, BAL_MAX_RATE = 100000;
+      var FP_MAX_ITEMS = 400; /* per floor */
       var POW_MAX_ROWS = 10, POW_MAX_PER = 30;
       var GEN_MAX_MW = 10000000;
       function balNormalize(t) {
@@ -10506,7 +10527,7 @@
         if (isFinite(n)) d.inCount = Math.min(BAL_MAX_IN, Math.max(1, n));
         if (Array.isArray(t.inputs)) {
           d.inputs = t.inputs.slice(0, BAL_MAX_IN).map(function (v) {
-            var x = Number(v); return isFinite(x) && x > 0 ? x : 0;
+            var x = Number(v); return isFinite(x) && x > 0 ? Math.min(BAL_MAX_RATE, x) : 0;
           });
         }
         while (d.inputs.length < d.inCount) d.inputs.push(600);
@@ -10534,7 +10555,7 @@
           if (isFinite(fr)) d.floor.rows = Math.min(30, Math.max(2, fr));
           var normItems = function (arr) {
             if (!Array.isArray(arr)) return [];
-            return arr.slice(0, 400).filter(function (it) {
+            return arr.slice(0, FP_MAX_ITEMS).filter(function (it) {
               return it && typeof it.t === "string"
                 && isFinite(Number(it.x)) && isFinite(Number(it.y));
             }).map(function (it) {
@@ -10582,7 +10603,7 @@
          watches there instead of at each control: a snapshot of
          the calculation conditions (targets / mode / tier /
          depth / node spec / acquired alternates / MAM research /
-         folds / tools settings — not the current tab, search
+         folds / tools settings — not the current tab or tool, search
          text, generated layout or depot) is taken on each save
          and committed as one step once edits pause for 600ms,
          so typing a rate or tapping a stepper repeatedly is one
@@ -10613,7 +10634,7 @@
           folds: { picker: foldOpen.picker, process: foldOpen.process,
             processTouched: processFoldTouched },
           progressView: progressView, layoutSwapped: layoutSwapped,
-          tools: { tool: balState.tool, inCount: balState.inCount,
+          tools: { inCount: balState.inCount,
             inputs: balState.inputs.slice(), out: balState.out,
             powRows: balState.powRows.slice(), powMk: balState.powMk,
             genMw: balState.genMw, genClock: balState.genClock,
@@ -10693,7 +10714,10 @@
         }
         progressView = s.progressView === "mam" ? "mam" : "alt";
         layoutSwapped = s.layoutSwapped === true;
-        balState = balNormalize(s.tools);
+        balState = balNormalize(Object.assign({}, s.tools, { tool: balState.tool }));
+        /* the selection holds item positions, which the restored
+           floor no longer shares */
+        fpClearSel(); fpPick = null; fpPasteGroup = null; fpNotice = "";
         /* refresh every surface the snapshot touches, the same
            way the controls themselves do; hidden tabs only mark
            dirty and re-render on entry */
@@ -10739,10 +10763,7 @@
         var key = (e.key || "").toLowerCase();
         var undo = key === "z" && !e.shiftKey;
         var redo = (key === "z" && e.shiftKey) || key === "y";
-        if (!undo && !redo) return;
-        /* a dialog is up: the conditions a running search or a
-           pending answer was asked under must not move */
-        if (openModal()) { e.preventDefault(); return; }
+        if ((!undo && !redo) || openModal()) return;
         /* inside a text field the browser's own undo/redo wins;
            the confirmed value reaches the history via saveState */
         var t = e.target;
@@ -10753,8 +10774,33 @@
                     "url", "tel"].indexOf((t.type || "text").toLowerCase()) !== -1)))
           return;
         e.preventDefault();
-        if (undo) historyUndo(); else historyRedo();
+        historyStep(undo);
       });
+      /* undo / redo by key or button, saying what changed: it can
+         be on a tab that is not showing */
+      function historyStep(undo) {
+        historyCommitPending();
+        var before = JSON.parse(historyCommitted || "{}");
+        if (!(undo ? historyUndo() : historyRedo())) {
+          showToast(undo ? "これ以上は戻せません。" : "やり直せる操作はありません。");
+          return;
+        }
+        showToast((undo ? "元に戻しました：" : "やり直しました：") + historyDiffText(before, JSON.parse(historyCommitted)));
+      }
+      function historyDiffText(a, b) {
+        var names = [];
+        function differs(x, y, keys) {
+          return keys.some(function (k) { return JSON.stringify((x || {})[k]) !== JSON.stringify((y || {})[k]); });
+        }
+        if (differs(a, b, ["alt", "research"])) names.push("進捗");
+        if (differs(a.tools, b.tools, ["inCount", "inputs", "out"])) names.push("バランサー");
+        if (differs(a.tools, b.tools, ["powRows", "powMk"])) names.push("配電マップ");
+        if (differs(a.tools, b.tools, ["genMw", "genClock", "geysers"])) names.push("発電計算");
+        if (differs(a.tools, b.tools, ["floor"])) names.push("配置レイアウト");
+        if (differs(a, b, ["targets", "mode", "ocCap", "tier", "useTierAlt", "useUnacquiredAlt",
+          "useUnresearchedAlt", "nodeMaximize", "recipeMix", "depth", "nodeSpec"])) names.push("計算の条件");
+        return names.join("、") || "表示の設定";
+      }
       var pickerEl = document.getElementById("picker");
       var outEl = document.getElementById("output");
       var depthPanelEl = document.getElementById("depth-panel");
@@ -13120,6 +13166,9 @@
         document.getElementById("tabbtn-alt").setAttribute("aria-selected", name === "alt" ? "true" : "false");
         document.getElementById("tabbtn-depot").setAttribute("aria-selected", name === "depot" ? "true" : "false");
         document.getElementById("tabbtn-tools").setAttribute("aria-selected", name === "tools" ? "true" : "false");
+        document.querySelectorAll(".tab-btn").forEach(function (b) {
+          b.tabIndex = b.getAttribute("aria-selected") === "true" ? 0 : -1;
+        });
         window.scrollTo(0, 0);
         /* the diagram viewport only has a size (so can fit itself)
            once the layout tab is visible; entering also re-places
@@ -13150,6 +13199,19 @@
       document.getElementById("tabbtn-alt").addEventListener("click", function () { switchTab("alt"); });
       document.getElementById("tabbtn-depot").addEventListener("click", function () { switchTab("depot"); });
       document.getElementById("tabbtn-tools").addEventListener("click", function () { switchTab("tools"); });
+      /* the tab bar is one Tab stop; arrows, Home and End move in it */
+      document.querySelector(".tabs").addEventListener("keydown", function (e) {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+        var btns = Array.prototype.slice.call(this.querySelectorAll(".tab-btn"));
+        var i = btns.indexOf(e.target), n = btns.length;
+        var to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+        if (i < 0 || to === undefined) return;
+        e.preventDefault();
+        e.stopPropagation(); /* not also a nudge of the floor plan's selection */
+        btns[to].click();
+        btns[to].focus();
+      });
+      document.querySelectorAll('.tab-btn[aria-selected="false"]').forEach(function (b) { b.tabIndex = -1; });
       var gotoCalcBtn = document.getElementById("btn-goto-calc");
       if (gotoCalcBtn) gotoCalcBtn.addEventListener("click", function () { switchTab("calc"); });
 
@@ -22774,15 +22836,29 @@
         var btn = id && document.getElementById(id);
         if (id === "confirm-cancel" && btn.hidden && document.getElementById("confirm-no").hidden)
           btn = document.getElementById("confirm-yes"); /* a notice: its one button closes it */
+        e.preventDefault(); /* this press is the dialog's alone */
         if (btn && !btn.hidden && !btn.disabled) btn.click();
       });
       var toastTimer = null;
-      function showToast(msg) {
+      function showToast(msg, undoable) {
         var el = document.getElementById("toast");
         if (!el) return;
         el.textContent = msg;
+        if (undoable) {
+          historyCommitPending();
+          var at = historyCommitted, btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = "元に戻す";
+          btn.addEventListener("click", function () {
+            historyCommitPending();
+            /* a later edit would be undone in its place */
+            if (historyCommitted !== at) showToast("そのあとに別の変更をしたため、ここからは戻せません。");
+            else historyStep(true);
+          });
+          el.appendChild(btn);
+        }
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { el.textContent = ""; }, 4000);
+        toastTimer = setTimeout(function () { el.textContent = ""; }, undoable ? 10000 : 4000);
       }
       function fmtInt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
       function fmtElapsed(ms) {
@@ -24629,9 +24705,14 @@
           inp.addEventListener("input", function () {
             var j = Number(inp.getAttribute("data-bal-in"));
             var v = Number(inp.value);
-            balState.inputs[j] = isFinite(v) && v > 0 ? v : 0;
+            balState.inputs[j] = v > 0 ? Math.min(BAL_MAX_RATE, v) : 0;
             saveState();
             renderBalOutput();
+          });
+          /* leaving the box shows the value in use */
+          inp.addEventListener("change", function () {
+            if (Number(inp.value) > BAL_MAX_RATE) showToast("流量は" + fmtInt(BAL_MAX_RATE) + "個/分までです。");
+            inp.value = balState.inputs[Number(inp.getAttribute("data-bal-in"))];
           });
         });
         document.getElementById("bal-incount").value = String(balState.inCount);
@@ -25464,6 +25545,10 @@
             saveState();
             renderPowOutput();
           });
+          inp.addEventListener("change", function () {
+            if (Number(inp.value) > POW_MAX_PER) showToast("1列に並べられる機械は" + POW_MAX_PER + "台までです。");
+            inp.value = balState.powRows[Number(inp.getAttribute("data-pow-row"))];
+          });
         });
         document.getElementById("pow-rowcount").value = String(balState.powRows.length);
         document.getElementById("pow-pole").value = String(balState.powMk);
@@ -25623,7 +25708,8 @@
       }
       function renderGenNeed() {
         var geo = geothermalPlan(balState.geysers), mw = genFuelNeed();
-        document.getElementById("gen-need").innerHTML = !(balState.genMw > 0) ? ""
+        document.getElementById("gen-need").innerHTML = !(balState.genMw > 0)
+          ? '<p class="gh-status">必要な電力を入力すると、燃料ごとの台数と量が出ます。</p>'
           : (geo.count ? geoCardHtml(geo, mw) : "") + (mw > 0 ? POWER_FUELS : []).map(function (f) {
           var g = GENERATORS[f.gen], p = generatorPlan(f, mw, balState.genClock);
           return genCardHtml(f, p.count + "台", [
@@ -25703,11 +25789,15 @@
         syncPickerPressed();
         render();
         switchTab("calc");
+        showToast("生産目標を「" + ITEMS[id].ja + "」に置き換えました。", true);
       }
       function initGen() {
         var input = document.getElementById("gen-mw");
         input.addEventListener("input", function () {
-          var v = parseRateText(input.value);
+          var text = input.value.replace(/[,，](?=[0-9０-９]{3})/g, "");
+          var v = parseRateText(text);
+          if (!v && text.trim()) return; /* not a number: the last value stays */
+          if (v && v.value > GEN_MAX_MW) showToast("必要な電力は" + fmtInt(GEN_MAX_MW) + " MWまでです。");
           balState.genMw = v ? Math.min(GEN_MAX_MW, v.value) : 0;
           saveState();
           renderGenNeed();
@@ -25827,6 +25917,7 @@
       var fpClip = null;   /* copied / cut machines {items:[{t,r,dx,dy}]} */
       var fpPasteGroup = null; /* armed multi paste (clip items) or null */
       var fpGhostCell = null; /* grid cell the hover ghost is drawn at, or null */
+      var fpDropDrag = null; /* ends a drag without landing it (initFloor) */
       var fpViewCtrl = null; /* grid viewport (setupDiagramView) */
       var fpViewKey = "";    /* cols x rows the view last fitted */
       var fpViewW = 0;       /* viewport width last measured */
@@ -25982,6 +26073,9 @@
         });
         Object.keys(need).forEach(function (k) { if (need[k] <= 0) delete need[k]; });
         balState.floor.need = need;
+        var needSum = Object.keys(need).reduce(function (n, k) { return n + need[k]; }, 0);
+        fpNotice = !needSum ? "読み込める機械がありません。計算タブで目標を設定してください"
+          : (snap ? "配置タブの台数を読み込みました" : "まだ配置図がないため、計算タブの条件で読み込みました") + "（計" + needSum + "台）";
         saveState();
         renderFloor();
       }
@@ -26155,6 +26249,18 @@
         if (f.cur >= f.floors.length) f.cur = f.floors.length - 1;
         fpSelList = fpSelList.filter(function (i) { return i < fpItems().length; });
       }
+      /* a passing word in the status line; the next render puts
+         the standing text back */
+      function fpSay(msg) {
+        var lab = document.getElementById("fp-sel-lab");
+        if (lab) lab.textContent = lab.title = msg;
+      }
+      /* more than a save keeps would be gone after a reload */
+      function fpHasRoom(n) {
+        if (fpItems().length + n <= FP_MAX_ITEMS) return true;
+        fpSay("1つの階に置けるのは" + FP_MAX_ITEMS + "個までです");
+        return false;
+      }
       function fpFlash(t, cx2, cy2, r, it) {
         var grid = document.getElementById("fp-grid");
         if (!grid) return;
@@ -26164,6 +26270,10 @@
            axis-aligned bounding box */
         el.setAttribute("style", fpBoxStyle(fpMach(t, it), cx2, cy2, r));
         grid.appendChild(el);
+        var f = balState.floor, dm = fpDims(t, r, it);
+        fpSay(dm.w > f.cols + 1e-9 || dm.d > f.rows + 1e-9
+          ? fpMach(t, it).ja + "は土台（" + f.cols * 8 + "×" + f.rows * 8 + "m）に収まりません。横・縦のマス数を増やしてください"
+          : "ほかの機械と重なるか、土台からはみ出すため置けません");
         setTimeout(function () { el.remove(); }, 350);
       }
       /* entrance / exit marks by position: one mark per port,
@@ -26282,6 +26392,12 @@
       function renderFloor() {
         var grid = document.getElementById("fp-grid");
         if (!grid) return;
+        if (fpDropDrag) fpDropDrag(); /* it holds elements and positions from before */
+        /* a chip chosen by keyboard is rebuilt below: keep the focus on it */
+        var focused = document.activeElement, focusSel = "";
+        if (focused && focused.matches("[data-fp-pick], [data-fp-floor]") && focused.matches(":focus-visible"))
+          focusSel = focused.dataset.fpPick ? '[data-fp-pick="' + focused.dataset.fpPick + '"]'
+            : '[data-fp-floor="' + focused.dataset.fpFloor + '"]';
         fpGhostCell = null; /* the rebuild below wipes the ghost DOM */
         var ctxEl = document.getElementById("fp-ctx");
         if (ctxEl) ctxEl.hidden = true;
@@ -26337,6 +26453,7 @@
             });
           });
         }
+        if (focusSel && document.querySelector(focusSel)) document.querySelector(focusSel).focus({ preventScroll: true });
         /* grid + machines (the viewport controller owns the
            canvas width and transform; see initFloor) */
         grid.style.aspectRatio = f.cols + " / " + f.rows;
@@ -26374,7 +26491,10 @@
                 + fpFrontDir(fpItems()[one].r) + "）"
               : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置をタップ"
               : (fpPick ? fpMach(fpPick).ja + "の中心を置く位置をタップ（正面："
-                  + fpFrontDir(fpRot) + "）" : ""))));
+                  + fpFrontDir(fpRot) + "）"
+              : fpItems().length ? "機械をタップで選択、ドラッグで移動"
+              : "操作の窓で機械を選び、グリッドをタップして置きます"))));
+          lab.title = lab.textContent;
         }
         var del = document.getElementById("fp-delete");
         if (del) del.disabled = !fpSelList.length;
@@ -26457,6 +26577,7 @@
         if (rowsEl) rowsEl.innerHTML = s;
         function sizeChanged() {
           var before = 0;
+          historyCommitPending();
           balState.floor.floors.forEach(function (fl) { before += fl.items.length; });
           balState.floor.cols = Number(colsEl.value);
           balState.floor.rows = Number(rowsEl.value);
@@ -26465,7 +26586,7 @@
           var after = 0;
           balState.floor.floors.forEach(function (fl) { after += fl.items.length; });
           fpNotice = after < before
-            ? "はみ出した機械" + (before - after) + "台を消しました（Ctrl+Zで戻せます）"
+            ? "はみ出した機械" + (before - after) + "台を消しました（「戻す」で戻せます）"
             : "";
           saveState();
           renderFloor();
@@ -26480,9 +26601,10 @@
           fcEl.addEventListener("change", function () {
             var n = Number(fcEl.value), f = balState.floor;
             var dropped = 0, i2;
+            historyCommitPending();
             for (i2 = n; i2 < f.floors.length; i2++) dropped += f.floors[i2].items.length;
             fpNotice = dropped
-              ? "減らした階の機械" + dropped + "台を消しました（Ctrl+Zで戻せます）" : "";
+              ? "減らした階の機械" + dropped + "台を消しました（「戻す」で戻せます）" : "";
             while (f.floors.length < n) f.floors.push({ items: [] });
             f.floors.length = n;
             if (f.cur >= n) f.cur = n - 1;
@@ -26509,7 +26631,7 @@
           return e.pointerType === "touch" || fpSpaceDown;
         }
         document.addEventListener("keydown", function (ev) {
-          if (ev.key !== " " && ev.code !== "Space") return;
+          if ((ev.key !== " " && ev.code !== "Space") || openModal()) return;
           if (currentTab !== "tools" || balState.tool !== "floor") return;
           var t = ev.target;
           if (t && (t.isContentEditable || t.tagName === "TEXTAREA"
@@ -26540,7 +26662,7 @@
           { natWidth: function (viewW) { return viewW; },
             maxFitHeight: function () {
               return Math.max(340, window.innerHeight
-                - (window.matchMedia("(min-width: 1024px)").matches ? 286 : 368));
+                - (window.matchMedia("(min-width: 1024px)").matches ? 339 : 368));
             },
             panGate: fpSpacePan,
             interactive: function (e) {
@@ -26657,6 +26779,7 @@
         document.getElementById("fp-rotate-right").addEventListener("click", function () { fpRotate(1); });
         function fpDeleteSel() {
           if (!fpSelList.length) return;
+          historyCommitPending(); /* its own undo step, however quick */
           fpSelList.slice().sort(function (a, b) { return b - a; })
             .forEach(function (i) { fpItems().splice(i, 1); });
           fpClearSel();
@@ -26689,6 +26812,7 @@
            copies become the selection when several */
         function fpDuplicateSel() {
           if (!fpSelList.length) return false;
+          if (!fpHasRoom(fpSelList.length)) return true;
           var src = fpSelList.map(function (i) { return fpItems()[i]; });
           var offs = [[8, 0], [0, 8], [-8, 0], [0, -8]];
           var f = balState.floor;
@@ -26735,10 +26859,13 @@
           return true;
         }
         document.getElementById("fp-delete").addEventListener("click", fpDeleteSel);
+        document.getElementById("fp-undo").addEventListener("click", function () { historyStep(true); });
+        document.getElementById("fp-redo").addEventListener("click", function () { historyStep(false); });
         document.getElementById("fp-multi").addEventListener("click", function () {
           fpMultiMode = !fpMultiMode;
           fpNotice = fpMultiMode
             ? "複数選択：タップで追加・解除、空きドラッグで範囲選択" : "";
+          if (fpMultiMode) fpFoldWindowForPick();
           renderFloor();
         });
         /* keyboard shortcuts for the floor plan, in the same
@@ -26768,6 +26895,7 @@
             return { t: it.t, r: it.r, dx: it.x - cx, dy: it.y - cy, w: it.w, h: it.h };
           }) };
           if (cut) {
+            historyCommitPending();
             fpSelList.slice().sort(function (a, b) { return b - a; })
               .forEach(function (i) { fpItems().splice(i, 1); });
             fpClearSel();
@@ -26799,7 +26927,7 @@
         }
         document.addEventListener("keydown", function (ev) {
           if (currentTab !== "tools" || balState.tool !== "floor") return;
-          if (ev.isComposing) return;
+          if (ev.isComposing || ev.defaultPrevented || openModal()) return;
           var t = ev.target;
           if (t && (t.isContentEditable || t.tagName === "TEXTAREA"
               || t.tagName === "SELECT"
@@ -26823,7 +26951,7 @@
             return;
           }
           if (key === "escape") {
-            if (fpSelList.length || fpPick || fpPasteGroup || fpMultiMode) {
+            if (drag || fpSelList.length || fpPick || fpPasteGroup || fpMultiMode) {
               ev.preventDefault();
               fpClearSel(); fpPick = null; fpPasteGroup = null;
               fpMultiMode = false; fpNotice = "";
@@ -26905,6 +27033,8 @@
         }
         document.getElementById("fp-clear").addEventListener("click", function () {
           if (!fpItems().length) return;
+          historyCommitPending();
+          fpNotice = "この階に置いた" + fpItems().length + "個を消しました（「戻す」で戻せます）";
           balState.floor.floors[balState.floor.cur].items = [];
           fpClearSel(); fpPasteGroup = null;
           saveState(); renderFloor();
@@ -26937,6 +27067,24 @@
           if (d.clones) d.clones.forEach(function (c) { c.remove(); });
           d.clones = null;
         }
+        /* the button is still down: its click, whenever it comes,
+           must not land */
+        var dropped = false;
+        fpDropDrag = function () {
+          if (!drag && !band) return;
+          if (drag) dragCleanup(drag);
+          if (band) band.el.remove();
+          drag = null; band = null;
+          dropped = true;
+          grid.dataset.fpSuppressClick = "1";
+        };
+        ["pointerup", "pointercancel"].forEach(function (type) {
+          window.addEventListener(type, function () {
+            if (!dropped) return;
+            dropped = false;
+            setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 50);
+          });
+        });
         fpDragRef.cancel = function () {
           lpCancel();
           if (band) { band.el.remove(); band = null; }
@@ -26974,6 +27122,7 @@
             }
             return;
           }
+          if (ev.button !== 0) return; /* the right button opens the menu */
           var idx = Number(el.getAttribute("data-fp-i"));
           var it = fpItems()[idx];
           if (!it) return;
@@ -27182,7 +27331,10 @@
                      x: e.ox + (e.gx || 0) + d.delta.x,
                      y: e.oy + (e.gy || 0) + d.delta.y };
           });
-          if (!d.bad) {
+          if (!d.bad && d.copy && !fpHasRoom(proposed.length)) {
+            renderFloor(); fpHasRoom(proposed.length); /* nothing lands; the line says why */
+          } else if (!d.bad) {
+            historyCommitPending();
             if (d.copy) {
               var base = fpItems().length;
               proposed.forEach(function (p) { fpItems().push(p); });
@@ -27326,6 +27478,7 @@
           if (cell.x < 0 || cell.y < 0 || cell.x >= f.cols || cell.y >= f.rows) return;
           if (fpPasteGroup) {
             var gpos = fpPasteProposed(cell);
+            if (!fpHasRoom(gpos.length)) return;
             if (fpGroupFits(gpos, [])) {
               var gbase = fpItems().length;
               gpos.forEach(function (p) { fpItems().push(p); });
@@ -27337,7 +27490,9 @@
             }
           } else if (fpPick) {
             var pos = fpClampCenter(fpPick, 8 * cell.x, 8 * cell.y, fpRot);
+            if (!fpHasRoom(1)) return;
             if (fpFits(fpPick, pos.x, pos.y, fpRot, -1)) {
+              historyCommitPending();
               var placed = { t: fpPick, x: pos.x, y: pos.y, r: fpRot };
               if (fpPick === "blocked") { placed.w = fpBlockW; placed.h = fpBlockH; }
               fpItems().push(placed);
@@ -27499,7 +27654,7 @@
         var floors = Array.isArray(floor.floors) ? floor.floors.length : 1;
         var count = 0;
         if (Array.isArray(floor.floors)) floor.floors.forEach(function (fl) {
-          if (fl && Array.isArray(fl.items)) count += fl.items.length;
+          if (fl && Array.isArray(fl.items)) count += fl.items.filter(function (it) { return it && it.t !== "blocked"; }).length;
         });
         else if (Array.isArray(floor.items)) count = floor.items.length;
         return (floor.cols || "?") + "×" + (floor.rows || "?") + "マス ・ "
@@ -27616,6 +27771,7 @@
           fpSaveStatus("配置レイアウトの形式が正しくありません。");
           return;
         }
+        historyCommitPending();
         balState.floor = balNormalize({ floor: data.floor }).floor;
         fpPick = null;
         fpClearSel();
