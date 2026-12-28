@@ -47,8 +47,15 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
   /* the part of the viewport nothing covers (the layout tab's
      plan window rides over it), as an inset per side */
   var pad = { left: 0, right: 0, top: 0 }, whole = 1, homeAt = null;
+  /* the whole canvas in the middle of what is left uncovered */
+  function showWhole() {
+    s = whole;
+    tx = pad.left + (view.clientWidth - pad.left - pad.right - natW * s) / 2;
+    ty = pad.top + (opts && opts.wholeHome ? Math.max(0, (view.clientHeight - pad.top - natH * s) / 2) : 0);
+  }
   function goHome() {
-    s = fit; tx = pad.left; ty = pad.top;
+    if (opts && opts.wholeHome) showWhole();
+    else { s = fit; tx = pad.left; ty = pad.top; }
     apply();
     homeAt = { s: s, tx: tx, ty: ty };
   }
@@ -93,6 +100,7 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
     if (tf !== lastTransform) {
       lastTransform = tf;
       canvas.style.transform = tf;
+      if (opts && opts.onScale) opts.onScale(s);
     }
     if (zout && zout.disabled !== (s <= min * 1.001)) zout.disabled = s <= min * 1.001;
     if (zin && zin.disabled !== (s >= max * 0.999)) zin.disabled = s >= max * 0.999;
@@ -105,13 +113,17 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
   }
   function measure() {
     if (opts && opts.natWidth) canvas.style.width = opts.natWidth(view.clientWidth) + "px";
+    var was = natW;
     natW = canvas.offsetWidth; natH = canvas.offsetHeight;
+    /* a reader's own view keeps its size when the canvas's changes */
+    if (was && opts && opts.wholeHome) s *= was / natW;
     if (opts && opts.inset) pad = opts.inset();
     fit = (view.clientWidth - pad.left - pad.right) / natW;
     /* the fitted whole view is 100%: zooming out below it is
        allowed down to 50% of fit, on every path (buttons,
        ctrl+wheel, pinch) */
-    max = Math.max(fit * 3, (opts && opts.minMaxScale) || 0);
+    max = Math.max(fit * 3, opts && opts.minMaxScale
+      ? (typeof opts.minMaxScale === "function" ? opts.minMaxScale(natW) : opts.minMaxScale) : 0);
     /* the fitted height is a floor, not the height: a
        viewport stretched taller by its card (the wide
        layout tab) keeps that height, and apply() clamps
@@ -119,6 +131,7 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
     view.style.height = "";
     var fitH = Math.round(natH * fit);
     if (opts && opts.maxFitHeight) fitH = Math.min(fitH, opts.maxFitHeight());
+    if (opts && opts.fitHeight) fitH = opts.fitHeight();
     view.style.minHeight = fitH + "px";
     whole = opts && opts.inset
       ? Math.min(fit, (view.clientHeight - pad.top) / natH) : fit;
@@ -146,9 +159,7 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
     if (zin) zin.addEventListener("click", function () { zoomStep(1.3); });
     if (zout) zout.addEventListener("click", function () { zoomStep(1 / 1.3); });
     if (zfit) zfit.addEventListener("click", function () {
-      s = whole;
-      tx = pad.left + (view.clientWidth - pad.left - pad.right - natW * s) / 2;
-      ty = pad.top;
+      showWhole();
       apply();
     });
     /* back to the initial position (top-left) at the current
