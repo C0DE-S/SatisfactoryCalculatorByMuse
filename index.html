@@ -15058,7 +15058,7 @@
         return '<span class="exit-term ' + kind + '"><span class="et-main">'
           + '<span class="et-kind">' + esc(kindWord) + '</span>'
           + iconImg(iconId, name)
-          + '<span class="et-name">' + esc(name) + '</span>'
+          + (name ? '<span class="et-name">' + esc(name) + '</span>' : "")
           + '<span class="et-rate num">' + esc(rateText) + '</span></span>'
           + (sub ? '<span class="et-sub num">' + esc(sub) + '</span>' : "")
           + '</span>';
@@ -21712,8 +21712,19 @@
           });
           if (!best && finer) return pickRect(cands.concat(finer()), w, h, softRects, coverWeight);
           var chosen = (best || bestBad).rect;
+          chosen.clear = !!best;
           placedRects.push(chosen);
           return chosen;
+        }
+        /* a label where only its short form (without the item's
+           name or the unit) finds a clear spot takes that form,
+           and so does one with no clear spot at all, to hide the
+           least */
+        function pickForm(full, short, pick) {
+          var rect = pick(full);
+          if (rect.clear) return { form: full, rect: rect };
+          placedRects.pop();
+          return { form: short, rect: pick(short) };
         }
         /* a flow label's box: the rate on the main line, and
            under it the 上限超過 warning when the run it names
@@ -21734,12 +21745,12 @@
            like every label here (kind word, icon, name, rate,
            gaps and padding). One tag per line, at that line's
            own rate, so no breakdown rides under it */
-        function termLabBox(L, rate, kindWord, kind) {
+        function termLabBox(L, rate, kindWord, kind, noName) {
           var rateText = fmt(rate) + (L.fluid ? " m³/分" : " 個/分");
           var w = 52 + estTextW(kindWord, 6, 11)
-            + estTextW(ITEMS[L.id].ja, 6, 11.5)
+            + estTextW(noName ? "" : ITEMS[L.id].ja, 6, 11.5)
             + estTextW(rateText, 6, 11.5);
-          return { term: exitTermHtml(L.id, kindWord, ITEMS[L.id].ja,
+          return { term: exitTermHtml(L.id, kindWord, noName ? "" : ITEMS[L.id].ja,
               rateText, kind),
             w: w, h: 30 };
         }
@@ -21825,26 +21836,38 @@
               : geo.topY - 14 - (vt.v % 3) * 18) + labShift;
             var text = fmt(vt.maxFlow)
               + (L.fluid ? " m³/分" : "/分");
-            var w = estTextW(text, 5.4, 10) + 10;
             /* the tag names its line from beside the spine end,
                stepping sideways / along the stagger rows until
                no belt run passes behind it — the same solver
                every other annotation uses */
-            var cands = [];
-            [0, 1, 2, 3, 4, 5, 6].forEach(function (row) {
-              [0, 14, -14, 28, -28, 44, -44, 64, -64].forEach(function (dx) {
-                cands.push({ x: vx + dx - w / 2,
-                  y: cy - 8 + (bottom ? row * 18 : -row * 18),
-                  score: row * 18 + Math.abs(dx) * 1.6 });
+            var got = pickForm(text, fmt(vt.maxFlow), function (t) {
+              var w = estTextW(t, 5.4, 10) + 10, cands = [];
+              [0, 1, 2, 3, 4, 5, 6].forEach(function (row) {
+                [0, 14, -14, 28, -28, 44, -44, 64, -64].forEach(function (dx) {
+                  cands.push({ x: vx + dx - w / 2,
+                    y: cy - 8 + (bottom ? row * 18 : -row * 18),
+                    score: row * 18 + Math.abs(dx) * 1.6 });
+                });
+              });
+              return pickRect(cands, w, 16, lineRects, null, function () {
+                var more = [], row, dx;
+                for (row = -6; row <= 12; row++) {
+                  for (dx = -160; dx <= 160; dx += 8) {
+                    more.push({ x: vx + dx - w / 2,
+                      y: cy - 8 + (bottom ? row * 9 : -row * 9),
+                      score: Math.abs(row) * 9 + Math.abs(dx) * 1.6 });
+                  }
+                }
+                return more;
               });
             });
-            var rect = pickRect(cands, w, 16, lineRects);
             headLabHtmls.push('<span class="bus-line-lab" style="left:'
-              + (rect.x + w / 2) + 'px;top:' + rect.y + 'px">'
-              + esc(text) + '</span>');
+              + (got.rect.x + got.rect.w / 2) + 'px;top:' + got.rect.y + 'px">'
+              + esc(got.form) + '</span>');
           });
         });
         var headRects = lanes.map(function () { return null; });
+        var headNames = [];
         lanes.map(function (L, li) { return li; })
           .sort(function (a, b) {
             var ea = headAtBottom[a]
@@ -21855,9 +21878,6 @@
           })
           .forEach(function (li) {
             var cx = layout.laneCx[li], L = lanes[li];
-            /* icon + gaps + padding + border, name, rate */
-            var w = 45 + estTextW(ITEMS[L.id].ja, 6, 11)
-              + estTextW(headRateText(L), 6, 11);
             var bottom = headAtBottom[li];
             /* a parallel spine's chip clears its per-line tag
                rows: three rows plus the leader, on either end */
@@ -21871,7 +21891,7 @@
                     + 14) /* leader */
               : laneGeo[li].topY - (L.nLines > 1 ? 96 : 38);
             var dxMax = Math.max(368, L.width / 2 + 280);
-            function rowsAt(shift) {
+            function rowsAt(w, shift) {
               var cands = [], row, d;
               for (row = -24; row <= 24; row++) {
                 var dxs = [0];
@@ -21892,11 +21912,17 @@
             /* its own spine counts too: the chip belongs
                beyond the spine end, and a spot over the spine
                itself hides the very line it names */
-            headRects[li] = pickRect(rowsAt(0), w, 24, lineRects, null, function () {
-              return [4.5, 9, 13.5, 18, 22.5].reduce(function (all, shift) {
-                return all.concat(rowsAt(shift));
-              }, []);
+            var got = pickForm(ITEMS[L.id].ja, "", function (name) {
+              /* icon + gaps + padding + border, name, rate */
+              var w = 45 + estTextW(name, 6, 11) + estTextW(headRateText(L), 6, 11);
+              return pickRect(rowsAt(w, 0), w, 24, lineRects, null, function () {
+                return [4.5, 9, 13.5, 18, 22.5].reduce(function (all, shift) {
+                  return all.concat(rowsAt(w, shift));
+                }, []);
+              });
             });
+            headRects[li] = got.rect;
+            headNames[li] = got.form;
           });
 
         var html = "";
@@ -22355,6 +22381,7 @@
             }
             if (vt.exit > 1e-9) {
               exitLabs.push({ box: termLabBox(L, vt.exit, "出力", "final"),
+                short: termLabBox(L, vt.exit, "出力", "final", true),
                 cx: vx, cy: geo.tailTop ? geo.tailExitY : botY + 40,
                 tailY: geo.tailTop ? geo.tailExitY : botY, lane: li,
                 top: !!geo.tailTop,
@@ -22362,6 +22389,7 @@
             }
             if (vt.surplus > 1e-9) {
               exitLabs.push({ box: termLabBox(L, vt.surplus, "余剰", "surplus"),
+                short: termLabBox(L, vt.surplus, "余剰", "surplus", true),
                 cx: vx,
                 cy: geo.tailTop ? geo.tailSurplusY
                   : botY + (vt.exit > 1e-9 ? 64 : 40),
@@ -22398,7 +22426,7 @@
           }
           html += '<span class="bus-head" style="left:' + chipCx + 'px;top:'
             + hr.y + 'px">'
-            + iconImg(L.id, ITEMS[L.id].ja) + esc(ITEMS[L.id].ja)
+            + iconImg(L.id, ITEMS[L.id].ja) + esc(headNames[li])
             + '<span class="bh-rate num">' + headRateText(L) + '</span></span>';
         });
         html += headLabHtmls.join("");
@@ -22429,7 +22457,8 @@
            own tail is the point, so only other lanes' runs
            charge against it */
         exitLabs.forEach(function (el) {
-          var box = el.box, cands = [];
+          function pickTag(box) {
+          var cands = [];
           /* where the tail splits into output + surplus, the
              output tag steps beside the split point instead of
              covering it (the surplus belt runs on past it), and
@@ -22466,7 +22495,7 @@
              own lane either */
           /* its own tail is the connection, not a run to
              avoid covering; other lanes' tails still count */
-          var rect = pickRect(cands, box.w, box.h,
+          return pickRect(cands, box.w, box.h,
             lineRects.filter(function (r) {
               return !(r.tail && r.lane === el.lane);
             }), 0.1, function () {
@@ -22484,6 +22513,9 @@
               }
               return more;
             });
+          }
+          var got = pickForm(el.box, el.short, pickTag);
+          var box = got.form, rect = got.rect;
           var rectCx = rect.x + box.w / 2, rectCy = rect.y + box.h / 2;
           var centred = Math.abs(rectCx - el.cx) <= 1;
           renderLab(box, rect,
