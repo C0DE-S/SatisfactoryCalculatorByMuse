@@ -164,23 +164,27 @@
     grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
   }
   #process-fold-body[hidden] { display: none; }
-  /* calc tab: what to make on the left; the conditions, the
-     result and the generate button pinned on the right. When the
-     window is too short for all of it the conditions and the
-     result scroll above the bar, so the button and the result's
-     headline are always on screen */
+  /* calc tab: one screen without page scrolling. What to make on
+     the left, the conditions and the result on the right, each
+     column scrolling by itself, the generate button and the
+     result's headline fixed below the right one. Only a window
+     too low to work in (under about 480px) scrolls the page */
+  .wrap:has(> #tab-calc:not([hidden])) {
+    display: flex; flex-direction: column; height: 100dvh; padding-bottom: 14px;
+  }
+  .wrap:has(> #tab-calc:not([hidden])) > * { flex: none; }
+  .wrap > #tab-calc:not([hidden]) { flex: 1 1 0; min-height: 360px; padding-top: 8px; }
+  /* the closing stripe's room goes to the columns */
+  .wrap:has(> #tab-calc:not([hidden])) > .hazard:last-child { display: none; }
   .calc-cols {
-    display: grid; align-items: start; column-gap: 14px;
+    display: grid; height: 100%; column-gap: 14px;
     grid-template-columns: minmax(0, 1fr) clamp(380px, 34vw, 600px);
+    grid-template-rows: minmax(0, 1fr);
   }
-  .calc-inputs { min-width: 0; }
-  .calc-side {
-    position: sticky; top: 82px; min-width: 0; margin-top: 14px;
-    max-height: calc(100dvh - 134px);
-    display: flex; flex-direction: column;
-  }
-  .calc-side-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .calc-side-scroll > .panel:first-child { margin-top: 0; }
+  .calc-inputs, .calc-side-scroll { min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable; }
+  .calc-inputs > .panel:first-child, .calc-side-scroll > .panel:first-child { margin-top: 0; }
+  .calc-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .calc-side-scroll { flex: 1 1 0; }
   .calc-result #btn-gen { display: none; }
   .calc-bar {
     position: static; flex: none; margin-top: 10px;

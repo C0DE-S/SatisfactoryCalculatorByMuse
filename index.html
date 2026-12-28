@@ -129,8 +129,8 @@
          conversion candidates, one full-width row per item */
       .picker-search-wrap { position: relative; margin-bottom: 10px; }
       .picker-search-wrap .picker-search { margin-bottom: 0; }
-      .picker-suggest { position: absolute; left: 0; right: 0;
-        top: calc(100% + 2px); z-index: 30;
+      /* in the flow: laid over, it would be cut off at the panel's foot */
+      .picker-suggest { margin-top: 2px;
         border: 1px solid var(--line); border-radius: 4px;
         overflow: hidden auto; max-height: 336px;
         background: #101114; box-shadow: 0 10px 28px rgba(0,0,0,.55); }
@@ -1815,23 +1815,27 @@
           grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
         }
         #process-fold-body[hidden] { display: none; }
-        /* calc tab: what to make on the left; the conditions, the
-           result and the generate button pinned on the right. When the
-           window is too short for all of it the conditions and the
-           result scroll above the bar, so the button and the result's
-           headline are always on screen */
+        /* calc tab: one screen without page scrolling. What to make on
+           the left, the conditions and the result on the right, each
+           column scrolling by itself, the generate button and the
+           result's headline fixed below the right one. Only a window
+           too low to work in (under about 480px) scrolls the page */
+        .wrap:has(> #tab-calc:not([hidden])) {
+          display: flex; flex-direction: column; height: 100dvh; padding-bottom: 14px;
+        }
+        .wrap:has(> #tab-calc:not([hidden])) > * { flex: none; }
+        .wrap > #tab-calc:not([hidden]) { flex: 1 1 0; min-height: 360px; padding-top: 8px; }
+        /* the closing stripe's room goes to the columns */
+        .wrap:has(> #tab-calc:not([hidden])) > .hazard:last-child { display: none; }
         .calc-cols {
-          display: grid; align-items: start; column-gap: 14px;
+          display: grid; height: 100%; column-gap: 14px;
           grid-template-columns: minmax(0, 1fr) clamp(380px, 34vw, 600px);
+          grid-template-rows: minmax(0, 1fr);
         }
-        .calc-inputs { min-width: 0; }
-        .calc-side {
-          position: sticky; top: 82px; min-width: 0; margin-top: 14px;
-          max-height: calc(100dvh - 134px);
-          display: flex; flex-direction: column;
-        }
-        .calc-side-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-        .calc-side-scroll > .panel:first-child { margin-top: 0; }
+        .calc-inputs, .calc-side-scroll { min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable; }
+        .calc-inputs > .panel:first-child, .calc-side-scroll > .panel:first-child { margin-top: 0; }
+        .calc-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+        .calc-side-scroll { flex: 1 1 0; }
         .calc-result #btn-gen { display: none; }
         .calc-bar {
           position: static; flex: none; margin-top: 10px;
@@ -2341,10 +2345,11 @@
       </div>
 
       <div id="tab-calc" role="tabpanel">
-      <!-- one column on a phone. From 1024px two: what to make
-           (01, 02) on the left; on the right, pinned, what is
-           checked when generating: the conditions (03), the result
-           (04) and the bar with the generate button -->
+      <!-- one column on a phone. From 1024px two, filling the window
+           and each scrolling by itself: what to make (01, 02) on the
+           left; on the right what is checked when generating: the
+           conditions (03), the result (04) and, below them, the bar
+           with the generate button -->
       <div class="calc-cols">
       <div class="calc-inputs">
       <!-- 01 NODES: node specification first, before the targets;
@@ -2433,19 +2438,6 @@
           <div id="output"></div>
         </div>
       </section>
-      </div><!-- /calc-side-scroll -->
-      <!-- the result's headline and the generate button. Below 1024px
-           it is pinned to the screen's foot until the result's own
-           button scrolls into view (see syncCalcBar); from 1024px it
-           is the foot of this column and the one generate button -->
-      <div class="calc-bar" id="calc-bar" hidden>
-        <div class="calc-bar-inner">
-          <button class="calc-bar-info" id="calc-bar-info" type="button"><span class="t" id="calc-bar-title"></span><span class="s" id="calc-bar-sub"></span></button>
-          <button class="gen-btn" id="calc-bar-gen" type="button"><span class="long">生産ツリーを</span>生成</button>
-        </div>
-      </div>
-      </div><!-- /calc-side -->
-      </div><!-- /calc-cols -->
 
       <!-- standing explanations live behind one fold: read once,
            they stay out of the way (same pattern as the layout
@@ -2505,6 +2497,19 @@
           </div>
         </div>
       </div>
+      </div><!-- /calc-side-scroll -->
+      <!-- the result's headline and the generate button. Below 1024px
+           it is pinned to the screen's foot until the result's own
+           button scrolls into view (see syncCalcBar); from 1024px it
+           is the foot of this column and the one generate button -->
+      <div class="calc-bar" id="calc-bar" hidden>
+        <div class="calc-bar-inner">
+          <button class="calc-bar-info" id="calc-bar-info" type="button"><span class="t" id="calc-bar-title"></span><span class="s" id="calc-bar-sub"></span></button>
+          <button class="gen-btn" id="calc-bar-gen" type="button"><span class="long">生産ツリーを</span>生成</button>
+        </div>
+      </div>
+      </div><!-- /calc-side -->
+      </div><!-- /calc-cols -->
       </div><!-- /tab-calc -->
 
       <div id="tab-layout" role="tabpanel" hidden>
@@ -11481,7 +11486,7 @@
         syncAddTargetBtn();
         renderTargetRows();
         syncPickerPressed();
-        if (pendingAddTarget && pickerSearchEl) pickerSearchEl.focus();
+        if (pendingAddTarget && pickerSearchEl) { pickerSearchEl.focus(); showPickerMatches(); }
       });
 
       var tierRecs = [];
@@ -11517,6 +11522,7 @@
         syncPickerPressed();
         if (pickerSearchEl && pickerSearchEl.value) { pickerSearchEl.value = ""; applyPickerSearch(); }
         renderSoon();
+        showActiveTarget();
         if (done) showToast(done, true);
       }
       TIERS.forEach(function (tier) {
@@ -11628,7 +11634,29 @@
         });
         renderPickerSuggest(q);
       }
-      if (pickerSearchEl) pickerSearchEl.addEventListener("input", applyPickerSearch);
+      /* on a wide screen the targets scroll in their own column: bring the
+         search box to its upper part, so the items to pick show below it */
+      function targetPane() {
+        var pane = document.querySelector(".calc-inputs");
+        return getComputedStyle(pane).overflowY === "auto" ? pane : null;
+      }
+      function showPickerMatches() {
+        var pane = targetPane();
+        if (!pane) return;
+        var box = pane.getBoundingClientRect(), y = pickerSearchEl.getBoundingClientRect().top - box.top;
+        if (y > box.height * 0.3) pane.scrollTop += y - 8;
+      }
+      /* and once one is picked, back to its row if that is out of sight above */
+      function showActiveTarget() {
+        var pane = targetPane(), row = targetRowsEl && targetRowsEl.querySelector(".target-row.active");
+        if (!pane || !row) return;
+        var y = row.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+        if (y < 0) pane.scrollTop += y - 8;
+      }
+      if (pickerSearchEl) pickerSearchEl.addEventListener("input", function () {
+        applyPickerSearch();
+        if (pickerSearchEl.value.trim()) showPickerMatches();
+      });
 
       var PRESETS = [1, 2.5, 5, 10, 30, 60, 120];
       var chipsEl = document.getElementById("chips");
@@ -12749,7 +12777,7 @@
       document.getElementById("calc-bar-gen").addEventListener("click", function () { startGeneration(); });
       document.getElementById("calc-bar-info").addEventListener("click", function () {
         var res = document.getElementById("calc-result"), side = document.getElementById("calc-side-scroll");
-        /* on a wide screen only the pinned column scrolls, not the page */
+        /* on a wide screen only the column scrolls, not the page */
         if (getComputedStyle(side).overflowY === "auto")
           side.scrollTo({ top: res.offsetTop - side.offsetTop, behavior: "smooth" });
         else res.scrollIntoView({ behavior: "smooth", block: "start" });

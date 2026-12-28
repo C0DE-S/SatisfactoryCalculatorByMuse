@@ -282,7 +282,7 @@ if (addTargetBtn) addTargetBtn.addEventListener("click", function () {
   syncAddTargetBtn();
   renderTargetRows();
   syncPickerPressed();
-  if (pendingAddTarget && pickerSearchEl) pickerSearchEl.focus();
+  if (pendingAddTarget && pickerSearchEl) { pickerSearchEl.focus(); showPickerMatches(); }
 });
 
 var tierRecs = [];
@@ -318,6 +318,7 @@ function pickPickerItem(id, rec) {
   syncPickerPressed();
   if (pickerSearchEl && pickerSearchEl.value) { pickerSearchEl.value = ""; applyPickerSearch(); }
   renderSoon();
+  showActiveTarget();
   if (done) showToast(done, true);
 }
 TIERS.forEach(function (tier) {
@@ -429,7 +430,29 @@ function applyPickerSearch() {
   });
   renderPickerSuggest(q);
 }
-if (pickerSearchEl) pickerSearchEl.addEventListener("input", applyPickerSearch);
+/* on a wide screen the targets scroll in their own column: bring the
+   search box to its upper part, so the items to pick show below it */
+function targetPane() {
+  var pane = document.querySelector(".calc-inputs");
+  return getComputedStyle(pane).overflowY === "auto" ? pane : null;
+}
+function showPickerMatches() {
+  var pane = targetPane();
+  if (!pane) return;
+  var box = pane.getBoundingClientRect(), y = pickerSearchEl.getBoundingClientRect().top - box.top;
+  if (y > box.height * 0.3) pane.scrollTop += y - 8;
+}
+/* and once one is picked, back to its row if that is out of sight above */
+function showActiveTarget() {
+  var pane = targetPane(), row = targetRowsEl && targetRowsEl.querySelector(".target-row.active");
+  if (!pane || !row) return;
+  var y = row.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+  if (y < 0) pane.scrollTop += y - 8;
+}
+if (pickerSearchEl) pickerSearchEl.addEventListener("input", function () {
+  applyPickerSearch();
+  if (pickerSearchEl.value.trim()) showPickerMatches();
+});
 
 var PRESETS = [1, 2.5, 5, 10, 30, 60, 120];
 var chipsEl = document.getElementById("chips");
