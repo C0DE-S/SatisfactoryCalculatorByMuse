@@ -513,66 +513,54 @@ function fpFlash(t, cx2, cy2, r, it) {
    the back and serves both directions, drawn with both
    triangles. sides=true (space elevator) takes ib belt
    inputs on the rear half of each side edge */
+function fpPorts(m) {
+  var io = m.io || {}, out = [];
+  /* span: how much of the edge they spread over */
+  function edge(name, span, belt, pipe, dir, both) {
+    var kinds = [], i;
+    for (i = 0; i < (belt || 0); i++) kinds.push(["belt", dir]);
+    for (i = 0; i < (pipe || 0); i++) kinds.push(["pipe", dir]);
+    kinds = kinds.concat(both || []);
+    kinds.forEach(function (k, n) {
+      out.push({ kind: k[0], dir: k[1], edge: name, at: (n + 1) / (kinds.length + 1) * span });
+    });
+  }
+  if (io.sides) {
+    edge("left", 0.5, io.ib, 0, "in");
+    edge("right", 0.5, io.ib, 0, "in");
+  } else if (io.front) {
+    var exits = [];
+    for (var i = 0; i < (io.ob || 0); i++) exits.push(["belt", "out"]);
+    edge("front", 1, io.ib, 0, "in", exits);
+    if (io.pipe) edge("back", 1, 0, 0, "", [["pipe", "both"]]);
+  } else {
+    edge("back", 1, io.ib, io.ip, "in");
+    edge("front", 1, io.ob, io.op, "out");
+  }
+  return out;
+}
 function fpPortMarks(m) {
-  var io = m.io || {};
-  function mark(kind, dir, edge, posStyle) {
-    var col = dir === "in" ? "var(--orange)"
-      : dir === "out" ? "var(--good)" : "var(--fluid)";
-    /* the triangle points the way the goods flow */
-    var pts = {
-      down: "6,9.4 2.6,3.8 9.4,3.8",
-      up: "6,2.6 2.6,8.2 9.4,8.2",
-      right: "9.4,6 3.8,2.6 3.8,9.4",
-      left: "2.6,6 8.2,2.6 8.2,9.4"
-    };
-    var flow = edge === "back" ? (dir === "in" ? "down" : "up")
-      : edge === "front" ? (dir === "in" ? "up" : "down")
-      : edge === "left" ? (dir === "in" ? "right" : "left")
-      : (dir === "in" ? "left" : "right");
-    var tri = dir === "both"
+  /* the triangle points the way the goods flow */
+  var pts = {
+    down: "6,9.4 2.6,3.8 9.4,3.8",
+    up: "6,2.6 2.6,8.2 9.4,8.2",
+    right: "9.4,6 3.8,2.6 3.8,9.4",
+    left: "2.6,6 8.2,2.6 8.2,9.4"
+  };
+  return fpPorts(m).map(function (p) {
+    var col = p.dir === "in" ? "var(--orange)" : p.dir === "out" ? "var(--good)" : "var(--fluid)";
+    var flow = { back: ["down", "up"], front: ["up", "down"], left: ["right", "left"], right: ["left", "right"] }[p.edge][p.dir === "in" ? 0 : 1];
+    var tri = p.dir === "both"
       ? '<polygon points="6,1.8 3.4,5.4 8.6,5.4" fill="' + col + '"/>'
         + '<polygon points="6,10.2 3.4,6.6 8.6,6.6" fill="' + col + '"/>'
       : '<polygon points="' + pts[flow] + '" fill="' + col + '"/>';
-    var outline = kind === "pipe"
-      ? '<circle cx="6" cy="6" r="5" fill="rgba(16,17,20,.55)" stroke="'
-        + col + '" stroke-width="1.6"/>'
-      : '<rect x="1" y="1" width="10" height="10" fill="rgba(16,17,20,.55)" stroke="'
-        + col + '" stroke-width="1.6"/>';
-    return '<span class="fp-portmark ' + edge + " " + dir + " " + kind
-      + '" style="' + posStyle + '" aria-hidden="true">'
+    var outline = p.kind === "pipe"
+      ? '<circle cx="6" cy="6" r="5" fill="rgba(16,17,20,.55)" stroke="' + col + '" stroke-width="1.6"/>'
+      : '<rect x="1" y="1" width="10" height="10" fill="rgba(16,17,20,.55)" stroke="' + col + '" stroke-width="1.6"/>';
+    return '<span class="fp-portmark ' + p.edge + " " + p.dir + " " + p.kind + '" style="'
+      + (p.edge === "left" || p.edge === "right" ? "top:" : "left:") + p.at * 100 + '%" aria-hidden="true">'
       + '<svg viewBox="0 0 12 12">' + outline + tri + "</svg></span>";
-  }
-  function edge(edge, ports) {
-    return ports.map(function (p, i) {
-      return mark(p[0], p[1], edge,
-        "left:" + (i + 1) / (ports.length + 1) * 100 + "%");
-    }).join("");
-  }
-  /* side-edge ports sit on the rear half of the edge
-     (the back is the top), spread evenly over that half */
-  function sideEdge(edge, ports) {
-    return ports.map(function (p, i) {
-      return mark(p[0], p[1], edge,
-        "top:" + (i + 1) / (ports.length + 1) * 50 + "%");
-    }).join("");
-  }
-  function list(belt, pipe, dir) {
-    var a = [], i;
-    for (i = 0; i < (belt || 0); i++) a.push(["belt", dir]);
-    for (i = 0; i < (pipe || 0); i++) a.push(["pipe", dir]);
-    return a;
-  }
-  if (io.sides) {
-    return sideEdge("left", list(io.ib, 0, "in"))
-      + sideEdge("right", list(io.ib, 0, "in"));
-  }
-  if (io.front) {
-    var front = list(io.ib, 0, "in").concat(list(io.ob, 0, "out"));
-    return edge("front", front)
-      + (io.pipe ? edge("back", [["pipe", "both"]]) : "");
-  }
-  return edge("back", list(io.ib, io.ip, "in"))
-    + edge("front", list(io.ob, io.op, "out"));
+  }).join("");
 }
 /* snap a centre (in metres, fractional) to the 0.5m grid
    and clamp it so the machine's rectangle stays on the

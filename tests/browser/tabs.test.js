@@ -616,3 +616,24 @@ test("道具：自動で並べた配置レイアウトはベルトが短く、�
   await page.keyboard.press("Escape");
   await page.locator(".fp-lines").waitFor({ state: "detached" });
 });
+
+test("道具：配置レイアウトを、全部の階が入った1枚の画像で保存できる", async (t) => {
+  const page = await openApp(t, { conditions: { targets: [{ id: "reinforced_iron_plate", rate: 5 }] } });
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-image").click();
+  assert.match(await page.locator("#fp-save-status").innerText(), /機械を置くと/);
+  await page.locator("#fp-start-plan").click();
+  const size = () => page.evaluate(async () => {
+    const pic = await createImageBitmap(await fpImage("試し"));
+    return [pic.width, pic.height];
+  });
+  const one = await size();
+  await page.evaluate(() => { balState.floor.floors.push({ items: [{ t: "packager", x: 10, y: 20, r: 1 }] }); });
+  const two = await size();
+  assert.equal(two[0], one[0]);
+  assert.ok(two[1] > one[1] * 1.8, one + " → " + two);
+  const [file] = await Promise.all([page.waitForEvent("download"), page.evaluate(() => document.getElementById("fp-image").click())]);
+  assert.ok(await file.path());
+  assert.match(await page.locator("#fp-save-status").textContent(), /強化鉄板の工場\.png/);
+});
