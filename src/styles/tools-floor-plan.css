@@ -1,0 +1,220 @@
+/* ---------- tools tab: floor plan ----------
+   One cell is one foundation (8m). The grid box keeps the
+   foundation rectangle's aspect ratio and draws the cell
+   lines as its own background, sized by the column/row
+   counts the renderer sets inline; machines are absolutely
+   positioned by cell coordinates in percent, inset 2px so
+   neighbouring machines never touch. The orange edge and
+   the small triangle mark the machine's front (output
+   side), rotating with it. Everything else — palette chips,
+   setting rows, buttons — is the existing alt-filter /
+   bal-set-row / bal-zbtn treatment as it stands */
+/* the floor plan controls ride over the grid as the same
+   movable, minimisable window as the layout plan (see
+   .modal-window); the grid card below takes the whole
+   width and most of the viewport height, the layout
+   diagram's manner. The window is an overlay, so its
+   opening, minimising or moving never shifts the grid */
+#tool-floor { position: relative; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.floor-window {
+  top: 124px; left: 8px;
+  width: min(420px, calc(100% - 16px));
+  max-height: calc(100dvh - 330px);
+}
+.fp-grid-card .bal-zoom { margin-left: auto; }
+.fp-open { display: none; }
+/* phone: the window is a sheet from the bottom edge, opened by
+   the button in the grid's head and gone while folded, so
+   nothing lies over the grid */
+@media (max-width: 1023px) {
+  .floor-window { position: fixed; z-index: 45; top: auto !important; left: 0 !important; right: 0 !important; bottom: 0;
+    width: auto; max-height: 68dvh; border-radius: 10px 10px 0 0;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+  .floor-window.minimized { display: none; }
+  .modal-window.floor-window .panel-head { cursor: default; touch-action: auto; }
+  .fp-grid-card .stage-head { flex-wrap: nowrap; gap: 6px; padding: 5px 8px; }
+  .fp-grid-card .step, .fp-grid-card .st-name, #fp-zhome { display: none; }
+  .fp-grid-card .bal-zbtn { min-height: 40px; }
+  .fp-open { display: block; border-color: var(--orange-deep); color: var(--orange); }
+}
+.fp-size-row { display: flex; gap: 10px; }
+@media (max-width: 560px) {
+  .fp-size-row { gap: 6px; }
+  .fp-size-row .bal-set-row { gap: 4px; }
+  .fp-size-row .bal-select { padding: 9px 4px; font-size: 13px; }
+}
+.fp-size-row .bal-set-row { flex: 1; min-width: 0; }
+.fp-size-row .bal-set-label { width: auto; }
+.fp-palette { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.fp-palette .alt-filter .fp-dim { font-family: "Rajdhani", sans-serif; font-weight: 700; opacity: .75; margin-left: 5px; }
+.fp-actions { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.fp-actions .bal-zbtn { font-family: inherit; font-size: 12.5px; min-height: 36px; }
+/* the status line keeps its own row whether or not it has
+   anything to say: appearing text must never push the
+   buttons and grid below it down (no layout shift) */
+.fp-bar { display: flex; align-items: center; gap: 6px; height: 53px;
+  margin: 0; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.fp-bar .bal-zbtn { flex: none; }
+.fp-bar .fp-sel-lab { flex: 1 1 0; margin-left: 8px; }
+@media (max-width: 1023px) {
+  .fp-bar { flex-wrap: wrap; align-content: center; gap: 2px 6px; height: 71px; padding: 0 8px; }
+  .fp-bar .fp-sel-lab { flex: 0 0 100%; order: -1; margin-left: 0; font-size: 12px; }
+  .fp-bar .bal-zbtn { flex: 1 1 0; justify-content: center; padding: 4px 2px; white-space: nowrap; }
+  .fp-bar .fp-ico, .fp-bar .fp-key { display: none; }
+}
+.fp-sel-lab { flex: 0 0 100%; min-width: 0; min-height: 1.5em;
+  font-size: 12.5px; font-weight: 700; color: var(--muted);
+  line-height: 1.5; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }
+/* the grid rides the diagram viewport (bal-view / bal-canvas,
+   setupDiagramView): fitted whole at first, the same
+   − / ＋ / 全体表示 buttons, ctrl+wheel and pinch zoom and
+   drag pan as the layout plan. max-height caps a tall
+   rectangle's fitted height; the rest is pan room */
+.fp-grid-wrap { margin-top: 0; border: 0; border-radius: 0;
+  max-height: calc(100dvh - 368px);
+  background: #101114; cursor: default; }
+/* phone: the grid takes what the screen has left, down to the
+   edge of the notes card. The head, the tabs and that card
+   stay outside it to scroll the page by */
+@media (max-width: 1023px) { .fp-grid-wrap { height: max(280px, calc(100dvh - 330px)); max-height: none; } }
+@media (max-width: 560px) { .fp-grid-wrap { height: max(280px, calc(100dvh - 276px)); } }
+/* space held: the hand tool — grab anywhere on the grid
+   (machines included) and pan; without space an empty
+   drag is a rubber-band range selection instead */
+.fp-grid-wrap.space-pan, .fp-grid-wrap.space-pan .fp-mach { cursor: grab; }
+.fp-grid-wrap.space-pan.drag, .fp-grid-wrap.space-pan.drag .fp-mach { cursor: grabbing; }
+/* grid lines, darkest first: every 10 foundations
+   (80m, top layer, its own 80m tile), then the 8m
+   foundation boundary,
+   4m solid and 2m dotted inside each foundation */
+.fp-grid {
+  background-color: #101114;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2080%2080%27%3E%3Cpath%20d%3D%27M0%200H80M0%200V80%27%20stroke%3D%27%23f2f5f8%27%20stroke-opacity%3D%271%27%20stroke-width%3D%27.26%27%2F%3E%3C%2Fsvg%3E"), url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%208%208%27%3E%3Cpath%20d%3D%27M2%200V8M0%202H8%27%20stroke%3D%27%239aa3ad%27%20stroke-opacity%3D%27.30%27%20stroke-width%3D%27.1%27%20stroke-dasharray%3D%27.5%20.5%27%2F%3E%3Cpath%20d%3D%27M6%200V8M0%206H8%27%20stroke%3D%27%239aa3ad%27%20stroke-opacity%3D%27.30%27%20stroke-width%3D%27.1%27%20stroke-dasharray%3D%27.5%20.5%27%2F%3E%3Cpath%20d%3D%27M4%200V8M0%204H8%27%20stroke%3D%27%23aeb6bf%27%20stroke-opacity%3D%27.48%27%20stroke-width%3D%27.12%27%2F%3E%3Cpath%20d%3D%27M0%200H8M0%200V8%27%20stroke%3D%27%23c3cad2%27%20stroke-opacity%3D%27.85%27%20stroke-width%3D%27.18%27%2F%3E%3C%2Fsvg%3E");
+  user-select: none; -webkit-user-select: none; }
+.fp-mach { position: absolute; box-sizing: border-box;
+  background: var(--panel-3); border: 1px solid var(--line); border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: clamp(9px, 2.4vw, 13px); font-weight: 700; line-height: 1.15;
+  text-align: center; overflow: hidden; white-space: nowrap; cursor: grab; touch-action: none;
+  padding: 2px; container-type: inline-size; }
+/* the thick edge is the front; its colour follows the
+   front ports in the game's own port colours (input
+   orange, output green), split when the front carries
+   both, plain orange-deep when there are no ports */
+.fp-mach { border-bottom: 3px solid var(--orange-deep); }
+.fp-mach.front-out { border-bottom-color: var(--good); }
+.fp-mach.front-in { border-bottom-color: var(--orange); }
+.fp-mach.front-both { border-bottom-color: transparent;
+  background-image: linear-gradient(90deg, var(--orange) 50%, var(--good) 50%);
+  background-size: 100% 3px; background-repeat: no-repeat;
+  background-position: bottom; }
+/* entrance / exit shown by position, not words: one mark
+   per port on the edge it sits on, an inward triangle for
+   an entrance (green), an outward one for an exit
+   (orange), square for a belt port, round for a pipe.
+   They ride inside the machine box so rotation carries
+   them; the centre the 1m snap works on is not drawn */
+.fp-portmark { position: absolute; width: min(12px, 30%); aspect-ratio: 1;
+  transform: translateX(-50%); pointer-events: none; z-index: 1;
+  filter: drop-shadow(0 0 1px rgba(0,0,0,.7)); }
+.fp-portmark.back { top: 1px; }
+.fp-portmark.front { bottom: 1px; }
+.fp-portmark.left { left: 1px; transform: translateY(-50%); }
+.fp-portmark.right { right: 1px; transform: translateY(-50%); }
+.fp-portmark svg { display: block; width: 100%; height: 100%; }
+.fp-name { position: relative; z-index: 0; display: inline-block; }
+/* each machine type carries its own colour (background
+   tint here, a dot on its palette button) and a one-
+   character glyph, so a machine too narrow for its name
+   is still identifiable by colour + glyph */
+.fp-mach { background: color-mix(in srgb, var(--fp-c, transparent) 30%, var(--panel-3)); }
+.fp-glyph { position: relative; z-index: 0; display: none;
+  font-size: clamp(6px, 85cqw, 13px); font-weight: 900; line-height: 1; }
+.fp-dot { display: inline-flex; align-items: center; justify-content: center;
+  flex: none; width: 16px; height: 16px; border-radius: 4px; margin-right: 5px;
+  font-size: 10px; font-weight: 900; color: #101114; }
+/* palette chip: the glyph dot and the name share one flex
+   row, so their vertical centres agree mechanically at
+   any font size — no hand-tuned vertical-align offset */
+.fp-palette .alt-filter { display: inline-flex; align-items: center; }
+/* a machine whose name does not fit its rectangle (the
+   measured name box, counter-rotated, against the
+   footprint — fpFitLabel) shows the glyph instead of a
+   clipped name; the port marks stay either way. The old
+   fixed 42px container threshold let long names clip on
+   medium machines and hid short names that fit */
+.fp-mach.glyph .fp-name, .fp-ghost.glyph .fp-name { display: none; }
+.fp-mach.glyph .fp-glyph, .fp-ghost.glyph .fp-glyph { display: inline-block; }
+.fp-mach.sel { border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 1px var(--ink); }
+.fp-mach.drag { z-index: 3; cursor: grabbing; opacity: .85; }
+.fp-mach.drag.bad { border-color: var(--bad);
+  box-shadow: 0 0 0 2px var(--bad); background: rgba(229,83,75,.35); }
+/* rubber-band range selection + the multi-select toggle's
+   pressed state (the button itself is always in the row,
+   so toggling it never shifts anything) */
+.fp-band { position: absolute; z-index: 4; pointer-events: none;
+  border: 1.5px solid var(--orange);
+  background: rgba(242,140,40,.16); border-radius: 2px; }
+.fp-actions .bal-zbtn[aria-pressed="true"] {
+  border-color: var(--orange); color: var(--orange);
+  box-shadow: inset 0 0 0 1px var(--orange); }
+/* placement ghost under the cursor while a palette pick
+   (or a tap-move) is armed: the snapped footprint itself,
+   green when it fits there, red when it does not */
+.fp-ghost { position: absolute; box-sizing: border-box; z-index: 2;
+  border: 2px dashed var(--good); border-radius: 4px;
+  background: rgba(87, 171, 90, .18); pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  font-size: clamp(9px, 2.4vw, 13px); font-weight: 700; line-height: 1.15;
+  text-align: center; overflow: hidden; white-space: nowrap;
+  container-type: inline-size; }
+.fp-ghost.bad { border-color: var(--bad); background: rgba(229,83,75,.22); }
+.fp-ghost .fp-name { opacity: .85; }
+.fp-flash { position: absolute; box-sizing: border-box; z-index: 2;
+  border: 2px solid var(--bad, #e5534b); border-radius: 4px;
+  background: rgba(229,83,75,.18); pointer-events: none; }
+/* no-place area: hatched red, identifiable at any size */
+.fp-mach.blocked { border-color: var(--bad);
+  background: repeating-linear-gradient(45deg,
+    rgba(229,83,75,.35) 0 6px, rgba(229,83,75,.12) 6px 12px);
+  color: #ffb3ad; }
+.fp-block-row { display: flex; align-items: center; gap: 6px;
+  margin-top: 10px; flex-wrap: wrap; font-size: 12.5px; }
+.fp-block-row input { width: 64px; min-height: 36px; }
+.fp-stats { margin-top: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.7;
+  min-height: calc(1.7em * 2); }
+.fp-stats b { color: var(--ink); font-family: "Rajdhani", "Noto Sans JP", sans-serif; }
+.fp-floors { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.fp-palette .alt-filter .fp-remain { display: inline-block; min-width: 3.8em;
+  color: var(--orange); font-weight: 700; margin-left: 5px; }
+.fp-palette .alt-filter[aria-pressed="true"] .fp-remain { color: inherit; }
+.fp-palette .alt-filter.done { opacity: .5; }
+/* rotate / delete carry an SVG icon beside the word, in
+   the toolbar and in the placed machine's own menu
+   (right-click, or long-press on a phone) */
+.fp-actions .bal-zbtn { display: inline-flex; align-items: center; gap: 5px; }
+.fp-ico { width: 15px; height: 15px; flex: none; }
+/* keyboard hint on the rotate / delete buttons and in
+   the machine menu: Q / E / Del, same chip both places */
+.fp-key { flex: none; padding: 1px 5px; border: 1px solid var(--line);
+  border-radius: 3px; background: var(--panel-2); color: var(--muted);
+  font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 11px;
+  font-weight: 700; line-height: 1.3; }
+.fp-ctx .fp-key { margin-left: auto; }
+.fp-ctx { position: fixed; z-index: 60; min-width: 152px; padding: 4px;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(0,0,0,.55); }
+.fp-ctx[hidden] { display: none; }
+.fp-ctx button { display: flex; align-items: center; gap: 8px; width: 100%;
+  min-height: 40px; padding: 6px 10px; background: none; border: 0;
+  border-radius: 4px; color: var(--ink); font: inherit; font-size: 13px;
+  font-weight: 700; text-align: left; cursor: pointer; }
+.fp-ctx button:hover, .fp-ctx button:active { background: var(--panel-3); }
+.fp-ctx button.danger { color: var(--bad); }
+/* a long press on a machine is the menu, never iOS text
+   selection or the save-image callout */
+.fp-grid, .fp-mach { -webkit-touch-callout: none;
+  -webkit-user-select: none; user-select: none; }

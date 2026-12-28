@@ -1,0 +1,491 @@
+/* ---------- item picker (tier groups) ---------- */
+.picker-search { width: 100%; min-height: 44px; padding: 9px 12px; margin-bottom: 10px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: inherit; font-size: 14.5px; outline: none; }
+.picker-search:focus { border-color: var(--orange-deep); }
+/* predictive candidates: while the tier groups are folded
+   away, search matches drop down under the search box like
+   conversion candidates, one full-width row per item */
+.picker-search-wrap { position: relative; margin-bottom: 10px; }
+.picker-search-wrap .picker-search { margin-bottom: 0; }
+.picker-suggest { position: absolute; left: 0; right: 0;
+  top: calc(100% + 2px); z-index: 30;
+  border: 1px solid var(--line); border-radius: 4px;
+  overflow: hidden auto; max-height: 336px;
+  background: #101114; box-shadow: 0 10px 28px rgba(0,0,0,.55); }
+.picker-suggest[hidden] { display: none; }
+.picker-suggest .item-btn { width: 100%; border: 0;
+  border-left: 3px solid #3a3f47; border-radius: 0;
+  border-bottom: 1px solid var(--line-soft); }
+.picker-suggest .item-btn:last-child { border-bottom: 0; }
+.picker-suggest .item-btn[aria-pressed="true"] {
+  border-left-color: var(--orange); }
+.suggest-empty { padding: 12px; font-size: 13px; color: var(--muted); }
+#picker-fold-head { margin: 0; }
+/* process list fold: same boxed head as the unused-resources
+   fold (.legend-panel/.legend-head), so open/closed reads at
+   a glance; the toc rows sit flush inside the box */
+#process-fold-body { border: 0; border-radius: 0; margin: 0; }
+#picker { margin-top: 8px; }
+#picker[hidden] { display: none; }
+.item-btn[hidden] { display: none; }
+.alt-grid > .alt-card, #picker .tier { content-visibility: auto; contain-intrinsic-size: auto 120px; }
+.tier { margin-bottom: 10px; border: 1px solid var(--line-soft); border-radius: 4px; overflow: hidden; }
+.tier:last-child { margin-bottom: 0; }
+.tier-head {
+  appearance: none; cursor: pointer; width: 100%;
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 12px; margin: 0;
+  background: #101114; color: var(--ink);
+  border: 0; font-family: inherit; text-align: left;
+}
+.tier-head .badge {
+  font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 12.5px; letter-spacing: .1em;
+  color: var(--orange-ink); background: var(--orange);
+  padding: 2px 8px; border-radius: 3px; flex: none; text-transform: uppercase;
+  /* every picker badge (Tier 0 … Tier 8 / MAM) takes the
+     width of the longest label, centred, so the group headings
+     line up down the picker */
+  min-width: 74px; text-align: center;
+}
+.tier-head .tname { font-size: 13.5px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tier-head .tcount { font-size: 11.5px; color: var(--faint); font-family: "Rajdhani", "Noto Sans JP", sans-serif; flex: none; }
+.tier-head .chev { margin-left: auto; flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; color: var(--orange); transition: transform .15s; }
+.tier-head .chev svg { width: 20px; height: 20px; display: block; flex: none; }
+.tier-head[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+.tier-body { padding: 10px; background: var(--panel); }
+.items { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
+.item-btn {
+  appearance: none; cursor: pointer; text-align: left;
+  min-height: 56px; padding: 7px 10px;
+  background: var(--panel-3); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 4px;
+  border-left: 3px solid #3a3f47;
+  font-family: inherit; font-size: 13.5px; font-weight: 700; line-height: 1.3;
+  display: flex; flex-direction: row; align-items: center; gap: 9px;
+  transition: border-color .12s, background .12s;
+}
+.item-btn img { width: 40px; height: 40px; object-fit: contain; flex: none; }
+.item-btn .txt { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
+.item-btn .sub { font-size: 11px; font-weight: 500; color: var(--muted); font-family: "Rajdhani", "Noto Sans JP", sans-serif; letter-spacing: .03em; }
+/* the per-machine rate is one unit: a narrow card breaks
+   before it, never inside "20 個/分/台" */
+.item-btn .sub-rate { white-space: nowrap; }
+.item-btn:hover { border-color: #4a505a; }
+.item-btn[aria-pressed="true"] {
+  background: linear-gradient(180deg, #2b2119, #241a10);
+  border-color: var(--orange-deep); border-left-color: var(--orange);
+  box-shadow: inset 0 0 0 1px rgba(250,149,73,.35);
+}
+.item-btn[aria-pressed="true"] .sub { color: var(--orange); }
+
+/* ---------- rate input ---------- */
+.rate-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
+.rate-box {
+  display: flex; align-items: stretch; flex: 1 1 260px; min-width: 0;
+  border: 1px solid var(--line); border-radius: 4px; background: #101114; overflow: hidden;
+}
+.step-btn {
+  appearance: none; cursor: pointer; flex: none; width: 52px; min-height: 56px;
+  background: var(--panel-3); color: var(--orange); border: 0;
+  font-family: "Rajdhani", sans-serif; font-size: 26px; font-weight: 700; line-height: 1;
+}
+.step-btn:active { background: var(--orange-deep); color: var(--orange-ink); }
+.step-btn[disabled] { opacity: .35; cursor: default; }
+.step-btn[disabled]:active { background: var(--panel-3); color: var(--orange); }
+/* tier stepper: the rate box's construction reused for the tier
+   pickers (calc depth box and progress tab) — the same − / ＋
+   step buttons flanking the current value */
+.tier-step-row {
+  display: flex; align-items: stretch; margin-top: 8px;
+  border: 1px solid var(--line); border-radius: 4px; background: #101114; overflow: hidden;
+}
+.tier-step-row.off { opacity: .45; }
+.tier-step-val {
+  flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center;
+  font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 19px; letter-spacing: .04em; color: var(--ink);
+}
+.rate-box input {
+  flex: 1; min-width: 0; width: 100%;
+  background: transparent; border: 0; outline: none;
+  color: var(--ink); text-align: right;
+  font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 34px;
+  padding: 4px 6px 4px 10px;
+}
+.rate-unit { align-self: center; padding: 0 12px 0 2px; color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; flex: 1 1 220px; }
+.chip {
+  appearance: none; cursor: pointer; min-height: 44px; padding: 6px 14px;
+  background: var(--panel-3); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 4px;
+  font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 600; font-size: 15px;
+}
+.chip:active { border-color: var(--orange); color: var(--orange); }
+.chip:disabled, .default-rate-btn:disabled { opacity: .35; cursor: default; }
+.default-rate-btn {
+  appearance: none; cursor: pointer; margin-top: 10px;
+  min-height: 44px; padding: 7px 14px;
+  background: rgba(250,149,73,.10); color: var(--orange);
+  border: 1px solid rgba(250,149,73,.55); border-radius: 4px;
+  font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 14.5px; letter-spacing: .02em;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.default-rate-btn:active { background: var(--orange); color: var(--orange-ink); border-color: var(--orange); }
+.target-echo { margin: 12px 0 0; font-size: 13.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.target-echo img { width: 30px; height: 30px; object-fit: contain; flex: none; }
+.target-echo strong { color: var(--orange); font-size: 16px; }
+.target-echo .te-item { display: inline-flex; align-items: center; gap: 8px; flex: none; white-space: nowrap; }
+/* the layout plan's target list: one row per target —
+   icon, name, priority tag, rate at the right edge — so
+   the rows line up however many targets there are,
+   instead of flowing inline with '・' separators that
+   wrap raggedly and strand a separator at a line head */
+.target-echo.layout-target { display: block; }
+.layout-target .lt-head { display: block; margin-bottom: 2px; }
+:is(.layout-target, .out-rates) .lt-row {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 34px; min-width: 0;
+}
+:is(.layout-target, .out-rates) .lt-row .lt-name {
+  min-width: 0; line-height: 1.25; overflow-wrap: anywhere;
+}
+:is(.layout-target, .out-rates) .lt-row .lt-rate { margin-left: auto; flex: none; white-space: nowrap; }
+.layout-target .lt-foot { display: block; margin-top: 2px; }
+
+/* ---------- target rows (multiple fixed targets) ---------- */
+.target-rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.target-row {
+  display: flex; align-items: stretch; gap: 0; min-width: 0;
+  background: var(--panel-3); border: 1px solid var(--line);
+  border-left: 3px solid #3a3f47; border-radius: 4px; overflow: hidden;
+}
+.target-row.active {
+  background: linear-gradient(180deg, #2b2119, #241a10);
+  border-color: var(--orange-deep); border-left-color: var(--orange);
+  box-shadow: inset 0 0 0 1px rgba(250,149,73,.35);
+}
+.target-pick {
+  appearance: none; cursor: pointer; text-align: left;
+  flex: 1 1 auto; min-width: 0; padding: 6px 8px;
+  background: transparent; color: var(--ink); border: 0;
+  font-family: inherit; font-size: 13.5px; font-weight: 700; line-height: 1.3;
+  display: flex; align-items: center; gap: 8px;
+}
+.target-pick img { width: 34px; height: 34px; object-fit: contain; flex: none; }
+.target-pick .txt { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; display: flex; flex-direction: column; gap: 1px; }
+/* the actual production rate under the item name: the arrow
+   separates the result from the typed rate on the right.
+   Orange when it differs from the typed rate (limit scale,
+   reachable ceiling, clock cut), red at 0, plain when the
+   typed rate stands as-is */
+.target-result { font-size: 12.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.target-result.diff { color: var(--orange); }
+.target-result.zero { color: var(--bad); }
+.target-result[hidden] { display: none; }
+/* the global half of the old echo line, directly under the
+   target list: mode label, clock error, bottleneck,
+   reachability. Per-target rates live on the rows */
+.target-summary { margin: 0 0 10px; min-height: calc(14.5px * 1.55);
+  font-size: 13px; color: var(--muted); line-height: 1.55; }
+.target-summary strong { color: var(--orange); font-size: 14.5px; }
+/* the rate-cap message: its height is reserved whether or
+   not a message stands, so clamping never moves the rows
+   below it (messages are kept to that one line at 390px) */
+.rate-cap-note { margin: 0 0 10px; min-height: calc(12.5px * 1.5);
+  font-size: 12.5px; font-weight: 700; color: var(--orange); line-height: 1.5; }
+.target-rate { display: flex; align-items: stretch; flex: none; border-left: 1px solid var(--line); background: #101114; }
+.target-rate .step-btn { width: 44px; min-height: 48px; font-size: 20px; }
+.target-rate input {
+  width: 84px; min-width: 0; background: transparent; border: 0; outline: none;
+  color: var(--ink); text-align: right;
+  font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 22px;
+  padding: 4px 2px 4px 6px;
+}
+.target-rate .rate-unit { padding: 0 8px 0 2px; font-size: 12px; }
+.target-del {
+  appearance: none; cursor: pointer; flex: none; width: 44px;
+  background: transparent; color: var(--muted); border: 0; border-left: 1px solid var(--line);
+  font-family: inherit; font-size: 18px; font-weight: 700;
+}
+.target-del:active { color: var(--orange); }
+/* reorder: up/down buttons at the row's left edge. The
+   order itself is the priority order (checked rows are
+   secured top-first), so the buttons sit before the
+   priority check. End buttons stay in place, disabled,
+   so nothing shifts */
+.target-move {
+  flex: none; width: 38px;
+  display: flex; flex-direction: column;
+  border-right: 1px solid var(--line);
+}
+.target-move button {
+  appearance: none; cursor: pointer; flex: 1 1 0; min-height: 0;
+  background: transparent; color: var(--muted); border: 0;
+  display: grid; place-content: center; padding: 0;
+  font-family: inherit;
+}
+.target-move button + button { border-top: 1px solid var(--line); }
+.target-move button:active { color: var(--orange); }
+.target-move button:disabled { opacity: .25; cursor: default; }
+.target-move svg { display: block; }
+/* the priority check: a boxed check over its label. In
+   node-limit mode it alone decides whether the row's
+   number can be typed at all — checked secures the typed
+   number, unchecked locks the rate cell and the row joins
+   the ratio search over the remaining supply */
+.target-priority {
+  flex: none; width: 44px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2px; padding: 4px 0;
+  border-right: 1px solid var(--line);
+  font-size: 11px; font-weight: 700; color: var(--muted);
+  line-height: 1.1; user-select: none;
+}
+.target-priority input {
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  width: 24px; height: 24px; margin: 0; flex: none;
+  background: #101114; border: 1px solid var(--line); border-radius: 3px;
+  display: grid; place-content: center;
+}
+.target-priority input:checked {
+  background: var(--orange); border-color: var(--orange);
+}
+.target-priority input:checked::after {
+  content: ""; width: 11px; height: 6px;
+  border-left: 3px solid var(--orange-ink);
+  border-bottom: 3px solid var(--orange-ink);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+.target-priority.on { color: var(--orange); background: rgba(250,149,73,.10); }
+.target-priority.off { opacity: .35; cursor: default; }
+.target-priority.off input { cursor: default; }
+/* an unchecked row's rate cell in node-limit mode keeps its
+   exact place and size; the number shown is the ratio
+   search's weight, greyed and locked, so toggling the
+   priority check never shifts the row */
+.target-rate.locked input { color: var(--muted); }
+.target-rate.locked input::placeholder { color: var(--muted); font-size: 15px; opacity: 1; }
+.target-rate.locked .step-btn { opacity: .3; cursor: default; }
+.target-rate.locked .rate-unit { opacity: .55; }
+.add-target-btn {
+  appearance: none; cursor: pointer; width: 100%; min-height: 44px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin-bottom: 12px; padding: 7px 14px;
+  background: rgba(250,149,73,.10); color: var(--orange);
+  border: 1px dashed rgba(250,149,73,.55); border-radius: 4px;
+  font-family: inherit; font-weight: 700; font-size: 14.5px;
+}
+.add-target-btn[aria-pressed="true"] { background: var(--orange); color: var(--orange-ink); border-style: solid; }
+.item-btn.active-target { border-left-width: 6px; }
+.target-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.target-tools[hidden] { display: none; }
+.rate-lock-note { margin: 0 0 12px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.target-tools .chips { flex: 1 1 220px; }
+.target-tools .default-rate-btn { margin-top: 0; flex: none;
+  min-width: 12.5em; justify-content: center; }
+@media (max-width: 560px) {
+  .target-pick { padding: 6px 6px; gap: 6px; font-size: 12.5px; }
+  .target-pick img { width: 28px; height: 28px; }
+  .target-rate .step-btn { width: 40px; font-size: 18px; }
+  .target-rate input { width: 72px; font-size: 19px; }
+  .target-rate .rate-unit { padding: 0 6px 0 1px; font-size: 11px; }
+  .target-del { width: 40px; }
+  .target-move { width: 34px; }
+  .target-priority { width: 40px; font-size: 10.5px; }
+  /* several targets on a phone: one row cannot hold move +
+     priority + name + rate + delete without crushing the
+     name into a vertical sliver, so the rate controls drop
+     to a second row under the name (move / priority span
+     both rows). The parent grid owns the widths; every
+     child stays min-width:0 inside its cell */
+  .target-row.multi {
+    display: grid;
+    grid-template-columns: 34px 40px minmax(0, 1fr) 40px;
+    grid-template-areas:
+      "move prio pick del"
+      "move prio rate rate";
+  }
+  .target-row.multi .target-move { grid-area: move; width: auto; }
+  .target-row.multi .target-priority { grid-area: prio; width: auto; }
+  .target-row.multi .target-pick { grid-area: pick; min-height: 52px; }
+  .target-row.multi .target-del { grid-area: del; width: auto; }
+  .target-row.multi .target-rate {
+    grid-area: rate; min-width: 0;
+    border-left: 0; border-top: 1px solid var(--line);
+  }
+  .target-row.multi .target-rate input { flex: 1 1 auto; width: auto; }
+  .target-row.multi .target-rate .step-btn { width: 48px; }
+  .target-priority input { width: 22px; height: 22px; }
+}
+
+/* ---------- summary ---------- */
+.out-rates { margin: 0 0 10px; }
+.out-rates img { width: 28px; height: 28px; object-fit: contain; flex: none; }
+.out-rates .lt-rate { color: var(--orange); font-size: 18px; }
+.limit-diag + .out-rates { margin-top: 12px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat {
+  background: #101114; border: 1px solid var(--line); border-radius: 4px;
+  padding: 10px 12px; min-width: 0;
+}
+.stat .k { font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--muted); }
+.stat .v { font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 30px; line-height: 1.15; color: var(--ink); white-space: nowrap; }
+.stat .v .u { font-size: 14px; color: var(--orange); margin-left: 3px; }
+.stat.hero { border-color: var(--orange-deep); background: linear-gradient(180deg, #2b1d0f, #191008); }
+.stat.hero .v { color: var(--orange); }
+.stat .v.sm { font-size: 19px; }
+.stat .note { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-family: "Rajdhani", "Noto Sans JP", sans-serif; }
+
+/* ---------- calc mode / clock cap rows (in calc tab) ---------- */
+.supply-row { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; }
+.supply-row[hidden] { display: none; }
+.supply-label { flex: none; width: 78px; padding-top: 9px; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
+.supply-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.supply-chips .chip { min-height: 44px; padding: 5px 12px; font-size: 14px; }
+.chip[aria-pressed="true"] { background: var(--orange); color: var(--orange-ink); border-color: var(--orange); }
+/* ---------- modal dialogs ---------- */
+/* built from the same parts as every other surface, with no style
+   of its own: the frame copies .panel (same gradient, border and
+   radius; panels separate by border + background, so no drop
+   shadow), the header and body reuse .panel-head / .panel-body
+   in the markup, the secondary buttons copy .chip, and the
+   primary button copies .gen-btn */
+.modal-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(5,6,8,.72); display: flex; align-items: center; justify-content: center; padding: 18px; }
+.modal-backdrop[hidden] { display: none; }
+.modal { width: 100%; max-width: 420px; background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden auto; max-height: calc(100dvh - 36px); }
+.modal-body { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.7; }
+.modal-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.modal:focus { outline: none; }
+.store-notice { margin: 0 0 14px; padding: 12px 14px; background: #101114; color: var(--ink); border: 1px solid var(--orange); border-radius: 4px; font-size: 13.5px; line-height: 1.6; }
+.store-notice p { margin: 0; }
+.store-notice p:not([hidden]) + div, .store-notice .gh-btns { margin-top: 10px; }
+/* a short notice that needs no answer */
+.toast {
+  position: fixed; left: 50%; bottom: 130px; z-index: 60; transform: translateX(-50%); pointer-events: none;
+  width: max-content; max-width: min(440px, calc(100vw - 32px)); padding: 10px 16px;
+  background: #101114; color: var(--ink); border: 1px solid var(--orange-deep); border-radius: 4px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.5); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere;
+}
+.toast:empty { display: none; }
+.toast button { pointer-events: auto; margin-left: 12px; min-height: 36px; padding: 4px 12px; background: var(--panel-3);
+  color: var(--orange); border: 1px solid var(--orange-deep); border-radius: 4px; font: inherit; font-weight: 700; cursor: pointer; }
+@media (min-width: 1024px) { .toast { bottom: 28px; } }
+.modal-btn { appearance: none; cursor: pointer; min-height: 40px; padding: 6px 14px; background: var(--panel-3); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 600; font-size: 15px; }
+.modal-btn:active { border-color: var(--orange); color: var(--orange); }
+.modal-btn.primary { min-height: 54px; padding: 12px; background: linear-gradient(180deg, var(--orange), var(--orange-deep)); color: var(--orange-ink); border: 1px solid #000; font-family: inherit; font-size: 16px; font-weight: 900; letter-spacing: .06em; }
+.modal-btn.primary:active { border-color: #000; color: var(--orange-ink); filter: brightness(1.12); }
+/* per-calculation notes: only rendered when they apply */
+.gen-note, .gen-card { margin-top: 8px; padding: 10px 12px; background: #101114; border: 1px solid var(--line); border-radius: 4px; }
+.gen-note .k { font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--muted); }
+.gen-note .v { font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 22px; line-height: 1.2; }
+.gen-note .v .u { font-size: 13px; color: var(--orange); margin-left: 3px; }
+.gen-note .note, .gen-note p, .gen-card p { margin: 2px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.gen-card { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
+.gen-card img { width: 36px; height: 36px; object-fit: contain; }
+.gen-card .gen-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 14px; font-weight: 700; }
+.gen-card .gen-name b { color: var(--orange); font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 17px; white-space: nowrap; }
+.gen-card .alt-action { min-height: 44px; }
+.gen-card.off { opacity: .6; }
+#gen-geysers { flex-wrap: wrap; }
+#gen-geysers .bal-set-label { width: 100%; }
+.calc-notes { margin-top: 14px; font-size: 12px; color: var(--faint); line-height: 1.7; }
+.calc-notes p { margin: 0 0 2px; }
+.calc-notes p:last-child { margin-bottom: 0; }
+.src-tag { display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--orange); border: 1px solid rgba(250,149,73,.55); border-radius: 3px; padding: 0 5px; margin-left: 7px; vertical-align: 2px; white-space: nowrap; }
+/* the alternate recipe a step is calculated with, named so the
+   plan can be built as drawn (the auto-selected pick) */
+.alt-tag { display: inline-block; font-size: 10.5px; font-weight: 900; color: var(--orange-ink); background: var(--orange); border-radius: 3px; padding: 1px 6px; margin-left: 7px; vertical-align: 2px; white-space: nowrap; }
+.mini-tag { margin-left: auto; flex: none; font-size: 10px; font-weight: 700; color: var(--orange); border: 1px solid rgba(250,149,73,.5); border-radius: 99px; padding: 0 6px; line-height: 1.8; }
+.mini-tag.ext { color: var(--fluid); border-color: rgba(121,184,216,.5); }
+/* on a phone the label takes its own line, so neither it nor
+   the chips beside it are squeezed */
+@media (max-width: 560px) {
+  .supply-row { flex-direction: column; gap: 4px; }
+  .supply-label { width: auto; padding-top: 4px; }
+  .tier-head .tname { white-space: normal; line-height: 1.35; text-align: left; }
+}
+
+/* ---------- chain table ---------- */
+.chain { margin-top: 14px; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.chain-head, .row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, .9fr) minmax(0, 1fr) minmax(0, .8fr);
+  gap: 8px; align-items: center; padding: 9px 12px;
+}
+.chain-head { background: #101114; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--faint); border-bottom: 1px solid var(--line); }
+.chain-head > *:not(:first-child), .row > *:not(:first-child) { border-left: 1px solid var(--line-soft); padding-left: 8px; }
+.chain-head .r, .row .r { text-align: right; }
+.row { border-bottom: 1px solid var(--line-soft); background: var(--panel); }
+.row:last-child { border-bottom: 0; }
+.row.target-row { background: linear-gradient(90deg, rgba(250,149,73,.14), rgba(250,149,73,.03)); }
+.row .name { font-weight: 700; font-size: 14px; min-width: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: 9px; }
+.row .name img { width: 34px; height: 34px; object-fit: contain; flex: none; }
+.row .name .ntxt { min-width: 0; }
+.row .name .en { display: block; font-family: "Rajdhani", sans-serif; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; color: var(--faint); text-transform: uppercase; }
+.row .rate { font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 19px; text-align: right; white-space: nowrap; }
+.row .rate .u { font-size: 11px; color: var(--muted); font-weight: 600; }
+.row .mach { min-width: 0; }
+.mach-tag {
+  display: inline-block; font-size: 11.5px; font-weight: 700; color: var(--orange);
+  border: 1px solid rgba(250,149,73,.45); border-radius: 3px; padding: 2px 7px;
+  background: rgba(250,149,73,.08); white-space: nowrap;
+}
+.row .mach .pwr { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; font-family: "Rajdhani", "Noto Sans JP", sans-serif; }
+.row .count { text-align: right; }
+.row .count .big { font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 21px; white-space: nowrap; }
+.row .count .ceil { display: block; font-size: 11px; color: var(--muted); }
+
+/* ---------- raw / surplus ---------- */
+.sub-head { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--muted); }
+.sub-head::after { content: ""; flex: 1; height: 1px; background: var(--line-soft); }
+.sub-head .tick { width: 8px; height: 8px; background: var(--orange); flex: none; }
+.sub-head.green .tick { background: var(--good); }
+.raw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.raw-cell { background: #101114; border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; min-width: 0; }
+.raw-cell .n { font-size: 12.5px; font-weight: 700; color: var(--muted); overflow-wrap: anywhere; display: flex; align-items: center; gap: 7px; }
+.raw-cell .n img { width: 26px; height: 26px; object-fit: contain; flex: none; }
+.raw-cell .v { font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 22px; line-height: 1.2; }
+.raw-cell .v .u { font-size: 11px; color: var(--faint); font-weight: 600; }
+.raw-cell.surplus .v { color: var(--good); }
+.empty-note { color: var(--muted); font-size: 13.5px; padding: 18px 4px 6px; text-align: center; }
+/* node purity / count pickers inside the raw cells: the tier
+   stepper's construction (bordered row, − / value / ＋) shrunk
+   to cell size, one row per purity. The supply line pairs the
+   specified nodes' total supply with the plan's need; a
+   shortfall is the one thing coloured as a warning */
+.raw-grid.nodes { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); }
+/* node cards: value and extractor meta share one row (the
+   meta fills the empty right side of the big-number row),
+   the supply line reserves two lines, and the buttons/input
+   anchor to the bottom, so card height does not change
+   with the amount of text */
+.raw-grid.nodes .raw-cell { display: flex; flex-direction: column; padding: 7px 10px; }
+.node-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.node-head .v { flex: none; font-size: 20px; }
+.raw-grid.nodes .n img { width: 22px; height: 22px; }
+.node-meta { margin-left: auto; text-align: right; min-width: 0; font-size: 11.5px; color: var(--muted); font-family: "Rajdhani", "Noto Sans JP", sans-serif; line-height: 1.45; }
+.node-supply { font-size: 12.5px; color: var(--muted); font-family: "Rajdhani", "Noto Sans JP", sans-serif; line-height: 1.35; margin-top: 2px; height: calc(12.5px * 1.35 * 2); overflow: hidden; }
+.node-supply b { color: var(--ink); font-size: 12.5px; }
+.short { color: var(--bad); font-weight: 700; white-space: nowrap; }
+.node-auto-tag { margin-left: auto; flex: none; font-size: 10px; font-weight: 700; color: var(--faint); border: 1px solid var(--line); border-radius: 99px; padding: 0 6px; line-height: 1.8; }
+.node-reset { appearance: none; cursor: pointer; margin-left: auto; flex: none; font-family: inherit; font-size: 10.5px; font-weight: 700; color: var(--orange); background: transparent; border: 1px solid rgba(250,149,73,.5); border-radius: 99px; padding: 1px 8px; line-height: 1.7; }
+.node-reset:active { background: var(--orange); color: var(--orange-ink); }
+.flow-btns { display: flex; gap: 6px; margin-top: auto; padding-top: 6px; }
+.flow-btn { appearance: none; cursor: pointer; flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px 2px; background: var(--panel-3); color: var(--orange); border: 1px solid var(--line); border-radius: 4px; font-family: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.flow-btn:active { background: var(--orange-deep); color: var(--orange-ink); }
+.flow-row { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+.flow-in { flex: 1 1 auto; min-width: 0; width: 100%; box-sizing: border-box; min-height: 44px; padding: 4px 8px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 16px; font-weight: 700; outline: none; }
+.flow-in:focus { border-color: var(--orange-deep); }
+.flow-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.flow-sub { appearance: none; cursor: pointer; min-height: 36px; padding: 2px 10px; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 99px; font-family: inherit; font-size: 12.5px; font-weight: 700; }
+.flow-sub span { margin-left: 8px; color: var(--orange); font-size: 15px; }
+.flow-sub:active { border-color: var(--orange); }
+.node-hint { margin: 0 0 10px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.node-note { margin: 8px 0 0; font-size: 12.5px; font-weight: 700; color: var(--orange); line-height: 1.5; }
+.node-note:empty { display: none; }
+.mode-switch { margin: 10px 0 0; }
+.mode-switch button { display: block; margin-top: 6px; }
+.mode-hint { margin: 0 0 6px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.calc-busy { display: none; margin: 0 0 10px; font-size: 13.5px; font-weight: 700; color: var(--orange); }
+.calc-result.busy .calc-busy { display: block; }
+.calc-result.busy #output { opacity: .4; }
+.flow-unit { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+

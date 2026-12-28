@@ -1,0 +1,132 @@
+/* ---------- tools tab: load balancer ----------
+   The diagram reuses the layout tab's manifold parts (.mani-track,
+   .mani-bar, .mani-drop, .nd, .mani-labels, .plug-*) as they are;
+   only the pieces with no layout counterpart live here: the
+   settings rows, the leftward merge markers, the single-input
+   entry strip, the output number boxes and the warning box */
+.bal-set-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.bal-set-label { flex: none; width: 104px; white-space: nowrap; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
+.bal-select { flex: 1; min-width: 0; min-height: 44px; padding: 9px 12px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: inherit; font-size: 14.5px; outline: none; }
+.bal-select:focus { border-color: var(--orange-deep); }
+.bal-rate-input { flex: 1; min-width: 0; min-height: 44px; padding: 9px 12px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 17px; text-align: right; outline: none; }
+.bal-rate-input:focus { border-color: var(--orange-deep); }
+.bal-unit { flex: none; color: var(--muted); font-size: 13px; font-weight: 700; }
+.switch[disabled] { opacity: .45; cursor: default; }
+.bal-warn { border: 1px solid var(--orange-deep); border-radius: 4px; background: rgba(250,149,73,.08); padding: 9px 12px; font-size: 12.5px; line-height: 1.65; }
+#bal-warnings { padding-top: 12px; }
+.bal-warn p { margin: 0 0 3px; }
+.bal-warn p:last-child { margin-bottom: 0; }
+.bal-plate { position: relative; }
+/* diagram viewport: the canvas is laid out at its natural
+   width (it may be wider than the plate) and shown through
+   this clipped viewport, starting fitted to the whole
+   diagram; the zoom buttons in the stage head step the
+   scale (fit at the bottom, 3x fit at the top) and dragging
+   pans the view like a map (see setupBalView) */
+.bal-zoom { display: inline-flex; gap: 6px; flex: none; }
+.bal-zbtn { appearance: none; cursor: pointer; min-width: 38px; min-height: 32px; padding: 4px 10px; background: var(--panel-3); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 16px; line-height: 1; }
+.bal-zbtn.fit { font-family: inherit; font-size: 12.5px; }
+.bal-zbtn[disabled] { opacity: .45; cursor: default; }
+/* overflow: clip, not hidden: hidden would make the box a
+   scroll container of its own, and the browser would spend
+   the fit-scale pan-y drag scrolling the box (invisibly,
+   under the transform) instead of chaining it to the page.
+   Clip keeps the canvas clipped without a scrollport, so
+   the native page scroll gets the whole gesture. Hidden
+   stays as the fallback where clip is unknown */
+.bal-view { position: relative; overflow: hidden; overflow: clip; min-height: 120px; touch-action: pan-y; overscroll-behavior: contain; cursor: grab; user-select: none; -webkit-user-select: none; }
+.bal-view.drag { cursor: grabbing; }
+.bal-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+/* the layout plan's diagram rides the same viewport (same
+   classes, same zoom buttons in its card head — see
+   setupLayoutView); its plate is bare, because the stage
+   cards inside the canvas already carry their own plates and
+   grid ground, and at fit scale 1 the plan must look exactly
+   as it did stacked in the page */
+.plate.layout-plate { padding: 0; background: none; }
+.layout-view-card .bal-zoom { margin-left: auto; }
+/* both diagram boxes own their gestures like a map once
+   zoomed in (setupDiagramView switches the box to
+   touch-action: none): a one-finger drag pans the canvas
+   on both axes and a two-finger pinch zooms it. At fit
+   scale there is no pan room, so the box stays at the
+   pan-y above and a vertical drag is the browser's own
+   page scroll, finger for finger with its native feel;
+   pan-y leaves pinch out, so a pinch starting from fit
+   still reaches the controller and zooms. Zoomed in, the
+   box is a map and nothing else: a drag pans until the
+   canvas edge and stops there, and the page never
+   scrolls along — to scroll the page, drag outside the
+   box or return to the fitted view. */
+/* leftward flow (merge bus, return line) is drawn exactly
+   like rightward flow — belt colour plus the repeating Mk
+   digit tile — in the tile's leftward variant from the style
+   block (.bmk-l-N): the chevrons point left while the digit
+   glyph itself is drawn upright, never mirrored or rotated,
+   and the rate numbers live in the separate label layer as
+   always. With the Mk colour scheme off there is no digit
+   tile at all, and the plain chevron tile is mirrored
+   instead; the upward variant (.bmk-u-N / .bal-flip-v) does
+   the same for the return riser */
+.chevs.bal-flip { transform: scaleX(-1); }
+.chevs-v.bal-flip-v { transform: scaleY(-1); }
+/* merge marker for leftward flow: the .out triangle mirrored */
+.mani-track.out .nd.merge-l::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+/* merge marker where a terminal collection turns down into
+   the output tag: the triangle points down the drop */
+.mani-track.out .nd.merge-v::after, .bus-plan .term-nd.merge-v::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.bus-plan .term-nd.merge-l::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.bus-plan .term-nd.merge::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.bus-plan .term-nd.pipe::after { background: var(--fluid); }
+/* the diagram's coordinate space: ONE relative box whose
+   height the renderer computes by stacking the bands (label
+   blocks at their computed heights, tracks at the
+   stylesheet's 20px, the fixed gaps between a block and its
+   track). Every node — inputs, splitters, mergers, output
+   ports, the return junction — has an anchor in this space:
+   x as a percentage of the plate width (leaf / input column
+   centres, plate edges), y as an accumulated band offset.
+   Bars, drops, the riser, markers and label blocks are all
+   absolutely positioned from those anchors, and each belt run
+   spans exactly the distance between the two anchors it
+   joins, so every corner shares one coordinate by
+   construction and no run is ever measured or hand-sized.
+   The track geometry vars live here now that no .mani-track
+   wraps the parts */
+.bal-grid { position: relative; --track-h: 20px; --bar-h: 8px; --drop-w: 8px; }
+.bal-grid .mani-labels { margin: 0; }
+.bal-grid .mani-drop { border-radius: 0 0 2px 2px; }
+.bal-grid .nd { position: absolute; transform: translate(-50%, -50%); z-index: 2; }
+/* one continuous vertical run of the balancer diagram: ONE
+   element per column, spanning from its top anchor to its
+   bottom anchor. Its centre x and width come from the column
+   alone (never from the stage or label that happens to sit
+   there), so every part of the run shares the same left and
+   right edges and the line is straight by construction. Where
+   the Mk changes along the run, the colour change is a hard
+   stop of this element's own background gradient and the
+   digit pattern lives on clipped layers inside this same
+   box, each layer's pattern anchored to the run's top edge
+   — the box is never split into stacked segment elements,
+   so no seam can open and the chevron / digit phase runs
+   unbroken from the run's top to its bottom. Node markers
+   (.nd, z-index 2) are laid over the run afterwards, so the
+   belt passes straight behind them */
+.bal-vrun { position: absolute; width: var(--drop-w); transform: translateX(-50%); overflow: hidden; border-radius: 2px; }
+/* merge glyphs inside the grid: the same triangles the track
+   rules draw, keyed on the marker's own class instead */
+.bal-grid .nd.merge::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.bal-grid .nd.merge-l::after { width: 8px; height: 8px; border-radius: 0; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+/* single-input entry: the label sits beside the trunk drop at
+   the plate's centre (both positioned by the renderer) */
+.bal-entry-label { font-size: 12px; font-weight: 700; color: var(--muted); display: inline-flex; align-items: center; gap: 7px; }
+.bal-entry-label b { color: var(--ink); font-family: "Rajdhani", sans-serif; font-size: 14px; }
+/* caption pinned to the left of a labels row (the return line) */
+.bal-cap-in { position: absolute; left: 14px; top: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--faint); line-height: 1.35; }
+/* output ports: one numbered box per leaf column, aligned with
+   the final bus's drops by the same repeat(K, 1fr) grid; every
+   port carries the same rate, so only the number is shown (the
+   rate itself is in the stats and the final segment labels) */
+.bal-outs { display: grid; gap: 0; margin-top: 10px; }
+.bal-out { margin: 0 4px; min-width: 0; overflow: hidden; background: var(--panel-3); border: 1px solid var(--line); border-top: 3px solid var(--orange-deep); border-radius: 3px; padding: 3px 0; text-align: center; font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 11px; line-height: 1.2; }
+.bal-outs.dense .bal-out { margin: 0 1px; font-size: 9.5px; padding: 2px 0; }

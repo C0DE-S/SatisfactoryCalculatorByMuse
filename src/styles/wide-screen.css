@@ -1,0 +1,225 @@
+/* ---------- wide screens (tablet landscape and up) ----------
+   Below 1024px the one phone column is untouched, so an
+   iPad in portrait (768-834px) reads like a phone. From
+   1024px (iPad landscape and PC) the page stops pretending
+   to be a phone: .wrap takes the whole window width and
+   every tab spends every side margin on its content, the
+   layout diagram's manner across the board. The tab
+   bar's background runs
+   the full window width with the tab buttons centred on
+   the screen (their 1180px measure where the window allows
+   it), the column-swap button in the space at the left and
+   the save button in the space at the right. The layout tab
+   itself splits into two columns — the plan panel (step
+   index, stats, legend) and the required-actions panel
+   stack in the side column, and the diagram card takes the
+   remaining width, where its viewport fits the whole plan
+   at that wider size and the placement spreads into more
+   plate columns to use it (see layoutPlan). The side
+   column is clamped so a desktop caps the column instead
+   of letting it grow with the window. The side column and
+   the diagram card stand the same height, whichever of
+   them is taller: the plan row takes the slack (1fr) and
+   both cards stretch to their area, so a tall diagram
+   stretches the plan panel and a tall side column (a long
+   step index, the legend open) stretches the diagram card
+   and its viewport with it, so the extra height is pan /
+   zoom room rather than empty card below the canvas. Below them the
+   surplus / guide notes take the whole width, the guide
+   set in balanced text columns so its height is the
+   smallest the width allows. Before a tree exists there
+   is no diagram, so the plan panel spans the whole width
+   like every other tab's blocks. */
+@media (min-width: 1024px) {
+  .wrap { max-width: none; padding-left: 16px; padding-right: 16px; }
+  /* the tab bar breaks out of .wrap's side padding so its
+     background reaches both window edges, then puts the same
+     16px back as its own padding. Centring the tabs on the
+     screen comes first: the column-swap button's column on
+     the left and the save button's column on the right share
+     one flex rule (same basis, same growth, no shrinking),
+     so the tab grid between them is centred whatever the
+     window width, and each button sits at its column's outer
+     end, the same height as the tab buttons. The tab grid
+     keeps its 1180px measure where the window allows it and
+     is the only part that shrinks when it does not, so the
+     save column always keeps room for a slightly compact
+     button. The tabs stay put whether either button is
+     showing or not, so switching to the layout tab never
+     shifts them */
+  .tabbar {
+    display: flex; align-items: stretch; gap: 14px;
+    margin-left: -16px; margin-right: -16px;
+    padding-left: 16px; padding-right: 16px;
+  }
+  /* the swap button belongs to the layout tab alone; hidden
+     keeps its space in the bar (invisible, untappable) so
+     the tab buttons hold one width and stay centred on every
+     tab, the same treatment as the save button below */
+  #layout-swap {
+    flex: 1 0 160px; min-width: 0;
+    display: flex; justify-content: flex-start;
+  }
+  #layout-swap[hidden] { display: flex; visibility: hidden; }
+  .tabs { flex: 0 1 1180px; min-width: 0; max-width: 100%; }
+  /* every tab spends the whole width below the tab bar,
+     the layout diagram's manner: no 1180px measure cap
+     on the other tabs' blocks either, so the side
+     margins are working room on a desktop monitor.
+     Children keep min-width:0 / max-width:100% inside
+     the .wrap column, so nothing stretches sideways */
+  /* the diagram takes the whole width below the tab bar;
+     the plan window overlays it (see the base rules), and
+     the tab bar's left button mirrors the window to the
+     other side instead of swapping columns */
+  #layout-stages #layout-view { height: calc(100dvh - 188px); min-height: 420px; }
+  .layout-plan-panel { max-height: calc(100dvh - 212px); }
+  .floor-window { max-height: calc(100dvh - 265px); }
+  .fp-grid-wrap { max-height: calc(100dvh - 339px); }
+  /* the guide under the two columns: the title spans the
+     whole width and the headed sections flow down balanced
+     text columns. Which of 3 or 4 columns stands shorter
+     depends on the width and on which conditional sections
+     this plan's guide carries, so fitGuideColumns measures
+     both and keeps the shorter (4 until it runs). A heading
+     never strands at a column's foot, but sections and
+     bullets may break across columns, so the balancer can
+     even the columns out and the block stands as short as
+     the width allows */
+  #layout-notes .guide {
+    min-width: 0; max-width: 100%; box-sizing: border-box;
+    column-count: 4; column-gap: 20px;
+  }
+  #layout-notes .guide-title { column-span: all; }
+  #layout-notes .guide-h { break-after: avoid; }
+  #layout-notes .guide li, #layout-notes .guide p { orphans: 2; widows: 2; }
+  #tab-layout:has(> #layout-stages:empty) .layout-plan-panel {
+    max-width: none;
+  }
+  /* the side column is narrower than a phone, so the plan
+     panel's parts take the phone's compact forms: the step
+     index meta wraps instead of holding one nowrap line, and
+     the stats stack the foundation count over the splitter /
+     merger pair instead of squeezing three across */
+  #tab-layout .panel-head h2 { flex: none; white-space: nowrap; }
+  #tab-layout .toc-row { padding: 8px 9px; gap: 7px; }
+  #tab-layout .toc-row .step { padding: 2px 5px; font-size: 11px; }
+  #tab-layout .toc-row img { width: 22px; height: 22px; }
+  #tab-layout .toc-names { flex: 1 1 84px; min-width: 64px; }
+  #tab-layout .toc-names .ja { font-size: 13px; }
+  #tab-layout .toc-meta { flex: 0 1 auto; min-width: 0; max-width: 52%; white-space: normal; font-size: 11px; }
+  #tab-layout .stats { grid-template-columns: 1fr 1fr; gap: 6px; }
+  #tab-layout .stat.hero { grid-column: 1 / -1; }
+  #tab-layout .stat { padding: 8px 10px; overflow: hidden; }
+  #tab-layout .stat .v { font-size: 24px; }
+  #tab-layout .stat .v .u { font-size: 12px; }
+  .panel-head .en { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* the save button leaves the fixed bottom bar and joins
+     the tab bar's right end: static in the bar's flex row,
+     in the column that mirrors the left spacer (see .tabbar
+     above), with the button itself pushed to the column's
+     right end, stretched to the tab buttons' height, and
+     sized to its label. It runs slightly compact so its
+     column can stay narrow enough to leave the tabs their
+     width; once the window is wide enough that the centred
+     tabs and a full-size button no longer compete, it takes
+     its full size back (see the 1680px block below). With
+     nothing pinned to the bottom any more, the layout tab
+     needs no extra bottom room for it */
+  #layout-save {
+    position: static; flex: 1 0 160px; min-width: 0;
+    display: flex; justify-content: flex-end;
+    background: none; padding-top: 0;
+  }
+  /* hidden keeps its space in the bar (invisible, untappable)
+     so the tab buttons hold one width and stay centred on
+     every tab instead of widening whenever the save button
+     is away */
+  #layout-save[hidden] { display: flex; visibility: hidden; }
+  #layout-save .save-bar-inner {
+    max-width: 100%; min-width: 0; margin: 0; padding: 0;
+    display: flex; justify-content: flex-end;
+  }
+  #layout-save .gen-btn {
+    width: auto; min-width: 0; max-width: 100%;
+    padding: 12px 16px; font-size: 15px; letter-spacing: .03em;
+    white-space: nowrap; box-shadow: none;
+  }
+  body.save-bar-on #tab-layout { padding-bottom: 0; }
+  /* spend the width on more elements per screen, not on
+     stretching rows: lists that were one column of wide
+     rows become multi-column grids (the auto-fill card
+     grids — items, raw resources, alt recipes — and the
+     wrapping palette already gain columns from the full
+     width on their own). The calc tab's process list
+     halves its height in two columns, saved-tree lists
+     tile, the progress search shares its row with the
+     filter chips, and the tools' per-input setting rows
+     tile instead of stacking. Setting rows whose control
+     gains nothing from width (foundation size, balancer /
+     power-map counts) keep a working measure so the eye
+     does not cross the whole monitor for one select */
+  #process-fold-body {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
+  }
+  #process-fold-body[hidden] { display: none; }
+  /* calc tab: inputs on the left, the result pinned on the
+     right so every change is seen without scrolling. A long
+     step list scrolls inside the result, and the generate
+     button holds its foot */
+  .calc-cols {
+    display: grid; align-items: start; column-gap: 14px;
+    grid-template-columns: minmax(0, 1fr) clamp(380px, 34vw, 600px);
+  }
+  .calc-inputs { min-width: 0; }
+  .calc-result {
+    position: sticky; top: 82px; min-width: 0;
+    max-height: calc(100dvh - 134px); overflow-y: auto;
+  }
+  .calc-result #btn-gen { position: sticky; bottom: 12px; }
+  .calc-result #process-fold-body { grid-template-columns: minmax(0, 1fr); }
+  .calc-result .toc-meta { flex: 0 1 auto; min-width: 0; max-width: 52%; white-space: normal; }
+  .calc-result .stat { min-width: 0; padding: 8px 10px; }
+  .calc-result .stat .v { font-size: 22px; overflow-wrap: anywhere; }
+  .calc-result .stat .v .u { font-size: 12px; }
+  .calc-bar { display: none; }
+  #process-fold-body .toc-row {
+    min-width: 0; border-right: 1px solid var(--line-soft);
+  }
+  #depot-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+    column-gap: 18px;
+  }
+  #depot-list .gh-tree-row { min-width: 0; }
+  .alt-controls {
+    flex-direction: row; align-items: center; flex-wrap: wrap;
+  }
+  .alt-search { flex: 1 1 420px; width: auto; min-width: 0; }
+  #bal-inputs, #pow-rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+    column-gap: 18px;
+  }
+  #bal-inputs .bal-set-row, #pow-rows .bal-set-row { min-width: 0; }
+  /* the generator list reads two across, and its settings
+     keep the same measure as the other tools' */
+  #gen-need, #gen-best { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  #gen-need .gen-card, #gen-best .gen-card { margin-top: 0; }
+  #tool-gen .panel-body > .bal-set-row,
+  #tool-balancer .panel-body > .bal-set-row,
+  #tool-power .panel-body > .bal-set-row { max-width: 780px; }
+}
+/* wide enough that the centred 1180px tab grid leaves the
+   save column room for the button at its full size */
+@media (min-width: 1680px) {
+  #layout-save .gen-btn {
+    padding: 12px 28px; font-size: 16px; letter-spacing: .06em;
+  }
+}
+/* destination picker in the save dialog: the alt-filter chip
+   treatment (pressed = orange), with a disabled state for the
+   GitHub choice while no connection is configured */
+.dest-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.dest-btn[disabled] { opacity: .45; cursor: default; }

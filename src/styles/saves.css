@@ -1,0 +1,58 @@
+/* ---------- GitHub save (folded settings panel) ---------- */
+.gh-label { display: block; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--muted); margin: 10px 0 4px; }
+.gh-label:first-child { margin-top: 0; }
+.gh-input { width: 100%; min-height: 44px; padding: 9px 12px; margin-bottom: 8px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: inherit; font-size: 14.5px; outline: none; }
+.gh-input:focus { border-color: var(--orange-deep); }
+.gh-keep { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13.5px; color: var(--ink); cursor: pointer; }
+.gh-keep input { width: 20px; height: 20px; margin: 0; accent-color: var(--orange); }
+.gh-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.gh-status { font-size: 12.5px; color: var(--muted); margin: 8px 0 0;
+  line-height: 1.6; min-height: 1.6em; }
+.gh-tree-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; }
+.gh-tree-row:last-child { border-bottom: 0; }
+.gh-tree-name { font-weight: 700; font-size: 13.5px; overflow-wrap: anywhere; }
+.gh-tree-date { font-size: 11.5px; color: var(--faint); font-family: "Rajdhani", "Noto Sans JP", sans-serif; }
+.gh-tree-actions { margin-left: auto; display: flex; gap: 6px; flex: none; }
+/* ---------- depot tab （倉庫） ---------- */
+.depot-usage { font-size: 12.5px; color: var(--muted); margin: 0 0 6px;
+  line-height: 1.6; min-height: 1.6em; }
+.gh-tree-info { min-width: 0; }
+.gh-status a { color: var(--orange); }
+.depot-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.depot-top .alt-action { flex: none; }
+#depot-status:empty, #share-code-status:empty { min-height: 0; margin: 0; }
+.gh-tree-actions .alt-action, .gh-btns .alt-action { min-height: 44px; }
+.alt-action.main { color: var(--orange); border-color: rgba(250,149,73,.55); }
+.alt-action.danger { color: var(--bad); }
+.gh-tree-meta { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.src-badge { flex: none; font-size: 10.5px; font-weight: 900; letter-spacing: .06em; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); background: #101114; white-space: nowrap; vertical-align: 2px; }
+.src-badge.gh { color: var(--fluid); }
+/* ---------- save button (layout tab only) ----------
+   Below 1024px the save entry point lives outside the
+   scrolling column, pinned to the bottom of the screen so it
+   stays in front at any scroll position; from 1024px it sits
+   in the tab bar instead (see the wide-screen block). Either
+   way it is only shown on the layout tab once a tree exists
+   (see syncSaveBar), and the button itself is the same
+   .gen-btn as the generate button. The bottom bar's inner
+   column matches .wrap (same max-width, centring and side
+   padding), and its bottom padding keeps the safe-area
+   inset. While the bottom bar is up, the layout tab gains
+   bottom room of the same height so the last stage can
+   scroll clear of the button. */
+#layout-save {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  background: linear-gradient(180deg, rgba(13,14,16,0), rgba(13,14,16,.94) 30%);
+  padding-top: 16px;
+}
+#layout-save[hidden] { display: none; }
+#layout-save .save-bar-inner {
+  max-width: 920px; margin: 0 auto;
+  padding: 0 9px;
+  /* the button rides one line of small text (21px) higher than
+     before: the extra room is padding INSIDE the bar, so the
+     gradient still reaches the bottom edge of the screen */
+  padding-bottom: calc(10px + 21px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+}
+#layout-save .gen-btn { margin-top: 0; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
+body.save-bar-on #tab-layout { padding-bottom: 117px; }
