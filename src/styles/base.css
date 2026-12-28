@@ -73,7 +73,10 @@ body {
 .panel-head .en { margin-left: auto; font-family: "Rajdhani", sans-serif; font-weight: 600; font-size: 11px; letter-spacing: .22em; color: var(--faint); text-transform: uppercase; }
 .panel-body { padding: 14px 11px; }
 .share-code-box { margin-top: 14px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
-.share-code-input { width: 100%; box-sizing: border-box; resize: vertical; word-break: break-all; }
+.share-code-input { width: 100%; box-sizing: border-box; resize: none; word-break: break-all; }
+.share-code-row { display: flex; gap: 8px; margin-top: 10px; }
+.share-code-row .gh-input { flex: 1; min-width: 0; margin: 0; height: 44px; }
+.share-code-row .alt-action { flex: none; min-height: 44px; margin: 0; }
 /* foldable panel / section heads: the whole head is the
    button, the SVG triangle sits at its left end at about
    the heading's own height (closed = pointing right,

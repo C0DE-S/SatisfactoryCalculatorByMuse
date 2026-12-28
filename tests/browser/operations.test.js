@@ -234,8 +234,19 @@ test("倉庫：共有リンクを別の端末で開くと、同じ条件と図�
   await other.locator("#share-code-input").fill("友人から：\nhttps://example.com/" + hash);
   await other.locator("#share-code-load").click();
   await other.locator("#bus-plan").waitFor();
+  assert.equal(await other.locator("#share-code-input").inputValue(), "");
   assert.equal(await diagram(other), await diagram(page));
   assert.deepEqual(await conditions(other), await conditions(page));
+
+  // 貼り付けると、ボタンを押さなくても開く
+  const pasted = await openApp(t);
+  await tab(pasted, "depot");
+  await pasted.locator("#share-code-input").focus();
+  await pasted.evaluate((text) => {
+    document.addEventListener("paste", () => document.execCommand("insertText", false, text), { once: true, capture: true });
+    document.activeElement.dispatchEvent(new ClipboardEvent("paste", { bubbles: true }));
+  }, "https://example.com/" + hash);
+  await pasted.locator("#bus-plan").waitFor();
 
   const linked = await openApp(t, { hash });
   await linked.locator("#bus-plan").waitFor();

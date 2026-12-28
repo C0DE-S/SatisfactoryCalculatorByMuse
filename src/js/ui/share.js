@@ -125,6 +125,7 @@ async function shareOut(payload, say, show) {
     var apply = function () {
       try { sharePayloadApply(payload); }
       catch (e) { say("このリンクは読み込めません。"); return; }
+      input.value = "";
       say("共有された内容を読み込みました。");
       showToast("共有された内容を読み込みました。");
     };
@@ -147,6 +148,18 @@ async function shareOut(payload, say, show) {
     if (!code.trim()) { say("受け取ったリンクを貼り付けてください。"); return; }
     openShared(code);
   });
+  /* a pasted link opens by itself; the button is for text typed
+     or left in the box */
+  if (input) {
+    input.addEventListener("paste", function () {
+      setTimeout(function () { if (shareCodeFind(input.value).pop()) openShared(input.value); }, 0);
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      loadBtn.click();
+    });
+  }
   /* a #s= link carries a share code */
   var m = /[#&]s=(SAT1G?\.[A-Za-z0-9_-]+)/.exec(location.hash || "");
   if (m) {
