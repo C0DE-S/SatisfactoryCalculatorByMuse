@@ -99,7 +99,7 @@ function renderFpSaveList() {
     var info = document.createElement("div");
     info.className = "gh-tree-info";
     var dateTxt = "";
-    if (en.savedAt) { var d = new Date(en.savedAt); if (!isNaN(d.getTime())) dateTxt = d.toLocaleString("ja-JP"); }
+    if (en.savedAt) { var d = new Date(en.savedAt); if (!isNaN(d.getTime())) dateTxt = d.toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" }); }
     info.innerHTML = '<span class="gh-tree-name">' + esc(en.name) + "</span> "
       + '<span class="src-badge' + (en.src === "github" ? " gh" : "") + '">'
       + (en.src === "github" ? "GitHub" : "端末") + "</span>"
