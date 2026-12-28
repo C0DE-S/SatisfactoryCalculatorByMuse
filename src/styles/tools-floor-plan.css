@@ -23,20 +23,22 @@
 }
 .fp-grid-card .bal-zoom { margin-left: auto; }
 .fp-open { display: none; }
-/* phone: the window is a sheet from the bottom edge, opened by
-   the button in the grid's head and gone while folded, so
-   nothing lies over the grid */
+/* phone: the window drops from the button that opens and
+   closes it, in the row right above the grid, and is gone
+   while folded, so nothing lies over the grid */
 @media (max-width: 1023px) {
-  .floor-window { position: fixed; z-index: 45; top: auto !important; left: 0 !important; right: 0 !important; bottom: 0;
-    width: auto; max-height: 68dvh; border-radius: 10px 10px 0 0;
-    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
-  .floor-window.minimized { display: none; }
-  .modal-window.floor-window .panel-head { cursor: default; touch-action: auto; }
+  .floor-window { top: 123px !important; left: 0 !important; right: 0 !important;
+    width: auto; max-height: max(260px, calc(100dvh - 305px)); border-color: var(--orange-deep); border-radius: 0 0 6px 6px; }
+  .floor-window.minimized, .floor-window .panel-head { display: none; }
+  .fp-grid-card { display: flex; flex-direction: column; }
+  .fp-grid-card .fp-bar { order: -1; }
   .fp-grid-card .stage-head { flex-wrap: nowrap; gap: 6px; padding: 5px 8px; }
   .fp-grid-card .step, .fp-grid-card .st-name, #fp-zhome { display: none; }
   .fp-grid-card .bal-zbtn { min-height: 40px; }
   .fp-open { display: block; border-color: var(--orange-deep); color: var(--orange); }
+  .fp-open[aria-expanded="true"] { background: var(--orange); color: var(--orange-ink); }
 }
+@media (max-width: 560px) { .floor-window { top: 117px !important; max-height: max(260px, calc(100dvh - 228px)); } }
 .fp-size-row { display: flex; gap: 10px; }
 @media (max-width: 560px) {
   .fp-size-row { gap: 6px; }
