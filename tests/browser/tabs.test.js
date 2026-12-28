@@ -260,3 +260,28 @@ test("スマホの配置レイアウト：図の中は図だけが動き、外�
   assert.ok(outside[0] > inside[0]);
   assert.equal(outside[1], inside[1]);
 });
+
+test("スマホの配置レイアウト：長押しのメニューで複製し、上の階へ写す", async (t) => {
+  const page = await openApp(t, { phone: true });
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  await page.evaluate(() => { balState.floor.floors[0].items = [{ t: "constructor", x: 28, y: 29, r: 0 }]; renderFloor(); });
+  const machines = page.locator("#fp-grid .fp-mach");
+  const b = await machines.first().boundingBox();
+  const touch = await page.context().newCDPSession(page);
+  const send = (type, touchPoints) => touch.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await send("touchStart", [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }]);
+  await page.locator("#fp-ctx").waitFor(); // 設定を閉じていても出る
+  await send("touchEnd", []);
+  await page.waitForTimeout(450); // 長押し直後のタップは無視される
+  await page.locator('[data-fp-ctx="dup"]').click();
+  const items = () => page.evaluate(() => fpItems().map((it) => [it.t, it.x, it.y]));
+  assert.deepEqual(await items(), [["constructor", 28, 29], ["constructor", 36, 29]]);
+
+  await page.locator(".fp-add-floor").click();
+  assert.equal(await machines.count(), 0);
+  assert.equal(await page.locator("#fp-grid .fp-under").count(), 2);
+  await page.locator("#fp-same").click();
+  assert.equal(await machines.count(), 2);
+  assert.equal(await page.locator("#fp-same").isVisible(), false);
+});
