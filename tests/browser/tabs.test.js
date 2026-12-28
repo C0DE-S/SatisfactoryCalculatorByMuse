@@ -647,3 +647,34 @@ test("道具：配置レイアウトを、全部の階が入った1枚の画像�
   assert.ok(await file.path());
   assert.match(await page.locator("#fp-save-status").textContent(), /強化鉄板の工場\.png/);
 });
+
+test("配置レイアウト：列をほかの列の上で離すと、場所を入れ替える", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 4, targets: [{ id: "motor", rate: 10 }] } });
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-plan").click();
+  const tops = () => page.evaluate(() => fpRuns(fpItems()).reduce((o, r) => { o[r.it.p] = [r.l, r.t]; return o; }, {}));
+  const drag = async (from, to) => {
+    const a = await page.locator("#fp-grid .fp-cap", { hasText: from }).first().boundingBox();
+    const b = await page.locator(`#fp-grid .fp-mach[title*="（${to}）"]`).first().boundingBox();
+    await page.mouse.move(a.x + 12, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });
+  };
+  const before = await tops();
+  await drag("鉄のロッド", "ネジ");
+  assert.equal(await page.locator("#fp-sel-lab").textContent(), "離すと場所を入れ替えます");
+  await page.mouse.up();
+  let now = await tops();
+  assert.deepEqual([now.iron_rod, now.screw], [before.screw, before.iron_rod]);
+  // 横に並ぶ長さの違う列は、同じ幅の中で順番が入れ替わる
+  const all = await page.evaluate(() => fpItems().length);
+  await drag("ローター", "モーター");
+  await page.mouse.up();
+  now = await tops();
+  assert.ok((now.rotor[0] < now.motor[0]) !== (before.rotor[0] < before.motor[0]));
+  assert.equal(await page.evaluate(() => { fpSanitize(); return fpItems().length; }), all);
+  await page.locator("#fp-undo").click();
+  await page.locator("#fp-undo").click();
+  assert.deepEqual(await tops(), before);
+});

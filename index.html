@@ -27659,9 +27659,12 @@
           if (poly[i][0] < -1e-9 || poly[i][1] < -1e-9
               || poly[i][0] > f.cols + 1e-9 || poly[i][1] > f.rows + 1e-9) return false;
         }
+        var own = fpMach(t, src), reach = 4 * (own.w + own.d);
         for (var j = 0; j < items.length; j++) {
           if (j === skip || (Array.isArray(skip) && skip.indexOf(j) !== -1)) continue;
-          var it = items[j];
+          var it = items[j], m = fpMach(it.t, it), far = reach + 4 * (m.w + m.d);
+          /* too far apart to touch whichever way they are turned */
+          if (Math.abs(it.x - x) > far || Math.abs(it.y - y) > far) continue;
           if (fpOverlap(poly, fpPoly(it.t, it.x, it.y, it.r, it), r, it.r)) return false;
         }
         return true;
@@ -27973,6 +27976,57 @@
           return (r >= lo - 1e-9 && r <= hi + 1e-9) ? r : c;
         }
         return { x: snapIn(dx, loX, hiX), y: snapIn(dy, loY, hiY) };
+      }
+      /* a set dropped on other machines trades places with them:
+         { own, idx, other }, the new centres of both, or null where
+         no exchange fits. Rows side by side count as one; `own` is
+         where the set stands now, `at` where it is held */
+      function fpSwapPlan(sel, own, at, point) {
+        var items = fpItems(), hit = Object.create(null);
+        var under = items.findIndex(function (it, i) {
+          var d = fpDims(it.t, it.r, it);
+          return sel.indexOf(i) === -1 && Math.abs(it.x - point.x) <= 4 * d.w && Math.abs(it.y - point.y) <= 4 * d.d;
+        });
+        if (under < 0) return null; /* only grazing them: a near miss, not an exchange */
+        items.forEach(function (it, i) {
+          if (i === under || sel.indexOf(i) === -1 && at.some(function (p) {
+            return !fpFitsItems([it], p.t, p.x, p.y, p.r, -1, p);
+          })) hit[i] = true;
+        });
+        fpRuns(items).forEach(function (run) {
+          if (run.on.some(function (i) { return hit[i]; }))
+            run.on.forEach(function (i) { if (sel.indexOf(i) === -1) hit[i] = true; });
+        });
+        var idx = Object.keys(hit).map(Number), rest = sel.concat(idx);
+        if (idx.some(function (i) { return items[i].t === "blocked"; })) return null;
+        var theirs = idx.map(function (i) { return items[i]; });
+        function box(list) {
+          var b = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
+          list.forEach(function (p) {
+            var d = fpDims(p.t, p.r, p);
+            b.l = Math.min(b.l, p.x - 4 * d.w); b.r = Math.max(b.r, p.x + 4 * d.w);
+            b.t = Math.min(b.t, p.y - 4 * d.d); b.b = Math.max(b.b, p.y + 4 * d.d);
+          });
+          return b;
+        }
+        function shifted(list, dx, dy) {
+          return list.map(function (p) { return Object.assign({}, p, { x: Math.round((p.x + dx) * 2) / 2, y: Math.round((p.y + dy) * 2) / 2 }); });
+        }
+        var a = box(own), b = box(theirs);
+        /* corner for corner, or in the other order over the same
+           stretch when one of them is longer or deeper */
+        var beside = a.t < b.b - 1e-9 && b.t < a.b - 1e-9, first = beside ? a.l < b.l : a.t < b.t;
+        var tries = beside
+          ? [first ? [b.r - a.r, b.t - a.t, a.l - b.l, a.t - b.t] : [b.l - a.l, b.t - a.t, a.r - b.r, a.t - b.t]]
+          : [[b.l - a.l, b.t - a.t, a.l - b.l, a.t - b.t],
+            first ? [b.l - a.l, b.b - a.b, a.l - b.l, a.t - b.t] : [b.l - a.l, b.t - a.t, a.l - b.l, a.b - b.b]];
+        for (var k = 0; k < tries.length; k++) {
+          var mine = shifted(own, tries[k][0], tries[k][1]), other = shifted(theirs, tries[k][2], tries[k][3]);
+          if (fpGroupFits(mine, rest) && fpGroupFits(other, rest) && other.every(function (p) {
+            return fpFitsItems(mine, p.t, p.x, p.y, p.r, -1, p);
+          })) return { own: mine, idx: idx, other: other };
+        }
+        return null;
       }
       /* drop unknown / out-of-bounds / overlapping items from a
          loaded save, keeping the first of any overlapping set */
@@ -29480,6 +29534,11 @@
           }
           drag.bad = !fpGroupFits(proposed,
             drag.copy ? [] : drag.entries.map(function (e) { return e.idx; }));
+          drag.swap = drag.bad && !drag.copy ? fpSwapPlan(drag.entries.map(function (e) { return e.idx; }),
+            drag.entries.map(function (e) { return Object.assign({}, fpItems()[e.idx], { r: e.r }); }),
+            proposed, { x: 8 * cell.x, y: 8 * cell.y }) : null;
+          if (drag.swap) drag.bad = false;
+          fpSay(drag.swap ? "離すと場所を入れ替えます" : drag.bad ? "ここには置けません" : "離すとここに置きます");
           var f = balState.floor;
           var pxPerM = grid.clientWidth / (f.cols * 8), turned = [];
           drag.entries.forEach(function (e, k) {
@@ -29502,7 +29561,7 @@
           fpFitLabels(turned);
           /* the landing ghost: only while dragging, never for
              a mere selection */
-          fpGhostShow(proposed, drag.bad);
+          fpGhostShow(drag.swap ? drag.swap.own.concat(drag.swap.other) : proposed, drag.bad);
         }
         window.addEventListener("pointerup", function (ev) {
           if (lp && ev.pointerId === lp.id) {
@@ -29575,6 +29634,13 @@
                 fpSetSel(proposed.map(function (p, k) { return base + k; }));
               else fpClearSel();
             } else {
+              if (d.swap) {
+                proposed = d.swap.own;
+                d.swap.idx.forEach(function (i, k) {
+                  fpItems()[i].x = d.swap.other[k].x;
+                  fpItems()[i].y = d.swap.other[k].y;
+                });
+              }
               d.entries.forEach(function (e, k) {
                 fpItems()[e.idx].x = proposed[k].x;
                 fpItems()[e.idx].y = proposed[k].y;
@@ -29582,6 +29648,7 @@
               });
               /* a group move keeps its selection; a single move
                  disarms, as before (no lingering ghost) */
+              if (d.swap) fpNotice = "場所を入れ替えました";
               if (d.entries.length === 1) fpClearSel();
               else fpSetSel(d.entries.map(function (e) { return e.idx; }));
             }
