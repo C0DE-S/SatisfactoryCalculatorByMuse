@@ -476,6 +476,9 @@
       .modal-body { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.7; }
       .modal-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
       .modal:focus { outline: none; }
+      .store-notice { margin: 0 0 14px; padding: 12px 14px; background: #101114; color: var(--ink); border: 1px solid var(--orange); border-radius: 4px; font-size: 13.5px; line-height: 1.6; }
+      .store-notice p { margin: 0; }
+      .store-notice p:not([hidden]) + div, .store-notice .gh-btns { margin-top: 10px; }
       /* a short notice that needs no answer */
       .toast {
         position: fixed; left: 50%; bottom: 130px; z-index: 60; transform: translateX(-50%); pointer-events: none;
@@ -1583,6 +1586,26 @@
       #tab-layout:has(> #layout-stages:empty) .plan-min-btn { display: none; }
       #tab-layout:has(> #layout-stages:empty) .layout-plan-panel.minimized .modal-body { display: block; }
       #layout-notes { min-width: 0; max-width: 100%; box-sizing: border-box; }
+      .layout-back { display: block; width: 100%; margin: 0 0 12px; }
+      .layout-back[hidden] { display: none; }
+      .layout-plate { position: relative; }
+      .layout-hint, .layout-stale {
+        position: absolute; right: 10px; bottom: 10px; z-index: 5; margin: 0;
+        padding: 8px 12px; max-width: calc(100% - 20px); box-sizing: border-box;
+        background: rgba(18,20,24,.94); border: 1px solid var(--line); border-radius: 4px;
+        font-size: 12.5px; line-height: 1.5; color: var(--ink);
+      }
+      .layout-hint { pointer-events: none; }
+      .layout-stale { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-color: var(--orange-deep); }
+      .layout-stale p { margin: 0; }
+      .layout-hint[hidden], .layout-stale[hidden], .layout-hint:has(+ .layout-stale:not([hidden])) { display: none; }
+      .stage.found { animation: stage-found 1.6s ease-out; }
+      @keyframes stage-found {
+        0%, 60% { outline: 3px solid var(--orange); outline-offset: 2px; }
+        100% { outline: 3px solid transparent; outline-offset: 2px; }
+      }
+      #layout-plan-head h2 { white-space: nowrap; }
+      @media (max-width: 480px) { #layout-plan-head .en { display: none; } #btn-plan-min { margin-left: auto; } }
       /* ---------- column swap button (layout tab, wide only) ----------
          The two-column layout tab can swap its side column and
          diagram (see the wide-screen block); the button that does
@@ -2229,6 +2252,19 @@
         </div>
       </div>
 
+      <!-- shown while changes cannot be saved, or while an unreadable
+           save is waiting to be exported or discarded -->
+      <div class="store-notice" id="store-notice" role="alert" hidden>
+        <p id="store-failing" hidden>変更をこの端末に保存できていません。ページを閉じると、保存できなかった変更は失われます。ブラウザの保存領域の空きと、サイトデータの保存が許可されているかを確認してください。</p>
+        <div id="store-broken" hidden>
+          <p>保存データの一部が壊れていて、読み取れませんでした。元のデータは消さずに残しています。</p>
+          <div class="gh-btns">
+            <button class="alt-action" id="store-export" type="button">元のデータを書き出す</button>
+            <button class="alt-action" id="store-discard" type="button">元のデータを削除</button>
+          </div>
+        </div>
+      </div>
+
       <div id="tab-calc" role="tabpanel">
       <!-- the inputs (01-03) and the result (04): one column on a
            phone, two columns from 1024px with the result pinned -->
@@ -2454,11 +2490,11 @@
               <button class="alt-filter" type="button" data-alt-filter="not" aria-pressed="false">未獲得</button>
               <span class="alt-actions">
                 <button class="alt-action" type="button" id="alt-all">すべて獲得</button>
-                <button class="alt-action" type="button" id="alt-clear">リセット</button>
+                <button class="alt-action" type="button" id="alt-clear">すべて未獲得に戻す</button>
               </span>
             </div>
           </div>
-          <p class="prog-hint">カードを押すと、獲得済みと未獲得が切り替わります。</p>
+          <p class="prog-hint">ゲームで解放した代替レシピのカードを押して、獲得済みにします。獲得済みのレシピは、計算タブの探索で使われます。</p>
           <div id="alt-grid"></div>
           <p class="empty-note" id="alt-empty" hidden>条件に合う代替レシピがありません。</p>
           <div class="legend-panel">
@@ -2479,7 +2515,7 @@
               <div class="alt-progress-top"><span>研究完了</span><span><strong class="num" id="mam-count">0</strong> <span class="num" id="mam-total">/ 0</span></span></div>
               <div class="alt-bar" role="progressbar" aria-label="MAM研究の進捗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="mam-bar-wrap"><i id="mam-bar" style="width:0%"></i></div>
             </div>
-            <p class="prog-hint">カードを押すと、完了と未完了が切り替わります。</p>
+            <p class="prog-hint">ゲームで終えた研究のカードを押して、完了にします。研究で解放されるレシピが、計算タブの探索で使われます。</p>
             <div id="mam-groups"></div>
           </div>
         </div>
@@ -2494,6 +2530,7 @@
           <span class="en">Saved Trees</span>
         </div>
         <div class="panel-body">
+          <p class="prog-hint">「ツリー」は、配置タブで生成した配置図と、その計算条件をまとめて保存したものです。</p>
           <div class="depot-top">
             <p class="depot-usage" id="depot-usage"></p>
             <button class="alt-action" id="depot-refresh" type="button" hidden>一覧を更新</button>
@@ -2502,10 +2539,11 @@
           <div id="depot-list"></div>
           <div class="share-code-box">
             <span class="gh-label">共有コード</span>
-            <textarea class="gh-input share-code-input" id="share-code-input" rows="3" placeholder="SAT1.… のコードを貼り付け" autocomplete="off" spellcheck="false" aria-label="共有コード"></textarea>
+            <p class="prog-hint">今の計算条件と配置図を文字にしたものです。ほかの端末や人に送り、相手がここに貼り付けると同じ内容になります。獲得リストとMAM研究は含みません。</p>
+            <textarea class="gh-input share-code-input" id="share-code-input" rows="3" placeholder="受け取った共有コードか共有リンクを貼り付け" autocomplete="off" spellcheck="false" aria-label="共有コード"></textarea>
             <div class="gh-btns">
-              <button class="alt-action" id="share-code-copy" type="button">今の設定のコードをコピー</button>
-              <button class="alt-action" id="share-code-load" type="button">コードを読み込む</button>
+              <button class="alt-action" id="share-code-copy" type="button">今の設定の共有コードをコピー</button>
+              <button class="alt-action" id="share-code-load" type="button">貼り付けたコードを読み込む</button>
             </div>
             <p class="gh-status" id="share-code-status" aria-live="polite"></p>
           </div>
@@ -2529,7 +2567,7 @@
             <button class="alt-action" id="gh-disconnect" type="button" hidden>接続を解除</button>
           </div>
           <p class="gh-status" id="gh-status" aria-live="polite"></p>
-          <p class="gh-status">接続すると、獲得リストと条件設定（目標・レート・モード・クロック上限・ティア・ノード指定）がリポジトリに保存され、再読み込み時に取り込まれます。複数の端末で獲得リストを変えた場合は、両方の変更を合わせます。条件設定は新しい方を使います。「含める」3種はこの端末だけに保存され、探索の深度は保存されません。</p>
+          <p class="gh-status">接続すると、獲得リストと条件設定（目標・レート・モード・クロック上限・ティア・ノード指定）がリポジトリに保存され、再読み込み時に取り込まれます。複数の端末で獲得リストを変えた場合は、両方の変更を合わせます。条件設定は新しい方を使います。MAM研究、「含める」3種、道具タブの内容、「端末」と表示されたツリーはこの端末だけに保存され、GitHubには送られません。探索の深度は保存されません。</p>
           <p class="gh-status">トークンは暗号化されずにこのブラウザへ保存され、同じドメイン（c0de-s.github.io）で公開しているほかのページからも読み取れます。保存先の非公開リポジトリ1つだけを対象に、Contentsの読み書き権限のみ、有効期限ありで<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">作成</a>してください。共用の端末では「保存する」を外すと、ページを閉じたときに消えます。</p>
         </div>
       </div>
@@ -10179,7 +10217,7 @@
           ? "最大誤差" + fmtPpm(plan.clockErrorPpm) + "ppm" : "";
       }
       function unit(id) { return ITEMS[id].fluid ? "m³/分" : "個/分"; }
-      function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+      function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
       /* target-rate input: a plain number ("5", "3.02") or a
          fraction ("10/3", "151/50") for rates that do not end
          in decimal. The numeric value is what every calculation
@@ -10353,6 +10391,36 @@
          GitHub save section. The browser copy remains the fallback
          whenever the repository is unreachable. */
       var SAVE_KEY = "satisfactory-calculator-v1";
+      /* a save that cannot be read is moved aside under this suffix
+         before anything can write over it; the notice at the top
+         offers it as a file (see renderStoreNotice) */
+      var BROKEN_SUFFIX = "-broken";
+      function parseStored(raw) {
+        var v = null;
+        try { v = JSON.parse(raw || "null"); } catch (e) { v = null; }
+        return v && typeof v === "object" && !Array.isArray(v) ? v : null;
+      }
+      function readStored(key) {
+        var raw = null;
+        try { raw = localStorage.getItem(key); } catch (e) { return null; }
+        var v = parseStored(raw);
+        if (!v && raw && raw !== "null") {
+          try {
+            localStorage.setItem(key + BROKEN_SUFFIX, raw);
+            localStorage.removeItem(key);
+          } catch (e) { /* no room for the copy: leave the original */ }
+        }
+        return v;
+      }
+      /* saves by name: no prototype, so that names such as
+         "constructor" or "__proto__" are ordinary names */
+      function namedStore(v) { return Object.assign(Object.create(null), v); }
+      /* another tab may have saved or deleted since this one read the
+         list: take the stored list again before changing it */
+      function rereadNamed(key, current) {
+        try { return namedStore(parseStored(localStorage.getItem(key))); }
+        catch (e) { return current; }
+      }
       var layoutSnapshot = null; /* { target, rate, … } the layout was generated for */
       /* the transport condition a restore regenerates under: the tier
          and 「未解放ティアを含める」 the layout was generated with, pinned
@@ -10417,7 +10485,7 @@
       var altDirty = true, mamDirty = true, toolsDirty = true;
       var altFilter = "all";
       try {
-        var saved = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+        var saved = readStored(SAVE_KEY);
         if (saved) {
           if (isTargetId(saved.target)) state.target = saved.target;
           if (typeof saved.rate === "number" && isFinite(saved.rate) && saved.rate >= 0) {
@@ -10471,6 +10539,7 @@
               flowUnit: FLOW_UNIT,
               useUnresearchedAlt: saved.layout.useUnresearchedAlt === true,
               nodeMaximize: saved.layout.nodeMaximize === true,
+              recipeMix: typeof saved.layout.recipeMix === "boolean" ? saved.layout.recipeMix : undefined,
               nodeSpecEdited: saved.layout.nodeSpecEdited ? normNodeSpec(saved.layout.nodeSpecEdited) : null,
               useUnacquiredAlt: saved.layout.useUnacquiredAlt === true,
               /* the generation tier / include toggle the belt and pipe
@@ -10500,7 +10569,102 @@
           if (saved.tools && typeof saved.tools === "object") savedToolsRaw = saved.tools;
         }
       } catch (e) { /* storage unavailable: run without persistence */ }
+      var storeFailing = false; /* the last write did not go through */
+      function noteStoreResult(ok) {
+        if (storeFailing === !ok) return;
+        storeFailing = !ok;
+        renderStoreNotice();
+      }
+      function renderStoreNotice() {
+        var box = document.getElementById("store-notice");
+        if (!box) return;
+        var broken = [];
+        try {
+          broken = [SAVE_KEY, LOCAL_TREES_KEY, LOCAL_FLOORPLANS_KEY].map(function (k) { return k + BROKEN_SUFFIX; })
+            .filter(function (k) { return localStorage.getItem(k) !== null; });
+        } catch (e) { /* storage unavailable: nothing was set aside */ }
+        document.getElementById("store-failing").hidden = !storeFailing;
+        document.getElementById("store-broken").hidden = !broken.length;
+        box.hidden = !storeFailing && !broken.length;
+        document.getElementById("store-export").onclick = function () {
+          var data = {};
+          broken.forEach(function (k) { data[k] = localStorage.getItem(k); });
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+          a.download = "satisfactory-broken-save.json";
+          a.click();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+        };
+        document.getElementById("store-discard").onclick = function () {
+          showConfirm({
+            title: "読み取れないデータの削除",
+            bodyHtml: "読み取れなかった元のデータを、この端末から削除します。<br>今の保存データには影響しません。",
+            yesLabel: "削除する",
+            onYes: function () {
+              broken.forEach(function (k) { localStorage.removeItem(k); });
+              renderStoreNotice();
+            }
+          });
+        };
+      }
+      /* ---- the same app open in several tabs ----
+         The browser save is one record, so a tab writing its own old
+         copy would undo what another tab recorded. The records a
+         person builds up (acquired alternates, MAM research, tools
+         settings with the working floor plan) are therefore taken
+         over from the stored save when another tab changes them; the
+         calculation conditions and the layout stay each tab's own. */
+      var adoptingSave = false;
+      var adoptRenderDue = false;
+      function savedTools() {
+        return { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powMk: balState.powMk, genMw: balState.genMw, genClock: balState.genClock, geysers: Object.assign({}, balState.geysers), floor: JSON.parse(JSON.stringify(balState.floor)) };
+      }
+      function idMap(list, known) {
+        var out = {};
+        list.forEach(function (id) { if (known[id] === true) out[id] = true; });
+        return out;
+      }
+      function adoptStoredSave() {
+        /* while writes fail, this tab is ahead of the stored save */
+        if (storeFailing) return;
+        var s = null;
+        try { s = parseStored(localStorage.getItem(SAVE_KEY)); } catch (e) { return; }
+        if (!s) return;
+        var keys = function (m) { return Object.keys(m).filter(function (id) { return m[id]; }).sort().join(","); };
+        var alt = Array.isArray(s.alt) ? idMap(s.alt, ALT_IDS) : altAcquired;
+        var research = Array.isArray(s.research) ? idMap(s.research, MAM_IDS) : researchDone;
+        var tools = s.tools ? balNormalize(s.tools) : balState;
+        tools.tool = balState.tool;
+        var altMoved = keys(alt) !== keys(altAcquired);
+        var toolsMoved = JSON.stringify(tools) !== JSON.stringify(savedTools());
+        if (altMoved || toolsMoved || keys(research) !== keys(researchDone)) {
+          altAcquired = alt;
+          researchDone = research;
+          if (altMoved) ghAltRev++;
+          if (toolsMoved) {
+            balState = tools;
+            fpPick = null;
+            fpClearSel();
+            fpPasteGroup = null;
+          }
+          adoptRenderDue = true;
+          /* undoing to an older step would delete the other tab's work */
+          historyUndoStack = [];
+          settingsSyncGuard = true;
+          try { noteHistory(); } finally { settingsSyncGuard = false; }
+        }
+        if (!adoptRenderDue || document.visibilityState === "hidden") return;
+        adoptRenderDue = false;
+        altDirty = mamDirty = toolsDirty = true;
+        adoptingSave = true;
+        try {
+          if (currentTab === "alt") { if (progressView === "mam") renderMam(); else renderAlt(); }
+          if (currentTab === "tools") renderToolsAll();
+          render();
+        } finally { adoptingSave = false; }
+      }
       function saveState() {
+        if (adoptingSave) return;
         try {
           localStorage.setItem(SAVE_KEY, JSON.stringify({
             target: state.target, rate: state.rate, rateText: state.rateText || undefined,
@@ -10516,9 +10680,10 @@
             research: Object.keys(researchDone).filter(function (id) { return researchDone[id]; }),
             layout: layoutSnapshot, tab: currentTab, layoutSwapped: layoutSwapped,
             alt: Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }),
-            tools: { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powMk: balState.powMk, genMw: balState.genMw, genClock: balState.genClock, geysers: Object.assign({}, balState.geysers), floor: JSON.parse(JSON.stringify(balState.floor)) }
+            tools: savedTools()
           }));
-        } catch (e) { /* ignore */ }
+          noteStoreResult(true);
+        } catch (e) { noteStoreResult(false); }
         /* every state change funnels through here (render() calls
            saveState), so the repository sync watches for a change
            in the synced conditions here instead of at each control:
@@ -10764,6 +10929,7 @@
         if (altAfter !== altBefore) markAltChanged();
         saveState();
         render();
+        syncLayoutStale();
         historyApplying = false;
         return true;
       }
@@ -11085,7 +11251,7 @@
           });
           var del = rowEl.querySelector('[data-act="del"]');
           if (del) del.addEventListener("click", function () {
-            state.targets.splice(idx, 1);
+            var gone = state.targets.splice(idx, 1)[0];
             if (activeTargetIdx >= state.targets.length)
               activeTargetIdx = state.targets.length - 1;
             syncTargetMirror();
@@ -11093,6 +11259,7 @@
             renderTargetRows();
             syncPickerPressed();
             renderSoon();
+            showToast("「" + ITEMS[gone.id].ja + "」を目標から外しました。", true);
           });
         });
         syncAddTargetBtn();
@@ -11115,7 +11282,7 @@
       /* choosing an item, from a tier group or from the search
          candidates under the search box: one shared manner */
       function pickPickerItem(id, rec) {
-        var list = targetList();
+        var list = targetList(), done = "";
         var existing = -1;
         list.forEach(function (t, i) { if (t.id === id) existing = i; });
         if (existing !== -1) {
@@ -11128,9 +11295,9 @@
           list.push({ id: id, rate: ITEMS[id].recipe.out, rateText: null });
           activeTargetIdx = list.length - 1;
           setTargetRate(activeTargetIdx, ITEMS[id].recipe.out);
-          showToast("「" + ITEMS[id].ja + "」を目標に追加しました。");
+          done = "「" + ITEMS[id].ja + "」を目標に追加しました。";
         } else {
-          showToast("目標を「" + ITEMS[activeTarget().id].ja + "」から「" + ITEMS[id].ja + "」に変えました。");
+          done = "目標を「" + ITEMS[activeTarget().id].ja + "」から「" + ITEMS[id].ja + "」に変えました。";
           activeTarget().id = id;
         }
         pendingAddTarget = false;
@@ -11141,6 +11308,7 @@
         syncPickerPressed();
         if (pickerSearchEl && pickerSearchEl.value) { pickerSearchEl.value = ""; applyPickerSearch(); }
         renderSoon();
+        if (done) showToast(done, true);
       }
       TIERS.forEach(function (tier) {
         var sec = document.createElement("div");
@@ -12398,9 +12566,9 @@
       var lastRenderMs = 0, renderTimer = null;
       var pressHeld = false, renderAfterPress = false;
       function renderSoon() {
-        if (pressHeld) { renderAfterPress = true; return; }
-        if (lastRenderMs < RENDER_SLOW_MS) { render(); return; }
+        if (!pressHeld && lastRenderMs < RENDER_SLOW_MS) { render(); return; }
         saveState();
+        if (pressHeld) { renderAfterPress = true; return; }
         renderNodePanel(lastNodeRaws, { tier: state.tier, useTierAlt: state.useTierAlt });
         renderDepthPanel();
         document.getElementById("calc-result").classList.add("busy");
@@ -12720,6 +12888,32 @@
          zooming reaches past natural size to read the labels. */
       var layoutViewCtrl = null;
       var layoutCanvasW = 800;
+      /* how much of the diagram the plan window covers: a column
+         at the side while it is open on a wide screen, otherwise
+         the height of its head (a phone folds it to that) */
+      function layoutInset() {
+        var pad = { left: 0, right: 0, top: 0 };
+        var view = document.getElementById("layout-view");
+        var win = document.getElementById("layout-plan-window");
+        if (!view || !win || !win.offsetWidth) return pad;
+        var v = view.getBoundingClientRect(), w = win.getBoundingClientRect();
+        if (w.top >= v.bottom || w.bottom <= v.top) return pad;
+        if (!win.classList.contains("minimized")
+            && window.matchMedia("(min-width: 1024px)").matches) {
+          var left = w.right - v.left + 8, right = v.right - w.left + 8;
+          if (Math.min(left, right) < v.width / 2) {
+            if (left <= right) pad.left = left; else pad.right = right;
+          }
+          return pad;
+        }
+        var top = document.getElementById("layout-plan-head").getBoundingClientRect().bottom - v.top + 8;
+        if (top > 0 && top < v.height / 3) pad.top = top;
+        return pad;
+      }
+      function layoutCoverChanged() {
+        if (layoutViewCtrl && currentTab === "layout") layoutViewCtrl.coverChanged();
+      }
+      var layoutHintSeen = false;
       function layoutNeedW() { return layoutCanvasW; }
       function setupLayoutView() {
         var view = document.getElementById("layout-view");
@@ -12739,7 +12933,14 @@
               /* with a wide bus gutter the fitted scale shrinks, so
                  the zoom ceiling is raised enough to always reach
                  past natural size and read the bus labels */
-              minMaxScale: 1.3 });
+              minMaxScale: 1.3,
+              inset: layoutInset,
+              onUse: function () {
+                if (layoutHintSeen) return;
+                layoutHintSeen = true;
+                var hint = document.getElementById("layout-hint");
+                if (hint) hint.hidden = true;
+              } });
         }
         layoutViewCtrl.init();
       }
@@ -12773,7 +12974,11 @@
       /* a late webfont changes the guide's line breaks, so the
          choice is re-measured once the fonts land */
       if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(fitGuideColumns);
+        document.fonts.ready.then(function () {
+          fitGuideColumns();
+          crossGapsDone = null; /* label sizes moved with the font */
+          applyCrossGaps();
+        });
       }
       /* the display width the placement spends: the diagram
          viewport's own width when it has one, otherwise the
@@ -12809,9 +13014,18 @@
          continuous. Idempotent: old masks are dropped first.
          While the layout tab is hidden there is no geometry to
          read, so the pass waits for switchTab's entry call */
+      var crossGapsDone = null;
       function applyCrossGaps() {
         var plan = document.getElementById("bus-plan");
         if (!plan || !plan.offsetWidth) return;
+        /* a big plan takes over a second to measure: once per
+           diagram, not on every entry to the tab */
+        if (plan === crossGapsDone) return;
+        crossGapsDone = plan;
+        /* measured at natural size: a zoomed-out view rounds the
+           boxes and opens gaps at corners that do connect */
+        var zoomed = plan.parentElement.style.transform;
+        plan.parentElement.style.transform = "none";
         plan.querySelectorAll(".cross-gap,.label-gap,.cross-mask,.cross-mask-v").forEach(function (m) {
           m.remove();
         });
@@ -13052,6 +13266,7 @@
           });
         }
         plan.classList.remove("measuring");
+        plan.parentElement.style.transform = zoomed;
       }
       function relayoutDiagram() {
         if (!layoutCache) return false;
@@ -13162,6 +13377,7 @@
         var win = document.getElementById("layout-plan-window");
         if (win) { win.style.left = ""; win.style.top = ""; win.style.right = ""; }
         syncSwapBar();
+        layoutCoverChanged();
       });
       syncSwapBar();
 
@@ -13172,7 +13388,7 @@
          state are this session's only (the saved format does
          not change); the window is an overlay, so neither
          moving nor folding shifts what is under it */
-      function setupModalWindow(winId, headId, minBtnId, boxId, label, canDrag) {
+      function setupModalWindow(winId, headId, minBtnId, boxId, label, canDrag, onChange) {
         var win = document.getElementById(winId);
         var head = document.getElementById(headId);
         var minBtn = document.getElementById(minBtnId);
@@ -13189,6 +13405,7 @@
         if (window.matchMedia("(max-width: 1023px)").matches) setMinimized(true);
         minBtn.addEventListener("click", function () {
           setMinimized(!win.classList.contains("minimized"));
+          if (onChange) onChange();
         });
         var drag = null;
         head.addEventListener("pointerdown", function (e) {
@@ -13215,6 +13432,7 @@
           if (!drag || e.pointerId !== drag.id) return;
           drag = null;
           win.classList.remove("dragging");
+          if (onChange) onChange();
         }
         head.addEventListener("pointerup", endDrag);
         head.addEventListener("pointercancel", endDrag);
@@ -13231,11 +13449,11 @@
         });
         return { setMinimized: setMinimized };
       }
-      setupModalWindow("layout-plan-window", "layout-plan-head", "btn-plan-min",
+      var planWinCtrl = setupModalWindow("layout-plan-window", "layout-plan-head", "btn-plan-min",
         "tab-layout", "配置プラン", function () {
           var stages = document.getElementById("layout-stages");
           return !!(stages && stages.children.length);
-        });
+        }, layoutCoverChanged);
       var floorWinCtrl = setupModalWindow("floor-window", "floor-window-head",
         "btn-floor-min", "tool-floor", "配置レイアウトの操作", null);
       /* picking a machine (or a no-place area) on a phone folds
@@ -13314,8 +13532,8 @@
         }
         if (name === "tools") { if (toolsDirty) renderToolsAll(); else if (balState.tool === "gen") renderGen(); }
         if (name === "depot") {
-          renderDepotList();
           if (ghConfigured() && ghTreeIndex === null) ghLoadTreeList();
+          renderDepotList();
         }
       }
       document.getElementById("tabbtn-calc").addEventListener("click", function () { switchTab("calc"); });
@@ -13390,6 +13608,12 @@
         var el = document.querySelector("#" + rootId + ' [data-card="' + cardId + '"]');
         if (el) el.focus({ preventScroll: true });
       }
+      /* search text and names compared without regard to width, case
+         or hiragana / katakana */
+      function searchFold(v) {
+        return v.normalize("NFKC").toLowerCase()
+          .replace(/[\u3041-\u3096]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 0x60); });
+      }
       var altOpen = {}; /* tier -> open, once the person has folded it */
       function renderAlt() {
         if (currentTab !== "alt") { altDirty = true; return; }
@@ -13415,16 +13639,17 @@
         var pct = total ? Math.round(got / total * 100) : 0;
         if (barEl) barEl.style.width = pct + "%";
         if (wrapEl) wrapEl.setAttribute("aria-valuenow", String(pct));
-        var q = altSearch.trim().toLowerCase();
+        var q = searchFold(altSearch).split(/\s+/).filter(Boolean);
         var visible = list.filter(function (r) {
           var isGot = !!altAcquired[r.id];
           if (altFilter === "got" && !isGot) return false;
           if (altFilter === "not" && isGot) return false;
-          if (!q) return true;
+          if (!q.length) return true;
           var outItem = ITEMS[r.out];
-          var hay = [r.ja, r.en, outItem ? outItem.ja : "", outItem ? outItem.en : ""].join(" ").toLowerCase();
-          Object.keys(r.in).forEach(function (k) { if (ITEMS[k]) hay += " " + ITEMS[k].ja.toLowerCase() + " " + ITEMS[k].en.toLowerCase(); });
-          return hay.indexOf(q) !== -1;
+          var hay = [r.ja, r.en, outItem ? outItem.ja : "", outItem ? outItem.en : ""].join(" ");
+          Object.keys(r.in).forEach(function (k) { if (ITEMS[k]) hay += " " + ITEMS[k].ja + " " + ITEMS[k].en; });
+          hay = searchFold(hay);
+          return q.every(function (w) { return hay.indexOf(w) !== -1; });
         });
         grid.innerHTML = "";
         /* the cards are grouped under their required tier, youngest
@@ -13440,7 +13665,7 @@
         altTiers.sort(function (a, b) { return a - b; });
         /* the current tier starts open; a search or a filter shows
            every group it matched */
-        var narrowed = !!q || altFilter !== "all";
+        var narrowed = !!q.length || altFilter !== "all";
         var nowTier = altTiers.filter(function (t) { return t <= state.tier; }).pop();
         altTiers.forEach(function (t) {
           var all = list.filter(function (r) { return (ALT_TIER[r.id] || 0) === t; });
@@ -13469,18 +13694,29 @@
             + '<span class="alt-badge">' + (locked ? LOCK_SVG + "ティア" + ALT_TIER[r.id] : (isGot ? "✓ 獲得済み" : "未獲得")) + '</span></span>'
             + '<span class="alt-card-meta"><span class="mach-tag">' + esc(mc ? mc.ja : r.m) + '</span><span style="font-size:12px;color:var(--muted)">生産物：' + esc(outItem ? outItem.ja : r.out) + '</span></span>'
             + '<span class="alt-card-io">' + inputsHtml + '<span class="arrow">→</span><b>' + esc(outItem ? outItem.ja : "") + "</b> " + fmt(r.outRate) + " " + unit(r.out) + "/台</span>";
-          if (!locked) b.addEventListener("click", function () {
+          b.addEventListener("click", function () {
+            if (locked) {
+              showToast("「" + r.ja + "」はティア" + ALT_TIER[r.id] + "で解放されます。上の「現在のティア」を上げると登録できます。");
+              return;
+            }
             if (altAcquired[r.id]) delete altAcquired[r.id]; else altAcquired[r.id] = true;
             saveState();
             markAltChanged();
             renderAlt();
             refocusCard("alt-grid", r.id);
             render();
+            /* the card leaves a filtered list at once: say where it went */
+            if (altFilter !== "all") showToast("「" + r.ja + "」を" + (altAcquired[r.id] ? "獲得済み" : "未獲得") + "にしました。", true);
           });
           g.appendChild(b);
           });
         });
-        if (empty) empty.hidden = visible.length !== 0;
+        if (empty) {
+          empty.hidden = visible.length !== 0;
+          empty.textContent = q.length ? "条件に合う代替レシピがありません。"
+            : altFilter === "got" ? "獲得済みの代替レシピはまだありません。「すべて」からカードを押して登録します。"
+            : "未獲得の代替レシピはありません。";
+        }
       }
       (function initAlt() {
         var searchEl = document.getElementById("alt-search");
@@ -13498,7 +13734,7 @@
             title: "すべて獲得済みにする",
             bodyHtml: "全ティアの代替レシピを、すべて獲得済みにします。",
             yesLabel: "すべて獲得済みにする",
-            onYes: function () { ALT_RECIPES.forEach(function (r) { altAcquired[r.id] = true; }); saveState(); markAltChanged(); renderAlt(); render(); }
+            onYes: function () { historyCommitPending(); ALT_RECIPES.forEach(function (r) { altAcquired[r.id] = true; }); saveState(); markAltChanged(); renderAlt(); render(); showToast("すべて獲得済みにしました。", true); }
           });
         });
         var clearBtn = document.getElementById("alt-clear");
@@ -13507,7 +13743,7 @@
             title: "獲得リストのリセット",
             bodyHtml: "獲得済みの代替レシピを、すべて未獲得に戻します。",
             yesLabel: "すべて未獲得に戻す",
-            onYes: function () { altAcquired = {}; saveState(); markAltChanged(); renderAlt(); render(); }
+            onYes: function () { historyCommitPending(); altAcquired = {}; saveState(); markAltChanged(); renderAlt(); render(); showToast("すべて未獲得に戻しました。", true); }
           });
         });
         /* the unacquired-alternates switch used to live here; it now
@@ -13586,10 +13822,12 @@
               bodyHtml: "この分野の研究" + nodes.length + "件を、すべて" + (finish ? "完了にします。" : "未完了に戻します。"),
               yesLabel: finish ? "すべて完了にする" : "すべて未完了に戻す",
               onYes: function () {
+                historyCommitPending(); /* its own undo step */
                 nodes.forEach(function (n) { if (finish) researchDone[n.id] = true; else delete researchDone[n.id]; });
                 saveState();
                 renderMam();
                 render();
+                showToast("「" + mamTreeJa(tree) + "」を" + (finish ? "すべて完了にしました。" : "すべて未完了に戻しました。"), true);
               }
             });
           });
@@ -22251,7 +22489,50 @@
          required-actions list below */
       var layoutItemSet = {};
       var layoutMachineSet = {};
+      /* the conditions a layout depends on, in one comparable form;
+         under the node limit an unchecked target's number is unused */
+      function conditionsKey(c) {
+        var spec = normNodeSpec(c.nodeSpec);
+        return JSON.stringify([
+          (normTargets(c.targets) || []).map(function (t) {
+            return [t.id, c.mode === "limit" && !t.priority ? null : t.rate, !!t.priority];
+          }),
+          c.mode, c.ocCap, c.tier, c.useTierAlt, c.useUnacquiredAlt,
+          c.useUnresearchedAlt, c.nodeMaximize, c.recipeMix,
+          Object.keys(spec).sort().map(function (id) { return [id, spec[id]]; })
+        ]);
+      }
+      function currentConditions() {
+        return Object.assign({}, state, { targets: targetsPayload(), nodeSpec: nodeSpec });
+      }
+      /* fields an older save did not record count as unchanged */
+      function snapshotConditions(snap) {
+        return Object.assign({}, snap, {
+          targets: snap.targets || [{ id: snap.target, rate: snap.rate }],
+          tier: snap.tier == null ? state.tier : snap.tier,
+          recipeMix: typeof snap.recipeMix === "boolean" ? snap.recipeMix : state.recipeMix,
+          nodeSpec: snap.nodeSpecEdited || nodeSpec
+        });
+      }
+      var layoutStaleSeen = null; /* the conditions the notice was closed for */
+      function syncLayoutStale() {
+        var box = document.getElementById("layout-stale");
+        if (!box || !layoutSnapshot) return;
+        var now = conditionsKey(currentConditions());
+        var stale = now !== conditionsKey(snapshotConditions(layoutSnapshot));
+        box.hidden = !stale || now === layoutStaleSeen;
+      }
+      /* the layout the last generation or load replaced, for this
+         session only, so an unsaved one is not lost to one press */
+      var prevLayout = null;
+      function notePrevLayout(before) {
+        /* the regeneration on load replaces nothing */
+        if (settingsSyncGuard || !before) return;
+        if (conditionsKey(snapshotConditions(before)) !== conditionsKey(snapshotConditions(layoutSnapshot))
+            || JSON.stringify(before.altMap) !== JSON.stringify(layoutSnapshot.altMap)) prevLayout = before;
+      }
       function generateLayout() {
+        var replaced = layoutSnapshot;
         var plan = computePlan();
         var res = plan.res;
         layoutItemSet = {};
@@ -22424,6 +22705,7 @@
            to that stage. Machine counts, clocks, shards and
            rates live on the plates and in the calc tab, not
            repeated here. STEP 0 leads it */
+        html += '<button class="default-rate-btn layout-back" id="layout-back" type="button" hidden>1つ前の配置に戻す</button>';
         var tocStep0 = orderedRaws.length
           ? '<button class="toc-row" type="button" data-goto-step="0">'
             + '<span class="step">STEP 0</span>'
@@ -22491,7 +22773,15 @@
           + '<button class="bal-zbtn fit" type="button" id="layout-zfit">全体表示</button></span></div>'
           + '<div class="plate layout-plate"><div class="bal-view" id="layout-view"><div class="bal-canvas" id="layout-canvas">'
           + body
-          + '</div></div></div></div>';
+          + '</div></div>'
+          + '<p class="layout-hint" id="layout-hint"' + (layoutHintSeen ? ' hidden' : '') + '>'
+          + (window.matchMedia("(hover: hover)").matches
+            ? 'ドラッグで移動、Ctrl＋ホイールで拡大・縮小' : 'ドラッグで移動、2本指で拡大・縮小') + '</p>'
+          + '<div class="layout-stale" id="layout-stale" role="status" hidden>'
+          + '<p>計算タブの今の条件とは違う条件で作った配置です。</p>'
+          + '<button class="bal-zbtn fit" id="layout-rebuild" type="button">今の条件で作り直す</button>'
+          + '<button class="bal-zbtn fit" id="layout-stale-close" type="button">このまま見る</button></div>'
+          + '</div></div>';
 
         var notesHtml = "";
         var loopText = plan.rate > 0 ? loopNotes(res) : [];
@@ -22606,23 +22896,44 @@
 
         layoutEl.innerHTML = html;
         layoutStagesEl.innerHTML = diagramHtml;
+        document.getElementById("layout-rebuild").addEventListener("click", function () {
+          if (startGeneration()) return;
+          switchTab("calc");
+          showToast("今の条件では生成できません。計算結果を確認してください。");
+        });
+        document.getElementById("layout-stale-close").addEventListener("click", function () {
+          layoutStaleSeen = conditionsKey(currentConditions());
+          syncLayoutStale();
+        });
         applyCrossGaps();
         layoutNotesEl.innerHTML = notesHtml;
+        document.getElementById("layout-back").addEventListener("click", function () {
+          if (!prevLayout) return;
+          applyTreeSnapshot(prevLayout);
+          showToast("1つ前の配置に戻しました。計算タブの条件も、その配置のものに変わりました。");
+        });
         layoutEl.querySelectorAll("[data-goto-step]").forEach(function (b) {
           b.addEventListener("click", function () {
             var el = document.getElementById("stage-step-" + b.getAttribute("data-goto-step"));
             if (!el) return;
             /* panToCanvasY pans the diagram itself to the STEP
                (zooming up to natural size first when the fitted
-               view is shrunk), and the page then aligns the STEP's
-               on-screen position under the sticky tab bar — the
-               same 84px the stages' scroll-margin uses — so the
-               tapped STEP is what the reader sees. Before the
+               view is shrunk) beside whatever the plan window
+               covers, and flashes its outline, so the tapped STEP
+               is what the reader sees. Before the
                viewport has a size (it fits itself when the tab is
                shown) the old scroll-into-view stands in. */
+            /* on a phone the window covers the diagram: fold it first */
+            if (planWinCtrl && window.matchMedia("(max-width: 1023px)").matches)
+              planWinCtrl.setMinimized(true);
             if (layoutViewCtrl && layoutViewCtrl.panToCanvasY(el.offsetTop, el.offsetLeft)) {
-              var r = el.getBoundingClientRect();
-              window.scrollBy({ top: r.top - 84, behavior: "smooth" });
+              if (document.getElementById("layout-view").getBoundingClientRect().top < 84)
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              el.classList.remove("found");
+              void el.offsetWidth; /* a second tap flashes it again */
+              el.classList.add("found");
+              /* kept on, it would flash again on the next entry to the tab */
+              setTimeout(function () { el.classList.remove("found"); }, 1700);
             } else {
               el.scrollIntoView({ behavior: "smooth", block: "start" });
             }
@@ -22647,7 +22958,8 @@
           || Object.keys(groupsMap).some(function (k) {
             return groupsMap[k].groups.some(function (g) { return g.clock > 1 + 1e-9; });
           });
-        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, nodeMaximize: state.nodeMaximize, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()) };
+        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, nodeMaximize: state.nodeMaximize, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()), recipeMix: state.recipeMix };
+        notePrevLayout(replaced);
         saveState();
         syncSaveBar();
         renderLayoutActions();
@@ -22673,6 +22985,9 @@
       function renderLayoutActions() {
         var box = document.getElementById("layout-actions");
         if (!box) return;
+        syncLayoutStale();
+        var back = document.getElementById("layout-back");
+        if (back) back.hidden = !prevLayout;
         if (!layoutSnapshot) { box.innerHTML = ""; return; }
         var usedAlts = altMapIds(layoutSnapshot.altMap);
         var tierLines = [], acqLines = [];
@@ -22880,12 +23195,13 @@
         modalReturn = null;
         if (back && back.isConnected && back !== document.body) back.focus({ preventScroll: true });
       }
-      /* Escape presses the button that leaves things as they are */
+      /* Escape presses the button that leaves things as they are (over
+         a running search, the one that pauses it and asks) */
       document.addEventListener("keydown", function (e) {
         if (e.key !== "Escape" || e.isComposing) return;
         var m = openModal();
         if (!m) return;
-        var id = { "warn-modal": "warn-no", "cancel-modal": "cancel-continue", "done-modal": "done-close",
+        var id = { "warn-modal": "warn-no", "progress-modal": "prog-cancel", "cancel-modal": "cancel-continue", "done-modal": "done-close",
           "save-modal": "save-cancel", "rename-modal": "rename-cancel", "confirm-modal": "confirm-cancel" }[m.id];
         var btn = id && document.getElementById(id);
         if (id === "confirm-cancel" && btn.hidden && document.getElementById("confirm-no").hidden)
@@ -22924,19 +23240,20 @@
       }
 
       function startGeneration() {
-        if (genSession || genBusy) return;
-        if (noRateYet()) return;
+        if (genSession || genBusy) return true;
+        if (noRateYet()) return false;
         /* nothing to generate while the plan is a diagnosis with
            no resource specified, or a zero rate the current depth
            already searched; at an exact depth a forbidden or
            zero-rate small result still gets its proper search */
         var plan0 = computePlan();
         var exactDepth = searchDepth === "mid" || searchDepth === "large" || searchDepth === "max";
-        if (plan0.limitDiag === "no-spec") return;
-        if (!(plan0.rate > 0) && !exactDepth) return;
+        if (plan0.limitDiag === "no-spec") return false;
+        if (!(plan0.rate > 0) && !exactDepth) return false;
         var t0 = Date.now();
         showGenBusy();
         afterGenBusyPaint(function () { startGenerationWork(t0); });
+        return true;
       }
       function startGenerationWork(t0) {
         if (searchDepth === "off") {
@@ -23133,14 +23450,14 @@
         if (mixed) lines.push("同じ品目を複数のレシピで並行して作り、1品目1レシピの場合より多く生産する組み合わせです。");
         var optWord = state.mode === "limit" && specifiedNodeSupply()
           ? "最良（限界率が最も高い）"
-          : specifiedNodeSupply() ? "最良（指定ノードで達成できる範囲でレートが最も高い）" : "最短";
+          : specifiedNodeSupply() ? "最良（指定ノードで達成できる範囲でレートが最も高い）" : "最短（工程数が最も少ない）";
         if (info.note === "bound") lines.push((state.nodeMaximize ? "資源ノードの使用量は、" : "生産量は、")
           + "指定した資源から計算した上限の" + (Math.floor(info.share * 1000) / 10) + "%です。これ以上はほぼ増やせないため、長い探索は省きました。");
         else if (mixed) lines.push("計算上の上限に届いたとは確認できていないため、最良の保証はありません。");
         else if (info.note === "done") lines.push("探索が完了し、" + optWord + "の組み合わせであることを確認できました。");
         else if (info.note === "budget") lines.push("探索が上限に達したため、" + optWord + "の保証はありません。その時点で見つかっていた最良の組み合わせを使っています。");
         else if (info.note === "cancel") lines.push("探索を途中で中止したため、" + optWord + "の保証はありません。そこまでの最良の組み合わせを使っています。");
-        else lines.push("速い探索（深度「小」）のため、" + optWord + "の保証はありません。");
+        else lines.push("速い探索（深度「小」）のため、" + optWord + "の保証はありません。計算タブの「探索の深度」を上げると、時間をかけてより良い組み合わせを探します。");
         var doneTitle = document.getElementById("done-title");
         if (doneTitle) doneTitle.textContent = "生成が完了しました";
         var doneGoto = document.getElementById("done-goto");
@@ -23276,6 +23593,7 @@
       var ghSettingsSha = null;
       var ghSettingsUpdatedAt = "";
       var ghSettingsDirty = null; /* null: saved before the flag existed */
+      var ghSettingsOtherDirty = false; /* another tab's conditions are waiting */
       var ghSettingsHold = false; /* waiting for the person's choice */
       var ghTreeSha = {};
       function ghReadSaved() {
@@ -23305,7 +23623,7 @@
             altsSha: ghAltsSha, altsUpdatedAt: ghAltsUpdatedAt,
             altsBase: ghAltsBase || undefined, altsDirty: ghAltDirty,
             settingsSha: ghSettingsSha, settingsUpdatedAt: ghSettingsUpdatedAt,
-            settingsDirty: ghSettingsDirty === null ? undefined : ghSettingsDirty
+            settingsDirty: ghSettingsOtherDirty || (ghSettingsDirty === null ? undefined : ghSettingsDirty)
           }));
         } catch (e) { /* ignore */ }
         try {
@@ -23317,7 +23635,7 @@
       function ghResetSyncState() {
         ghEpoch++;
         ghAltsSha = null; ghAltsBase = null; ghAltDirty = false;
-        ghSettingsSha = null; ghSettingsDirty = false; ghSettingsHold = false;
+        ghSettingsSha = null; ghSettingsDirty = false; ghSettingsOtherDirty = false; ghSettingsHold = false;
         ghTreeSha = {}; ghTreeOps = []; ghTreeIndex = null;
         ghFloorSha = {}; ghFloorIndex = null;
       }
@@ -23345,6 +23663,7 @@
         var msg = what + "を同期できませんでした。" + ghErrorText(err) + "。変更はこの端末に保存されています。";
         ghStatus(msg);
         depotStatus(msg);
+        if (!ghSyncAlert && currentTab !== "depot") showToast(what + "をGitHubに同期できませんでした。くわしくは倉庫タブを見てください。");
         ghSyncAlert = true;
       }
       function ghSyncOk(msg) {
@@ -23676,6 +23995,7 @@
         return ghPutNow("settings.json", payload, ghSettingsSha, keepalive).then(function (res) {
           if (epoch !== ghEpoch) return;
           ghSettingsSha = res.content.sha;
+          ghSettingsOtherDirty = false;
           ghSettingsDirty = key !== settingsKey();
           ghPersist();
           ghSyncOk("条件設定をGitHubに保存しました（" + new Date().toLocaleTimeString("ja-JP") + "）");
@@ -23748,6 +24068,18 @@
         ghEnqueueAltSync(false);
         ghEnqueueSettingsSync(false);
       });
+      /* another tab synced or has something waiting: this tab writes
+         the same record, so it must not put its older view back */
+      function ghAdoptSyncState(s) {
+        adoptStoredSave();
+        if (typeof s.altsSha === "string") ghAltsSha = s.altsSha;
+        if (typeof s.altsUpdatedAt === "string") ghAltsUpdatedAt = s.altsUpdatedAt;
+        if (Array.isArray(s.altsBase)) ghAltsBase = s.altsBase.filter(function (id) { return typeof id === "string"; });
+        ghAltDirty = ghAltsBase ? ghAltList().join("\n") !== ghAltsBase.slice().sort().join("\n") : s.altsDirty === true;
+        if (typeof s.settingsSha === "string") ghSettingsSha = s.settingsSha;
+        ghSettingsOtherDirty = s.settingsDirty === true && !ghSettingsDirty;
+        if (!ghSettingsDirty && typeof s.settingsUpdatedAt === "string") ghSettingsUpdatedAt = s.settingsUpdatedAt;
+      }
       /* the connection was changed or removed in another tab: follow
          it, so that this tab does not write the old token back */
       window.addEventListener("storage", function (e) {
@@ -23757,7 +24089,7 @@
         s = s || { repo: "", token: "" };
         var keep = s.keepToken !== false;
         if (s.repo === ghConfig.repo && keep === ghConfig.keepToken
-            && (!keep || s.token === ghConfig.token)) return;
+            && (!keep || s.token === ghConfig.token)) { ghAdoptSyncState(s); return; }
         ghResetSyncState();
         ghConfig = { repo: "", token: "", keepToken: true };
         ghReadSaved();
@@ -23910,6 +24242,7 @@
         state.flowUnit = FLOW_UNIT;
         state.useUnresearchedAlt = snap.useUnresearchedAlt === true;
         state.nodeMaximize = snap.nodeMaximize === true;
+        if (typeof snap.recipeMix === "boolean") state.recipeMix = snap.recipeMix;
         state.useUnacquiredAlt = !!snap.useUnacquiredAlt;
         /* power-generation fields in old tree files (gen / fuel /
            fuelRecipe / coalSupply / biomassSrcs / powerOn) are
@@ -23955,11 +24288,7 @@
 
       /* ---- local trees ---- */
       var LOCAL_TREES_KEY = "satisfactory-calculator-trees-v1";
-      var localTrees = {};
-      try {
-        var ltSaved = JSON.parse(localStorage.getItem(LOCAL_TREES_KEY) || "null");
-        if (ltSaved && typeof ltSaved === "object") localTrees = ltSaved;
-      } catch (e) { /* storage unavailable: the local depot stays empty */ }
+      var localTrees = namedStore(readStored(LOCAL_TREES_KEY));
       function persistLocalTrees() {
         try {
           localStorage.setItem(LOCAL_TREES_KEY, JSON.stringify(localTrees));
@@ -23992,8 +24321,12 @@
       }
 
       /* ---- the unified depot list ---- */
+      /* a listed file may have been written by hand: only text is
+         taken as a name or a date */
+      function savedText(v, fallback) { return typeof v === "string" && v ? v : fallback; }
       var ghTreeIndex = null; /* null until the first fetch; then [{file, name, savedAt, target, rate}] */
       var ghTreeLoading = false;
+      var ghTreeFailed = false;
       var ghTreeLoadQueued = false;
       /* Mutations the server has confirmed but a listing fetch may not
          reflect yet (API cache / propagation delay). Applied to the
@@ -24045,6 +24378,7 @@
         if (!ghConfigured()) { ghTreeIndex = []; renderDepotList(); return; }
         if (ghTreeLoading) { ghTreeLoadQueued = true; return; }
         ghTreeLoading = true;
+        ghTreeFailed = false;
         ghGet("trees").then(function (items) {
           if (!items || !Array.isArray(items)) { ghTreeIndex = []; return; }
           var files = items.filter(function (it) { return it.type === "file" && /\.json$/i.test(it.name); });
@@ -24056,8 +24390,8 @@
                 try {
                   var j = JSON.parse(ghB64Decode(cur.content));
                   var s = treeToSnapshot(j);
-                  if (j.name) entry.name = j.name;
-                  if (j.savedAt) entry.savedAt = j.savedAt;
+                  entry.name = savedText(j.name, entry.name);
+                  entry.savedAt = savedText(j.savedAt, "");
                   if (s) { entry.target = s.target; entry.rate = s.rate; entry.mode = s.mode; entry.ocCap = s.ocCap; entry.targets = s.targets; }
                 } catch (e) { /* fall back to the file name */ }
               }
@@ -24067,7 +24401,7 @@
             });
           })).then(function (trees) { ghTreeIndex = ghApplyTreeOps(trees || []); });
         }).catch(function (err) {
-          if (ghTreeIndex === null) ghTreeIndex = [];
+          ghTreeFailed = true;
           depotStatus("GitHubのツリー一覧を読み込めませんでした。" + ghErrorText(err) + "。");
         }).then(function () {
           ghTreeLoading = false;
@@ -24085,14 +24419,19 @@
         Object.keys(localTrees).forEach(function (key) {
           var p = localTrees[key];
           if (!p || typeof p !== "object") return;
-          entries.push({ src: "local", key: key, name: p.name || key, savedAt: p.savedAt || "", target: p.target, rate: p.rate, targets: p.targets, mode: p.mode, ocCap: p.ocCap });
+          entries.push({ src: "local", key: key, name: savedText(p.name, key), savedAt: savedText(p.savedAt, ""), target: p.target, rate: p.rate, targets: p.targets, mode: p.mode, ocCap: p.ocCap });
         });
         if (ghTreeIndex) ghTreeIndex.forEach(function (t) {
-          entries.push({ src: "github", key: t.file, name: t.name, savedAt: t.savedAt || "", target: t.target, rate: t.rate, targets: t.targets, mode: t.mode, ocCap: t.ocCap });
+          entries.push({ src: "github", key: t.file, name: t.name, savedAt: t.savedAt, target: t.target, rate: t.rate, targets: t.targets, mode: t.mode, ocCap: t.ocCap });
         });
         entries.sort(function (a, b) { return (b.savedAt || "").localeCompare(a.savedAt || ""); });
         listEl.innerHTML = "";
-        if (!entries.length) {
+        /* never "none saved" while the GitHub side is not known */
+        if (ghConfigured() && ghTreeIndex === null) {
+          listEl.innerHTML = '<p class="gh-status">' + (ghTreeFailed
+            ? "GitHubのツリーは表示できていません。「一覧を更新」でもう一度読み込みます。"
+            : "GitHubの一覧を読み込んでいます…") + "</p>";
+        } else if (!entries.length) {
           listEl.innerHTML = '<p class="gh-status">保存済みのツリーはまだありません。配置タブの「このツリーを保存」から保存できます。</p>';
           return;
         }
@@ -24184,13 +24523,13 @@
         if (!ghConfigured()) return;
         depotStatus("ツリーを読み込んでいます…");
         ghGet("trees/" + t.key).then(function (cur) {
-          if (!cur || !cur.content) { depotStatus("ツリーが見つかりませんでした。"); return; }
+          if (!cur || !cur.content) { depotStatus("ツリー「" + t.name + "」はGitHubにありません。ほかの端末で削除されたか、名前が変わっています。一覧を更新しました。"); ghLoadTreeList(); return; }
           var data = JSON.parse(ghB64Decode(cur.content));
           var snap = treeToSnapshot(data);
           if (!validSnapshot(snap)) { depotStatus(snap && snap.target && !isTargetId(snap.target) ? "このツリーの目標アイテムは現在の版では扱っていないため、読み込めません。" : "ツリーの形式が正しくありません。"); return; }
           applyTreeSnapshot(snap);
           depotStatus("ツリー「" + (data.name || t.name) + "」を読み込みました。");
-        }).catch(function () { depotStatus("ツリーの読み込みに失敗しました。"); });
+        }).catch(function (err) { depotStatus("ツリーの読み込みに失敗しました。" + (err instanceof SyntaxError || err instanceof URIError ? "ファイルの内容を読み取れません。" : ghErrorText(err) + "。")); });
       }
       function confirmDeleteTree(t) {
         showConfirm({
@@ -24202,6 +24541,7 @@
       }
       function deleteTree(t) {
         if (t.src === "local") {
+          localTrees = rereadNamed(LOCAL_TREES_KEY, localTrees);
           var backup = localTrees[t.key];
           delete localTrees[t.key];
           if (!persistLocalTrees()) {
@@ -24276,6 +24616,7 @@
         if (!name) { renameStatus("名前を入力してください。"); return; }
         var safe = ghSafeName(name);
         if (t.src === "local") {
+          localTrees = rereadNamed(LOCAL_TREES_KEY, localTrees);
           if (safe !== t.key && localTrees[safe]) {
             renameStatus("同じ名前のツリーがすでに保存されています。別の名前を入力してください。");
             return;
@@ -24355,7 +24696,7 @@
             renderDepotList();
             ghLoadTreeList();
           } else {
-            renameStatus("名前の変更に失敗しました。通信環境と接続情報を確認してください。");
+            renameStatus("名前の変更に失敗しました。" + ghErrorText(err) + "。");
           }
         });
       }
@@ -24363,6 +24704,7 @@
       /* ---- the save flow (entry point: the layout tab's button) ---- */
       var saveDest = "local";
       var saveDefaultName = "";
+      var saveAttempt = 0;
       function saveStamp() {
         var d = new Date();
         function p2(n) { return (n < 10 ? "0" : "") + n; }
@@ -24387,6 +24729,7 @@
       function openSaveModal(keep) {
         if (!layoutSnapshot) return;
         saveDefaultName = defaultTreeName();
+        saveAttempt++;
         var nameEl = document.getElementById("save-name");
         if (nameEl) {
           nameEl.placeholder = saveDefaultName;
@@ -24415,6 +24758,7 @@
         var file = safe + ".json";
         var path = "trees/" + file;
         if (saveDest === "local") {
+          localTrees = rereadNamed(LOCAL_TREES_KEY, localTrees);
           showSaveConfirm("local", name, path, !!localTrees[safe], null);
           return;
         }
@@ -24423,14 +24767,18 @@
         var st = document.getElementById("save-status");
         if (go) go.disabled = true;
         if (st) st.textContent = "同名のツリーがあるか確認しています…";
+        var modal = document.getElementById("save-modal");
+        var attempt = ++saveAttempt;
         ghGet(path).then(function (cur) {
+          if (attempt !== saveAttempt || modal.hidden) return; /* cancelled meanwhile */
           if (go) go.disabled = false;
           if (st) st.textContent = "";
           if (cur && cur.sha) ghTreeSha[file] = cur.sha;
           showSaveConfirm("github", name, path, !!cur, cur ? cur.sha : null);
-        }).catch(function () {
+        }).catch(function (err) {
+          if (attempt !== saveAttempt) return;
           if (go) go.disabled = false;
-          if (st) st.textContent = "確認できませんでした。通信環境を確認してください。";
+          if (st) st.textContent = "まだ保存していません。" + ghErrorText(err) + "。";
         });
       }
       function showSaveConfirm(dest, name, path, exists, sha, changed) {
@@ -24453,6 +24801,7 @@
         var file = path.split("/").pop();
         if (dest === "local") {
           var localKey = ghSafeName(name);
+          localTrees = rereadNamed(LOCAL_TREES_KEY, localTrees);
           var prevLocal = localTrees[localKey];
           localTrees[localKey] = payload;
           if (!persistLocalTrees()) {
@@ -24496,13 +24845,17 @@
         if (cancelBtn) cancelBtn.addEventListener("click", function () { hideModal("save-modal"); });
         var goBtn = document.getElementById("save-go");
         if (goBtn) goBtn.addEventListener("click", requestSaveTree);
+        var saveNameEl = document.getElementById("save-name");
+        if (saveNameEl) saveNameEl.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" && !e.isComposing && !goBtn.disabled) requestSaveTree();
+        });
         var renameCancelBtn = document.getElementById("rename-cancel");
         if (renameCancelBtn) renameCancelBtn.addEventListener("click", function () { hideModal("rename-modal"); });
         var renameGoBtn = document.getElementById("rename-go");
         if (renameGoBtn) renameGoBtn.addEventListener("click", requestRenameTree);
         var renameNameEl = document.getElementById("rename-name");
         if (renameNameEl) renameNameEl.addEventListener("keydown", function (e) {
-          if (e.key === "Enter") requestRenameTree();
+          if (e.key === "Enter" && !e.isComposing && !renameGoBtn.disabled) requestRenameTree();
         });
         var gotoBtn = document.getElementById("save-goto-settings");
         if (gotoBtn) gotoBtn.addEventListener("click", function () {
@@ -25183,6 +25536,14 @@
         var ready = false;
         var natW = 0, natH = 0, fit = 1, min = 1, max = 1, s = 1, tx = 0, ty = 0;
         var lastTransform = "";
+        /* the part of the viewport nothing covers (the layout tab's
+           plan window rides over it), as an inset per side */
+        var pad = { left: 0, right: 0, top: 0 }, whole = 1, homeAt = null;
+        function goHome() {
+          s = fit; tx = pad.left; ty = pad.top;
+          apply();
+          homeAt = { s: s, tx: tx, ty: ty };
+        }
         function panRoom() {
           return natW * s > view.clientWidth + 1
             || natH * s > view.clientHeight + 1;
@@ -25201,6 +25562,8 @@
              viewport and the lower bound above would pass 0,
              pushing the diagram away from the origin even at the
              home position: the clamp range always includes 0 */
+          /* a whole view centred beside the plan window sits right of the middle */
+          if (opts && opts.inset) mx = Math.max(mx, Math.round(view.clientWidth - natW * s));
           tx = Math.min(mx, Math.max(Math.min(0, view.clientWidth - natW * s - mx), tx));
           ty = Math.min(my, Math.max(Math.min(0, view.clientHeight - natH * s - my), ty));
           /* never rewrite the same transform: a same-value write
@@ -25224,11 +25587,14 @@
         function measure() {
           if (opts && opts.natWidth) canvas.style.width = opts.natWidth(view.clientWidth) + "px";
           natW = canvas.offsetWidth; natH = canvas.offsetHeight;
-          fit = view.clientWidth / natW;
+          if (opts && opts.inset) pad = opts.inset();
+          fit = (view.clientWidth - pad.left - pad.right) / natW;
           /* the fitted whole view is 100%: zooming out below it is
              allowed down to 50% of fit, on every path (buttons,
              ctrl+wheel, pinch) */
-          min = fit * 0.5;
+          whole = opts && opts.inset
+            ? Math.min(fit, (view.clientHeight - pad.top) / natH) : fit;
+          min = Math.min(fit * 0.5, whole);
           max = Math.max(fit * 3, (opts && opts.minMaxScale) || 0);
           /* the fitted height is a floor, not the height: a
              viewport stretched taller by its card (the wide
@@ -25243,10 +25609,11 @@
           if (ready || !view.clientWidth) return;
           ready = true;
           measure();
-          s = fit; tx = 0; ty = 0;
+          goHome();
           /* zoom to ns keeping the canvas point under (cx, cy) —
              viewport coordinates — under that same point */
           function zoomAt(ns, cx, cy) {
+            if (opts && opts.onUse) opts.onUse();
             ns = Math.min(max, Math.max(min, ns));
             if (ns === s) { apply(); return; }
             tx = cx - (cx - tx) * ns / s;
@@ -25259,10 +25626,18 @@
           }
           if (zin) zin.addEventListener("click", function () { zoomStep(1.3); });
           if (zout) zout.addEventListener("click", function () { zoomStep(1 / 1.3); });
-          if (zfit) zfit.addEventListener("click", function () { s = fit; tx = 0; ty = 0; apply(); });
+          if (zfit) zfit.addEventListener("click", function () {
+            s = whole;
+            tx = pad.left + (view.clientWidth - pad.left - pad.right - natW * s) / 2;
+            ty = pad.top;
+            apply();
+          });
           /* back to the initial position (top-left) at the current
              scale; 全体表示 above also resets the scale to the fit */
-          if (zhome) zhome.addEventListener("click", function () { tx = 0; ty = 0; apply(); });
+          if (zhome) zhome.addEventListener("click", function () {
+            if (opts && opts.inset) { goHome(); return; }
+            tx = 0; ty = 0; apply();
+          });
           /* a trackpad pinch arrives as ctrl+wheel: inside the
              viewport it zooms the diagram around the cursor (the
              document-level handler still swallows it everywhere
@@ -25342,6 +25717,9 @@
           }
           view.addEventListener("pointerdown", function (e) {
             if (pointers[e.pointerId]) return;
+            /* the right button opens the browser's menu, which can
+               swallow the release and leave the pan stuck on */
+            if (e.pointerType === "mouse" && e.button === 2) return;
             pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
             pointerIds.push(e.pointerId);
             /* an interactive target (a placed machine) keeps its
@@ -25366,9 +25744,13 @@
           /* move/up on the window: captured pointers bubble here
              anyway, and an uncaptured interactive pointer that
              leaves the box still ends (and pinches) correctly */
+          var live = new AbortController(), onWindow = { signal: live.signal };
           window.addEventListener("pointermove", function (e) {
+            /* a rebuilt diagram replaces this viewport: let the old one go */
+            if (!view.isConnected) { live.abort(); return; }
             var p = pointers[e.pointerId];
             if (!p) return;
+            if (opts && opts.onUse) opts.onUse();
             p.x = e.clientX; p.y = e.clientY;
             if (pinch && (e.pointerId === pinch.idA || e.pointerId === pinch.idB)) {
               var a = pointers[pinch.idA], b = pointers[pinch.idB];
@@ -25398,7 +25780,7 @@
             if (Math.abs(p.x - drag.sx) + Math.abs(p.y - drag.sy) > 6) drag.moved = true;
             drag.x = p.x; drag.y = p.y;
             apply();
-          });
+          }, onWindow);
           function endPointer(e) {
             if (!pointers[e.pointerId]) return;
             delete pointers[e.pointerId];
@@ -25417,8 +25799,8 @@
             }
             if (!pointerIds.length) view.classList.remove("drag");
           }
-          window.addEventListener("pointerup", endPointer);
-          window.addEventListener("pointercancel", endPointer);
+          window.addEventListener("pointerup", endPointer, onWindow);
+          window.addEventListener("pointercancel", endPointer, onWindow);
           /* lifting the fingers after a pinch must not click
              whatever sits under them in the canvas; on an
              interactive canvas a pan drag must not click either
@@ -25456,8 +25838,15 @@
             if (!ready) { init(); return; }
             if (!view.clientWidth) return;
             measure();
-            s = fit; tx = 0; ty = 0;
-            apply();
+            goHome();
+          },
+          /* what covers the viewport changed: a view the reader has
+             not moved follows it, any other stays put */
+          coverChanged: function () {
+            if (!ready || !view.clientWidth) return;
+            var still = homeAt && homeAt.s === s && homeAt.tx === tx && homeAt.ty === ty;
+            measure();
+            if (still) goHome();
           },
           /* remeasure without touching the reader's zoom or pan
              (late webfonts can change the canvas height): the
@@ -25479,10 +25868,11 @@
           panToCanvasY: function (y, x) {
             if (!ready) return false;
             if (s <= fit * 1.001 && fit < 1) s = Math.min(max, 1);
-            ty = -y * s;
+            if (opts && opts.inset) pad = opts.inset();
+            ty = pad.top - y * s;
             /* a step in the far column also pans horizontally to
                its left edge (apply clamps to the canvas) */
-            if (x != null) tx = 8 - x * s;
+            if (x != null) tx = pad.left + 8 - x * s;
             apply();
             return true;
           }
@@ -27644,11 +28034,7 @@
          named save replaces it (through balNormalize +
          fpSanitize, so old shapes read the same way). */
       var LOCAL_FLOORPLANS_KEY = "satisfactory-calculator-floorplans-v1";
-      var localFloorPlans = {};
-      try {
-        var lfSaved = JSON.parse(localStorage.getItem(LOCAL_FLOORPLANS_KEY) || "null");
-        if (lfSaved && typeof lfSaved === "object") localFloorPlans = lfSaved;
-      } catch (e) { /* storage unavailable: local floor plan saves stay empty */ }
+      var localFloorPlans = namedStore(readStored(LOCAL_FLOORPLANS_KEY));
       function persistLocalFloorPlans() {
         try {
           localStorage.setItem(LOCAL_FLOORPLANS_KEY, JSON.stringify(localFloorPlans));
@@ -27707,8 +28093,8 @@
         Object.keys(localFloorPlans).forEach(function (key) {
           var p = localFloorPlans[key];
           if (!p || typeof p !== "object") return;
-          entries.push({ src: "local", key: key, name: p.name || key,
-            savedAt: p.savedAt || "", meta: fpPlanMeta(p.floor) });
+          entries.push({ src: "local", key: key, name: savedText(p.name, key),
+            savedAt: savedText(p.savedAt, ""), meta: fpPlanMeta(p.floor) });
         });
         if (ghFloorIndex) ghFloorIndex.forEach(function (f) {
           entries.push({ src: "github", key: f.file, name: f.name,
@@ -27761,8 +28147,8 @@
               if (cur && cur.content) {
                 try {
                   var j = JSON.parse(ghB64Decode(cur.content));
-                  if (j.name) entry.name = j.name;
-                  if (j.savedAt) entry.savedAt = j.savedAt;
+                  entry.name = savedText(j.name, entry.name);
+                  entry.savedAt = savedText(j.savedAt, "");
                   entry.meta = fpPlanMeta(j.floor);
                 } catch (e) { /* fall back to the file name */ }
               }
@@ -27828,6 +28214,7 @@
       }
       function deleteFpPlan(en) {
         if (en.src === "local") {
+          localFloorPlans = rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans);
           var backup = localFloorPlans[en.key];
           delete localFloorPlans[en.key];
           if (!persistLocalFloorPlans()) {
@@ -27870,6 +28257,7 @@
         if (!name) name = (nameEl && nameEl.placeholder) || ("配置レイアウト_" + saveStamp());
         var safe = ghSafeName(name);
         if (fpSaveDest === "local") {
+          localFloorPlans = rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans);
           showFpSaveConfirm("local", name, safe, !!localFloorPlans[safe], null);
           return;
         }
@@ -27902,6 +28290,7 @@
       function doSaveFpPlan(dest, name, safe, sha) {
         var payload = fpPlanPayload(name);
         if (dest === "local") {
+          localFloorPlans = rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans);
           var prev = localFloorPlans[safe];
           localFloorPlans[safe] = payload;
           if (!persistLocalFloorPlans()) {
@@ -27990,6 +28379,8 @@
         state.flowUnit = FLOW_UNIT;
         state.useUnresearchedAlt = layoutSnapshot.useUnresearchedAlt === true;
         state.nodeMaximize = layoutSnapshot.nodeMaximize === true;
+        var keepMix = state.recipeMix;
+        if (typeof layoutSnapshot.recipeMix === "boolean") state.recipeMix = layoutSnapshot.recipeMix;
         state.useUnacquiredAlt = !!layoutSnapshot.useUnacquiredAlt;
         /* power-generation fields in old snapshots are ignored */
         if (layoutSnapshot.altMap) {
@@ -28012,7 +28403,10 @@
           ? layoutSnapshot.clockCap : null;
         layoutLegacyTargetPin = layoutSnapshot.targetCap !== true;
         pinAllocation(layoutSnapshot);
-        generateLayout();
+        /* a snapshot that cannot be regenerated must not stop the
+           whole page on every load */
+        try { generateLayout(); }
+        catch (e) { layoutSnapshot = null; showToast("前回の配置を復元できませんでした。計算タブから生成し直してください。"); }
         layoutLegacyTargetPin = false;
         clearAllocationPin();
         layoutOvrPin = null;
@@ -28023,6 +28417,7 @@
         layoutCapPin = null;
         state.target = keep.target; state.rate = keep.rate; state.rateText = keep.rateText; state.targets = keep.targets; state.mode = keep.mode; state.ocCap = keep.ocCap; state.flowUnit = keep.flowUnit; state.useUnresearchedAlt = keep.useUnresearchedAlt;
         state.nodeMaximize = keep.nodeMaximize;
+        state.recipeMix = keepMix;
         state.useUnacquiredAlt = keep.useUnacquiredAlt;
         render();
         settingsSyncGuard = false;
@@ -28034,6 +28429,17 @@
          remote alts.json / settings.json are folded in over the
          restored local state */
       ghStartupSync();
+      renderStoreNotice();
+      window.addEventListener("storage", function (e) {
+        if (e.key === SAVE_KEY && e.newValue) adoptStoredSave();
+        if (e.key === LOCAL_TREES_KEY) { localTrees = rereadNamed(LOCAL_TREES_KEY, localTrees); renderDepotList(); }
+        if (e.key === LOCAL_FLOORPLANS_KEY) { localFloorPlans = rereadNamed(LOCAL_FLOORPLANS_KEY, localFloorPlans); renderFpSaveList(); }
+      });
+      /* a page the browser had suspended got no storage events */
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") adoptStoredSave();
+      });
+      window.addEventListener("pageshow", function (e) { if (e.persisted) adoptStoredSave(); });
       /* ================= programmatic API (window.SatCalc) =================
          A local-only handle so the assistant (voice / browser task)
          can drive this page by function calls instead of tapping:
@@ -28164,6 +28570,7 @@
           if (!layoutSnapshot) return null;
           var treeName = (name || "").trim() || defaultTreeName();
           var key = ghSafeName(treeName);
+          localTrees = rereadNamed(LOCAL_TREES_KEY, localTrees);
           var prev = localTrees[key];
           localTrees[key] = treePayload(treeName);
           if (!persistLocalTrees()) {
@@ -28223,6 +28630,13 @@
         }
         return "SAT1." + apiEncode(payload);
       }
+      /* the code inside whatever was pasted: a link, quotes or other
+         text around it, line breaks a chat app put in */
+      function shareCodeFind(text) {
+        var pick = function (v) { return (/SAT1G?\.[A-Za-z0-9_-]+/.exec(v) || [""])[0]; };
+        var found = [pick(text), pick(text.replace(/\s+/g, ""))];
+        return found[0] === found[1] ? found.slice(1) : found;
+      }
       async function shareCodeDecode(code) {
         var text = (code || "").trim();
         if (text.indexOf("SAT1G.") === 0) {
@@ -28235,11 +28649,18 @@
         throw new Error("形式不明");
       }
       async function shareCodeLoad(code) {
-        var payload = await shareCodeDecode(code);
-        if (!payload || payload.v !== 1) throw new Error("形式不明");
+        return sharePayloadApply(await shareCodeDecode(code));
+      }
+      /* throws without having changed anything */
+      function sharePayloadCheck(payload) {
+        if (!payload || payload.v !== 1 || !(payload.tree || payload.cond)) throw new Error("形式不明");
+        if (payload.tree && !validSnapshot(treeToSnapshot(payload.tree))) throw new Error("ツリー形式不正");
+        return payload;
+      }
+      function sharePayloadApply(payload) {
+        sharePayloadCheck(payload);
         if (payload.tree) {
           var snap = treeToSnapshot(payload.tree);
-          if (!validSnapshot(snap)) throw new Error("ツリー形式不正");
           if (payload.cond) apiApplyConditions(payload.cond);
           applyTreeSnapshot(snap);
           return "layout";
@@ -28262,33 +28683,56 @@
         var copyBtn = document.getElementById("share-code-copy");
         var loadBtn = document.getElementById("share-code-load");
         function say(msg) { if (status) status.textContent = msg; }
+        /* read, then ask before replacing a layout: it is not in the
+           undo history */
+        async function openShared(text) {
+          var payload = null, found = shareCodeFind(text);
+          for (var i = 0; i < found.length && !payload; i++) {
+            try { payload = sharePayloadCheck(await shareCodeDecode(found[i])); } catch (e) { payload = null; }
+          }
+          if (!payload) {
+            var msg = found[found.length - 1]
+              ? "このコードは読み込めません。途中で切れていないか確認して、全体を貼り付けてください。"
+              : "共有コードが見つかりません。SAT1. または SAT1G. で始まるコードを貼り付けてください。";
+            say(msg);
+            if (currentTab !== "depot") showToast(msg);
+            return;
+          }
+          var apply = function () {
+            try { sharePayloadApply(payload); }
+            catch (e) { say("このコードは読み込めません。"); return; }
+            say("共有コードを読み込みました。");
+            showToast("共有コードを読み込みました。");
+          };
+          if (!layoutSnapshot) { apply(); return; }
+          showConfirm({
+            title: "共有コードの読み込み",
+            bodyHtml: "今の計算条件と配置図は、共有コードの内容に置き換わります。<br>残しておきたい場合は、先に配置タブで保存してください。",
+            yesLabel: "読み込む",
+            onYes: apply
+          });
+        }
         if (copyBtn) copyBtn.addEventListener("click", async function () {
           try {
             var code = await shareCodeEncode(sharePayload());
             if (input) input.value = code;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              await navigator.clipboard.writeText(code);
-              say("共有コードをコピーしました（" + code.length + "文字）。");
-            } else {
-              if (input) { input.focus(); input.select(); }
-              say("共有コードを表示しました。長押しでコピーしてください（" + code.length + "文字）。");
-            }
+            var copied = false;
+            try { await navigator.clipboard.writeText(code); copied = true; }
+            catch (e) { /* no permission: the code is in the box */ }
+            if (!copied && input) { input.focus(); input.select(); }
+            say(copied ? "共有コードをコピーしました（" + code.length + "文字）。"
+              : "自動ではコピーできませんでした。上の欄のコードを選択してコピーしてください（" + code.length + "文字）。");
           } catch (e) { say("共有コードを作れませんでした。"); }
         });
         if (loadBtn) loadBtn.addEventListener("click", async function () {
           var code = input ? input.value : "";
           if (!code.trim()) { say("共有コードを貼り付けてください。"); return; }
-          try {
-            await shareCodeLoad(code);
-            say("共有コードを読み込みました。");
-          } catch (e) {
-            say("このコードは読み込めません。SAT1. または SAT1G. で始まるコード全体を貼り付けてください。");
-          }
+          openShared(code);
         });
         /* a #s= link carries a share code */
         var m = /[#&]s=(SAT1G?\.[A-Za-z0-9_-]+)/.exec(location.hash || "");
         if (m) {
-          shareCodeLoad(m[1]).catch(function () { /* malformed link: nothing changes */ });
+          openShared(m[1]);
           try {
             history.replaceState(null, "", location.pathname + location.search);
           } catch (e) { /* file:// may refuse */ }
@@ -28302,10 +28746,22 @@
         if (!m) return;
         try {
           var c = apiDecode(m[1]);
-          if (apiApplyConditions(c)) {
+          var open = function () {
+            if (!apiApplyConditions(c)) return;
             switchTab("calc");
             if (c.gen) startGeneration();
-          }
+          };
+          /* a link must not delete the acquired list unasked */
+          var gone = c && Array.isArray(c.alt)
+            ? Object.keys(altAcquired).filter(function (id) { return c.alt.indexOf(id) === -1; }) : [];
+          if (!gone.length) open();
+          else showConfirm({
+            title: "獲得リストを置き換えますか",
+            bodyHtml: "このリンクには代替レシピの獲得リストが入っています。<br>置き換えると、登録済みの" + gone.length + "件が未獲得に戻ります。",
+            yesLabel: "置き換える", noLabel: "今の獲得リストを残す", cancelLabel: "リンクの条件を使わない",
+            onYes: open,
+            onNo: function () { delete c.alt; open(); }
+          });
         } catch (e) { /* a malformed link changes nothing */ }
         try {
           history.replaceState(null, "", location.pathname + location.search);
