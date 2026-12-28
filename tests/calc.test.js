@@ -399,6 +399,7 @@ test("発電機：1台分の燃料・水・廃棄物と、クロック上限で�
   for (const [id, rate, water, waste] of [
     ["coal", 15, 45, 0], ["compacted_coal", 50 / 7, 45, 0], ["petroleum_coke", 25, 45, 0],
     ["fuel", 20, 0, 0], ["turbofuel", 7.5, 0, 0], ["rocket_fuel", 25 / 6, 0, 0], ["ionized_fuel", 3, 0, 0],
+    ["biomass", 10, 0, 0], ["solid_biofuel", 4, 0, 0], ["liquid_biofuel", 20, 0, 0],
     ["uranium_fuel_rod", 0.2, 240, 10], ["plutonium_fuel_rod", 0.1, 240, 1], ["ficsonium_fuel_rod", 1, 240, 0]
   ]) {
     const f = app.powerFuel(id), g = app.generatorPlan(f, app.GENERATORS[f.gen].mw, 1);
@@ -430,6 +431,7 @@ test("ノードからの発電量：水が足りなければ減らし、計算�
   assertClose(fuel.net, 1000 - 60 - 40, "差引");
   assert.equal(app.powerFromNodes(app.powerFuel("uranium_fuel_rod")).reason, "ティア8で解放");
   assert.match(app.powerFromNodes(app.powerFuel("turbofuel")).reason, /未完了/);
+  assert.match(app.powerFromNodes(app.powerFuel("liquid_biofuel")).reason, /手で集める/);
   assert.deepEqual(plain([app.state, app.nodeSpec]), before);
 });
 
@@ -469,4 +471,80 @@ test("クロックの端数：以前の配置は、保存したときの生産�
   assertClose(app.runPlan({}).rate, now.rate, "今の配置");
   app.layoutClockPin = app.clockPinForMarker(10);
   assert.ok(app.runPlan({}).cleanScale < 0.95, "v1.9.53の配置の減産を再現していない");
+});
+
+// 鉱石変換：鉄鉱石480、SAM 240（活性SAM 60＝変換機6台分）。
+const CONVERT = { ...ALL_OPEN, mode: "limit", ocCap: 1, recipeMix: true,
+  nodeSpec: { iron_ore: { normal: 2 }, sam_ore: { normal: 1 } } };
+const converted = (app, p) => p.res.rows.filter((r) => app.ITEMS[r.itemId].raw);
+
+test("鉱石変換：指定のない鉱石は、SAMと別の鉱石から作る", () => {
+  const app = loadApp();
+  // 鉄鉱石→硫黄→石灰岩→石炭などを経て、鉄鉱石とSAMだけで鋼鉄を作る。
+  const p = plan(app, { ...CONVERT, targets: [{ id: "steel_ingot", rate: 1 }] });
+  assert.ok(!p.limitDiag && p.rate > 0);
+  assert.deepEqual(Object.keys(rates(p.res.raws)).sort(), ["iron_ore", "sam_ore"]);
+  assert.ok(converted(app, p).length > 0);
+  assertWithinSupply(app, p);
+  assertBalanced(p, 1);
+  // 理論上限（線形計画の値）から0.1%以内。
+  const top = app.programWithoutLoops(app.recipeProgram(true), {}, false).sol.values[0];
+  assert.ok(p.rate <= top * (1 + PPM) && p.rate >= top * 0.999, `${p.rate} / ${top}`);
+});
+
+test("鉱石変換：採掘と変換を併用し、保存した組み合わせから同じ計画に戻る", () => {
+  const app = loadApp();
+  const cond = { ...CONVERT, nodeSpec: { ...CONVERT.nodeSpec, limestone: { normal: 2 } },
+    targets: [{ id: "iron_ingot", rate: 1 }] };
+  const p = plan(app, cond);
+  // 採掘の480に、石灰岩からの変換が加わる。
+  assertClose(rates(p.res.raws).iron_ore, app.specifiedNodeSupply().iron_ore, "採掘");
+  assert.ok(converted(app, p).some((r) => r.itemId === "iron_ore"));
+  assertBalanced(p, 1);
+  const map = JSON.parse(JSON.stringify(app.autoAltMap(app.optimizedOverrides())));
+  const back = app.solveMulti(p.demands, { ovr: app.ovrFromAltMap(map) });
+  assert.deepEqual(back.rows.map((r) => r.id).sort(), p.res.rows.map((r) => r.id).sort());
+  for (const r of p.res.raws) assertClose(rates(back.raws)[r.id], r.rate, r.id);
+});
+
+test("鉱石変換：SAMの指定、ティア9、レシピの併用がそろわなければ使わない", () => {
+  for (const change of [{ nodeSpec: { iron_ore: { normal: 2 }, limestone: { normal: 2 } } },
+    { tier: 8, useTierAlt: false }, { recipeMix: false }]) {
+    const app = loadApp();
+    const p = plan(app, { ...CONVERT, nodeSpec: { ...CONVERT.nodeSpec, limestone: { normal: 2 } },
+      ...change, targets: [{ id: "iron_ingot", rate: 1 }] });
+    assertClose(p.rate, app.specifiedNodeSupply().iron_ore, JSON.stringify(change));
+    assert.equal(converted(app, p).length, 0);
+  }
+});
+
+test("鉱石変換：複数目標・ノード最大化・目標生産数でも収支が合う", () => {
+  const targets = [{ id: "motor", rate: 1 }, { id: "computer", rate: 1 }];
+  const nodeSpec = { iron_ore: { pure: 2 }, copper_ore: { normal: 2 }, crude_oil: { normal: 2 },
+    limestone: { normal: 2 }, sam_ore: { normal: 2 }, water: { count: 10 } };
+  for (const change of [{ targets }, { nodeMaximize: true, targets: targets.slice(0, 1) },
+    { targets: [{ ...targets[0], priority: true }, targets[1]] },
+    { mode: "target", targets: [{ id: "motor", rate: 200 }] }]) {
+    const app = loadApp();
+    const p = plan(app, { ...CONVERT, useUnacquiredAlt: true, nodeSpec, ...change });
+    assert.ok(p.rate > 0 && Object.values(p.demands).every((v) => v > 0), JSON.stringify(change));
+    if (p.modeEff === "limit") assertWithinSupply(app, p);
+    assertBalanced(p, 1);
+  }
+});
+
+test("バイオ燃料：葉からの必要量と、地熱発電の平均・変動幅", () => {
+  const app = loadApp();
+  const p = plan(app, { ...ALL_OPEN, mode: "target", targets: [{ id: "liquid_biofuel", rate: 60 }] });
+  // 液体60←固体90＋水45、固体90←バイオマス180←葉360。
+  assertClose(rates(p.res.raws).leaves, 360, "葉");
+  assertClose(rates(p.res.raws).water, 45, "水");
+  for (const id of ["biomass", "solid_biofuel", "liquid_biofuel"]) {
+    const leaves = app.solveMulti({ [id]: 1 }, {}).raws.find((r) => r.id === "leaves").rate;
+    assertClose(app.powerFuel(id).biomass * app.BIOMASS_SOURCES[0].per, leaves, id + " の葉");
+  }
+  const geo = app.geothermalPlan({ impure: 1, normal: 2, pure: 1 });
+  assert.deepEqual(plain(geo), { count: 4, mw: 900, min: 450, max: 1350, storage: 5 });
+  assert.deepEqual(plain(app.balNormalize({ geysers: { impure: 99, pure: -1 } }).geysers),
+    { impure: 9, normal: 0, pure: 0 });
 });
