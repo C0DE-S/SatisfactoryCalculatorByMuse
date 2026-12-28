@@ -72,7 +72,7 @@ function device(gh, { alt = [], tier = 1, storage, saved } = {}) {
     normTargets: (v) => v, isTargetId: () => true, clampRateValue: (v) => v, validRateText: () => null,
     targetList: () => [], esc: String,
     showConfirm: (o) => { app.asked = o; },
-    saveState() {}, render() {}, renderAlt() {}, renderTargetRows() {}, syncPickerPressed() {}, syncTargetMirror() {},
+    adoptStoredSave() {}, saveState() {}, render() {}, renderAlt() {}, renderTargetRows() {}, syncPickerPressed() {}, syncTargetMirror() {},
     depotStatus: (m) => { app.notice = m; }, ghLoadTreeList() {}, ghLoadFloorList() {}
   });
   SYNC.runInContext(app);
@@ -201,4 +201,24 @@ test("残さない設定のトークンは、localStorageに書かれない", ()
   one.ghPersist();
   assert.doesNotMatch(one.storage.get(KEY), /secret/);
   assert.equal(one.sessionStorage.getItem("satisfactory-calculator-github-token-session"), "secret");
+});
+
+test("同じ端末の別タブは、送信待ちの変更の印を消さない", async () => {
+  const gh = fakeGitHub();
+  gh.put("alts.json", { alt: [], updatedAt: at(-60) });
+  const one = device(gh);
+  await one.start();
+  const two = device(gh, { storage: one.storage });
+  await two.start();
+  gh.online = false;
+  await one.setAlt("a");
+  // ブラウザが別タブへ届ける storage イベントと、獲得リストの引き継ぎ
+  two.altAcquired = { a: true };
+  two.ghAdoptSyncState(JSON.parse(one.storage.get(KEY)));
+  await two.setTier(3);
+  gh.online = true;
+  const again = device(gh, { storage: one.storage, alt: ["a"], tier: 3 });
+  await again.start();
+  assert.deepEqual(gh.json("alts.json").alt, ["a"]);
+  assert.deepEqual(again.alt(), ["a"]);
 });
