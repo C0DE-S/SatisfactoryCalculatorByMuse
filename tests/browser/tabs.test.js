@@ -132,3 +132,32 @@ test("キー操作：矢印でタブを移り、Ctrl+Zで戻し、Escapeでダ�
   assert.ok(await page.locator("#confirm-modal").isHidden());
   assert.equal(await page.locator("#alt-count").textContent(), "0");
 });
+
+test("スマホの配置レイアウト：図の中は図だけが動き、外はページだけが動く", async (t) => {
+  const page = await openApp(t, { phone: true });
+  await page.setViewportSize({ width: 390, height: 600 });
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  assert.equal(await page.locator("#floor-window").isVisible(), false);
+  const wrap = await page.locator("#fp-grid-wrap").boundingBox();
+  assert.ok(wrap.height > 300, "図の高さ " + wrap.height);
+
+  const touch = await page.context().newCDPSession(page);
+  const send = (type, touchPoints) => touch.send("Input.dispatchTouchEvent", { type, touchPoints });
+  const swipeUp = async (x, y) => {
+    await send("touchStart", [{ x, y }]);
+    for (let i = 1; i <= 8; i++) await send("touchMove", [{ x, y: y - i * 14 }]);
+    await send("touchEnd", []);
+    await page.waitForTimeout(300);
+  };
+  const read = () => page.evaluate(() => [scrollY, document.getElementById("fp-grid").style.transform]);
+  const start = await read();
+  await swipeUp(200, wrap.y + 200);
+  const inside = await read();
+  assert.equal(inside[0], start[0]);
+  assert.notEqual(inside[1], start[1]);
+  await swipeUp(200, wrap.y - 62);
+  const outside = await read();
+  assert.ok(outside[0] > inside[0]);
+  assert.equal(outside[1], inside[1]);
+});
