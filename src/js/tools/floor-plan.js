@@ -258,6 +258,9 @@ function planMachineList() {
     planCache = { key: "", plan: null };
   }
   var make = [];
+  function addFlow(to, per, times) {
+    Object.keys(per || {}).forEach(function (id) { to[id] = (to[id] || 0) + per[id] * times; });
+  }
   units.forEach(function (u) {
     var item = u.itemId || u.id;
     var g = groups[item], own = g && g.producer === u;
@@ -266,7 +269,10 @@ function planMachineList() {
     var same = make.find(function (m) { return m.t === u.machine && m.p === item; });
     /* two recipes, or lines at their own clocks: no one figure */
     if (same) { same.n += n; same.c = 0; }
-    else make.push({ t: u.machine, p: item, n: n, c: own ? 0 : u.clock });
+    else make.push(same = { t: u.machine, p: item, n: n, c: own ? 0 : u.clock, i: {}, o: {} });
+    addFlow(same.i, u.inputs, u.machines);
+    addFlow(same.o, u.by, u.machines);
+    same.o[item] = (same.o[item] || 0) + u.produced;
   });
   return make;
 }
@@ -726,9 +732,57 @@ function fpCaptions(items) {
     }, 8 * f.cols);
     var made = f.make.find(function (m) { return m.t === run.it.t && m.p === run.it.p; });
     return '<div class="fp-cap" data-fp-run="' + run.on.join(",") + '" title="押すと列ごと選択、ドラッグで列ごと移動" style="left:' + run.l / f.cols / 8 * 100 + "%;top:" + run.t / f.rows / 8 * 100
-      + "%;max-width:" + (end - run.l) / f.cols / 8 * 100 + '%">' + iconImg(run.it.p, "") + esc(ITEMS[run.it.p].ja)
-      + (run.n > 1 ? " ×" + run.n : "") + (made && made.c ? " " + fmt(made.c * 100) + "%" : "") + "</div>";
+      + "%;max-width:" + (end - run.l) / f.cols / 8 * 100 + '%"><span class="fp-cap-n">' + iconImg(run.it.p, "") + "<span>" + esc(ITEMS[run.it.p].ja) + "</span>"
+      + (run.n > 1 ? "<b> ×" + run.n + "</b>" : "") + "</span>" + (made && made.c ? "<span> " + fmt(made.c * 100) + "%</span>" : "") + "</div>";
   }).join("");
+}
+/* what the selected machines take in and give out, when they
+   all make one item: { made, share, from, to }, the last two
+   { item: [machines' items] } */
+function fpFlow() {
+  var items = fpItems(), first = items[fpSelList[0]];
+  if (!first || !first.p || !fpSelList.every(function (i) {
+    return items[i].t === first.t && items[i].p === first.p;
+  })) return null;
+  var make = balState.floor.make;
+  var made = make.find(function (m) { return m.t === first.t && m.p === first.p; });
+  if (!made || !made.o) return null;
+  function ends(ids, side) {
+    var out = {};
+    Object.keys(ids).forEach(function (id) {
+      out[id] = make.filter(function (m) { return m !== made && m[side] && m[side][id] > 0; });
+    });
+    return out;
+  }
+  return { made: made, n: fpSelList.length, share: Math.min(1, fpSelList.length / made.n),
+    from: ends(made.i, "o"), to: ends(made.o, "i") };
+}
+function fpFlowHtml(flow) {
+  function lines(ids, ends, word, none) {
+    return Object.keys(ids).map(function (id) {
+      var rate = ids[id] * flow.share, fluid = !!ITEMS[id].fluid;
+      return "<li><b>" + word + "</b>" + iconImg(id, "") + "<span>" + esc(ITEMS[id].ja) + " <strong>" + fmt(rate) + "</strong> " + unit(id)
+        + "<small>" + [beltLabel(rate, fluid), !ends[id].length ? none
+          /* 「銅板は銅板から」 says nothing */
+          : ends[id].length === 1 && ends[id][0].p === id ? "" : ends[id].map(function (m) { return esc(ITEMS[m.p].ja); }).join("、")
+          + (word === "入" ? "から" : "へ")].filter(Boolean).join(" ・ ") + "</small></span></li>";
+    }).join("");
+  }
+  return "<p>" + esc(ITEMS[flow.made.p].ja) + "の" + fpMach(flow.made.t).ja + " " + flow.n + "台"
+    + (flow.made.c ? " ・ クロック " + fmt(flow.made.c * 100) + "%" : "") + "</p><ul class=\"in\">"
+    + lines(flow.made.i, flow.from, "入", "採掘・抽出から") + '</ul><ul class="out">'
+    + lines(flow.made.o, flow.to, "出", "この工場の完成品・余り") + "</ul>";
+}
+/* the rows a selection belongs with stand out in the
+   colours of their ports */
+function fpFlowMarks(flow) {
+  var marks = {};
+  if (flow) [["to", " flow-to"], ["from", " flow-from"]].forEach(function (side) {
+    Object.keys(flow[side[0]]).forEach(function (id) {
+      flow[side[0]][id].forEach(function (m) { marks[m.t + "/" + m.p] = side[1]; });
+    });
+  });
+  return marks;
 }
 function renderFloor() {
   var grid = document.getElementById("fp-grid");
@@ -832,6 +886,11 @@ function renderFloor() {
   var under = f.cur > 0 ? f.floors[f.cur - 1].items : [];
   var same = document.getElementById("fp-same");
   if (same) same.hidden = !under.length || fpItems().length > 0 || !!fpPick || !!fpPasteGroup;
+  var flow = fpFlow(), marks = fpFlowMarks(flow), flowEl = document.getElementById("fp-flow");
+  if (flowEl) {
+    flowEl.hidden = !flow;
+    flowEl.innerHTML = flow ? fpFlowHtml(flow) : "";
+  }
   grid.innerHTML = under.map(function (it) {
     var m = fpMach(it.t, it);
     return '<div class="fp-under" aria-hidden="true" style="--fp-c:' + m.c + ";"
@@ -839,7 +898,7 @@ function renderFloor() {
   }).join("") + fpItems().map(function (it, i) {
     var m = fpMach(it.t, it), icon = it.p ? fpItemIcon(it.p) : "";
     return '<div class="fp-mach' + (it.t === "blocked" ? " blocked" : "")
-      + (fpSelHas(i) ? " sel" : "")
+      + (fpSelHas(i) ? " sel" : marks[it.t + "/" + it.p] || "")
       + " " + fpFrontClass(m)
       + '" data-fp-i="' + i + '" data-r="' + it.r
       + '" data-cx="' + it.x + '" data-cy="' + it.y + '" role="button"'
@@ -853,6 +912,20 @@ function renderFloor() {
       + (-it.r * 45) + 'deg)">' + (icon || m.g) + "</span></div>";
   }).join("") + fpCaptions(fpItems());
   fpFitAll();
+  if (flow) {
+    /* in the corner that hides the least of what it speaks of */
+    var boxes = Array.prototype.map.call(grid.querySelectorAll(".fp-mach"), function (el) {
+      return { at: el.getBoundingClientRect(), w: el.matches(".sel, .flow-from, .flow-to") ? 100 : 1 };
+    }), best = Infinity, corner = "";
+    ["", "left", "up", "up left"].forEach(function (c) {
+      flowEl.className = "fp-flow " + c;
+      var b = flowEl.getBoundingClientRect(), hides = boxes.reduce(function (n, m) {
+        return m.at.right > b.left && m.at.left < b.right && m.at.bottom > b.top && m.at.top < b.bottom ? n + m.w : n;
+      }, 0);
+      if (hides < best) { best = hides; corner = c; }
+    });
+    flowEl.className = "fp-flow " + corner;
+  }
   /* selection label + action buttons */
   var lab = document.getElementById("fp-sel-lab");
   if (lab) {

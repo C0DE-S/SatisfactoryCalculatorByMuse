@@ -372,7 +372,15 @@ function balNormalize(t) {
       d.floor.make = t.floor.make.slice(0, 300).filter(function (m) {
         return m && typeof m.t === "string" && Object.prototype.hasOwnProperty.call(ITEMS, m.p) && Number(m.n) > 0;
       }).map(function (m) {
-        return { t: m.t, p: m.p, n: Math.min(9999, Math.floor(Number(m.n))), c: Number(m.c) > 0 ? Number(m.c) : 0 };
+        var out = { t: m.t, p: m.p, n: Math.min(9999, Math.floor(Number(m.n))), c: Number(m.c) > 0 ? Number(m.c) : 0 };
+        /* i / o: what the row takes in and gives out a minute */
+        if (m.i && m.o) ["i", "o"].forEach(function (side) {
+          out[side] = {};
+          Object.keys(m[side]).slice(0, 8).forEach(function (id) {
+            if (Object.prototype.hasOwnProperty.call(ITEMS, id) && Number(m[side][id]) > 0) out[side][id] = Number(m[side][id]);
+          });
+        });
+        return out;
       });
     }
     /* the rows as laid out by the button: see fpArrangedMark */

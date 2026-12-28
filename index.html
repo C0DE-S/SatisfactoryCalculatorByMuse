@@ -2374,9 +2374,15 @@
       }
       /* what a run of machines makes, in the aisle over it */
       .fp-cap { position: absolute; z-index: 1; transform: translateY(-100%); box-sizing: border-box;
-        padding: 0 calc(3px / var(--fp-z)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: move; touch-action: none;
+        display: flex; flex-wrap: wrap; height: 1.35em; padding: 0 calc(3px / var(--fp-z)); overflow: hidden; white-space: pre; cursor: move; touch-action: none;
         font-size: calc(11px / var(--fp-z)); font-weight: 700; line-height: 1.35; color: var(--ink);
         background: rgba(16,17,20,.72); }
+      /* short of room the clock goes first, then the name's end; the
+         count stays */
+      .fp-cap-n { display: flex; min-width: 0; max-width: 100%; }
+      .fp-cap-n span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+      .fp-cap-n b { flex: none; }
+      .fp-cap img { flex: none; }
       .fp-grid.moving .fp-cap { visibility: hidden; }
       .fp-grid.armed .fp-cap { pointer-events: none; }
       @media (hover: hover) { .fp-cap:hover { background: var(--orange); color: var(--orange-ink); } }
@@ -2392,6 +2398,25 @@
       .fp-start-btn small { display: block; margin-top: 2px; font-weight: 500; font-size: 12.5px; opacity: .85; }
       .fp-start-btn.main { background: var(--orange); color: var(--orange-ink); border-color: var(--orange); }
       @media (hover: hover) { .fp-start-btn:hover { border-color: var(--orange); } }
+      /* what a selected row takes in and gives out, over the grid's
+         corner; the rows it belongs with carry the same colours */
+      .fp-flow { position: absolute; right: 10px; bottom: 10px; z-index: 4; pointer-events: none; max-width: min(300px, calc(100% - 20px));
+        padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: rgba(16,17,20,.92);
+        box-shadow: 0 2px 10px rgba(0,0,0,.5); color: var(--ink); font-size: 12.5px; line-height: 1.4; }
+      .fp-flow[hidden] { display: none; }
+      .fp-flow p { margin: 0 0 4px; font-weight: 700; }
+      .fp-flow ul { margin: 0; padding: 0; list-style: none; }
+      .fp-flow li { display: flex; align-items: flex-start; gap: 6px; padding: 2px 0; }
+      .fp-flow li b { flex: none; padding: 0 5px; border-radius: 3px; background: var(--orange); color: var(--orange-ink); font-size: 11.5px; }
+      .fp-flow .out li b { background: #7ed67e; color: #10240f; }
+      .fp-flow img { flex: none; width: 18px; height: 18px; object-fit: contain; }
+      .fp-flow small { display: block; color: var(--muted); font-size: 11.5px; }
+      .fp-mach.flow-from { box-shadow: 0 0 0 calc(2px / var(--fp-z)) var(--orange); }
+      .fp-mach.flow-to { box-shadow: 0 0 0 calc(2px / var(--fp-z)) #7ed67e; }
+      @media (max-width: 1023px) { .fp-flow { bottom: 58px; } }
+      .fp-flow.left { right: auto; left: 10px; }
+      .fp-flow.up { top: 10px; bottom: auto; }
+      .fp-grid.moving ~ .fp-flow { visibility: hidden; }
     </style>
   </head>
   <body>
@@ -3003,6 +3028,7 @@
           <span class="fp-sel-lab" id="fp-sel-lab" role="status"></span>
         </div>
         <div class="fp-grid-wrap bal-view" id="fp-grid-wrap" role="group" aria-label="土台グリッドの表示"><div class="fp-grid bal-canvas" id="fp-grid" aria-label="土台グリッド"></div>
+        <div class="fp-flow" id="fp-flow" hidden></div>
         <div class="fp-start" id="fp-start" hidden>
           <button class="fp-start-btn main" id="fp-start-plan" type="button">計算した工場を並べる<small>計算タブの機械を実寸で自動配置</small></button>
           <button class="fp-start-btn" id="fp-start-hand" type="button">自分で1台ずつ置く<small>機械を選んで好きな場所に置く</small></button>
@@ -3023,7 +3049,7 @@
               <li>操作類はグリッドの上に重なる窓に入っています。見出しをドラッグで移動、「閉じる」「開く」で最小化・復元できます（スマホでは「機械・設定を開く」でその下に出て、機械を選ぶと自動で閉じます）。スマホでは、グリッドの中をなぞると図が動き、グリッドの外をなぞるとページがスクロールします。グリッドの上の帯には、戻す・やり直す・回転・削除のボタンと、次にする操作の案内が出ます。拡縮はグリッド見出しのボタンです。</li>
               <li>機械を選んで図をタップすると置けます。選んだままなので、同じ機械を続けて置けます（「置き終わる」かEscで終わり）。PCでは一覧から図へドラッグしても置けます。置く位置は50cm刻みで、隣の機械の辺や土台の線が近いとそこにぴったり付きます。細かくずらすときは、拡大するか矢印キーを使います。カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択できます（選択しただけでは薄い表示は出ません）。ドラッグで動かすと着地位置が薄く表示され、重なる位置では赤くなります。スマホでは、選択して空きをタップしても移せます。「複製」を押すと、すぐ隣に同じものを並べます。他の配置物と重なっていなければ置けます（土台からはみ出す位置は不可です）。機械名は回転しても水平に表示されます。</li>
               <li>回転は選択中の機械、または置く前の向きに効きます。45°の向きがほかの機械に当たるときは、次の90°まで回します。置いた機械は右クリック（スマホでは長押し）でも回転・複製・階の移動・削除のメニューが出ます。土台を小さくすると、はみ出した機械は消えます（「戻す」で戻せます）。</li>
-              <li>「計算した機械の台数を読み込む」と、計算で必要になった機械の残り台数が出ます。置くたびに減り、消すと戻ります（全階の合計）。「残り○台を自動で並べる」と、作るものごとに工程の順で、ベルトを通す1マスの通路を空けて並べ、上に品目・台数・クロックを出します。この品目名を押すと列ごと選択、ドラッグすると列ごと移動できます。配置タブの「土台の上に実寸で並べる」からも始められます。置いてある機械は動かさず、足りない分だけ土台を広げます。</li>
+              <li>「計算した機械の台数を読み込む」と、計算で必要になった機械の残り台数が出ます。置くたびに減り、消すと戻ります（全階の合計）。「残り○台を自動で並べる」と、作るものごとに工程の順で、ベルトを通す1マスの通路を空けて並べ、上に品目・台数・クロックを出します。この品目名を押すと列ごと選択、ドラッグすると列ごと移動できます。選ぶと、入る材料・出る品目の毎分の量と必要なベルトを表示し、材料が来る列をオレンジ、届け先の列を緑の枠で示します。配置タブの「土台の上に実寸で並べる」からも始められます。置いてある機械は動かさず、足りない分だけ土台を広げます。</li>
               <li>配置不可エリアは横×縦のメートルを指定して置けます。エリアと重なる機械は置けず、機械と重なるエリアも置けません。移動・回転・削除・保存は機械と同じです。小さい機械は色と1文字の印で見分けられます（パレットの色付き印と同じ色・文字です）。</li>
               <li>複数選択もできます。空きをドラッグすると範囲選択です（Shift併用で今の選択に追加）。ShiftまたはCtrlを押しながらクリックでも追加選択できます。図の「複数選択」を入れると、タップで追加・解除、空きドラッグで範囲選択になります（スマホはこちら）。選択したままドラッグでまとめて移動、回転・削除・コピー・切り取りもまとめて効きます。回転は選択全体の中心を中心にまとめて回り（機械の向きも一緒に回ります）、全部収まる時だけ回ります。図の移動はスペースキーを押しながらドラッグです（スマホではそのままドラッグで移動できます）。</li>
               <li>Ctrlを押しながらドラッグすると複製でき、Shiftを押しながらドラッグすると水平・垂直のどちらか大きい方向への直線移動になります。どちらもドラッグの途中で押す・離すと切り替わります。</li>
@@ -11199,7 +11225,15 @@
             d.floor.make = t.floor.make.slice(0, 300).filter(function (m) {
               return m && typeof m.t === "string" && Object.prototype.hasOwnProperty.call(ITEMS, m.p) && Number(m.n) > 0;
             }).map(function (m) {
-              return { t: m.t, p: m.p, n: Math.min(9999, Math.floor(Number(m.n))), c: Number(m.c) > 0 ? Number(m.c) : 0 };
+              var out = { t: m.t, p: m.p, n: Math.min(9999, Math.floor(Number(m.n))), c: Number(m.c) > 0 ? Number(m.c) : 0 };
+              /* i / o: what the row takes in and gives out a minute */
+              if (m.i && m.o) ["i", "o"].forEach(function (side) {
+                out[side] = {};
+                Object.keys(m[side]).slice(0, 8).forEach(function (id) {
+                  if (Object.prototype.hasOwnProperty.call(ITEMS, id) && Number(m[side][id]) > 0) out[side][id] = Number(m[side][id]);
+                });
+              });
+              return out;
             });
           }
           /* the rows as laid out by the button: see fpArrangedMark */
@@ -27526,6 +27560,9 @@
           planCache = { key: "", plan: null };
         }
         var make = [];
+        function addFlow(to, per, times) {
+          Object.keys(per || {}).forEach(function (id) { to[id] = (to[id] || 0) + per[id] * times; });
+        }
         units.forEach(function (u) {
           var item = u.itemId || u.id;
           var g = groups[item], own = g && g.producer === u;
@@ -27534,7 +27571,10 @@
           var same = make.find(function (m) { return m.t === u.machine && m.p === item; });
           /* two recipes, or lines at their own clocks: no one figure */
           if (same) { same.n += n; same.c = 0; }
-          else make.push({ t: u.machine, p: item, n: n, c: own ? 0 : u.clock });
+          else make.push(same = { t: u.machine, p: item, n: n, c: own ? 0 : u.clock, i: {}, o: {} });
+          addFlow(same.i, u.inputs, u.machines);
+          addFlow(same.o, u.by, u.machines);
+          same.o[item] = (same.o[item] || 0) + u.produced;
         });
         return make;
       }
@@ -27994,9 +28034,57 @@
           }, 8 * f.cols);
           var made = f.make.find(function (m) { return m.t === run.it.t && m.p === run.it.p; });
           return '<div class="fp-cap" data-fp-run="' + run.on.join(",") + '" title="押すと列ごと選択、ドラッグで列ごと移動" style="left:' + run.l / f.cols / 8 * 100 + "%;top:" + run.t / f.rows / 8 * 100
-            + "%;max-width:" + (end - run.l) / f.cols / 8 * 100 + '%">' + iconImg(run.it.p, "") + esc(ITEMS[run.it.p].ja)
-            + (run.n > 1 ? " ×" + run.n : "") + (made && made.c ? " " + fmt(made.c * 100) + "%" : "") + "</div>";
+            + "%;max-width:" + (end - run.l) / f.cols / 8 * 100 + '%"><span class="fp-cap-n">' + iconImg(run.it.p, "") + "<span>" + esc(ITEMS[run.it.p].ja) + "</span>"
+            + (run.n > 1 ? "<b> ×" + run.n + "</b>" : "") + "</span>" + (made && made.c ? "<span> " + fmt(made.c * 100) + "%</span>" : "") + "</div>";
         }).join("");
+      }
+      /* what the selected machines take in and give out, when they
+         all make one item: { made, share, from, to }, the last two
+         { item: [machines' items] } */
+      function fpFlow() {
+        var items = fpItems(), first = items[fpSelList[0]];
+        if (!first || !first.p || !fpSelList.every(function (i) {
+          return items[i].t === first.t && items[i].p === first.p;
+        })) return null;
+        var make = balState.floor.make;
+        var made = make.find(function (m) { return m.t === first.t && m.p === first.p; });
+        if (!made || !made.o) return null;
+        function ends(ids, side) {
+          var out = {};
+          Object.keys(ids).forEach(function (id) {
+            out[id] = make.filter(function (m) { return m !== made && m[side] && m[side][id] > 0; });
+          });
+          return out;
+        }
+        return { made: made, n: fpSelList.length, share: Math.min(1, fpSelList.length / made.n),
+          from: ends(made.i, "o"), to: ends(made.o, "i") };
+      }
+      function fpFlowHtml(flow) {
+        function lines(ids, ends, word, none) {
+          return Object.keys(ids).map(function (id) {
+            var rate = ids[id] * flow.share, fluid = !!ITEMS[id].fluid;
+            return "<li><b>" + word + "</b>" + iconImg(id, "") + "<span>" + esc(ITEMS[id].ja) + " <strong>" + fmt(rate) + "</strong> " + unit(id)
+              + "<small>" + [beltLabel(rate, fluid), !ends[id].length ? none
+                /* 「銅板は銅板から」 says nothing */
+                : ends[id].length === 1 && ends[id][0].p === id ? "" : ends[id].map(function (m) { return esc(ITEMS[m.p].ja); }).join("、")
+                + (word === "入" ? "から" : "へ")].filter(Boolean).join(" ・ ") + "</small></span></li>";
+          }).join("");
+        }
+        return "<p>" + esc(ITEMS[flow.made.p].ja) + "の" + fpMach(flow.made.t).ja + " " + flow.n + "台"
+          + (flow.made.c ? " ・ クロック " + fmt(flow.made.c * 100) + "%" : "") + "</p><ul class=\"in\">"
+          + lines(flow.made.i, flow.from, "入", "採掘・抽出から") + '</ul><ul class="out">'
+          + lines(flow.made.o, flow.to, "出", "この工場の完成品・余り") + "</ul>";
+      }
+      /* the rows a selection belongs with stand out in the
+         colours of their ports */
+      function fpFlowMarks(flow) {
+        var marks = {};
+        if (flow) [["to", " flow-to"], ["from", " flow-from"]].forEach(function (side) {
+          Object.keys(flow[side[0]]).forEach(function (id) {
+            flow[side[0]][id].forEach(function (m) { marks[m.t + "/" + m.p] = side[1]; });
+          });
+        });
+        return marks;
       }
       function renderFloor() {
         var grid = document.getElementById("fp-grid");
@@ -28100,6 +28188,11 @@
         var under = f.cur > 0 ? f.floors[f.cur - 1].items : [];
         var same = document.getElementById("fp-same");
         if (same) same.hidden = !under.length || fpItems().length > 0 || !!fpPick || !!fpPasteGroup;
+        var flow = fpFlow(), marks = fpFlowMarks(flow), flowEl = document.getElementById("fp-flow");
+        if (flowEl) {
+          flowEl.hidden = !flow;
+          flowEl.innerHTML = flow ? fpFlowHtml(flow) : "";
+        }
         grid.innerHTML = under.map(function (it) {
           var m = fpMach(it.t, it);
           return '<div class="fp-under" aria-hidden="true" style="--fp-c:' + m.c + ";"
@@ -28107,7 +28200,7 @@
         }).join("") + fpItems().map(function (it, i) {
           var m = fpMach(it.t, it), icon = it.p ? fpItemIcon(it.p) : "";
           return '<div class="fp-mach' + (it.t === "blocked" ? " blocked" : "")
-            + (fpSelHas(i) ? " sel" : "")
+            + (fpSelHas(i) ? " sel" : marks[it.t + "/" + it.p] || "")
             + " " + fpFrontClass(m)
             + '" data-fp-i="' + i + '" data-r="' + it.r
             + '" data-cx="' + it.x + '" data-cy="' + it.y + '" role="button"'
@@ -28121,6 +28214,20 @@
             + (-it.r * 45) + 'deg)">' + (icon || m.g) + "</span></div>";
         }).join("") + fpCaptions(fpItems());
         fpFitAll();
+        if (flow) {
+          /* in the corner that hides the least of what it speaks of */
+          var boxes = Array.prototype.map.call(grid.querySelectorAll(".fp-mach"), function (el) {
+            return { at: el.getBoundingClientRect(), w: el.matches(".sel, .flow-from, .flow-to") ? 100 : 1 };
+          }), best = Infinity, corner = "";
+          ["", "left", "up", "up left"].forEach(function (c) {
+            flowEl.className = "fp-flow " + c;
+            var b = flowEl.getBoundingClientRect(), hides = boxes.reduce(function (n, m) {
+              return m.at.right > b.left && m.at.left < b.right && m.at.bottom > b.top && m.at.top < b.bottom ? n + m.w : n;
+            }, 0);
+            if (hides < best) { best = hides; corner = c; }
+          });
+          flowEl.className = "fp-flow " + corner;
+        }
         /* selection label + action buttons */
         var lab = document.getElementById("fp-sel-lab");
         if (lab) {
