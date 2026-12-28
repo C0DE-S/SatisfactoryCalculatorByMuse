@@ -677,6 +677,9 @@
       .depth-slider[disabled] { opacity: .4; cursor: default; }
       @media (max-width: 560px) { .alt-grid { grid-template-columns: 1fr; } .alt-actions { margin-left: 0; } }
 
+      .mam-filters { margin-top: 12px; }
+      .mam-use { align-self: flex-start; padding: 2px 8px; border: 1px solid var(--orange-deep); border-radius: 4px; color: var(--orange); font-size: 11.5px; font-weight: 700; }
+      .mam-filters + .prog-hint { margin-top: 10px; }
       /* ---------- tabs ---------- */
       /* the tab bar sticks to the top of the screen so tab switching
          is one tap from anywhere in a long plan; its z-index sits
@@ -2698,7 +2701,12 @@
               <div class="alt-progress-top"><span>研究完了</span><span><strong class="num" id="mam-count">0</strong> <span class="num" id="mam-total">/ 0</span></span></div>
               <div class="alt-bar" role="progressbar" aria-label="MAM研究の進捗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="mam-bar-wrap"><i id="mam-bar" style="width:0%"></i></div>
             </div>
-            <p class="prog-hint">ゲームで終えた研究のカードを押して、完了にします。研究で解放されるレシピが、計算タブの探索で使われます。</p>
+            <div class="alt-filters mam-filters" role="group" aria-label="表示する研究">
+              <button class="alt-filter" type="button" data-mam-filter="all">すべて</button>
+              <button class="alt-filter" type="button" data-mam-filter="calc">計算に使う研究だけ</button>
+              <button class="alt-filter" type="button" data-mam-filter="todo">未完了</button>
+            </div>
+            <p class="prog-hint">ゲームで終えた研究のカードを押して、完了にします。先に必要な研究も一緒に完了になります。</p>
             <div id="mam-groups"></div>
           </div>
         </div>
@@ -14349,6 +14357,31 @@
 
       /* ---------- progress tab: MAM research ---------- */
       var mamOpen = {}; /* tree name -> open; the first tree starts open */
+      var mamFilter = "all"; /* all / calc / todo */
+      /* the studies a recipe or a setting of the calculator waits for */
+      var MAM_IN_CALC = (function () {
+        var used = {};
+        function add(name) { var n = MAM_BY_NAME[name]; if (n) used[n.id] = true; }
+        Object.keys(BASE_RESEARCH).forEach(function (id) { add(BASE_RESEARCH[id]); });
+        Object.keys(ALT_ROUTES).forEach(function (id) { ALT_ROUTES[id].forEach(function (r) { add(r.r); }); });
+        add(OC_RESEARCH);
+        return used;
+      })();
+      function mamShown(n) {
+        return mamFilter === "calc" ? !!MAM_IN_CALC[n.id] : mamFilter === "todo" ? !researchDone[n.id] : true;
+      }
+      /* what the game had to have finished before this one. Where
+         any of several would do, nobody can tell which it was */
+      function finishPrereqs(name) {
+        var added = 0;
+        for (var pres = mamPrereqNames(name); pres.length === 1; pres = mamPrereqNames(pres[0])) {
+          var node = MAM_BY_NAME[pres[0]];
+          if (researchDone[node.id]) break;
+          researchDone[node.id] = true;
+          added++;
+        }
+        return added;
+      }
       function renderMam() {
         if (currentTab !== "alt") { mamDirty = true; return; }
         mamDirty = false;
@@ -14372,14 +14405,17 @@
           byTree[n.tree].push(n);
         });
         wrap.innerHTML = "";
-        trees.forEach(function (tree, ti) {
+        document.querySelectorAll("[data-mam-filter]").forEach(function (b) {
+          b.setAttribute("aria-pressed", b.dataset.mamFilter === mamFilter ? "true" : "false");
+        });
+        trees.filter(function (tree) { return byTree[tree].some(mamShown); }).forEach(function (tree, ti) {
           var nodes = byTree[tree];
           var tDone = nodes.filter(function (n) { return researchDone[n.id]; }).length;
-          var open = mamOpen[tree] != null ? mamOpen[tree] : ti === 0;
+          var open = mamOpen[tree] != null ? mamOpen[tree] : ti === 0 || mamFilter === "calc";
           var group = progressGroup(mamTreeJa(tree), tDone, nodes.length, open,
             function (now) { mamOpen[tree] = now; });
           var grid = group.grid;
-          nodes.forEach(function (n) {
+          nodes.filter(mamShown).forEach(function (n) {
             var isDone = !!researchDone[n.id];
             var b = document.createElement("button");
             b.type = "button";
@@ -14389,16 +14425,21 @@
             b.setAttribute("aria-label", mamNodeJa(n.name) + (isDone ? "（完了）" : "（未完了）"));
             b.innerHTML = '<span class="alt-card-top"><span class="alt-card-names"><span class="ja">' + esc(mamNodeJa(n.name)) + '</span><span class="en">' + esc(n.name) + '</span></span>'
               + '<span class="alt-badge">' + (isDone ? "✓ 完了" : "未完了") + "</span></span>"
+              + (MAM_IN_CALC[n.id] ? '<span class="mam-use">計算に使う</span>' : "")
               + '<span class="mam-meta"><b>素材</b>' + esc(mamLocalize(n.cost)) + "</span>"
               + '<span class="mam-meta"><b>解放</b>' + esc(mamLocalize(n.unlocks)) + "</span>"
               + '<span class="mam-meta"><b>前提</b>' + esc(mamLocalize(n.prereq)) + "</span>";
             b.addEventListener("click", function () {
-              if (researchDone[n.id]) delete researchDone[n.id]; else researchDone[n.id] = true;
+              historyCommitPending(); /* its own step, for the notice's undo */
+              var before = 0;
+              if (researchDone[n.id]) delete researchDone[n.id];
+              else { researchDone[n.id] = true; before = finishPrereqs(n.name); }
               saveState();
               markResearchChanged();
               renderMam();
               refocusCard("mam-groups", n.id);
               render();
+              if (before) showToast("先に必要な研究" + before + "件も完了にしました。", true);
             });
             grid.appendChild(b);
           });
@@ -14428,7 +14469,7 @@
             });
           });
           acts.appendChild(bulk);
-          group.body.appendChild(acts);
+          if (mamFilter === "all") group.body.appendChild(acts); /* only where all it does is in view */
           wrap.appendChild(group.el);
         });
       }
@@ -14455,6 +14496,9 @@
         if (pMinus) pMinus.addEventListener("click", function () { commitTier(state.tier - 1); });
         var pPlus = document.getElementById("prog-tier-plus");
         if (pPlus) pPlus.addEventListener("click", function () { commitTier(state.tier + 1); });
+        document.querySelectorAll("[data-mam-filter]").forEach(function (b) {
+          b.addEventListener("click", function () { mamFilter = b.dataset.mamFilter; renderMam(); });
+        });
         syncTierUI();
         renderProgressView();
         renderMam();

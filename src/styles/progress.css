@@ -52,3 +52,6 @@
 .depth-slider[disabled] { opacity: .4; cursor: default; }
 @media (max-width: 560px) { .alt-grid { grid-template-columns: 1fr; } .alt-actions { margin-left: 0; } }
 
+.mam-filters { margin-top: 12px; }
+.mam-use { align-self: flex-start; padding: 2px 8px; border: 1px solid var(--orange-deep); border-radius: 4px; color: var(--orange); font-size: 11.5px; font-weight: 700; }
+.mam-filters + .prog-hint { margin-top: 10px; }

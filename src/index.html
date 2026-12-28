@@ -346,7 +346,12 @@
               <div class="alt-progress-top"><span>研究完了</span><span><strong class="num" id="mam-count">0</strong> <span class="num" id="mam-total">/ 0</span></span></div>
               <div class="alt-bar" role="progressbar" aria-label="MAM研究の進捗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="mam-bar-wrap"><i id="mam-bar" style="width:0%"></i></div>
             </div>
-            <p class="prog-hint">ゲームで終えた研究のカードを押して、完了にします。研究で解放されるレシピが、計算タブの探索で使われます。</p>
+            <div class="alt-filters mam-filters" role="group" aria-label="表示する研究">
+              <button class="alt-filter" type="button" data-mam-filter="all">すべて</button>
+              <button class="alt-filter" type="button" data-mam-filter="calc">計算に使う研究だけ</button>
+              <button class="alt-filter" type="button" data-mam-filter="todo">未完了</button>
+            </div>
+            <p class="prog-hint">ゲームで終えた研究のカードを押して、完了にします。先に必要な研究も一緒に完了になります。</p>
             <div id="mam-groups"></div>
           </div>
         </div>
