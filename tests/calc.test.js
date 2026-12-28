@@ -124,6 +124,56 @@ test("ノード限界：優先目標を確保し、残りを他の目標に使�
   assertBalanced(p, 1);
 });
 
+// 目標ごとの「その目標だけを作る場合の最大数」に対する割合。
+function shares(cond, depth) {
+  const run = (targets) => {
+    const app = loadApp();
+    app.searchDepth = depth;
+    return plan(app, { ...cond, targets });
+  };
+  const p = run(cond.targets);
+  return cond.targets.map((t) => p.demands[t.id] / run([t]).demands[t.id]);
+}
+
+test("ノード限界：優先なしの目標は、難度の2乗に比例した割合で資源を分け合う", () => {
+  const app = loadApp();
+  const targets = [{ id: "iron_plate", rate: 1 }, { id: "modular_frame", rate: 1 }];
+  const [plate, frame] = shares({ ...LIMIT, targets }, "off");
+  // どちらも鉄鉱石だけを使うので、割合の合計は1、比は難度の2乗の比になる。
+  assertClose(plate + frame, 1, "割合の合計");
+  assertClose(frame / plate,
+    (app.targetDifficulty("modular_frame") / app.targetDifficulty("iron_plate")) ** 2, "割合の比");
+});
+
+test("ノード限界：代替レシピの探索でも、優先なしの目標を0にしない", () => {
+  const cond = { ...LIMIT, tier: 9, useTierAlt: true, useUnacquiredAlt: true, useUnresearchedAlt: true,
+    nodeSpec: { iron_ore: { normal: 4 }, copper_ore: { normal: 2 }, limestone: { normal: 2 },
+      crude_oil: { normal: 2 }, caterium_ore: { normal: 1 }, water: { count: 10 } } };
+  const [wire, cable] = shares({ ...cond, targets: [{ id: "wire", rate: 1 }, { id: "cable", rate: 1 }] }, "small");
+  assert.ok(wire > 0.3 && cable > wire, `ワイヤー ${wire}、ケーブル ${cable}`);
+});
+
+test("ノード限界：保存した配置は、保存したときの配分で復元する", () => {
+  const cond = { ...LIMIT, targets: [{ id: "iron_plate", rate: 1 }, { id: "modular_frame", rate: 1 }] };
+  const app = loadApp();
+  app.searchDepth = "off";
+  // v1.9.52までの配置：難度をそのまま毎分の個数の比に使う。
+  app.pinAllocation({ allocation: "difficulty" });
+  const old = plan(app, cond).demands;
+  assertClose(old.modular_frame / old.iron_plate,
+    app.targetDifficulty("modular_frame") / app.targetDifficulty("iron_plate"), "以前の配分");
+  // 今の配置：重みも保存し、後でレシピの条件が変わっても同じ配分にする。
+  app.clearAllocationPin();
+  const now = plain(plan(app, cond).demands);
+  const snap = plain({ allocation: app.allocationMark(), allocWeights: app.allocationWeights() });
+  app.searchDepth = "small";
+  Object.assign(app.state, { tier: 9, useTierAlt: true, useUnacquiredAlt: true });
+  app.pinAllocation(snap);
+  assert.deepEqual(plain(app.allocationWeights()), snap.allocWeights);
+  const back = app.runPlan({}).demands;
+  assertClose(back.modular_frame / back.iron_plate, now.modular_frame / now.iron_plate, "復元後の比");
+});
+
 test("ノード限界：優先目標が供給を超えると、上から順に確保する", () => {
   const app = loadApp();
   const p = plan(app, { ...LIMIT, targets: [
@@ -294,7 +344,7 @@ test("並列探索のWorkerに、必要な関数と変数がそろっている",
   const app = loadApp();
   const source = app.exactWorkerSource();
   // 探索の準備と結果の確定は画面側だけで行う。unit は同名のローカル変数。
-  const mainOnly = ["runPlan", "seedAssignments", "chooseAltOverrides", "structureFloor", "unit"];
+  const mainOnly = ["runPlan", "seedAssignments", "chooseAltOverrides", "structureFloor", "soloRates", "unit"];
   const defined = (name) => new RegExp(`(function |[\\s,(]var |,)${name}\\b`).test(source);
   const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/"(?:[^"\\\n]|\\.)*"/g, '""');
   const missing = Object.keys(app).filter((name) => typeof app[name] !== "undefined"
