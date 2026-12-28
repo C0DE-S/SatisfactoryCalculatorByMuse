@@ -1567,6 +1567,26 @@
       #tab-layout:has(> #layout-stages:empty) .plan-min-btn { display: none; }
       #tab-layout:has(> #layout-stages:empty) .layout-plan-panel.minimized .modal-body { display: block; }
       #layout-notes { min-width: 0; max-width: 100%; box-sizing: border-box; }
+      .layout-back { display: block; width: 100%; margin: 0 0 12px; }
+      .layout-back[hidden] { display: none; }
+      .layout-plate { position: relative; }
+      .layout-hint, .layout-stale {
+        position: absolute; right: 10px; bottom: 10px; z-index: 5; margin: 0;
+        padding: 8px 12px; max-width: calc(100% - 20px); box-sizing: border-box;
+        background: rgba(18,20,24,.94); border: 1px solid var(--line); border-radius: 4px;
+        font-size: 12.5px; line-height: 1.5; color: var(--ink);
+      }
+      .layout-hint { pointer-events: none; }
+      .layout-stale { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-color: var(--orange-deep); }
+      .layout-stale p { margin: 0; }
+      .layout-hint[hidden], .layout-stale[hidden], .layout-hint:has(+ .layout-stale:not([hidden])) { display: none; }
+      .stage.found { animation: stage-found 1.6s ease-out; }
+      @keyframes stage-found {
+        0%, 60% { outline: 3px solid var(--orange); outline-offset: 2px; }
+        100% { outline: 3px solid transparent; outline-offset: 2px; }
+      }
+      #layout-plan-head h2 { white-space: nowrap; }
+      @media (max-width: 480px) { #layout-plan-head .en { display: none; } #btn-plan-min { margin-left: auto; } }
       /* ---------- column swap button (layout tab, wide only) ----------
          The two-column layout tab can swap its side column and
          diagram (see the wide-screen block); the button that does
@@ -10406,6 +10426,7 @@
               flowUnit: FLOW_UNIT,
               useUnresearchedAlt: saved.layout.useUnresearchedAlt === true,
               nodeMaximize: saved.layout.nodeMaximize === true,
+              recipeMix: typeof saved.layout.recipeMix === "boolean" ? saved.layout.recipeMix : undefined,
               nodeSpecEdited: saved.layout.nodeSpecEdited ? normNodeSpec(saved.layout.nodeSpecEdited) : null,
               useUnacquiredAlt: saved.layout.useUnacquiredAlt === true,
               /* the generation tier / include toggle the belt and pipe
@@ -10695,6 +10716,7 @@
         if (altAfter !== altBefore) markAltChanged();
         saveState();
         render();
+        syncLayoutStale();
         historyApplying = false;
         return true;
       }
@@ -10718,6 +10740,9 @@
         var undo = key === "z" && !e.shiftKey;
         var redo = (key === "z" && e.shiftKey) || key === "y";
         if (!undo && !redo) return;
+        /* a dialog is up: the conditions a running search or a
+           pending answer was asked under must not move */
+        if (openModal()) { e.preventDefault(); return; }
         /* inside a text field the browser's own undo/redo wins;
            the confirmed value reaches the history via saveState */
         var t = e.target;
@@ -12475,6 +12500,32 @@
          zooming reaches past natural size to read the labels. */
       var layoutViewCtrl = null;
       var layoutCanvasW = 800;
+      /* how much of the diagram the plan window covers: a column
+         at the side while it is open on a wide screen, otherwise
+         the height of its head (a phone folds it to that) */
+      function layoutInset() {
+        var pad = { left: 0, right: 0, top: 0 };
+        var view = document.getElementById("layout-view");
+        var win = document.getElementById("layout-plan-window");
+        if (!view || !win || !win.offsetWidth) return pad;
+        var v = view.getBoundingClientRect(), w = win.getBoundingClientRect();
+        if (w.top >= v.bottom || w.bottom <= v.top) return pad;
+        if (!win.classList.contains("minimized")
+            && window.matchMedia("(min-width: 1024px)").matches) {
+          var left = w.right - v.left + 8, right = v.right - w.left + 8;
+          if (Math.min(left, right) < v.width / 2) {
+            if (left <= right) pad.left = left; else pad.right = right;
+          }
+          return pad;
+        }
+        var top = document.getElementById("layout-plan-head").getBoundingClientRect().bottom - v.top + 8;
+        if (top > 0 && top < v.height / 3) pad.top = top;
+        return pad;
+      }
+      function layoutCoverChanged() {
+        if (layoutViewCtrl && currentTab === "layout") layoutViewCtrl.coverChanged();
+      }
+      var layoutHintSeen = false;
       function layoutNeedW() { return layoutCanvasW; }
       function setupLayoutView() {
         var view = document.getElementById("layout-view");
@@ -12494,7 +12545,14 @@
               /* with a wide bus gutter the fitted scale shrinks, so
                  the zoom ceiling is raised enough to always reach
                  past natural size and read the bus labels */
-              minMaxScale: 1.3 });
+              minMaxScale: 1.3,
+              inset: layoutInset,
+              onUse: function () {
+                if (layoutHintSeen) return;
+                layoutHintSeen = true;
+                var hint = document.getElementById("layout-hint");
+                if (hint) hint.hidden = true;
+              } });
         }
         layoutViewCtrl.init();
       }
@@ -12528,7 +12586,11 @@
       /* a late webfont changes the guide's line breaks, so the
          choice is re-measured once the fonts land */
       if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(fitGuideColumns);
+        document.fonts.ready.then(function () {
+          fitGuideColumns();
+          crossGapsDone = null; /* label sizes moved with the font */
+          applyCrossGaps();
+        });
       }
       /* the display width the placement spends: the diagram
          viewport's own width when it has one, otherwise the
@@ -12564,9 +12626,18 @@
          continuous. Idempotent: old masks are dropped first.
          While the layout tab is hidden there is no geometry to
          read, so the pass waits for switchTab's entry call */
+      var crossGapsDone = null;
       function applyCrossGaps() {
         var plan = document.getElementById("bus-plan");
         if (!plan || !plan.offsetWidth) return;
+        /* a big plan takes over a second to measure: once per
+           diagram, not on every entry to the tab */
+        if (plan === crossGapsDone) return;
+        crossGapsDone = plan;
+        /* measured at natural size: a zoomed-out view rounds the
+           boxes and opens gaps at corners that do connect */
+        var zoomed = plan.parentElement.style.transform;
+        plan.parentElement.style.transform = "none";
         plan.querySelectorAll(".cross-gap,.label-gap,.cross-mask,.cross-mask-v").forEach(function (m) {
           m.remove();
         });
@@ -12807,6 +12878,7 @@
           });
         }
         plan.classList.remove("measuring");
+        plan.parentElement.style.transform = zoomed;
       }
       function relayoutDiagram() {
         if (!layoutCache) return false;
@@ -12917,6 +12989,7 @@
         var win = document.getElementById("layout-plan-window");
         if (win) { win.style.left = ""; win.style.top = ""; win.style.right = ""; }
         syncSwapBar();
+        layoutCoverChanged();
       });
       syncSwapBar();
 
@@ -12927,7 +13000,7 @@
          state are this session's only (the saved format does
          not change); the window is an overlay, so neither
          moving nor folding shifts what is under it */
-      function setupModalWindow(winId, headId, minBtnId, boxId, label, canDrag) {
+      function setupModalWindow(winId, headId, minBtnId, boxId, label, canDrag, onChange) {
         var win = document.getElementById(winId);
         var head = document.getElementById(headId);
         var minBtn = document.getElementById(minBtnId);
@@ -12944,6 +13017,7 @@
         if (window.matchMedia("(max-width: 1023px)").matches) setMinimized(true);
         minBtn.addEventListener("click", function () {
           setMinimized(!win.classList.contains("minimized"));
+          if (onChange) onChange();
         });
         var drag = null;
         head.addEventListener("pointerdown", function (e) {
@@ -12970,6 +13044,7 @@
           if (!drag || e.pointerId !== drag.id) return;
           drag = null;
           win.classList.remove("dragging");
+          if (onChange) onChange();
         }
         head.addEventListener("pointerup", endDrag);
         head.addEventListener("pointercancel", endDrag);
@@ -12986,11 +13061,11 @@
         });
         return { setMinimized: setMinimized };
       }
-      setupModalWindow("layout-plan-window", "layout-plan-head", "btn-plan-min",
+      var planWinCtrl = setupModalWindow("layout-plan-window", "layout-plan-head", "btn-plan-min",
         "tab-layout", "配置プラン", function () {
           var stages = document.getElementById("layout-stages");
           return !!(stages && stages.children.length);
-        });
+        }, layoutCoverChanged);
       var floorWinCtrl = setupModalWindow("floor-window", "floor-window-head",
         "btn-floor-min", "tool-floor", "配置レイアウトの操作", null);
       /* picking a machine (or a no-place area) on a phone folds
@@ -21982,7 +22057,50 @@
          required-actions list below */
       var layoutItemSet = {};
       var layoutMachineSet = {};
+      /* the conditions a layout depends on, in one comparable form;
+         under the node limit an unchecked target's number is unused */
+      function conditionsKey(c) {
+        var spec = normNodeSpec(c.nodeSpec);
+        return JSON.stringify([
+          (normTargets(c.targets) || []).map(function (t) {
+            return [t.id, c.mode === "limit" && !t.priority ? null : t.rate, !!t.priority];
+          }),
+          c.mode, c.ocCap, c.tier, c.useTierAlt, c.useUnacquiredAlt,
+          c.useUnresearchedAlt, c.nodeMaximize, c.recipeMix,
+          Object.keys(spec).sort().map(function (id) { return [id, spec[id]]; })
+        ]);
+      }
+      function currentConditions() {
+        return Object.assign({}, state, { targets: targetsPayload(), nodeSpec: nodeSpec });
+      }
+      /* fields an older save did not record count as unchanged */
+      function snapshotConditions(snap) {
+        return Object.assign({}, snap, {
+          targets: snap.targets || [{ id: snap.target, rate: snap.rate }],
+          tier: snap.tier == null ? state.tier : snap.tier,
+          recipeMix: typeof snap.recipeMix === "boolean" ? snap.recipeMix : state.recipeMix,
+          nodeSpec: snap.nodeSpecEdited || nodeSpec
+        });
+      }
+      var layoutStaleSeen = null; /* the conditions the notice was closed for */
+      function syncLayoutStale() {
+        var box = document.getElementById("layout-stale");
+        if (!box || !layoutSnapshot) return;
+        var now = conditionsKey(currentConditions());
+        var stale = now !== conditionsKey(snapshotConditions(layoutSnapshot));
+        box.hidden = !stale || now === layoutStaleSeen;
+      }
+      /* the layout the last generation or load replaced, for this
+         session only, so an unsaved one is not lost to one press */
+      var prevLayout = null;
+      function notePrevLayout(before) {
+        /* the regeneration on load replaces nothing */
+        if (settingsSyncGuard || !before) return;
+        if (conditionsKey(snapshotConditions(before)) !== conditionsKey(snapshotConditions(layoutSnapshot))
+            || JSON.stringify(before.altMap) !== JSON.stringify(layoutSnapshot.altMap)) prevLayout = before;
+      }
       function generateLayout() {
+        var replaced = layoutSnapshot;
         var plan = computePlan();
         var res = plan.res;
         layoutItemSet = {};
@@ -22155,6 +22273,7 @@
            to that stage. Machine counts, clocks, shards and
            rates live on the plates and in the calc tab, not
            repeated here. STEP 0 leads it */
+        html += '<button class="default-rate-btn layout-back" id="layout-back" type="button" hidden>1つ前の配置に戻す</button>';
         var tocStep0 = orderedRaws.length
           ? '<button class="toc-row" type="button" data-goto-step="0">'
             + '<span class="step">STEP 0</span>'
@@ -22222,7 +22341,15 @@
           + '<button class="bal-zbtn fit" type="button" id="layout-zfit">全体表示</button></span></div>'
           + '<div class="plate layout-plate"><div class="bal-view" id="layout-view"><div class="bal-canvas" id="layout-canvas">'
           + body
-          + '</div></div></div></div>';
+          + '</div></div>'
+          + '<p class="layout-hint" id="layout-hint"' + (layoutHintSeen ? ' hidden' : '') + '>'
+          + (window.matchMedia("(hover: hover)").matches
+            ? 'ドラッグで移動、Ctrl＋ホイールで拡大・縮小' : 'ドラッグで移動、2本指で拡大・縮小') + '</p>'
+          + '<div class="layout-stale" id="layout-stale" role="status" hidden>'
+          + '<p>計算タブの今の条件とは違う条件で作った配置です。</p>'
+          + '<button class="bal-zbtn fit" id="layout-rebuild" type="button">今の条件で作り直す</button>'
+          + '<button class="bal-zbtn fit" id="layout-stale-close" type="button">このまま見る</button></div>'
+          + '</div></div>';
 
         var notesHtml = "";
         var loopText = plan.rate > 0 ? loopNotes(res) : [];
@@ -22337,23 +22464,44 @@
 
         layoutEl.innerHTML = html;
         layoutStagesEl.innerHTML = diagramHtml;
+        document.getElementById("layout-rebuild").addEventListener("click", function () {
+          if (startGeneration()) return;
+          switchTab("calc");
+          showToast("今の条件では生成できません。計算結果を確認してください。");
+        });
+        document.getElementById("layout-stale-close").addEventListener("click", function () {
+          layoutStaleSeen = conditionsKey(currentConditions());
+          syncLayoutStale();
+        });
         applyCrossGaps();
         layoutNotesEl.innerHTML = notesHtml;
+        document.getElementById("layout-back").addEventListener("click", function () {
+          if (!prevLayout) return;
+          applyTreeSnapshot(prevLayout);
+          showToast("1つ前の配置に戻しました。計算タブの条件も、その配置のものに変わりました。");
+        });
         layoutEl.querySelectorAll("[data-goto-step]").forEach(function (b) {
           b.addEventListener("click", function () {
             var el = document.getElementById("stage-step-" + b.getAttribute("data-goto-step"));
             if (!el) return;
             /* panToCanvasY pans the diagram itself to the STEP
                (zooming up to natural size first when the fitted
-               view is shrunk), and the page then aligns the STEP's
-               on-screen position under the sticky tab bar — the
-               same 84px the stages' scroll-margin uses — so the
-               tapped STEP is what the reader sees. Before the
+               view is shrunk) beside whatever the plan window
+               covers, and flashes its outline, so the tapped STEP
+               is what the reader sees. Before the
                viewport has a size (it fits itself when the tab is
                shown) the old scroll-into-view stands in. */
+            /* on a phone the window covers the diagram: fold it first */
+            if (planWinCtrl && window.matchMedia("(max-width: 1023px)").matches)
+              planWinCtrl.setMinimized(true);
             if (layoutViewCtrl && layoutViewCtrl.panToCanvasY(el.offsetTop, el.offsetLeft)) {
-              var r = el.getBoundingClientRect();
-              window.scrollBy({ top: r.top - 84, behavior: "smooth" });
+              if (document.getElementById("layout-view").getBoundingClientRect().top < 84)
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              el.classList.remove("found");
+              void el.offsetWidth; /* a second tap flashes it again */
+              el.classList.add("found");
+              /* kept on, it would flash again on the next entry to the tab */
+              setTimeout(function () { el.classList.remove("found"); }, 1700);
             } else {
               el.scrollIntoView({ behavior: "smooth", block: "start" });
             }
@@ -22378,7 +22526,8 @@
           || Object.keys(groupsMap).some(function (k) {
             return groupsMap[k].groups.some(function (g) { return g.clock > 1 + 1e-9; });
           });
-        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, nodeMaximize: state.nodeMaximize, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()) };
+        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, nodeMaximize: state.nodeMaximize, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()), recipeMix: state.recipeMix };
+        notePrevLayout(replaced);
         saveState();
         syncSaveBar();
         renderLayoutActions();
@@ -22404,6 +22553,9 @@
       function renderLayoutActions() {
         var box = document.getElementById("layout-actions");
         if (!box) return;
+        syncLayoutStale();
+        var back = document.getElementById("layout-back");
+        if (back) back.hidden = !prevLayout;
         if (!layoutSnapshot) { box.innerHTML = ""; return; }
         var usedAlts = altMapIds(layoutSnapshot.altMap);
         var tierLines = [], acqLines = [];
@@ -22611,12 +22763,13 @@
         modalReturn = null;
         if (back && back.isConnected && back !== document.body) back.focus({ preventScroll: true });
       }
-      /* Escape presses the button that leaves things as they are */
+      /* Escape presses the button that leaves things as they are (over
+         a running search, the one that pauses it and asks) */
       document.addEventListener("keydown", function (e) {
         if (e.key !== "Escape" || e.isComposing) return;
         var m = openModal();
         if (!m) return;
-        var id = { "warn-modal": "warn-no", "cancel-modal": "cancel-continue", "done-modal": "done-close",
+        var id = { "warn-modal": "warn-no", "progress-modal": "prog-cancel", "cancel-modal": "cancel-continue", "done-modal": "done-close",
           "save-modal": "save-cancel", "rename-modal": "rename-cancel", "confirm-modal": "confirm-cancel" }[m.id];
         var btn = id && document.getElementById(id);
         if (id === "confirm-cancel" && btn.hidden && document.getElementById("confirm-no").hidden)
@@ -22641,19 +22794,20 @@
       }
 
       function startGeneration() {
-        if (genSession || genBusy) return;
-        if (state.mode !== "limit" && !(state.rate > 0)) return;
+        if (genSession || genBusy) return true;
+        if (state.mode !== "limit" && !(state.rate > 0)) return false;
         /* nothing to generate while the plan is a diagnosis with
            no resource specified, or a zero rate the current depth
            already searched; at an exact depth a forbidden or
            zero-rate small result still gets its proper search */
         var plan0 = computePlan();
         var exactDepth = searchDepth === "mid" || searchDepth === "large" || searchDepth === "max";
-        if (plan0.limitDiag === "no-spec") return;
-        if (!(plan0.rate > 0) && !exactDepth) return;
+        if (plan0.limitDiag === "no-spec") return false;
+        if (!(plan0.rate > 0) && !exactDepth) return false;
         var t0 = Date.now();
         showGenBusy();
         afterGenBusyPaint(function () { startGenerationWork(t0); });
+        return true;
       }
       function startGenerationWork(t0) {
         if (searchDepth === "off") {
@@ -22850,14 +23004,14 @@
         if (mixed) lines.push("同じ品目を複数のレシピで並行して作り、1品目1レシピの場合より多く生産する組み合わせです。");
         var optWord = state.mode === "limit" && specifiedNodeSupply()
           ? "最良（限界率が最も高い）"
-          : specifiedNodeSupply() ? "最良（指定ノードで達成できる範囲でレートが最も高い）" : "最短";
+          : specifiedNodeSupply() ? "最良（指定ノードで達成できる範囲でレートが最も高い）" : "最短（工程数が最も少ない）";
         if (info.note === "bound") lines.push((state.nodeMaximize ? "資源ノードの使用量は、" : "生産量は、")
           + "指定した資源から計算した上限の" + (Math.floor(info.share * 1000) / 10) + "%です。これ以上はほぼ増やせないため、長い探索は省きました。");
         else if (mixed) lines.push("計算上の上限に届いたとは確認できていないため、最良の保証はありません。");
         else if (info.note === "done") lines.push("探索が完了し、" + optWord + "の組み合わせであることを確認できました。");
         else if (info.note === "budget") lines.push("探索が上限に達したため、" + optWord + "の保証はありません。その時点で見つかっていた最良の組み合わせを使っています。");
         else if (info.note === "cancel") lines.push("探索を途中で中止したため、" + optWord + "の保証はありません。そこまでの最良の組み合わせを使っています。");
-        else lines.push("速い探索（深度「小」）のため、" + optWord + "の保証はありません。");
+        else lines.push("速い探索（深度「小」）のため、" + optWord + "の保証はありません。計算タブの「探索の深度」を上げると、時間をかけてより良い組み合わせを探します。");
         var doneTitle = document.getElementById("done-title");
         if (doneTitle) doneTitle.textContent = "生成が完了しました";
         var doneGoto = document.getElementById("done-goto");
@@ -23627,6 +23781,7 @@
         state.flowUnit = FLOW_UNIT;
         state.useUnresearchedAlt = snap.useUnresearchedAlt === true;
         state.nodeMaximize = snap.nodeMaximize === true;
+        if (typeof snap.recipeMix === "boolean") state.recipeMix = snap.recipeMix;
         state.useUnacquiredAlt = !!snap.useUnacquiredAlt;
         /* power-generation fields in old tree files (gen / fuel /
            fuelRecipe / coalSupply / biomassSrcs / powerOn) are
@@ -24895,6 +25050,14 @@
         var ready = false;
         var natW = 0, natH = 0, fit = 1, min = 1, max = 1, s = 1, tx = 0, ty = 0;
         var lastTransform = "";
+        /* the part of the viewport nothing covers (the layout tab's
+           plan window rides over it), as an inset per side */
+        var pad = { left: 0, right: 0, top: 0 }, whole = 1, homeAt = null;
+        function goHome() {
+          s = fit; tx = pad.left; ty = pad.top;
+          apply();
+          homeAt = { s: s, tx: tx, ty: ty };
+        }
         function panRoom() {
           return natW * s > view.clientWidth + 1
             || natH * s > view.clientHeight + 1;
@@ -24913,6 +25076,8 @@
              viewport and the lower bound above would pass 0,
              pushing the diagram away from the origin even at the
              home position: the clamp range always includes 0 */
+          /* a whole view centred beside the plan window sits right of the middle */
+          if (opts && opts.inset) mx = Math.max(mx, Math.round(view.clientWidth - natW * s));
           tx = Math.min(mx, Math.max(Math.min(0, view.clientWidth - natW * s - mx), tx));
           ty = Math.min(my, Math.max(Math.min(0, view.clientHeight - natH * s - my), ty));
           /* never rewrite the same transform: a same-value write
@@ -24936,11 +25101,14 @@
         function measure() {
           if (opts && opts.natWidth) canvas.style.width = opts.natWidth(view.clientWidth) + "px";
           natW = canvas.offsetWidth; natH = canvas.offsetHeight;
-          fit = view.clientWidth / natW;
+          if (opts && opts.inset) pad = opts.inset();
+          fit = (view.clientWidth - pad.left - pad.right) / natW;
           /* the fitted whole view is 100%: zooming out below it is
              allowed down to 50% of fit, on every path (buttons,
              ctrl+wheel, pinch) */
-          min = fit * 0.5;
+          whole = opts && opts.inset
+            ? Math.min(fit, (view.clientHeight - pad.top) / natH) : fit;
+          min = Math.min(fit * 0.5, whole);
           max = Math.max(fit * 3, (opts && opts.minMaxScale) || 0);
           /* the fitted height is a floor, not the height: a
              viewport stretched taller by its card (the wide
@@ -24955,10 +25123,11 @@
           if (ready || !view.clientWidth) return;
           ready = true;
           measure();
-          s = fit; tx = 0; ty = 0;
+          goHome();
           /* zoom to ns keeping the canvas point under (cx, cy) —
              viewport coordinates — under that same point */
           function zoomAt(ns, cx, cy) {
+            if (opts && opts.onUse) opts.onUse();
             ns = Math.min(max, Math.max(min, ns));
             if (ns === s) { apply(); return; }
             tx = cx - (cx - tx) * ns / s;
@@ -24971,10 +25140,18 @@
           }
           if (zin) zin.addEventListener("click", function () { zoomStep(1.3); });
           if (zout) zout.addEventListener("click", function () { zoomStep(1 / 1.3); });
-          if (zfit) zfit.addEventListener("click", function () { s = fit; tx = 0; ty = 0; apply(); });
+          if (zfit) zfit.addEventListener("click", function () {
+            s = whole;
+            tx = pad.left + (view.clientWidth - pad.left - pad.right - natW * s) / 2;
+            ty = pad.top;
+            apply();
+          });
           /* back to the initial position (top-left) at the current
              scale; 全体表示 above also resets the scale to the fit */
-          if (zhome) zhome.addEventListener("click", function () { tx = 0; ty = 0; apply(); });
+          if (zhome) zhome.addEventListener("click", function () {
+            if (opts && opts.inset) { goHome(); return; }
+            tx = 0; ty = 0; apply();
+          });
           /* a trackpad pinch arrives as ctrl+wheel: inside the
              viewport it zooms the diagram around the cursor (the
              document-level handler still swallows it everywhere
@@ -25054,6 +25231,9 @@
           }
           view.addEventListener("pointerdown", function (e) {
             if (pointers[e.pointerId]) return;
+            /* the right button opens the browser's menu, which can
+               swallow the release and leave the pan stuck on */
+            if (e.pointerType === "mouse" && e.button === 2) return;
             pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
             pointerIds.push(e.pointerId);
             /* an interactive target (a placed machine) keeps its
@@ -25078,9 +25258,13 @@
           /* move/up on the window: captured pointers bubble here
              anyway, and an uncaptured interactive pointer that
              leaves the box still ends (and pinches) correctly */
+          var live = new AbortController(), onWindow = { signal: live.signal };
           window.addEventListener("pointermove", function (e) {
+            /* a rebuilt diagram replaces this viewport: let the old one go */
+            if (!view.isConnected) { live.abort(); return; }
             var p = pointers[e.pointerId];
             if (!p) return;
+            if (opts && opts.onUse) opts.onUse();
             p.x = e.clientX; p.y = e.clientY;
             if (pinch && (e.pointerId === pinch.idA || e.pointerId === pinch.idB)) {
               var a = pointers[pinch.idA], b = pointers[pinch.idB];
@@ -25110,7 +25294,7 @@
             if (Math.abs(p.x - drag.sx) + Math.abs(p.y - drag.sy) > 6) drag.moved = true;
             drag.x = p.x; drag.y = p.y;
             apply();
-          });
+          }, onWindow);
           function endPointer(e) {
             if (!pointers[e.pointerId]) return;
             delete pointers[e.pointerId];
@@ -25129,8 +25313,8 @@
             }
             if (!pointerIds.length) view.classList.remove("drag");
           }
-          window.addEventListener("pointerup", endPointer);
-          window.addEventListener("pointercancel", endPointer);
+          window.addEventListener("pointerup", endPointer, onWindow);
+          window.addEventListener("pointercancel", endPointer, onWindow);
           /* lifting the fingers after a pinch must not click
              whatever sits under them in the canvas; on an
              interactive canvas a pan drag must not click either
@@ -25168,8 +25352,15 @@
             if (!ready) { init(); return; }
             if (!view.clientWidth) return;
             measure();
-            s = fit; tx = 0; ty = 0;
-            apply();
+            goHome();
+          },
+          /* what covers the viewport changed: a view the reader has
+             not moved follows it, any other stays put */
+          coverChanged: function () {
+            if (!ready || !view.clientWidth) return;
+            var still = homeAt && homeAt.s === s && homeAt.tx === tx && homeAt.ty === ty;
+            measure();
+            if (still) goHome();
           },
           /* remeasure without touching the reader's zoom or pan
              (late webfonts can change the canvas height): the
@@ -25191,10 +25382,11 @@
           panToCanvasY: function (y, x) {
             if (!ready) return false;
             if (s <= fit * 1.001 && fit < 1) s = Math.min(max, 1);
-            ty = -y * s;
+            if (opts && opts.inset) pad = opts.inset();
+            ty = pad.top - y * s;
             /* a step in the far column also pans horizontally to
                its left edge (apply clamps to the canvas) */
-            if (x != null) tx = 8 - x * s;
+            if (x != null) tx = pad.left + 8 - x * s;
             apply();
             return true;
           }
@@ -27627,6 +27819,8 @@
         state.flowUnit = FLOW_UNIT;
         state.useUnresearchedAlt = layoutSnapshot.useUnresearchedAlt === true;
         state.nodeMaximize = layoutSnapshot.nodeMaximize === true;
+        var keepMix = state.recipeMix;
+        if (typeof layoutSnapshot.recipeMix === "boolean") state.recipeMix = layoutSnapshot.recipeMix;
         state.useUnacquiredAlt = !!layoutSnapshot.useUnacquiredAlt;
         /* power-generation fields in old snapshots are ignored */
         if (layoutSnapshot.altMap) {
@@ -27660,6 +27854,7 @@
         layoutCapPin = null;
         state.target = keep.target; state.rate = keep.rate; state.rateText = keep.rateText; state.targets = keep.targets; state.mode = keep.mode; state.ocCap = keep.ocCap; state.flowUnit = keep.flowUnit; state.useUnresearchedAlt = keep.useUnresearchedAlt;
         state.nodeMaximize = keep.nodeMaximize;
+        state.recipeMix = keepMix;
         state.useUnacquiredAlt = keep.useUnacquiredAlt;
         render();
         settingsSyncGuard = false;
