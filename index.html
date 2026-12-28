@@ -2,6 +2,8 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
+    <!-- 通信先をGitHub APIとフォントに限り、保存したトークンやデータを外へ送れないようにする -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0d0e10" />
@@ -1393,6 +1395,8 @@
       .gh-label:first-child { margin-top: 0; }
       .gh-input { width: 100%; min-height: 44px; padding: 9px 12px; margin-bottom: 8px; background: #101114; border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-family: inherit; font-size: 14.5px; outline: none; }
       .gh-input:focus { border-color: var(--orange-deep); }
+      .gh-keep { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13.5px; color: var(--ink); cursor: pointer; }
+      .gh-keep input { width: 20px; height: 20px; margin: 0; accent-color: var(--orange); }
       .gh-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
       .gh-status { font-size: 12.5px; color: var(--muted); margin: 8px 0 0;
         line-height: 1.6; min-height: 1.6em; }
@@ -2458,12 +2462,15 @@
           <input class="gh-input" id="gh-repo" type="text" placeholder="owner/SatisfactoryData" autocomplete="off" spellcheck="false" aria-label="データ保存先リポジトリ" />
           <span class="gh-label">トークン</span>
           <input class="gh-input" id="gh-token" type="password" placeholder="Contents権限のfine-grainedトークン" autocomplete="off" aria-label="GitHubトークン" />
+          <label class="gh-keep"><input type="checkbox" id="gh-keep-token" checked />この端末にトークンを保存する</label>
           <div class="gh-btns">
             <button class="alt-action" id="gh-save-config" type="button">接続情報を保存</button>
             <button class="alt-action" id="gh-test" type="button">接続テスト</button>
+            <button class="alt-action" id="gh-disconnect" type="button" hidden>接続を解除</button>
           </div>
-          <p class="gh-status">接続すると、獲得リストと条件設定（目標・レート・モード・クロック上限・ティア・ノード指定）がリポジトリに保存され、再読み込み時に取り込まれます。「含める」3種はこの端末だけに保存され、探索の深度は保存されません。</p>
           <p class="gh-status" id="gh-status" aria-live="polite"></p>
+          <p class="gh-status">接続すると、獲得リストと条件設定（目標・レート・モード・クロック上限・ティア・ノード指定）がリポジトリに保存され、再読み込み時に取り込まれます。複数の端末で獲得リストを変えた場合は、両方の変更を合わせます。条件設定は新しい方を使います。「含める」3種はこの端末だけに保存され、探索の深度は保存されません。</p>
+          <p class="gh-status">トークンは暗号化されずにこのブラウザへ保存され、同じドメイン（c0de-s.github.io）で公開しているほかのページからも読み取れます。保存先の非公開リポジトリ1つだけを対象に、Contentsの読み書き権限のみ、有効期限ありで<a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">作成</a>してください。共用の端末では「保存する」を外すと、ページを閉じたときに消えます。</p>
         </div>
       </div>
       </div><!-- /tab-depot -->
@@ -22686,16 +22693,15 @@
          Optional backup to a private data repository through the
          GitHub Contents API. The connection info (owner/repo plus a
          fine-grained token scoped to that repository's Contents)
-         lives in its own localStorage key. While it is not
-         configured, no request is ever made and the app behaves
-         exactly as before; every failure here is silent and never
-         blocks the local behaviour. Three kinds of data go out:
+         lives in its own localStorage key; the token itself can be
+         kept in sessionStorage instead, so that it is gone once the
+         page is closed. While it is not configured, no request is
+         ever made and the app behaves exactly as before; a failure
+         never blocks the local behaviour. Three kinds of data go
+         out:
          - alts.json: the acquired-alternate list, auto-saved —
            debounced 3 seconds after the last change and flushed
-           when the page is hidden or closed. Saves are serialised
-           through one queue and reuse the SHA from the previous
-           response, so one save is one PUT (a conflict refetches
-           and retries once).
+           when the page is hidden or closed.
          - settings.json: the calculation conditions (target, rate,
            mode, clock cap, tier, node counts), auto-saved the same
            way whenever they change. The three 「含める」 switches
@@ -22704,39 +22710,76 @@
            files carried the use-unacquired switch; it is ignored
            on read and no longer written).
          - trees/<name>.json: one named layout snapshot per file.
-         On load, each auto-synced file is checked by SHA and
-         updatedAt: a remote change newer than this device's last
-         change is folded in, a newer local change (made offline
-         or before connecting) is uploaded over it, and a missing
-         file is created from the current state — last writer
-         wins either way. */
+         Nothing is lost when several devices are used:
+         - the acquired list is merged item by item (three-way,
+           against the list this device last saw on GitHub), both
+           on load and when a save meets a newer remote file;
+         - the conditions are one unit, so the newer change wins;
+           on the first connection, where there is no shared
+           history to judge by, the person chooses;
+         - whether a local change is still waiting is stored, so a
+           change made offline goes up on a later load;
+         - a remote file that cannot be read is never overwritten.
+         GitHub rejects parallel writes to one branch, so every
+         write goes through one queue. */
       var GH_KEY = "satisfactory-calculator-github-v1";
-      var ghConfig = { repo: "", token: "" };
+      var GH_SESSION_KEY = "satisfactory-calculator-github-token-session";
+      var ghConfig = { repo: "", token: "", keepToken: true };
+      /* bumped when the connection changes, so that an answer from
+         the previous repository is dropped */
+      var ghEpoch = 0;
       var ghAltsSha = null;
       var ghAltsUpdatedAt = "";
+      var ghAltsBase = null; /* the list last seen on GitHub; null = never */
+      var ghAltDirty = false;
+      var ghAltRev = 0;
       var ghSettingsSha = null;
       var ghSettingsUpdatedAt = "";
+      var ghSettingsDirty = null; /* null: saved before the flag existed */
+      var ghSettingsHold = false; /* waiting for the person's choice */
       var ghTreeSha = {};
-      try {
-        var ghSaved = JSON.parse(localStorage.getItem(GH_KEY) || "null");
-        if (ghSaved) {
+      function ghReadSaved() {
+        try {
+          var ghSaved = JSON.parse(localStorage.getItem(GH_KEY) || "null");
+          if (!ghSaved || typeof ghSaved !== "object") return;
           if (typeof ghSaved.repo === "string") ghConfig.repo = ghSaved.repo;
           if (typeof ghSaved.token === "string") ghConfig.token = ghSaved.token;
+          ghConfig.keepToken = ghSaved.keepToken !== false;
+          if (!ghConfig.keepToken) ghConfig.token = sessionStorage.getItem(GH_SESSION_KEY) || "";
           if (typeof ghSaved.altsSha === "string") ghAltsSha = ghSaved.altsSha;
           if (typeof ghSaved.altsUpdatedAt === "string") ghAltsUpdatedAt = ghSaved.altsUpdatedAt;
+          if (Array.isArray(ghSaved.altsBase)) ghAltsBase = ghSaved.altsBase.filter(function (id) { return typeof id === "string"; });
+          ghAltDirty = ghSaved.altsDirty === true;
           if (typeof ghSaved.settingsSha === "string") ghSettingsSha = ghSaved.settingsSha;
           if (typeof ghSaved.settingsUpdatedAt === "string") ghSettingsUpdatedAt = ghSaved.settingsUpdatedAt;
-        }
-      } catch (e) { /* storage unavailable: GitHub save stays off */ }
+          if (typeof ghSaved.settingsDirty === "boolean") ghSettingsDirty = ghSaved.settingsDirty;
+        } catch (e) { /* storage unavailable: GitHub save stays off */ }
+      }
+      ghReadSaved();
       function ghPersist() {
         if (!ghConfig) return; /* saveState can run before this section */
         try {
           localStorage.setItem(GH_KEY, JSON.stringify({
-            repo: ghConfig.repo, token: ghConfig.token,
+            repo: ghConfig.repo, token: ghConfig.keepToken ? ghConfig.token : "",
+            keepToken: ghConfig.keepToken,
             altsSha: ghAltsSha, altsUpdatedAt: ghAltsUpdatedAt,
-            settingsSha: ghSettingsSha, settingsUpdatedAt: ghSettingsUpdatedAt
+            altsBase: ghAltsBase || undefined, altsDirty: ghAltDirty,
+            settingsSha: ghSettingsSha, settingsUpdatedAt: ghSettingsUpdatedAt,
+            settingsDirty: ghSettingsDirty === null ? undefined : ghSettingsDirty
           }));
         } catch (e) { /* ignore */ }
+        try {
+          if (!ghConfig.keepToken && ghConfig.token) sessionStorage.setItem(GH_SESSION_KEY, ghConfig.token);
+          else sessionStorage.removeItem(GH_SESSION_KEY);
+        } catch (e) { /* ignore */ }
+      }
+      /* forget what was known about the previous repository */
+      function ghResetSyncState() {
+        ghEpoch++;
+        ghAltsSha = null; ghAltsBase = null; ghAltDirty = false;
+        ghSettingsSha = null; ghSettingsDirty = false; ghSettingsHold = false;
+        ghTreeSha = {}; ghTreeOps = []; ghTreeIndex = null;
+        ghFloorSha = {}; ghFloorIndex = null;
       }
       function ghConfigured() {
         return !!ghConfig && /^[^\/\s]+\/[^\/\s]+$/.test(ghConfig.repo) && !!ghConfig.token;
@@ -22745,47 +22788,124 @@
         var el = document.getElementById("gh-status");
         if (el) el.textContent = msg;
       }
-      function ghUrl(path) {
-        var repoParts = ghConfig.repo.split("/").map(function (s) { return encodeURIComponent(s); });
-        var pathParts = path.split("/").map(function (s) { return encodeURIComponent(s); });
-        return "https://api.github.com/repos/" + repoParts.join("/") + "/contents/" + pathParts.join("/");
+      function ghErrorText(err) {
+        var s = err && err.status;
+        if (err && err.code === "badremote") return "GitHub上のファイルを読み取れません。上書きを避けるため、同期を止めています";
+        if (s === 401) return "トークンが無効か、期限が切れています";
+        if (s === 403 || s === 429) return "トークンの権限が足りないか、GitHubの利用回数の上限に達しています";
+        if (s === 404) return "リポジトリが見つからないか、トークンに権限がありません";
+        if (s === 409 || s === 422) return "ほかの端末の保存と重なりました";
+        if (s) return "GitHubがエラーを返しました（" + s + "）";
+        return "GitHubに接続できません";
       }
-      function ghHeaders(extra) {
-        var h = { "Authorization": "Bearer " + ghConfig.token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+      /* a sync that stops working must not go unnoticed: the note
+         also shows above the saved trees, outside the folded panel */
+      var ghSyncAlert = false;
+      function ghSyncFailed(what, err) {
+        var msg = what + "を同期できませんでした。" + ghErrorText(err) + "。変更はこの端末に保存されています。";
+        ghStatus(msg);
+        depotStatus(msg);
+        ghSyncAlert = true;
+      }
+      function ghSyncOk(msg) {
+        ghStatus(msg);
+        if (ghSyncAlert) { ghSyncAlert = false; depotStatus(""); }
+      }
+      function ghRepoUrl(repo) {
+        return "https://api.github.com/repos/" + repo.split("/").map(function (s) { return encodeURIComponent(s); }).join("/");
+      }
+      function ghUrl(path) {
+        return ghRepoUrl(ghConfig.repo) + "/contents/" + path.split("/").map(function (s) { return encodeURIComponent(s); }).join("/");
+      }
+      function ghHeaders(extra, token) {
+        var h = { "Authorization": "Bearer " + (token || ghConfig.token), "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
         if (extra) for (var k in extra) h[k] = extra[k];
         return h;
       }
       function ghB64Encode(str) { return btoa(unescape(encodeURIComponent(str))); }
       function ghB64Decode(b64) { return decodeURIComponent(escape(atob(String(b64).replace(/\s/g, "")))); }
+      /* one hanging request must not hold up the queue for good */
+      function ghFetch(url, opts) {
+        var ctl = typeof AbortController === "undefined" ? null : new AbortController();
+        var timer = ctl && setTimeout(function () { ctl.abort(); }, 30000);
+        if (ctl) opts.signal = ctl.signal;
+        return fetch(url, opts).then(function (res) {
+          if (res.status === 404 && !opts.method) return null;
+          if (!res.ok) { var err = new Error("gh"); err.status = res.status; throw err; }
+          return res.json();
+        }).then(function (v) { clearTimeout(timer); return v; },
+          function (e) { clearTimeout(timer); throw e; });
+      }
       function ghGet(path) {
         /* no-store: the Contents API sends Cache-Control max-age=60,
            so a cached GET would show the pre-rename/delete list (and
            stale SHAs) for up to a minute after a write. */
-        return fetch(ghUrl(path), { headers: ghHeaders(), cache: "no-store" }).then(function (res) {
-          if (res.status === 404) return null;
-          if (!res.ok) { var err = new Error("gh"); err.status = res.status; throw err; }
-          return res.json();
-        });
+        return ghFetch(ghUrl(path), { headers: ghHeaders(), cache: "no-store" });
       }
-      function ghPut(path, obj, sha, keepalive) {
+      function ghPutNow(path, obj, sha, keepalive) {
         var body = { message: "satisfactory-calculator: update " + path, content: ghB64Encode(JSON.stringify(obj, null, 2)) };
         if (sha) body.sha = sha;
-        return fetch(ghUrl(path), {
+        return ghFetch(ghUrl(path), {
           method: "PUT", headers: ghHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify(body), keepalive: !!keepalive
-        }).then(function (res) {
-          if (!res.ok) { var err = new Error("gh"); err.status = res.status; throw err; }
-          return res.json();
         });
       }
+      var ghQueue = Promise.resolve();
+      /* run a job after every earlier write has finished; a job left
+         over from a previous connection is dropped */
+      function ghEnqueue(job) {
+        var epoch = ghEpoch;
+        var run = ghQueue.then(function () {
+          if (epoch !== ghEpoch) throw new Error("gh: connection changed");
+          return job();
+        });
+        ghQueue = run.catch(function () { /* reported by the caller */ });
+        return run;
+      }
+      function ghPut(path, obj, sha) {
+        return ghEnqueue(function () { return ghPutNow(path, obj, sha, false); });
+      }
+      function ghDelete(path, sha) {
+        return ghEnqueue(function () {
+          return ghFetch(ghUrl(path), {
+            method: "DELETE", headers: ghHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ message: "satisfactory-calculator: delete " + path, sha: sha })
+          });
+        });
+      }
+      /* save a named file the person was asked about. sha is the
+         version they agreed to replace (null: a new name). If the
+         file has changed since, it is not overwritten: the error
+         carries code "changed" and the current sha to ask again. */
+      function ghPutNamed(path, payload, sha) {
+        return ghPut(path, payload, sha).catch(function (err) {
+          if (!err || (err.status !== 409 && err.status !== 422)) throw err;
+          return ghGet(path).then(function (cur) {
+            var curSha = cur ? cur.sha : null;
+            if (cur && curSha !== (sha || null)) {
+              var e = new Error("gh"); e.code = "changed"; e.sha = curSha; throw e;
+            }
+            /* only the branch had moved, or the file is gone */
+            return ghPut(path, payload, curSha);
+          });
+        });
+      }
+      function ghReadJson(cur) {
+        var v = null;
+        try { v = JSON.parse(ghB64Decode(cur.content || "")); } catch (e) { v = null; }
+        if (!v || typeof v !== "object" || Array.isArray(v)) {
+          var err = new Error("gh"); err.code = "badremote"; throw err;
+        }
+        return v;
+      }
+      function ghConflict(err) { return !!err && (err.status === 409 || err.status === 422); }
 
       /* ---- acquired-list auto-sync ---- */
       var ghAltTimer = null;
-      var ghAltDirty = false;
-      var ghAltQueue = Promise.resolve();
       function markAltChanged() {
         ghAltsUpdatedAt = new Date().toISOString();
         ghAltDirty = true;
+        ghAltRev++;
         ghPersist();
         ghScheduleAltSync();
       }
@@ -22795,36 +22915,77 @@
         ghAltTimer = setTimeout(function () { ghAltTimer = null; ghEnqueueAltSync(false); }, 3000);
       }
       function ghEnqueueAltSync(keepalive) {
-        if (!ghConfigured() || !ghAltDirty) return ghAltQueue;
-        ghAltQueue = ghAltQueue.then(function () { return ghSyncAlts(keepalive, false); }).catch(function () { /* silent */ });
-        return ghAltQueue;
-      }
-      function ghSyncAlts(keepalive, isRetry) {
-        if (!ghAltDirty) return Promise.resolve();
-        ghAltDirty = false;
-        if (!ghAltsUpdatedAt) ghAltsUpdatedAt = new Date().toISOString();
-        var payload = {
-          version: 1, updatedAt: ghAltsUpdatedAt,
-          alt: Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; })
-        };
-        ghPersist();
-        return ghPut("alts.json", payload, ghAltsSha, keepalive).then(function (res) {
-          if (res && res.content && res.content.sha) { ghAltsSha = res.content.sha; ghPersist(); }
-          ghStatus("獲得リストをGitHubに保存しました（" + new Date().toLocaleTimeString("ja-JP") + "）");
-        }).catch(function (err) {
-          ghAltDirty = true;
-          if (!isRetry && err && (err.status === 409 || err.status === 422)) {
-            return ghGet("alts.json").then(function (cur) {
-              ghAltsSha = cur ? cur.sha : null;
-              ghPersist();
-              return ghSyncAlts(keepalive, true);
-            }).catch(function () { /* keep dirty: retried on next change / flush */ });
-          }
+        if (!ghConfigured() || !ghAltDirty) return;
+        var epoch = ghEpoch;
+        ghEnqueue(function () { return ghSyncAlts(keepalive, 0); }).catch(function (err) {
+          if (epoch === ghEpoch) ghSyncFailed("獲得リスト", err);
         });
       }
-      function ghFlushAltSync() {
-        if (ghAltTimer) { clearTimeout(ghAltTimer); ghAltTimer = null; }
-        ghEnqueueAltSync(true);
+      /* what this device would write. An id this version does not
+         know (saved by a newer version) is carried along untouched */
+      function ghAltList() {
+        return Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; })
+          .concat((ghAltsBase || []).filter(function (id) { return !ALT_IDS[id]; })).sort();
+      }
+      /* fold the remote list in: what was added or removed here since
+         the last sync is applied on top of it. With no earlier sync
+         there is nothing to tell a removal from "never had it", so
+         both lists are kept. */
+      function ghMergeAlts(cur) {
+        if (!cur) { ghAltsSha = null; ghAltDirty = true; ghPersist(); return; }
+        var remote = ghReadJson(cur).alt;
+        if (!Array.isArray(remote)) { var err = new Error("gh"); err.code = "badremote"; throw err; }
+        remote = remote.filter(function (id) { return typeof id === "string"; });
+        var before = ghAltList();
+        /* saved before the base was kept: an unmoved file is the base */
+        var base = ghAltsBase || (cur.sha === ghAltsSha ? remote : null);
+        var pending = ghAltDirty || !ghAltsBase;
+        var has = function (list, id) { return list.indexOf(id) !== -1; };
+        var next = {};
+        remote.forEach(function (id) {
+          if (!pending || !base || !has(base, id) || has(before, id) || !ALT_IDS[id]) next[id] = true;
+        });
+        if (pending) before.forEach(function (id) {
+          if (ALT_IDS[id] && (!base || !has(base, id))) next[id] = true;
+        });
+        altAcquired = {};
+        Object.keys(next).forEach(function (id) { if (ALT_IDS[id]) altAcquired[id] = true; });
+        ghAltsSha = cur.sha;
+        ghAltsBase = remote;
+        var after = ghAltList();
+        ghAltDirty = after.join("\n") !== remote.slice().sort().join("\n");
+        ghPersist();
+        if (Object.keys(altAcquired).sort().join("\n") === before.filter(function (id) { return ALT_IDS[id]; }).join("\n")) return;
+        /* a remote pull is not a user edit: re-baseline the undo
+           history. Earlier steps hold the list from before the merge,
+           and undoing to one would delete the other device's items */
+        settingsSyncGuard = true;
+        try { saveState(); } finally { settingsSyncGuard = false; }
+        historyUndoStack = [];
+        renderAlt();
+        render();
+        ghStatus("GitHubの獲得リストを取り込みました。");
+      }
+      function ghSyncAlts(keepalive, attempt) {
+        if (!ghAltDirty) return Promise.resolve();
+        if (!ghAltsUpdatedAt) ghAltsUpdatedAt = new Date().toISOString();
+        var epoch = ghEpoch, rev = ghAltRev, list = ghAltList();
+        return ghPutNow("alts.json", { version: 1, updatedAt: ghAltsUpdatedAt, alt: list }, ghAltsSha, keepalive).then(function (res) {
+          if (epoch !== ghEpoch) return;
+          ghAltsSha = res.content.sha;
+          ghAltsBase = list;
+          ghAltDirty = rev !== ghAltRev;
+          ghPersist();
+          ghSyncOk("獲得リストをGitHubに保存しました（" + new Date().toLocaleTimeString("ja-JP") + "）");
+        }, function (err) {
+          if (epoch !== ghEpoch) return;
+          if (!ghConflict(err) || attempt >= 3) throw err;
+          return ghGet("alts.json").then(function (cur) {
+            if (epoch !== ghEpoch) return;
+            ghMergeAlts(cur);
+            return ghSyncAlts(keepalive, attempt + 1);
+          });
+        });
       }
 
       /* ---- conditions auto-sync (settings.json) ----
@@ -22835,15 +22996,12 @@
          trigger an upload: saveState() calls
          noteSettingsMaybeChanged() after every change, and only a
          payload that actually differs from the last known one
-         marks the file dirty. The same debounce / queue / SHA
-         reuse / one conflict retry as the acquired list, and the
-         browser save is written first either way, so an
-         unconfigured, offline or failing connection simply leaves
-         the device copy in charge and the dirty flag set for the
-         next change, flush or load. */
+         marks the file dirty. The browser save is written first
+         either way, so an unconfigured, offline or failing
+         connection simply leaves the device copy in charge and the
+         stored dirty flag set for the next change, reconnection or
+         load. */
       var ghSettingsTimer = null;
-      var ghSettingsDirty = false;
-      var ghSettingsQueue = Promise.resolve();
       function settingsPayload() {
         /* node counts in sorted key order, so the change check
            below compares content, not insertion order */
@@ -22878,38 +23036,118 @@
         ghSettingsTimer = setTimeout(function () { ghSettingsTimer = null; ghEnqueueSettingsSync(false); }, 3000);
       }
       function ghEnqueueSettingsSync(keepalive) {
-        if (!ghConfigured() || !ghSettingsDirty) return ghSettingsQueue;
-        ghSettingsQueue = ghSettingsQueue.then(function () { return ghSyncSettings(keepalive, false); }).catch(function () { /* silent */ });
-        return ghSettingsQueue;
+        if (!ghConfigured() || !ghSettingsDirty || ghSettingsHold) return;
+        var epoch = ghEpoch;
+        ghEnqueue(function () { return ghSyncSettings(keepalive, 0); }).catch(function (err) {
+          if (epoch === ghEpoch) ghSyncFailed("条件設定", err);
+        });
       }
-      function ghSyncSettings(keepalive, isRetry) {
-        if (!ghSettingsDirty) return Promise.resolve();
+      /* compare with the remote file and decide which side stands */
+      function ghFoldSettings(cur) {
+        if (!cur) {
+          ghSettingsSha = null;
+          if (!ghSettingsUpdatedAt) ghSettingsUpdatedAt = new Date().toISOString();
+          ghSettingsDirty = true;
+          ghPersist();
+          return;
+        }
+        var remote = ghReadJson(cur);
+        var remoteAt = typeof remote.updatedAt === "string" ? remote.updatedAt : "";
+        var content = Object.assign({}, remote);
+        delete content.version; delete content.updatedAt;
+        if (JSON.stringify(content) === settingsKey()) {
+          ghSettingsSha = cur.sha;
+          ghSettingsUpdatedAt = remoteAt || ghSettingsUpdatedAt;
+          ghSettingsDirty = false;
+          ghPersist();
+          return;
+        }
+        var dirty = ghSettingsDirty === null ? ghSettingsUpdatedAt > remoteAt : ghSettingsDirty;
+        if (!ghSettingsSha && ghSettingsUpdatedAt) {
+          ghSettingsHold = true;
+          ghAskSettings(remote, cur.sha, remoteAt);
+          return;
+        }
+        if (dirty && (cur.sha === ghSettingsSha || ghSettingsUpdatedAt > remoteAt)) {
+          ghSettingsSha = cur.sha;
+          ghSettingsDirty = true;
+          ghPersist();
+          return;
+        }
+        if (cur.sha === ghSettingsSha) { ghSettingsDirty = false; return; }
+        ghTakeSettings(remote, cur.sha, remoteAt);
+      }
+      function ghTakeSettings(remote, sha, remoteAt) {
+        ghSettingsSha = sha;
+        ghSettingsUpdatedAt = remoteAt || ghSettingsUpdatedAt;
         ghSettingsDirty = false;
+        ghPersist();
+        applyRemoteSettings(remote);
+        ghStatus("GitHubの条件設定を取り込みました。");
+      }
+      /* first connection with different conditions on each side */
+      function ghAskSettings(remote, sha, remoteAt) {
+        var epoch = ghEpoch;
+        var modal = document.getElementById("confirm-modal");
+        if (modal && !modal.hidden) {
+          setTimeout(function () { if (epoch === ghEpoch) ghAskSettings(remote, sha, remoteAt); }, 1000);
+          return;
+        }
+        var line = function (label, c, at) {
+          var list = normTargets(c.targets) || [{ id: c.target }];
+          var item = ITEMS[list[0].id];
+          var d = new Date(at);
+          return "<br>" + label + "：" + (item ? esc(item.ja) : "不明な品目")
+            + (list.length > 1 ? " 他" + (list.length - 1) + "件" : "")
+            + (typeof c.tier === "number" ? " ・ ティア" + c.tier : "")
+            + (isNaN(d.getTime()) ? "" : "（" + esc(d.toLocaleString("ja-JP")) + "）");
+        };
+        showConfirm({
+          title: "どちらの条件設定を使いますか",
+          bodyHtml: "GitHubとこの端末で条件設定が異なります。選ばなかった方は置き換わります。"
+            + line("GitHub", remote, remoteAt) + line("この端末", settingsPayload(), ghSettingsUpdatedAt),
+          yesLabel: "GitHubを使う", noLabel: "この端末を使う", cancelLabel: "あとで決める",
+          onYes: function () {
+            if (epoch !== ghEpoch) return;
+            ghSettingsHold = false;
+            ghTakeSettings(remote, sha, remoteAt);
+          },
+          onNo: function () {
+            if (epoch !== ghEpoch) return;
+            ghSettingsHold = false;
+            ghSettingsSha = sha;
+            ghSettingsUpdatedAt = new Date().toISOString();
+            ghSettingsDirty = true;
+            ghPersist();
+            ghEnqueueSettingsSync(false);
+          },
+          onCancel: function () {
+            if (epoch === ghEpoch) ghStatus("条件設定の同期は保留中です。次に開いたときに確認します。");
+          }
+        });
+      }
+      function ghSyncSettings(keepalive, attempt) {
+        if (!ghSettingsDirty || ghSettingsHold) return Promise.resolve();
         if (!ghSettingsUpdatedAt) ghSettingsUpdatedAt = new Date().toISOString();
+        var epoch = ghEpoch, key = settingsKey();
         var payload = settingsPayload();
         payload.version = 1;
         payload.updatedAt = ghSettingsUpdatedAt;
-        ghPersist();
-        return ghPut("settings.json", payload, ghSettingsSha, keepalive).then(function (res) {
-          if (res && res.content && res.content.sha) { ghSettingsSha = res.content.sha; ghPersist(); }
-          ghStatus("条件設定をGitHubに保存しました（" + new Date().toLocaleTimeString("ja-JP") + "）");
-        }).catch(function (err) {
-          ghSettingsDirty = true;
-          if (!isRetry && err && (err.status === 409 || err.status === 422)) {
-            /* someone else wrote first: refetch the SHA and write
-               over it once — conflicts resolve last-writer-wins */
-            return ghGet("settings.json").then(function (cur) {
-              ghSettingsSha = cur ? cur.sha : null;
-              ghPersist();
-              return ghSyncSettings(keepalive, true);
-            }).catch(function () { /* keep dirty: retried on next change / flush */ });
-          }
-          ghStatus("条件設定のGitHub保存に失敗しました。この端末には保存されています。");
+        return ghPutNow("settings.json", payload, ghSettingsSha, keepalive).then(function (res) {
+          if (epoch !== ghEpoch) return;
+          ghSettingsSha = res.content.sha;
+          ghSettingsDirty = key !== settingsKey();
+          ghPersist();
+          ghSyncOk("条件設定をGitHubに保存しました（" + new Date().toLocaleTimeString("ja-JP") + "）");
+        }, function (err) {
+          if (epoch !== ghEpoch) return;
+          if (!ghConflict(err) || attempt >= 3) throw err;
+          return ghGet("settings.json").then(function (cur) {
+            if (epoch !== ghEpoch) return;
+            ghFoldSettings(cur);
+            return ghSyncSettings(keepalive, attempt + 1);
+          });
         });
-      }
-      function ghFlushSettingsSync() {
-        if (ghSettingsTimer) { clearTimeout(ghSettingsTimer); ghSettingsTimer = null; }
-        ghEnqueueSettingsSync(true);
       }
       /* fold a remote settings.json into the current state, with
          the same per-field validation as the browser save; fields
@@ -22918,6 +23156,7 @@
          are left exactly as they are on this device. */
       function applyRemoteSettings(remote) {
         settingsSyncGuard = true;
+        try {
         if (isTargetId(remote.target)) state.target = remote.target;
         if (typeof remote.rate === "number" && isFinite(remote.rate) && remote.rate >= 0) {
           state.rate = clampRateValue(remote.rate, true);
@@ -22949,84 +23188,72 @@
         saveState();
         renderAlt();
         render();
-        settingsSyncGuard = false;
+        } finally { settingsSyncGuard = false; }
+      }
+      function ghFlushSync() {
+        if (ghAltTimer) { clearTimeout(ghAltTimer); ghAltTimer = null; }
+        if (ghSettingsTimer) { clearTimeout(ghSettingsTimer); ghSettingsTimer = null; }
+        ghEnqueueAltSync(true);
+        ghEnqueueSettingsSync(true);
       }
       document.addEventListener("visibilitychange", function () {
-        if (document.visibilityState === "hidden") { ghFlushAltSync(); ghFlushSettingsSync(); }
+        if (document.visibilityState === "hidden") ghFlushSync();
       });
-      window.addEventListener("pagehide", function () { ghFlushAltSync(); ghFlushSettingsSync(); });
-      /* on load, a newer remote file wins (last writer wins by
-         updatedAt, with the SHA telling whether the remote moved
-         at all since this device last saw it); a newer local
-         change is uploaded over it, and with nothing remote yet
-         the local state is uploaded so the file exists from the
-         first configured run */
+      window.addEventListener("pagehide", ghFlushSync);
+      /* back online: read again if the load could not, and send
+         whatever is still waiting */
+      window.addEventListener("online", function () {
+        if (!ghConfigured()) return;
+        if (!ghStartupDone) { ghStartupSync(); return; }
+        ghEnqueueAltSync(false);
+        ghEnqueueSettingsSync(false);
+      });
+      /* the connection was changed or removed in another tab: follow
+         it, so that this tab does not write the old token back */
+      window.addEventListener("storage", function (e) {
+        if (e.key !== GH_KEY) return;
+        var s = null;
+        try { s = JSON.parse(e.newValue || "null"); } catch (err) { s = null; }
+        s = s || { repo: "", token: "" };
+        var keep = s.keepToken !== false;
+        if (s.repo === ghConfig.repo && keep === ghConfig.keepToken
+            && (!keep || s.token === ghConfig.token)) return;
+        ghResetSyncState();
+        ghConfig = { repo: "", token: "", keepToken: true };
+        ghReadSaved();
+        ghFillConfigForm();
+        ghStatus("接続設定が別のタブで変更されました。");
+        ghLoadTreeList();
+        ghLoadFloorList();
+      });
+      /* on load, both files are read and folded in, then whatever
+         this device still has to send goes up. It runs inside the
+         write queue, so a save of this page cannot land between the
+         read and the decision. */
+      var ghStartupDone = false;
       function ghStartupSync() {
         if (!ghConfigured()) return;
-        ghGet("alts.json").then(function (cur) {
-          if (!cur) { ghAltDirty = true; ghEnqueueAltSync(false); return; }
-          if (cur.sha) { ghAltsSha = cur.sha; ghPersist(); }
-          var remote = null;
-          try { remote = JSON.parse(ghB64Decode(cur.content || "")); } catch (e) { remote = null; }
-          if (remote && typeof remote.updatedAt === "string" && remote.updatedAt > (ghAltsUpdatedAt || "")) {
-            altAcquired = {};
-            if (Array.isArray(remote.alt)) remote.alt.forEach(function (id) { if (ALT_IDS[id]) altAcquired[id] = true; });
-            /* older files also carried the use-unacquired switch;
-               the 「含める」 switches are device-local now, so it is
-               deliberately not read back */
-            ghAltsUpdatedAt = remote.updatedAt;
-            ghAltDirty = false;
-            ghPersist();
-            /* a remote pull is not a user edit: re-baseline the
-               undo history instead of recording it as a step */
-            settingsSyncGuard = true;
-            saveState();
-            settingsSyncGuard = false;
-            renderAlt();
-            render();
-            ghStatus("GitHubの獲得リストを取り込みました。");
-          }
-        }).catch(function () { /* offline etc: stay silent */ });
-        ghGet("settings.json").then(function (cur) {
-          if (!cur) {
-            /* first configured run: create the file from the
-               current conditions */
-            ghSettingsSha = null;
-            if (!ghSettingsUpdatedAt) ghSettingsUpdatedAt = new Date().toISOString();
-            ghSettingsDirty = true;
-            ghPersist();
-            ghEnqueueSettingsSync(false);
-            return;
-          }
-          var remote = null;
-          try { remote = JSON.parse(ghB64Decode(cur.content || "")); } catch (e) { remote = null; }
-          var remoteAt = remote && typeof remote.updatedAt === "string" ? remote.updatedAt : "";
-          var localAt = ghSettingsUpdatedAt || "";
-          var remoteMoved = !!cur.sha && cur.sha !== ghSettingsSha;
-          if (remote && remoteMoved && !(localAt > remoteAt)) {
-            /* the repository changed since this device last saw it
-               and the local copy is not newer: take the remote
-               conditions (an equal or missing timestamp still
-               counts as a remote change, e.g. a hand edit) */
-            ghSettingsSha = cur.sha;
-            ghSettingsUpdatedAt = remoteAt || localAt;
-            ghSettingsDirty = false;
-            ghPersist();
-            applyRemoteSettings(remote);
-            ghStatus("GitHubの条件設定を取り込みました。");
-            return;
-          }
-          if (cur.sha) { ghSettingsSha = cur.sha; ghPersist(); }
-          if (ghSettingsDirty || localAt > remoteAt) {
-            /* a local change the repository has not seen yet
-               (offline, or made before connecting) goes up over
-               the remote copy */
-            ghSettingsDirty = true;
-            ghEnqueueSettingsSync(false);
-          }
-        }).catch(function () { /* offline etc: stay silent, browser copy stands */ });
+        var epoch = ghEpoch;
+        var failed = false;
+        var step = function (what, path, fold, send) {
+          return ghEnqueue(function () {
+            return ghGet(path).then(function (cur) {
+              if (epoch !== ghEpoch) return;
+              fold(cur);
+              return send(false, 0);
+            });
+          }).catch(function (err) {
+            if (epoch !== ghEpoch) return;
+            failed = true;
+            ghSyncFailed(what, err);
+          });
+        };
+        step("獲得リスト", "alts.json", ghMergeAlts, ghSyncAlts);
+        step("条件設定", "settings.json", ghFoldSettings, ghSyncSettings).then(function () {
+          if (epoch === ghEpoch) ghStartupDone = !failed;
+        });
         ghLoadTreeList();
-        if (typeof ghLoadFloorList === "function") ghLoadFloorList();
+        ghLoadFloorList();
       }
 
       /* ---- saved trees （倉庫 DEPOT） ----
@@ -23049,7 +23276,8 @@
           .replace(/[\\\/:*?"<>|]/g, "-")
           .replace(/\s+/g, " ")
           .replace(/^\.+/, "").replace(/\.+$/, "")
-          .slice(0, 80);
+          .slice(0, 80)
+          .replace(/[\uD800-\uDBFF]$/, ""); /* never half an emoji */
         return s || "tree";
       }
       function ghCurrentSnapshot() {
@@ -23298,8 +23526,9 @@
               return { file: f.name, name: f.name.replace(/\.json$/i, ""), savedAt: "", target: null, rate: null };
             });
           })).then(function (trees) { ghTreeIndex = ghApplyTreeOps(trees || []); });
-        }).catch(function () {
+        }).catch(function (err) {
           if (ghTreeIndex === null) ghTreeIndex = [];
+          depotStatus("GitHubのツリー一覧を読み込めませんでした。" + ghErrorText(err) + "。");
         }).then(function () {
           ghTreeLoading = false;
           renderDepotList();
@@ -23452,7 +23681,7 @@
           : ghGet("trees/" + file).then(function (cur) { return cur ? cur.sha : null; }).catch(function () { return null; });
         shaP.then(function (sha) {
           if (!sha) { depotStatus("ツリーが見つかりませんでした。"); return null; }
-          return ghDeleteFile(file, sha);
+          return ghDelete("trees/" + file, sha);
         }).then(function (r) {
           if (r) {
             delete ghTreeSha[file];
@@ -23461,16 +23690,11 @@
             renderDepotList();
             ghLoadTreeList();
           }
-        }).catch(function () { depotStatus("ツリーの削除に失敗しました。"); });
-      }
-
-      function ghDeleteFile(file, sha) {
-        return fetch(ghUrl("trees/" + file), {
-          method: "DELETE", headers: ghHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({ message: "satisfactory-calculator: delete tree " + file, sha: sha })
-        }).then(function (res) {
-          if (!res.ok) { var err = new Error("gh"); err.status = res.status; throw err; }
-          return res;
+        }).catch(function (err) {
+          depotStatus(ghConflict(err)
+            ? "ツリー「" + name + "」はほかの端末で更新されたため、削除しませんでした。一覧を更新しました。"
+            : "ツリーの削除に失敗しました。" + ghErrorText(err) + "。");
+          if (ghConflict(err)) ghLoadTreeList();
         });
       }
 
@@ -23554,14 +23778,14 @@
           if (!data || typeof data !== "object") { var e2 = new Error("gh"); e2.code = "badformat"; throw e2; }
           data.name = name;
           if (newFile === oldFile) {
-            return ghPut("trees/" + oldFile, data, cur.sha, false);
+            return ghPut("trees/" + oldFile, data, cur.sha);
           }
           return ghGet("trees/" + newFile).then(function (exists) {
             if (exists) { var e3 = new Error("gh"); e3.code = "duplicate"; throw e3; }
-            return ghPut("trees/" + newFile, data, null, false);
+            return ghPut("trees/" + newFile, data, null);
           }).then(function (res) {
             putRes = res;
-            return ghDeleteFile(oldFile, cur.sha).then(function () { return res; }, function () {
+            return ghDelete("trees/" + oldFile, cur.sha).then(function () { return res; }, function () {
               var e4 = new Error("gh"); e4.code = "deletefailed"; throw e4;
             });
           });
@@ -23649,7 +23873,7 @@
         var file = safe + ".json";
         var path = "trees/" + file;
         if (saveDest === "local") {
-          showSaveConfirm(name, path, !!localTrees[safe], null);
+          showSaveConfirm("local", name, path, !!localTrees[safe], null);
           return;
         }
         if (!ghConfigured()) return;
@@ -23661,29 +23885,31 @@
           if (go) go.disabled = false;
           if (st) st.textContent = "";
           if (cur && cur.sha) ghTreeSha[file] = cur.sha;
-          showSaveConfirm(name, path, !!cur, cur ? cur.sha : null);
+          showSaveConfirm("github", name, path, !!cur, cur ? cur.sha : null);
         }).catch(function () {
           if (go) go.disabled = false;
           if (st) st.textContent = "確認できませんでした。通信環境を確認してください。";
         });
       }
-      function showSaveConfirm(name, path, exists, sha) {
+      function showSaveConfirm(dest, name, path, exists, sha, changed) {
         hideModal("save-modal");
         showConfirm({
           title: "保存の確認",
-          bodyHtml: "ファイル名：" + esc(path) + "<br>" + (exists
+          bodyHtml: "ファイル名：" + esc(path) + "<br>" + (changed
+            ? "確認のあとに、ほかの端末がこの名前で保存しました。<br>上書きして保存しますか。"
+            : exists
             ? "同じ名前のツリーがすでに保存されています。<br>上書きして保存しますか。"
             : "この名前で保存しますか。"),
           yesLabel: "はい",
           noLabel: exists ? "いいえ" : null,
-          onYes: function () { doSaveTree(name, path, sha); },
+          onYes: function () { doSaveTree(dest, name, path, sha); },
           onNo: function () { openSaveModal(true); }
         });
       }
-      function doSaveTree(name, path, sha) {
+      function doSaveTree(dest, name, path, sha) {
         var payload = treePayload(name);
         var file = path.split("/").pop();
-        if (saveDest === "local") {
+        if (dest === "local") {
           var localKey = ghSafeName(name);
           var prevLocal = localTrees[localKey];
           localTrees[localKey] = payload;
@@ -23706,7 +23932,7 @@
           });
           return;
         }
-        ghPut(path, payload, sha, false).then(function (res) {
+        ghPutNamed(path, payload, sha).then(function (res) {
           if (res && res.content && res.content.sha) ghTreeSha[file] = res.content.sha;
           ghNoteTreeOp({ kind: "save", entry: { file: file, name: name,
             savedAt: payload.savedAt || "", target: payload.target,
@@ -23720,26 +23946,8 @@
             yesLabel: "閉じる", cancelLabel: null
           });
         }).catch(function (err) {
-          if (err && (err.status === 409 || err.status === 422)) {
-            ghGet(path).then(function (cur) { return ghPut(path, payload, cur ? cur.sha : null, false); }).then(function (res) {
-              if (res && res.content && res.content.sha) ghTreeSha[file] = res.content.sha;
-              ghNoteTreeOp({ kind: "save", entry: { file: file, name: name,
-                savedAt: payload.savedAt || "", target: payload.target,
-                rate: payload.rate, targets: payload.targets,
-                mode: payload.mode, ocCap: payload.ocCap } });
-              renderDepotList();
-              ghLoadTreeList();
-              showConfirm({
-                title: "保存しました",
-                bodyHtml: "ツリー「" + esc(name) + "」をGitHubに保存しました。",
-                yesLabel: "閉じる", cancelLabel: null
-              });
-            }).catch(function () {
-              showConfirm({ title: "保存できませんでした", bodyHtml: "ツリーの保存に失敗しました。", yesLabel: "閉じる", cancelLabel: null });
-            });
-          } else {
-            showConfirm({ title: "保存できませんでした", bodyHtml: "ツリーの保存に失敗しました。", yesLabel: "閉じる", cancelLabel: null });
-          }
+          if (err && err.code === "changed") { showSaveConfirm("github", name, path, true, err.sha, true); return; }
+          showConfirm({ title: "保存できませんでした", bodyHtml: "ツリーの保存に失敗しました。" + esc(ghErrorText(err)) + "。", yesLabel: "閉じる", cancelLabel: null });
         });
       }
       (function initDepot() {
@@ -23783,39 +23991,86 @@
         renderDepotList();
       })();
 
+      /* the stored token is never put back into the page: the field
+         stays empty and an empty field keeps the stored one */
+      function ghFillConfigForm() {
+        var repoEl = document.getElementById("gh-repo");
+        var tokenEl = document.getElementById("gh-token");
+        var keepEl = document.getElementById("gh-keep-token");
+        var offBtn = document.getElementById("gh-disconnect");
+        if (repoEl) repoEl.value = ghConfig.repo;
+        if (tokenEl) {
+          tokenEl.value = "";
+          tokenEl.placeholder = ghConfig.token ? "設定済み（変更するときだけ入力）" : "Contents権限のfine-grainedトークン";
+        }
+        if (keepEl) keepEl.checked = ghConfig.keepToken;
+        if (offBtn) offBtn.hidden = !ghConfig.repo && !ghConfig.token;
+      }
       (function initGithub() {
         var repoEl = document.getElementById("gh-repo");
         var tokenEl = document.getElementById("gh-token");
-        if (repoEl) repoEl.value = ghConfig.repo;
-        if (tokenEl) tokenEl.value = ghConfig.token;
+        var keepEl = document.getElementById("gh-keep-token");
+        /* what the form asks for; a pasted repository URL is accepted.
+           null (with a message) when it is incomplete */
+        function formConfig() {
+          var repo = (repoEl ? repoEl.value : "").trim()
+            .replace(/^https?:\/\/github\.com\//i, "").replace(/\/+$/, "").replace(/\.git$/i, "");
+          var token = (tokenEl ? tokenEl.value : "").trim() || ghConfig.token;
+          if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[\x21-\x7e]+$/.test(token)) {
+            ghStatus("リポジトリ（owner/repo）とトークンを入力してください。");
+            return null;
+          }
+          return { repo: repo, token: token, keepToken: !keepEl || keepEl.checked };
+        }
+        ghFillConfigForm();
         var saveBtn = document.getElementById("gh-save-config");
         if (saveBtn) saveBtn.addEventListener("click", function () {
-          ghConfig.repo = repoEl ? repoEl.value.trim() : "";
-          ghConfig.token = tokenEl ? tokenEl.value.trim() : "";
+          var next = formConfig();
+          if (!next) return;
+          if (next.repo.toLowerCase() !== ghConfig.repo.toLowerCase()) ghResetSyncState();
+          ghConfig = next;
           ghPersist();
-          if (ghConfigured()) {
-            ghStatus("接続情報を保存しました。");
-            ghStartupSync();
-          } else {
-            ghStatus("リポジトリ（owner/repo）とトークンを入力してください。");
-          }
+          ghFillConfigForm();
+          renderFpSaveList();
+          ghStatus("接続情報を保存しました。");
+          ghStartupSync();
         });
+        /* checks the entered values only: nothing is stored or sent
+           until they are saved */
         var testBtn = document.getElementById("gh-test");
         if (testBtn) testBtn.addEventListener("click", function () {
-          ghConfig.repo = repoEl ? repoEl.value.trim() : ghConfig.repo;
-          ghConfig.token = tokenEl ? tokenEl.value.trim() : ghConfig.token;
-          if (!ghConfigured()) { ghStatus("リポジトリ（owner/repo）とトークンを入力してください。"); return; }
+          var c = formConfig();
+          if (!c) return;
           ghStatus("接続を確認しています…");
-          fetch("https://api.github.com/repos/" + ghConfig.repo.split("/").map(function (s) { return encodeURIComponent(s); }).join("/"), { headers: ghHeaders() }).then(function (res) {
-            if (res.ok) {
-              ghStatus("接続できました：" + ghConfig.repo);
+          var opts = function () { return { headers: ghHeaders(null, c.token), cache: "no-store" }; };
+          ghFetch(ghRepoUrl(c.repo), opts()).then(function (repo) {
+            if (!repo) { var err = new Error("gh"); err.status = 404; throw err; }
+            /* an empty repository answers 404 here, which is fine */
+            return ghFetch(ghRepoUrl(c.repo) + "/contents/", opts()).then(function () {
+              ghStatus("接続できました：" + c.repo + "。書き込みの権限は、最初の保存で確認します。"
+                + (repo.private === false ? "このリポジトリは公開されているため、保存した内容は誰でも見られます。" : ""));
+            });
+          }).catch(function (err) { ghStatus("接続できませんでした。" + ghErrorText(err) + "。"); });
+        });
+        var offBtn = document.getElementById("gh-disconnect");
+        if (offBtn) offBtn.addEventListener("click", function () {
+          showConfirm({
+            title: "接続の解除",
+            bodyHtml: "トークンと接続情報をこの端末から消します。<br>GitHubとこの端末に保存したデータは残ります。",
+            yesLabel: "解除する",
+            onYes: function () {
+              ghResetSyncState();
+              ghConfig = { repo: "", token: "", keepToken: true };
+              ghPersist();
+              ghFillConfigForm();
               ghLoadTreeList();
-            } else {
-              ghStatus("接続できませんでした（" + res.status + "）。リポジトリ名とトークンの権限を確認してください。");
+              ghLoadFloorList();
+              ghStatus("接続を解除しました。");
             }
-          }).catch(function () { ghStatus("接続できませんでした。通信環境を確認してください。"); });
+          });
         });
         if (ghConfigured()) ghStatus("GitHub接続は設定済みです。");
+        else if (ghConfig.repo) ghStatus("同期を再開するには、トークンを入力してください。");
       })();
 
       /* ================= tools tab: load balancer =================
@@ -26869,8 +27124,9 @@
               return { file: f.name, name: f.name.replace(/\.json$/i, ""), savedAt: "", meta: "" };
             });
           })).then(function (plans) { ghFloorIndex = plans || []; });
-        }).catch(function () {
+        }).catch(function (err) {
           if (ghFloorIndex === null) ghFloorIndex = [];
+          fpSaveStatus("GitHubの配置レイアウト一覧を読み込めませんでした。" + ghErrorText(err) + "。");
         }).then(function () {
           ghFloorLoading = false;
           renderFpSaveList();
@@ -26944,13 +27200,7 @@
               .catch(function () { return null; });
         shaP.then(function (sha) {
           if (!sha) { fpSaveStatus("配置レイアウトが見つかりませんでした。"); return null; }
-          return fetch(ghUrl("floorplans/" + file), {
-            method: "DELETE", headers: ghHeaders({ "Content-Type": "application/json" }),
-            body: JSON.stringify({ message: "satisfactory-calculator: delete floorplan " + file, sha: sha })
-          }).then(function (res) {
-            if (!res.ok) { var err = new Error("gh"); err.status = res.status; throw err; }
-            return res;
-          });
+          return ghDelete("floorplans/" + file, sha);
         }).then(function (r) {
           if (r) {
             delete ghFloorSha[file];
@@ -26959,7 +27209,12 @@
             renderFpSaveList();
             ghLoadFloorList();
           }
-        }).catch(function () { fpSaveStatus("配置レイアウトの削除に失敗しました。"); });
+        }).catch(function (err) {
+          fpSaveStatus(ghConflict(err)
+            ? "配置レイアウト「" + en.name + "」はほかの端末で更新されたため、削除しませんでした。一覧を更新しました。"
+            : "配置レイアウトの削除に失敗しました。" + ghErrorText(err) + "。");
+          if (ghConflict(err)) ghLoadFloorList();
+        });
       }
       function requestSaveFpPlan() {
         var nameEl = document.getElementById("fp-save-name");
@@ -26967,7 +27222,7 @@
         if (!name) name = (nameEl && nameEl.placeholder) || ("配置レイアウト_" + saveStamp());
         var safe = ghSafeName(name);
         if (fpSaveDest === "local") {
-          showFpSaveConfirm(name, safe, !!localFloorPlans[safe], null);
+          showFpSaveConfirm("local", name, safe, !!localFloorPlans[safe], null);
           return;
         }
         if (!ghConfigured()) return;
@@ -26978,26 +27233,28 @@
           if (go) go.disabled = false;
           fpSaveStatus("");
           if (cur && cur.sha) ghFloorSha[safe + ".json"] = cur.sha;
-          showFpSaveConfirm(name, safe, !!cur, cur ? cur.sha : null);
+          showFpSaveConfirm("github", name, safe, !!cur, cur ? cur.sha : null);
         }).catch(function () {
           if (go) go.disabled = false;
           fpSaveStatus("確認できませんでした。通信環境を確認してください。");
         });
       }
-      function showFpSaveConfirm(name, safe, exists, sha) {
+      function showFpSaveConfirm(dest, name, safe, exists, sha, changed) {
         showConfirm({
           title: "保存の確認",
-          bodyHtml: "ファイル名：floorplans/" + esc(safe + ".json") + "<br>" + (exists
+          bodyHtml: "ファイル名：floorplans/" + esc(safe + ".json") + "<br>" + (changed
+            ? "確認のあとに、ほかの端末がこの名前で保存しました。<br>上書きして保存しますか。"
+            : exists
             ? "同じ名前の配置レイアウトがすでに保存されています。<br>上書きして保存しますか。"
             : "この名前で保存しますか。"),
           yesLabel: "はい",
           noLabel: exists ? "いいえ" : null,
-          onYes: function () { doSaveFpPlan(name, safe, sha); }
+          onYes: function () { doSaveFpPlan(dest, name, safe, sha); }
         });
       }
-      function doSaveFpPlan(name, safe, sha) {
+      function doSaveFpPlan(dest, name, safe, sha) {
         var payload = fpPlanPayload(name);
-        if (fpSaveDest === "local") {
+        if (dest === "local") {
           var prev = localFloorPlans[safe];
           localFloorPlans[safe] = payload;
           if (!persistLocalFloorPlans()) {
@@ -27029,16 +27286,9 @@
           ghLoadFloorList();
           fpSaveStatus("配置レイアウト「" + name + "」をGitHubに保存しました。");
         };
-        ghPut(path, payload, sha, false).then(done).catch(function (err) {
-          if (err && (err.status === 409 || err.status === 422)) {
-            ghGet(path).then(function (cur) {
-              return ghPut(path, payload, cur ? cur.sha : null, false);
-            }).then(done).catch(function () {
-              fpSaveStatus("配置レイアウトの保存に失敗しました。");
-            });
-          } else {
-            fpSaveStatus("配置レイアウトの保存に失敗しました。");
-          }
+        ghPutNamed(path, payload, sha).then(done).catch(function (err) {
+          if (err && err.code === "changed") { showFpSaveConfirm("github", name, safe, true, err.sha, true); return; }
+          fpSaveStatus("配置レイアウトの保存に失敗しました。" + ghErrorText(err) + "。");
         });
       }
       (function initFpSave() {
