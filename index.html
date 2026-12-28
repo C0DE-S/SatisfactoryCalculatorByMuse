@@ -1524,6 +1524,13 @@
       }
       #layout-save .gen-btn { margin-top: 0; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
       body.save-bar-on #tab-layout { padding-bottom: 117px; }
+      /* a phone on its side: a button in the corner, not a bar */
+      @media (max-width: 1023px) and (max-height: 500px) {
+        #tab-layout .layout-hint { right: auto; left: 10px; }
+        #layout-save { left: auto; padding-top: 0; background: none; }
+        #layout-save .save-bar-inner { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+        #layout-save .gen-btn { display: block; width: auto; min-height: 42px; margin-left: auto; padding: 6px 18px; font-size: 14px; }
+      }
       /* ---------- result bar (calc tab) ---------- */
       .calc-bar {
         position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
@@ -1577,6 +1584,8 @@
         min-width: 0; max-width: 100%; box-sizing: border-box;
       }
       @media (max-width: 560px) { #layout-stages #layout-view { height: calc(100dvh - 218px); } }
+      @media (max-width: 1023px) and (max-height: 500px) { #layout-stages #layout-view { height: calc(100dvh - 118px); min-height: 220px; }
+        #layout-stages .layout-view-card { margin-top: 4px; } }
       /* the movable, minimisable window, one treatment for both
          the layout plan and the floor plan controls: an overlay
          over the diagram / grid, so opening, minimising or
@@ -2462,6 +2471,21 @@
       #fp-saves-body .dest-row { margin-top: 10px; }
       #fp-saves-body [hidden] { display: none; }
       #fp-saves-body .dest-row .alt-action { min-height: 44px; }
+      /* a phone on its side: the two rows of buttons share one, so
+         the grid keeps most of the little height there is */
+      @media (max-width: 1023px) and (max-height: 500px) {
+        .tool-switch { margin-top: 0; }
+        .tool-switch .alt-filter { min-height: 36px; padding: 4px 12px; }
+        .tool-switch ~ div > .stage { margin-top: 4px; }
+        .fp-grid-card { flex-flow: row wrap; }
+        .fp-grid-card .fp-bar { flex: 1 1 0; min-width: 0; height: 60px; }
+        .fp-grid-card .stage-head { flex: none; height: 60px; border-bottom: 1px solid var(--line); }
+        .fp-grid-card .fp-bar .bal-zbtn, .fp-grid-card .stage-head .bal-zbtn { min-height: 34px; }
+        .fp-grid-card .fp-grid-wrap { flex: 0 0 100%; height: max(220px, calc(100dvh - 166px)); }
+        .floor-window { top: 61px !important; max-height: max(220px, calc(100dvh - 166px)); }
+        .fp-start { flex-direction: row; width: min(600px, 94%); }
+        .fp-start-btn { flex: 1; }
+      }
     </style>
   </head>
   <body>
@@ -3020,7 +3044,6 @@
         </div>
         <div class="modal-body">
         <div class="panel-body">
-          <p class="gh-status">機械を土台の上に自分で並べる下書きです。1マスは土台1枚（8m）。計算結果の配管・ベルトまで入った図は「配置」タブにあります。</p>
           <div class="fp-size-row">
             <div class="bal-set-row"><span class="bal-set-label">横</span><select class="bal-select" id="fp-cols" aria-label="土台の横マス数"></select></div>
             <div class="bal-set-row"><span class="bal-set-label">縦</span><select class="bal-select" id="fp-rows" aria-label="土台の縦マス数"></select></div>
@@ -3108,6 +3131,7 @@
           <div class="guide">
             <h4 class="guide-h">マスと機械の大きさ</h4>
             <ul>
+              <li>機械を土台の上に並べる下書きです。計算結果の配管・ベルトまで入った図は「配置」タブにあります。</li>
               <li>1マスは土台1枚（8m×8m）です。機械は実寸どおりに描きます（製作機8×10m、製錬炉5×10m、組立機9×16mなど。パレットの数字が幅×奥行きのメートルです）。線は10マスごと（80mごと）が最も濃く、土台の境界（8m）が次に濃い実線で、マスの中の実線は4mごと、点線は2mごとです。</li>
               <li>太い辺が機械の正面です。入口と出口は辺の上の印の位置で示します。入力はオレンジの内向き三角、出力は緑の外向き三角で、実ゲームのポート色に合わせています。四角はベルト口、丸はパイプ口です。正面の太い辺の色も正面ポートに合わせます（出力だけなら緑、入力だけならオレンジ、両方ある充填機は半々）。</li>
             </ul>
@@ -28849,7 +28873,7 @@
               : (fpPick ? fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置を" + (fpNarrow() ? "タップ" : "クリック") + "（正面："
                   + fpFrontDir(fpRot) + "）。" + (fpNarrow() ? "続けて置けます" : "ドラッグで何台も並べられます")
               : fpNarrow() ? (fpItems().length ? "機械か上の名前をなぞると移動／空き：図を移動"
-                : "「機械・設定を開く」で機械を選び、図をタップ")
+                : floorWindowFolded() ? "「機械・設定を開く」で機械を選び、図をタップ" : "機械を選び、図をタップして置きます")
               : fpItems().length ? "機械をドラッグで移動、上の名前をドラッグで列ごと移動"
               : "左の一覧から機械を選んで図をクリックするか、図へドラッグして置きます"))));
           lab.title = lab.textContent;
