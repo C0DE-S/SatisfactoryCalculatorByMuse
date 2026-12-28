@@ -934,3 +934,18 @@ test("配置レイアウト：作るものを選ぶと、それを作る機械�
   await page.evaluate(() => openFloorWithPlan());
   assert.equal(await page.locator("#fp-pick-item").isVisible(), false);
 });
+
+test("配電マップ：列が多くても、開いたときに全体が見える", async (t) => {
+  for (const phone of [false, true]) {
+    const page = await openApp(t, { phone, conditions: { mode: "target", tier: 8, targets: [{ id: "motor", rate: 20 }] } });
+    await page.locator("#tabbtn-tools").click();
+    await page.locator("#toolsw-power").click();
+    const sizes = () => page.evaluate(() => ["pow-view", "pow-canvas"].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().width)));
+    const [view, map] = await sizes();
+    assert.ok(map > 0 && map <= view + 1, `図 ${map}px、枠 ${view}px`);
+    await page.locator("#pow-zin").click();
+    assert.ok((await sizes())[1] > map);
+    await page.locator("#pow-zfit").click();
+    assert.ok((await sizes())[1] <= view + 1);
+  }
+});
