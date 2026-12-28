@@ -73,7 +73,10 @@ async function setConditions(page, conditions) {
 // 「生産ツリーを生成」から配置タブの表示まで、利用者と同じ操作で進む。
 async function generate(page) {
   await page.locator("#output .gen-btn, #calc-bar-gen").filter({ visible: true }).first().click();
-  await page.locator("#done-goto").click();
+  const goto = page.locator("#done-goto"), plan = page.locator("#bus-plan");
+  // 深度「小」はすぐに配置タブへ移る。時間のかかる探索は、完了の画面から進む。
+  await goto.or(plan).filter({ visible: true }).first().waitFor();
+  if (await goto.isVisible()) await goto.click();
   await page.locator("#bus-plan").waitFor();
 }
 

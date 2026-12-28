@@ -215,6 +215,7 @@
   .calc-side .depth-box > .tier-step-row { grid-column: 2; margin-top: 6px; }
   .calc-side .tier-step-row .step-btn { min-height: 36px; }
   .calc-side .tier-step-val { font-size: 15px; }
+  .calc-side .tier-step-row .step-btn { width: 40px; }
   .calc-side .depth-box > .depth-setting { grid-column: auto; margin-top: 6px; padding-top: 6px; gap: 8px; }
   .calc-side .depth-setting .alt-setting-name { font-size: 12.5px; line-height: 1.35; }
   .calc-side .depth-setting .switch { transform: scale(.82); transform-origin: right center; margin: -3px 0 -3px -10px; }
