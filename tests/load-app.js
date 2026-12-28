@@ -1,25 +1,25 @@
 "use strict";
-// index.html の計算部分だけを、ブラウザなしで読み込む。
-// 画面要素の取得が始まる行で実行を止める。それより後ろの関数も
-// 宣言の巻き上げで使えるが、後ろで代入される変数は undefined のまま。
+// src/js/ の計算と配置の部分を、ブラウザなしで読み込む。
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { ROOT, SRC, build } = require("../scripts/build.js");
 
-const ROOT = path.join(__dirname, "..");
-const UI_START = '      var pickerEl = document.getElementById("picker");';
-const STOP = "__calc_core_loaded__";
+// このファイルから後ろは、読み込んだ時点で画面の要素を使う。関数だけを
+// 使えるようにし、中身は実行しない（そこで代入される変数は undefined のまま）。
+const UI_START = "js/ui/targets.js";
+const STOP = "__functions_only__";
 
-const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-const start = html.indexOf("<script>") + "<script>".length;
-const source = html.slice(start, html.indexOf("</script>", start));
-if (source.split(UI_START).length !== 2) {
-  throw new Error("画面処理の開始行が見つかりません。tests/load-app.js の UI_START を更新してください。");
-}
-const script = new vm.Script(
-  source.replace(UI_START, () => "throw " + JSON.stringify(STOP) + ";\n" + UI_START),
-  { filename: "index.html", lineOffset: html.slice(0, start).split("\n").length - 1 }
+const srcScript = (name, before = "") => new vm.Script(
+  '"use strict"; ' + before + fs.readFileSync(path.join(SRC, name), "utf8"),
+  { filename: path.join(SRC, name) }
 );
+
+const names = build().used.filter((name) => name.endsWith(".js"));
+const split = names.indexOf(UI_START);
+if (split < 0) throw new Error("tests/load-app.js の UI_START が見つかりません：" + UI_START);
+const core = names.slice(0, split).map((name) => srcScript(name));
+const functionsOnly = names.slice(split).map((name) => srcScript(name, "throw " + JSON.stringify(STOP) + "; "));
 
 function loadApp() {
   const app = vm.createContext({
@@ -31,12 +31,15 @@ function loadApp() {
       head: { appendChild() {} }
     }
   });
-  try {
-    script.runInContext(app);
-  } catch (e) {
-    if (e !== STOP) throw e;
+  for (const script of functionsOnly) {
+    try {
+      script.runInContext(app);
+    } catch (e) {
+      if (e !== STOP) throw e;
+    }
   }
-  // 停止位置より後ろで初期化されるキャッシュ（探索用Workerと同じ初期値）。
+  for (const script of core) script.runInContext(app);
+  // 実行しない部分で初期化されるキャッシュ（探索用Workerと同じ初期値）。
   app.tapsFitCache = {};
   app.tapsFitCount = 0;
   // 遅い環境でも同じ結果になるよう、時間による打ち切りを外す。
@@ -57,4 +60,4 @@ function plan(app, cond) {
 // vm 内のオブジェクトを通常の値に直す（deepEqual 用）。
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
-module.exports = { ROOT, loadApp, plan, plain };
+module.exports = { ROOT, srcScript, loadApp, plan, plain };

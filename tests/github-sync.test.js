@@ -1,17 +1,11 @@
 "use strict";
-// GitHub同期の部分だけを index.html から取り出し、模擬GitHubに対して動かす。
+// GitHub同期（src/js/ui/github-sync.js）だけを、模擬GitHubに対して動かす。
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const vm = require("node:vm");
-const { ROOT, plain } = require("./load-app.js");
+const { srcScript, plain } = require("./load-app.js");
 
-const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-const from = html.indexOf("      /* ================= GitHub save =");
-const to = html.indexOf("      /* ---- saved trees ", from);
-assert.ok(from > 0 && to > from, "GitHub同期の範囲が見つかりません");
-const SYNC = new vm.Script(html.slice(from, to), { filename: "github-sync" });
+const SYNC = srcScript("js/ui/github-sync.js");
 const KEY = "satisfactory-calculator-github-v1";
 const at = (minutes) => new Date(Date.now() + minutes * 60000).toISOString();
 
