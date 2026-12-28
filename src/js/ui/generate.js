@@ -201,8 +201,7 @@ function generateLayout() {
               plan.pureDemands || null))
             + ' から -' + fmtLossPct(plan) + '%'
             + (plan.limit ? '・' : '')
-          : planErrorText(plan) ? esc(planErrorText(plan))
-            + (plan.limit ? '・' : '') : '')
+          : '')
         + (plan.priorityInfo && plan.priorityInfo.apportion
           ? esc(apportionSummaryText(plan.priorityInfo))
           : plan.limit
@@ -218,7 +217,6 @@ function generateLayout() {
             var parts = [];
             var ce = targetCheckEcho(plan);
             if (ce) parts.push(ce);
-            if (planErrorText(plan)) parts.push(planErrorText(plan));
             if (planScaled(plan)) {
               parts.push((plan.targetCheck && !plan.targetCheck.reachable
                   ? '到達上限 ' : '指定 ')
@@ -324,8 +322,8 @@ function generateLayout() {
       ? "優先目標を設定した数で確保するため、ライン全体は下げていません。全機械のクロックを0.0001%刻みにそろえられる組み合わせが見つからなかったため、表示のクロックは0.0001%刻みに丸めています。"
       : "全機械のクロックを0.0001%刻みにそろえられる生産率が見つかりませんでした。表示のクロックは0.0001%刻みに丸めています。レートを下げるか、ティアを上げてベルト／パイプ上限を広げてください。") + '</p></div>';
   }
-  if (plan.rate > 0 && planErrorText(plan)) {
-    notesHtml += '<div class="calc-notes"><p>全機械・抽出機のクロックは0.0001%刻みの最近値に丸めています（目標レート・供給量・ベルト／パイプ上限に触れる場合は切り下げ）。名目レートとの流量のずれは' + esc(planErrorText(plan)) + 'です。</p></div>';
+  if (plan.rate > 0 && clockDriftNote(plan)) {
+    notesHtml += '<div class="calc-notes"><p>' + clockDriftNote(plan) + '</p></div>';
   }
   var floorNote = clockFloorNote(plan, groupsMap, cond);
   if (floorNote) notesHtml += '<div class="calc-notes"><p>' + esc(floorNote) + "</p></div>";

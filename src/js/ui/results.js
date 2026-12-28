@@ -200,8 +200,8 @@ function renderNow() {
       notes.push(plan.priorityKept
         ? "優先目標を設定した数で確保するため、ライン全体は下げていません。全機械のクロックを0.0001%刻みにそろえられる組み合わせが見つからなかったため、表示のクロックは0.0001%刻みに丸めています。"
         : "全機械のクロックを0.0001%刻みにそろえられる生産率が見つかりませんでした。表示のクロックは0.0001%刻みに丸めています。レートを下げるか、ティアを上げてベルト／パイプ上限を広げてください。");
-    } else if (planErrorText(plan)) {
-      notes.push("全機械・抽出機のクロックは0.0001%刻みの最近値に丸めています（目標レート・供給量・ベルト／パイプ上限に触れる場合は切り下げ）。名目レートとの流量のずれは" + planErrorText(plan) + "です。");
+    } else if (clockDriftNote(plan)) {
+      notes.push(clockDriftNote(plan));
     } else if (planScaled(plan)) {
       notes.push("全機械のクロックを0.0001%刻みで入力できるよう、ライン全体を" + clockPct(plan.cleanScale) + "に切り下げています（"
         + (plan.modeEff === "limit" ? "純粋な限界"
