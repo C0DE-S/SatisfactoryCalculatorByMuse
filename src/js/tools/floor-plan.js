@@ -1234,8 +1234,9 @@ function renderFloor() {
       || (fpSelList.length > 1
         ? fpSelText() + "を選択中"
         : (one >= 0 && fpItems()[one]
-        ? fpNameOf(fpItems()[one]) + "を選択中（正面："
-          + fpFrontDir(fpItems()[one].r) + "）" + (fpNarrow() ? "・空きへタップで移動" : "")
+        /* a phone's line is short, and the panel names the machine */
+        ? (fpNarrow() ? "空きをタップすると、そこへ移動（正面：" : fpNameOf(fpItems()[one]) + "を選択中（正面：")
+          + fpFrontDir(fpItems()[one].r) + "）"
         : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置をタップ"
         : (fpPick ? fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置を" + (fpNarrow() ? "タップ" : "クリック") + "（正面："
             + fpFrontDir(fpRot) + "）。" + (fpNarrow() ? "続けて置けます" : "ドラッグで何台も並べられます")
@@ -1640,15 +1641,18 @@ function initFloor() {
      non-overlapping in-bounds spot exists at all. The
      copies become the selection */
   function fpDuplicateSel() {
+    var f = balState.floor;
     if (!fpSelList.length) return false;
     if (!fpHasRoom(fpSelList.length)) return true;
-    var proposed = fpFreeSpot(fpSelList.map(function (i) { return fpItems()[i]; }), true);
+    var was = f.cols + "×" + f.rows;
+    var proposed = fpSpotOrGrow(fpSelList.map(function (i) { return fpItems()[i]; }), true);
     if (!proposed) {
       fpSelList.forEach(function (i) { var it = fpItems()[i]; fpFlash(it.t, it.x, it.y, it.r, it); });
       fpSay("空いている場所がないため複製できません");
       return true;
     }
     fpPutSelected(proposed);
+    if (was !== f.cols + "×" + f.rows) fpNotice = "土台を" + f.cols + "×" + f.rows + "マスに広げて複製しました";
     saveState(); renderFloor();
     return true;
   }
@@ -1685,13 +1689,38 @@ function initFloor() {
   fpPutFree = function (t) {
     var f = balState.floor;
     if (!fpHasRoom(1)) return;
-    var spot = fpFreeSpot([{ t: t, p: fpNextMake(t), x: 4 * f.cols, y: 4 * f.rows, r: fpRot }], false);
+    var spot = fpSpotOrGrow([{ t: t, p: fpNextMake(t), x: 4 * f.cols, y: 4 * f.rows, r: fpRot }], false);
     if (!spot) { fpSay("空いている場所がないため置けません"); return; }
     historyCommitPending();
     fpPutSelected(spot);
     fpNotice = fpNameOf(spot[0]) + "を置きました。矢印キーで動かし、Q・Eで回します";
     saveState(); renderFloor();
   };
+  /* the same on a larger foundation where this one is full: a
+     strip that surely holds them on the side where it is smaller,
+     cut back to what they took */
+  function fpSpotOrGrow(src, beside) {
+    var spot = fpFreeSpot(src, beside);
+    if (spot) return spot;
+    var f = balState.floor, was = { cols: f.cols, rows: f.rows };
+    function edge(list, axis, side) {
+      return list.reduce(function (m, it) {
+        var dm = fpDims(it.t, it.r, it), half = 4 * (axis === "x" ? dm.w : dm.d);
+        return side > 0 ? Math.max(m, it[axis] + half) : Math.min(m, it[axis] - half);
+      }, side > 0 ? 0 : Infinity);
+    }
+    function more(axis) { return Math.ceil((edge(src, axis, 1) - edge(src, axis, -1)) / 8 - 1e-6) + 2; }
+    var ways = [{ key: "rows", axis: "y", n: more("y"), across: f.cols },
+      { key: "cols", axis: "x", n: more("x"), across: f.rows }];
+    ways.sort(function (a, b) { return a.n * a.across - b.n * b.across; });
+    ways.some(function (w) {
+      f[w.key] = Math.min(FP_MAX_CELLS, was[w.key] + w.n);
+      spot = f[w.key] > was[w.key] && fpFreeSpot(src, beside);
+      f[w.key] = spot ? Math.max(was[w.key], Math.ceil(edge(spot, w.axis, 1) / 8 - 1e-6)) : was[w.key];
+      return spot;
+    });
+    return spot || null;
+  }
   /* where copies of these fit on the current floor, nearest
      first; null when nowhere */
   function fpFreeSpot(src, beside) {
@@ -1708,6 +1737,10 @@ function initFloor() {
     /* flush beside it, or past what stands there, so pressing
        again builds a row, also from its middle */
     var spanX = Math.ceil((maxX - minX) * 2 - 1e-6) / 2, spanY = Math.ceil((maxY - minY) * 2 - 1e-6) / 2;
+    /* several rows keep an aisle to the next copy, for the names
+       and belts between them */
+    var tallest = src.reduce(function (m, it) { return Math.max(m, 8 * fpDims(it.t, it.r, it).d); }, 0);
+    if (spanY > tallest + 1) spanY = Math.ceil((spanY + 8) / 8) * 8;
     var offs = beside ? [[0, spanY], [-spanX, 0], [0, -spanY]] : [[0, 0]];
     if (beside) for (var k = Math.max(1, Math.floor((8 * f.cols - maxX) / spanX)); k > 0; k--) offs.unshift([k * spanX, 0]);
     var rest = [];

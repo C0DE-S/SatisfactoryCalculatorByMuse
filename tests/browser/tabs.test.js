@@ -1065,3 +1065,26 @@ test("配置レイアウト：「戻す」は、ほかのタブで変えた条�
   for (let i = 0; i < 6; i++) { await page.keyboard.press("Control+z"); rates.push((await now()).rate); }
   assert.ok(rates.includes(6) && rates.includes(5), rates.join());
 });
+
+test("配置レイアウト：工場をまるごと複製すると、足りない土台を広げて通路を空ける", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 3, depth: 0, targets: [{ id: "motor", rate: 5 }] } });
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-plan").click();
+  const now = () => page.evaluate(() => {
+    const f = balState.floor;
+    return { cols: f.cols, rows: f.rows, n: fpItems().length, low: Math.max(...fpItems().map((it) => it.y + 4 * fpDims(it.t, it.r, it).d)) };
+  });
+  const before = await now();
+  await page.evaluate(() => { fpSetSel(fpItems().map((it, i) => i)); renderFloor(); });
+  await page.locator("#fp-dup").click();
+  const after = await now();
+  assert.equal(after.n, before.n * 2);
+  assert.ok(after.cols * after.rows > before.cols * before.rows);
+  assert.match(await page.locator("#fp-sel-lab").textContent(), /土台を\d+×\d+マスに広げて複製しました/);
+  // 複製した側の一番上は、元の一番下から1マス以上離れている。
+  const top = await page.evaluate((n) => Math.min(...fpItems().slice(n).map((it) => it.y - 4 * fpDims(it.t, it.r, it).d)), before.n);
+  assert.ok(top - before.low >= 8, `${top} - ${before.low}`);
+  await page.locator("#fp-undo").click();
+  assert.deepEqual(await now(), before);
+});
