@@ -1144,7 +1144,7 @@ function stageModel(row, stepNo, totals, opts) {
         + 'px;top:' + top + 'px;width:' + width + 'px;height:' + height + 'px">';
       html += '<div class="stage-head"><span class="step">STEP ' + stepNo + '</span>' + iconImg(iid, it.ja)
         + '<span class="st-name">' + esc(it.ja) + '</span>'
-        + (row.altId && ALT_BY_ID[row.altId] ? '<span class="alt-tag">' + esc(ALT_BY_ID[row.altId].ja) + '</span>' : '')
+        + recipeTagHtml(row)
         + (row.groupInfo ? '<span class="src-tag">専用ライン → STEP ' + row.groupInfo.consumerStep + '</span>' : '')
         + (plateOver ? '<span class="over-tag">⚠ 上限超過</span>' : '')
         + '</div>';

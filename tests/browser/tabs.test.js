@@ -1687,6 +1687,11 @@ test("計算：余った廃重油は、1回押すと石油コークスに回っ�
   assert.equal(await page.locator("#use-residue").count(), 0);
   await page.getByRole("button", { name: "元に戻す" }).click();
   assert.equal(await page.evaluate(() => state.targets.length), 2);
+  // 廃重油が出る精製機は、ゲームで選ぶレシピの名前で示す
+  await page.evaluate(() => SatCalc.setConditions({ targets: [{ id: "plastic", rate: 60 }, { id: "petroleum_coke", rate: 90 }] }));
+  await page.locator("#process-fold-head").click();
+  assert.match(await page.locator("#process-fold-body").innerText(), /廃重油\s*プラスチック/);
+  assert.ok(await page.evaluate(() => planMachineList(true).some((m) => m.p === "plastic") && !planMachineList(true).some((m) => m.p === "heavy_oil_residue")));
   // クロックの端数で残るごくわずかな量には、ボタンを出さない
   await page.evaluate(() => SatCalc.setConditions({ targets: [{ id: "circuit_board", rate: 7 }] }));
   await page.locator("#use-residue").click();

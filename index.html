@@ -529,7 +529,7 @@
       .gen-card .gen-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 14px; font-weight: 700; }
       .gen-card .gen-name b { color: var(--orange); font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 17px; white-space: nowrap; }
       .gen-card .alt-action { min-height: 44px; }
-      .gen-place { margin-top: 8px; font-size: 13px; }
+      .gen-card .gen-place { margin-top: 8px; font-size: 13px; }
       .gen-card.off { opacity: .6; }
       .gen-in { color: var(--good); font-size: 12.5px; font-weight: 700; line-height: 1.4; text-align: center; }
       #gen-geysers { flex-wrap: wrap; }
@@ -11002,6 +11002,18 @@
               ? true : undefined };
         });
       }
+      /* heavy oil residue made without an alternate recipe is what the
+         plastic recipe leaves: the item that recipe is named after */
+      function standInRecipe(row) {
+        var it = ITEMS[row.itemId || row.id];
+        return !row.altId && it && it.viaByproduct && it.recipe && it.recipe.by ? Object.keys(it.recipe.by)[0] : null;
+      }
+      /* the recipe to choose in the machine, where the item alone does
+         not tell */
+      function recipeTagHtml(row) {
+        var alt = row.altId && ALT_BY_ID[row.altId], main = standInRecipe(row);
+        return alt || main ? '<span class="alt-tag">' + esc(alt ? alt.ja : ITEMS[main].ja) + "</span>" : "";
+      }
       /* ================= UI ================= */
       /* The current inputs and the generated layout are kept in the
          browser (localStorage), so reopening or reloading the page
@@ -13758,7 +13770,7 @@
             procRows += '<div class="toc-row static"><span class="step">STEP ' + n + '</span>'
               + iconImg(iid, it.ja)
               + '<span class="toc-names"><span class="ja">' + esc(it.ja)
-              + (u.altId && ALT_BY_ID[u.altId] ? '<span class="alt-tag">' + esc(ALT_BY_ID[u.altId].ja) + '</span>' : '')
+              + recipeTagHtml(u)
               + (v.consumerStep ? '<span class="src-tag">専用ライン → STEP ' + v.consumerStep + '</span>' : '')
               + '</span><span class="en">' + esc(it.en) + '</span></span>'
               + '<span class="toc-meta">' + esc(mc.ja) + ' ×' + v.count + '台'
@@ -17301,7 +17313,7 @@
               + 'px;top:' + top + 'px;width:' + width + 'px;height:' + height + 'px">';
             html += '<div class="stage-head"><span class="step">STEP ' + stepNo + '</span>' + iconImg(iid, it.ja)
               + '<span class="st-name">' + esc(it.ja) + '</span>'
-              + (row.altId && ALT_BY_ID[row.altId] ? '<span class="alt-tag">' + esc(ALT_BY_ID[row.altId].ja) + '</span>' : '')
+              + recipeTagHtml(row)
               + (row.groupInfo ? '<span class="src-tag">専用ライン → STEP ' + row.groupInfo.consumerStep + '</span>' : '')
               + (plateOver ? '<span class="over-tag">⚠ 上限超過</span>' : '')
               + '</div>';
@@ -24176,7 +24188,7 @@
               return '<button class="toc-row" type="button" data-goto-step="' + n + '"><span class="step">STEP ' + n + '</span>'
                 + iconImg(iid2, it2.ja)
                 + '<span class="toc-names"><span class="ja">' + esc(it2.ja)
-                + (u.altId && ALT_BY_ID[u.altId] ? '<span class="alt-tag">' + esc(ALT_BY_ID[u.altId].ja) + '</span>' : '')
+                + recipeTagHtml(u)
                 + '</span><span class="en">' + esc(it2.en) + '</span></span></button>';
             }).join("") + '</div>';
 
@@ -28361,13 +28373,14 @@
         }
         units.forEach(function (u) {
           var item = u.itemId || u.id;
+          var made = standInRecipe(u) || item; /* what its recipe is called in the game */
           var g = groups[item], own = g && g.producer === u;
           var n = own ? g.groups.reduce(function (sum, gr) { return sum + gr.count; }, 0) : u.count;
           if (!(n > 0)) return;
-          var same = make.find(function (m) { return m.t === u.machine && m.p === item; });
+          var same = make.find(function (m) { return m.t === u.machine && m.p === made; });
           /* two recipes, or lines at their own clocks: no one figure */
           if (same) { same.n += n; same.c = 0; }
-          else make.push(same = { t: u.machine, p: item, n: n, c: own ? 0 : u.clock, i: {}, o: {} });
+          else make.push(same = { t: u.machine, p: made, n: n, c: own ? 0 : u.clock, i: {}, o: {} });
           addFlow(same.i, u.inputs, u.machines);
           addFlow(same.o, u.by, u.machines);
           same.o[item] = (same.o[item] || 0) + u.produced;
