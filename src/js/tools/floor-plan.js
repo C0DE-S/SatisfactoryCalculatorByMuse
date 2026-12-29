@@ -237,6 +237,7 @@ function planMachineList(ofCalc) {
     layoutCapPin = [1, 1.5, 2, 2.5].indexOf(snap.clockCap) !== -1
       ? snap.clockCap : null;
     layoutLegacyTargetPin = snap.targetCap !== true;
+    layoutLegacyWastePin = snap.byproducts !== true;
     pinAllocation(snap);
     planCache = { key: "", plan: null };
   }
@@ -248,6 +249,7 @@ function planMachineList(ofCalc) {
   var groups = planGroups(plan, units, cond).map;
   if (snap) {
     layoutLegacyTargetPin = false;
+    layoutLegacyWastePin = false;
     clearAllocationPin();
     layoutOvrPin = null;
     layoutTransportPin = null;

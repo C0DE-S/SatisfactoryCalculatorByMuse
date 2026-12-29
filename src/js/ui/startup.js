@@ -53,12 +53,14 @@ if (layoutSnapshot) {
   layoutCapPin = [1, 1.5, 2, 2.5].indexOf(layoutSnapshot.clockCap) !== -1
     ? layoutSnapshot.clockCap : null;
   layoutLegacyTargetPin = layoutSnapshot.targetCap !== true;
+  layoutLegacyWastePin = layoutSnapshot.byproducts !== true;
   pinAllocation(layoutSnapshot);
   /* a snapshot that cannot be regenerated must not stop the
      whole page on every load */
   try { generateLayout(); }
   catch (e) { layoutSnapshot = null; showToast("前回の配置を復元できませんでした。計算タブから生成し直してください。"); }
   layoutLegacyTargetPin = false;
+  layoutLegacyWastePin = false;
   clearAllocationPin();
   layoutOvrPin = null;
   layoutTransportPin = null;

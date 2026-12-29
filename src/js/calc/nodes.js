@@ -126,6 +126,10 @@ var layoutNodePin = null;
    nodes' limit rate, even above the typed target. Fresh
    plans never set it, so the typed target always caps them */
 var layoutLegacyTargetPin = false;
+/* while a layout snapshot generated before a step's byproducts
+   covered every other step's need (no byproducts marker)
+   regenerates, this pin keeps the plan it was drawn with */
+var layoutLegacyWastePin = false;
 /* while a layout snapshot generated before the priority
    check came to decide number-setting (no allocation
    marker: unchecked rows scaled at their typed ratio, or

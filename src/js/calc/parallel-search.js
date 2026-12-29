@@ -86,6 +86,7 @@ function exactWorkerMain() {
         state = m.state; altAcquired = m.altAcquired; researchDone = m.researchDone;
         nodeSpec = m.nodeSpec; layoutNodePin = m.layoutNodePin;
         layoutLegacyTargetPin = !!m.layoutLegacyTargetPin;
+        layoutLegacyWastePin = !!m.layoutLegacyWastePin;
         layoutAllocPin = m.layoutAllocPin || null;
         layoutWeightPin = m.layoutWeightPin || null;
         layoutNodeEditedPin = m.layoutNodeEditedPin; layoutTransportPin = m.layoutTransportPin;
@@ -144,7 +145,7 @@ function exactWorkerSource() {
     + "var MACHINES=null,FOOTPRINTS=null,ITEMS=null,ALT_RECIPES=[],ALT_TIER={},ALT_ROUTES={},"
     + "BASE_RESEARCH={},SEED_MAPS={},MINERS=[],PURITIES=[],OC_RESEARCH=\"\",MAM_BY_NAME={},"
     + "ALT_BY_ID={},ALT_BY_OUT={};\n"
-    + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,layoutLegacyTargetPin=false,"
+    + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,layoutLegacyTargetPin=false,layoutLegacyWastePin=false,"
     + "layoutAllocPin=null,layoutWeightPin=null,layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
     + "var clockCapPin=null,lineClockCaps=new WeakMap(),transportCapTier=9,tapsFitCache={},tapsFitCount=0,autoSpecOverride=null,usedSpecOverride=null,MINED=null;\n"
     + "var difficultyCache={},DIFFICULTY_POWER=" + DIFFICULTY_POWER + ",RECIPE_TIER=" + JSON.stringify(RECIPE_TIER) + ";\n"
@@ -375,6 +376,7 @@ function createParallelExactSearch(limits) {
       researchDone: cloneForWorker(researchDone), nodeSpec: cloneForWorker(nodeSpec),
       layoutNodePin: cloneForWorker(layoutNodePin),
       layoutLegacyTargetPin: layoutLegacyTargetPin,
+      layoutLegacyWastePin: layoutLegacyWastePin,
       layoutAllocPin: layoutAllocPin,
       /* worked out here: the workers do not carry the program */
       layoutWeightPin: cloneForWorker(allocationWeights()),
@@ -465,7 +467,7 @@ function depthJa(id) {
 }
 function optimizedOverrides() {
   if (layoutOvrPin) return layoutOvrPin;
-  var key = [JSON.stringify(targetList()), state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", layoutLegacyTargetPin ? "legacyTarget" : "", layoutAllocPin || "", JSON.stringify(nodeSpec),
+  var key = [JSON.stringify(targetList()), state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", layoutLegacyTargetPin ? "legacyTarget" : "", layoutLegacyWastePin ? "legacyWaste" : "", layoutAllocPin || "", JSON.stringify(nodeSpec),
     state.useUnacquiredAlt ? "1" : "0", searchDepth === "off" ? "off" : "small",
     state.tier, state.useTierAlt ? "1" : "0", state.useUnresearchedAlt ? "1" : "0",
     state.nodeMaximize ? "1" : "0", state.recipeMix ? "1" : "0",
@@ -524,7 +526,7 @@ function computePlan() {
     state.useUnresearchedAlt ? "1" : "0",
     state.nodeMaximize ? "1" : "0",
     layoutClockPin || "", layoutCapPin || "",
-    layoutLegacyTargetPin ? "legacyTarget" : "",
+    layoutLegacyTargetPin ? "legacyTarget" : "", layoutLegacyWastePin ? "legacyWaste" : "",
     layoutAllocPin || "", JSON.stringify(allocationWeights()),
     JSON.stringify(nodeSpec),
     JSON.stringify(layoutNodePin), JSON.stringify(layoutNodeEditedPin),
