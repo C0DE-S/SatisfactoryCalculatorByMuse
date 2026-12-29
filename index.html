@@ -2130,7 +2130,7 @@
       .pw-mach-top { fill: var(--orange-deep); }
       .pw-mnum { fill: #5d646e; }
       .pw-mnum-t { font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 12.5px; fill: #fff; text-anchor: middle; }
-      .pw-col-lab { font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 14px; fill: var(--orange); text-anchor: middle; letter-spacing: .05em; }
+      .pw-col-lab { font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 14px; fill: var(--orange); text-anchor: middle; }
       .pw-in { fill: var(--orange); }
       .pw-in-lab { font-weight: 700; font-size: 14px; fill: var(--ink); }
       .from-plan { margin: 4px 0 8px; }
@@ -27174,7 +27174,7 @@
           /* the fitted whole view is 100%: zooming out below it is
              allowed down to 50% of fit, on every path (buttons,
              ctrl+wheel, pinch) */
-          max = Math.max(fit * 3, opts && opts.minMaxScale
+          max = Math.max(fit * 3, opts && opts.readable ? 2 * opts.readable(fit) : 0, opts && opts.minMaxScale
             ? (typeof opts.minMaxScale === "function" ? opts.minMaxScale(natW) : opts.minMaxScale) : 0);
           /* the fitted height is a floor, not the height: a
              viewport stretched taller by its card (the wide
@@ -27183,7 +27183,7 @@
           view.style.height = "";
           /* a canvas too wide to be read when it fits starts at a
              readable size instead, and is panned */
-          start = Math.max(fit, opts && opts.readable ? opts.readable() : 0);
+          start = Math.max(fit, opts && opts.readable ? opts.readable(fit) : 0);
           var fitH = Math.round(natH * fit);
           if (start > fit) fitH = Math.ceil(natH * start);
           if (opts && opts.maxFitHeight) fitH = Math.min(fitH, opts.maxFitHeight());
@@ -27706,7 +27706,9 @@
           var lastPoleY = cd.spans[cd.spans.length - 1].y;
           s += '<line class="pw-trunk" x1="' + cd.lx + '" y1="' + SPINE_Y + '" x2="' + cd.lx + '" y2="' + lastPoleY + '" />';
           s += '<circle class="pw-tap" cx="' + cd.lx + '" cy="' + SPINE_Y + '" r="3.5" />';
-          s += '<text class="pw-col-lab" x="' + (cd.cx + BOX_W / 2) + '" y="' + (Y0 - 14) + '">' + (cd.item ? powLabel(ITEMS[cd.item].ja) : (ci + 1) + "列目") + '</text>';
+          powLabel(cd.item ? ITEMS[cd.item].ja : (ci + 1) + "列目").forEach(function (line, k, all) {
+            s += '<text class="pw-col-lab" x="' + (cd.cx + BOX_W / 2) + '" y="' + (Y0 - 14 - 15 * (all.length - 1 - k)) + '">' + esc(line) + '</text>';
+          });
           cd.spans.forEach(function (sp) {
             for (var c = sp.a; c <= sp.b; c++) {
               s += '<line class="pw-wire" x1="' + cd.lx + '" y1="' + sp.y + '" x2="' + cd.cx + '" y2="' + machCY(c) + '" />';
@@ -27743,12 +27745,21 @@
           document.getElementById("pow-zin"), document.getElementById("pow-zout"), document.getElementById("pow-zfit"), null,
           /* the whole map across the card, a small one not blown up */
           { natWidth: function (viewW) { return Math.max(W, Math.round(viewW / 1.4)); },
-            /* a phone would show the whole map in letters of 5px */
-            readable: function () { return window.innerWidth <= 560 ? 0.72 : 0; } });
+            /* a phone, or many columns, would show the whole map in
+               letters of 5px */
+            readable: function (fit) { return fit < 0.6 ? 0.72 : 0; } });
       }
-      /* a column is nine letters wide */
+      /* a column is nine letters wide: a longer name takes two lines,
+         parted where a word ends nearest its middle */
       function powLabel(name) {
-        return esc(name.length > 9 ? name.slice(0, 8) + "…" : name) + (name.length > 9 ? "<title>" + esc(name) + "</title>" : "");
+        if (name.length <= 9) return [name];
+        var at = 0;
+        for (var k = name.length - 10; k <= 9; k++) {
+          var ends = /[・の]/.test(name[k - 1]) || /[ァ-ヺー][^ァ-ヺ・ーの]|[A-Z][^A-Zの]|[^ァ-ヺ・ー][ァ-ヺ]/.test(name.slice(k - 1, k + 1));
+          if (ends && (!at || Math.abs(2 * k - name.length) < Math.abs(2 * at - name.length))) at = k;
+        }
+        at = at || Math.ceil(name.length / 2);
+        return [name.slice(0, at), name.slice(at)];
       }
       function powFromPlan() {
         if (!powPlanRows().rows.length) { showToast("入れる機械がありません。計算タブで目標を設定してください。"); return; }

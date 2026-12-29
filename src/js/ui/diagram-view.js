@@ -129,7 +129,7 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
     /* the fitted whole view is 100%: zooming out below it is
        allowed down to 50% of fit, on every path (buttons,
        ctrl+wheel, pinch) */
-    max = Math.max(fit * 3, opts && opts.minMaxScale
+    max = Math.max(fit * 3, opts && opts.readable ? 2 * opts.readable(fit) : 0, opts && opts.minMaxScale
       ? (typeof opts.minMaxScale === "function" ? opts.minMaxScale(natW) : opts.minMaxScale) : 0);
     /* the fitted height is a floor, not the height: a
        viewport stretched taller by its card (the wide
@@ -138,7 +138,7 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
     view.style.height = "";
     /* a canvas too wide to be read when it fits starts at a
        readable size instead, and is panned */
-    start = Math.max(fit, opts && opts.readable ? opts.readable() : 0);
+    start = Math.max(fit, opts && opts.readable ? opts.readable(fit) : 0);
     var fitH = Math.round(natH * fit);
     if (start > fit) fitH = Math.ceil(natH * start);
     if (opts && opts.maxFitHeight) fitH = Math.min(fitH, opts.maxFitHeight());

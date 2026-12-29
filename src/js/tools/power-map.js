@@ -203,7 +203,9 @@ function renderPowOutput() {
     var lastPoleY = cd.spans[cd.spans.length - 1].y;
     s += '<line class="pw-trunk" x1="' + cd.lx + '" y1="' + SPINE_Y + '" x2="' + cd.lx + '" y2="' + lastPoleY + '" />';
     s += '<circle class="pw-tap" cx="' + cd.lx + '" cy="' + SPINE_Y + '" r="3.5" />';
-    s += '<text class="pw-col-lab" x="' + (cd.cx + BOX_W / 2) + '" y="' + (Y0 - 14) + '">' + (cd.item ? powLabel(ITEMS[cd.item].ja) : (ci + 1) + "列目") + '</text>';
+    powLabel(cd.item ? ITEMS[cd.item].ja : (ci + 1) + "列目").forEach(function (line, k, all) {
+      s += '<text class="pw-col-lab" x="' + (cd.cx + BOX_W / 2) + '" y="' + (Y0 - 14 - 15 * (all.length - 1 - k)) + '">' + esc(line) + '</text>';
+    });
     cd.spans.forEach(function (sp) {
       for (var c = sp.a; c <= sp.b; c++) {
         s += '<line class="pw-wire" x1="' + cd.lx + '" y1="' + sp.y + '" x2="' + cd.cx + '" y2="' + machCY(c) + '" />';
@@ -240,12 +242,21 @@ function renderPowOutput() {
     document.getElementById("pow-zin"), document.getElementById("pow-zout"), document.getElementById("pow-zfit"), null,
     /* the whole map across the card, a small one not blown up */
     { natWidth: function (viewW) { return Math.max(W, Math.round(viewW / 1.4)); },
-      /* a phone would show the whole map in letters of 5px */
-      readable: function () { return window.innerWidth <= 560 ? 0.72 : 0; } });
+      /* a phone, or many columns, would show the whole map in
+         letters of 5px */
+      readable: function (fit) { return fit < 0.6 ? 0.72 : 0; } });
 }
-/* a column is nine letters wide */
+/* a column is nine letters wide: a longer name takes two lines,
+   parted where a word ends nearest its middle */
 function powLabel(name) {
-  return esc(name.length > 9 ? name.slice(0, 8) + "…" : name) + (name.length > 9 ? "<title>" + esc(name) + "</title>" : "");
+  if (name.length <= 9) return [name];
+  var at = 0;
+  for (var k = name.length - 10; k <= 9; k++) {
+    var ends = /[・の]/.test(name[k - 1]) || /[ァ-ヺー][^ァ-ヺ・ーの]|[A-Z][^A-Zの]|[^ァ-ヺ・ー][ァ-ヺ]/.test(name.slice(k - 1, k + 1));
+    if (ends && (!at || Math.abs(2 * k - name.length) < Math.abs(2 * at - name.length))) at = k;
+  }
+  at = at || Math.ceil(name.length / 2);
+  return [name.slice(0, at), name.slice(at)];
 }
 function powFromPlan() {
   if (!powPlanRows().rows.length) { showToast("入れる機械がありません。計算タブで目標を設定してください。"); return; }

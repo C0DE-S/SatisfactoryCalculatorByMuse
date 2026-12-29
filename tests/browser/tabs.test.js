@@ -1502,3 +1502,16 @@ test("配置レイアウト：拡大中に選んだ機械が画面の外へ移�
   await page.keyboard.press("e");
   assert.equal(await at(), was);
 });
+
+test("配電マップ：とても長い品目名も全部出し、列がとても多いときは読める大きさで始める", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 9, depth: 0, targets: [{ id: "thermal_propulsion_rocket", rate: 1 }] } });
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-power").click();
+  const names = await page.evaluate(() => Object.values(ITEMS).filter((i) => powLabel(i.ja).join("") !== i.ja || powLabel(i.ja).some((l) => l.length > 10)).map((i) => i.ja));
+  assert.deepEqual(names, []);
+  const label = page.locator(".pw-col-lab").first();
+  assert.ok((await label.boundingBox()).height > 11);
+  await page.locator("#pow-zfit").click(); // 全体は1回で見える
+  const [map, view] = [await page.locator("#pow-canvas").boundingBox(), await page.locator("#pow-view").boundingBox()];
+  assert.ok(map.width <= view.width + 1);
+});
