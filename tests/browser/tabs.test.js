@@ -1509,9 +1509,28 @@ test("配電マップ：とても長い品目名も全部出し、列がとて�
   await page.locator("#toolsw-power").click();
   const names = await page.evaluate(() => Object.values(ITEMS).filter((i) => powLabel(i.ja).join("") !== i.ja || powLabel(i.ja).some((l) => l.length > 10)).map((i) => i.ja));
   assert.deepEqual(names, []);
-  const label = page.locator(".pw-col-lab").first();
-  assert.ok((await label.boundingBox()).height > 11);
+  // 書体で高さが変わるので、図の倍率で確かめる（14pxの文字が10px以上）
+  assert.ok(await page.evaluate(() => new DOMMatrix(document.getElementById("pow-canvas").style.transform).a) >= 0.72);
   await page.locator("#pow-zfit").click(); // 全体は1回で見える
   const [map, view] = [await page.locator("#pow-canvas").boundingBox(), await page.locator("#pow-view").boundingBox()];
   assert.ok(map.width <= view.width + 1);
+});
+
+test("配置図：PCでは、ふつうのホイールで下まで見られる", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 9, depth: 0, targets: [{ id: "heavy_modular_frame", rate: 10 }] } });
+  await page.evaluate(() => window.SatCalc.generate());
+  await page.locator("#tabbtn-layout").click();
+  const at = () => page.evaluate(() => {
+    const c = document.getElementById("layout-canvas").getBoundingClientRect(), v = document.getElementById("layout-view").getBoundingClientRect();
+    return { top: c.top - v.top, below: c.bottom - v.bottom };
+  });
+  const v = await page.locator("#layout-view").boundingBox();
+  await page.mouse.move(v.x + v.width * 0.7, v.y + v.height / 2);
+  const was = await at();
+  assert.ok(was.below > 1);
+  await page.mouse.wheel(0, 60);
+  await page.waitForFunction((top) => document.getElementById("layout-canvas").getBoundingClientRect().top - document.getElementById("layout-view").getBoundingClientRect().top < top, was.top);
+  for (let k = 0; k < 40; k++) await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(200);
+  assert.ok(Math.abs((await at()).below) < 2); // 端で止まる
 });

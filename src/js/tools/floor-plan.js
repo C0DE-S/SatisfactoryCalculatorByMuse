@@ -1570,7 +1570,7 @@ function initFloor() {
       edgeRoom: function () { return fpNarrow() ? 40 : null; },
       inset: viewRoom,
       panGate: fpSpacePan,
-      wheelPans: true,
+      wheelPans: function () { return true; },
       interactive: function (e) {
         if (!e.target.closest) return false;
         /* space held: grab anywhere and pan, machines
