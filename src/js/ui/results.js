@@ -184,7 +184,7 @@ function renderNow() {
     }).forEach(function (r) {
       html += '<div class="raw-cell surplus"><div class="n">' + iconImg(r.id, ITEMS[r.id].ja) + esc(ITEMS[r.id].ja) + '</div><div class="v num">' + fmt(r.rate) + ' <span class="u">' + unit(r.id) + "</span></div></div>";
     });
-    html += "</div>";
+    html += "</div>" + residueHtml(res.surplus);
   }
 
   /* notes live with the result and appear only when they apply to
@@ -261,6 +261,8 @@ function renderNow() {
     document.getElementById("build-cost-body").hidden = !foldOpen.build;
     if (foldOpen.build) revealFold(bcHead.parentElement);
   });
+  var useUp = document.getElementById("use-residue");
+  if (useUp) useUp.addEventListener("click", useUpResidue);
   var pfHead = document.getElementById("process-fold-head");
   if (pfHead) pfHead.addEventListener("click", function () {
     foldOpen.process = !foldOpen.process;
@@ -293,4 +295,33 @@ function buildCostHtml(plan, totals, cond) {
     + cost.buildings.map(function (b) { return esc(b.ja) + " " + fmtInt(b.count) + "台"; }).join("、")
     + "を建てる分です。ベルト、パイプ、分配器、合流器、土台、電線は含みません。</p>"
     + '<div class="raw-grid">' + cells + "</div></div></div>";
+}
+/* heavy oil residue nobody takes fills its pipe and stops the
+   refineries that give it, and no sink takes a fluid: one press
+   turns all of it into coke, which a belt and a sink do take */
+var COKE = "petroleum_coke";
+function residueCoke(surplus) {
+  var left = surplus.find(function (r) { return r.id === "heavy_oil_residue"; }), rec = ITEMS[COKE].recipe;
+  var listed = state.targets.some(function (t) { return t.id === COKE; });
+  if (!left || state.mode !== "target" || (!listed && state.targets.length >= TARGET_MAX)) return 0;
+  return left.rate * rec.out / rec.in.heavy_oil_residue;
+}
+function residueHtml(surplus) {
+  var coke = residueCoke(surplus);
+  return coke > 0 ? '<div class="residue"><p>廃重油は、たまると精製機が止まります。</p><button class="alt-action" id="use-residue" type="button">'
+    + iconImg(COKE, "") + "石油コークス " + fmt(coke) + " 個/分にして使い切る</button></div>" : "";
+}
+function useUpResidue() {
+  var coke = residueCoke(computePlan().res.surplus);
+  if (!(coke > 0)) return;
+  historyCommitPending(); /* its own undo step, for the toast's button */
+  var row = state.targets.find(function (t) { return t.id === COKE; });
+  state.targets = normTargets(row ? state.targets.map(function (t) {
+    return t === row ? Object.assign({}, t, { rate: t.rate + coke, rateText: null }) : t;
+  }) : state.targets.concat({ id: COKE, rate: coke }), true);
+  syncTargetMirror();
+  renderTargetRows();
+  syncPickerPressed();
+  render();
+  showToast("「" + ITEMS[COKE].ja + "」を" + (row ? "増やしました。" : "生産目標に足しました。"), true);
 }
