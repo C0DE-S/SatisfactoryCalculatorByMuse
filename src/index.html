@@ -657,6 +657,8 @@
         <button class="legend-head fold-head" type="button" aria-expanded="false" aria-controls="fp-saves-body"><span class="tick" aria-hidden="true"></span>保存・共有<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>
         <div class="legend-body" id="fp-saves-body" hidden>
           <input class="gh-input" id="fp-save-name" type="text" placeholder="" autocomplete="off" aria-label="配置レイアウト名" />
+          <span class="gh-label">メモ</span>
+          <textarea class="gh-input" id="fp-memo" rows="3" placeholder="自由記述のメモ" autocomplete="off" aria-label="配置レイアウトのメモ"></textarea>
           <div class="dest-row" role="group" aria-label="保存先">
             <button class="alt-filter dest-btn" id="fp-dest-local" type="button" aria-pressed="true">この端末</button>
             <button class="alt-filter dest-btn" id="fp-dest-gh" type="button" aria-pressed="false">GitHub</button>
@@ -665,8 +667,6 @@
             <button class="alt-action" id="fp-image" type="button">画像で保存</button>
             <button class="alt-action" id="fp-save-refresh" type="button">一覧を更新</button>
           </div>
-          <span class="gh-label">メモ</span>
-          <textarea class="gh-input" id="fp-memo" rows="3" placeholder="自由記述のメモ" autocomplete="off" aria-label="配置レイアウトのメモ"></textarea>
           <p class="gh-status" id="fp-save-status" aria-live="polite"></p>
           <div id="fp-save-list"></div>
         </div>

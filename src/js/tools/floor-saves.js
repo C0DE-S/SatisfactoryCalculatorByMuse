@@ -46,11 +46,21 @@ function fpPlanPayload(name) {
     floor: JSON.parse(JSON.stringify(balState.floor))
   };
 }
+/* what a hand-drawn plan is for: the item no other machine in
+   it uses, the latest one in the game where there are more */
+function fpHandGoal() {
+  var made = fpMakeByHand().filter(function (m) { return m.p; });
+  return made.filter(function (m) {
+    return !made.some(function (o) { return o.p !== m.p && o.i[m.p]; });
+  }).sort(function (a, b) { return (RECIPE_TIER[b.p] || 1) - (RECIPE_TIER[a.p] || 1) || b.n - a.n; })
+    .map(function (m) { return m.p; })[0] || null;
+}
 /* the name used when none is typed: what the plan makes, or
    numbered past the ones already saved */
 function fpDefaultName() {
   var last = null;
   balState.floor.make.forEach(function (m) { if (m.p) last = m.p; });
+  if (!last) last = fpHandGoal();
   return freeSaveName(last ? ITEMS[last].ja + "の工場" : "配置レイアウト", localFloorPlans, ghFloorIndex);
 }
 function fpSyncSaveName() {
@@ -100,8 +110,8 @@ function renderFpSaveList() {
     var dateTxt = "";
     if (en.savedAt) { var d = new Date(en.savedAt); if (!isNaN(d.getTime())) dateTxt = d.toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" }); }
     info.innerHTML = '<span class="gh-tree-name">' + esc(en.name) + "</span> "
-      + '<span class="src-badge' + (en.src === "github" ? " gh" : "") + '">'
-      + (en.src === "github" ? "GitHub" : "端末") + "</span>"
+      + (configured ? '<span class="src-badge' + (en.src === "github" ? " gh" : "") + '">'
+        + (en.src === "github" ? "GitHub" : "端末") + "</span>" : "")
       + (dateTxt ? ' <span class="gh-tree-date">' + esc(dateTxt) + "</span>" : "")
       + (en.meta ? '<span class="gh-tree-meta">' + esc(en.meta) + "</span>" : "");
     var acts = document.createElement("span");
@@ -269,14 +279,9 @@ function requestSaveFpPlan() {
 }
 function showFpSaveConfirm(dest, name, safe, exists, sha, changed) {
   if (!exists && !changed) { doSaveFpPlan(dest, name, safe, sha); return; }
-  showConfirm({
-    title: "保存の確認",
-    bodyHtml: "ファイル名：floorplans/" + esc(safe + ".json") + "<br>" + (changed
-      ? "確認のあとに、ほかの端末がこの名前で保存しました。<br>上書きして保存しますか。"
-      : "同じ名前の配置レイアウトがすでに保存されています。<br>上書きして保存しますか。"),
-    yesLabel: "はい",
-    noLabel: exists ? "いいえ" : null,
-    onYes: function () { doSaveFpPlan(dest, name, safe, sha); }
+  askOverwrite(name, changed, localFloorPlans, ghFloorIndex, function (as) {
+    if (as === name) doSaveFpPlan(dest, name, safe, sha);
+    else doSaveFpPlan(dest, as, ghSafeName(as), null);
   });
 }
 function doSaveFpPlan(dest, name, safe, sha) {
