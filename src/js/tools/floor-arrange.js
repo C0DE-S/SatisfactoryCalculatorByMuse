@@ -19,7 +19,9 @@ function fpArrangeRows(want, cols, rows, keep, top) {
   var width = cols * 8, depth = rows * 8, put = [];
   var solid = keep.map(function (it) {
     var dm = fpDims(it.t, it.r, it);
-    return { l: it.x - 4 * dm.w, r: it.x + 4 * dm.w, t: it.y - 4 * dm.d, b: it.y + 4 * dm.d };
+    /* rows from the top keep the aisle to what stands there */
+    var by = fpRowsFromTop && it.t !== "blocked" ? FP_AISLE : 0, beside = by ? FP_GROUP_GAP : 0;
+    return { l: it.x - 4 * dm.w - beside, r: it.x + 4 * dm.w + beside, t: it.y - 4 * dm.d - by, b: it.y + 4 * dm.d + by };
   });
   var y = top, x = 0, tall = 0;
   function newRow() { y += tall ? tall + FP_AISLE : 4; x = 0; tall = 0; }
@@ -42,8 +44,12 @@ function fpArrangeRows(want, cols, rows, keep, top) {
   }
   return put;
 }
+/* laying a plan out again: its old rows are gone from over what
+   the user added below them, so that room is open again */
+var fpRowsFromTop = false;
 function fpArrangeTop(items) {
   var low = 0;
+  if (fpRowsFromTop) return FP_AISLE;
   items.forEach(function (it) {
     if (it.t !== "blocked") low = Math.max(low, it.y + 4 * fpDims(it.t, it.r, it).d);
   });
@@ -377,7 +383,7 @@ function fpRearrange(size, floors) {
     });
   })) { f.cols = was.cols; f.rows = was.rows; }
   f.auto = undefined;
-  fpAutoArrange(fixed, floors, !!(size || floors));
+  fpAutoArrange(fixed, floors, !!(size || floors), true);
 }
 /* whether the plan's machines all stand as the button put
    them, so that they can be laid out anew without asking */
@@ -387,13 +393,21 @@ function fpUntouched() {
     && !f.floors.some(function (fl) { return fl.items.some(function (it) { return it.b; }); });
 }
 /* stay: asked for in the settings window, which then stays open */
-function fpAutoArrange(fixed, floors, stay) {
+function fpAutoArrange(fixed, floors, stay, again) {
   var f = balState.floor, want = fpLeft().filter(function (m) { return FP_BY_ID[m.t]; });
   if (!want.length) return;
   historyCommitPending();
   var fresh = !f.floors.some(function (fl) { return fl.items.some(fpOfPlan); });
   var from = { cols: f.cols, rows: f.rows };
-  var got = fpArrangePlan(want, fixed, floors), total = 0, grown = got.cols !== f.cols || got.rows !== f.rows;
+  var got = fpArrangePlan(want, fixed, floors);
+  if (again && !fpNoMachines()) {
+    fpRowsFromTop = true;
+    var open = fpArrangePlan(want, fixed, floors);
+    fpRowsFromTop = false;
+    if (open.left < got.left || (open.left === got.left
+      && open.cols * open.rows * open.floors.length < got.cols * got.rows * got.floors.length)) got = open;
+  }
+  var total = 0, grown = got.cols !== f.cols || got.rows !== f.rows;
   f.cols = got.cols; f.rows = got.rows;
   got.floors.forEach(function (items, i) {
     if (!f.floors[f.cur + i]) f.floors.push({ items: [] });

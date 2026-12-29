@@ -1710,3 +1710,20 @@ test("計算：余った廃重油は、1回押すと石油コークスに回っ�
   await page.locator("#use-residue").click();
   assert.equal(await page.locator("#use-residue").count(), 0);
 });
+
+test("配置レイアウト：下に発電機を足した工場を並べ直すと、空いた上から並び、発電機は動かない", async (t) => {
+  const page = await openApp(t, { conditions: { targets: [{ id: "motor", rate: 5 }] } });
+  const got = await page.evaluate(() => {
+    openFloorWithPlan(true);
+    fpAddRows("coal_generator", 4);
+    const gens = () => JSON.stringify(fpItems().filter((m) => m.t === "coal_generator").map((m) => [m.x, m.y]));
+    const before = gens();
+    SatCalc.setConditions({ targets: [{ id: "motor", rate: 10 }] });
+    fpTakePlan(true);
+    fpRearrange();
+    const items = fpItems(), top = (m) => m.y - FP_BY_ID[m.t].md / 2;
+    return { same: gens() === before, left: fpLeft().length, top: Math.min(...items.map(top)),
+      fit: items.every((m, i) => fpFits(m.t, m.x, m.y, m.r, i, m)) };
+  });
+  assert.deepEqual(got, { same: true, left: 0, top: 8, fit: true });
+});
