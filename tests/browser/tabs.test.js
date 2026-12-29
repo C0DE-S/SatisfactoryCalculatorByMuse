@@ -1676,6 +1676,9 @@ test("配置レイアウト：幅の狭いスマホでも、機械の一覧は2�
     return { cols: new Set(chips.map((b) => Math.round(b.getBoundingClientRect().left))).size,
       cut: chips.concat(document.getElementById("fp-open")).filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent) };
   }), { cols: 2, cut: [] });
+  // 横向きでは空いた幅の分だけ列が増える
+  await page.setViewportSize({ width: 844, height: 390 });
+  assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll("#fp-palette .alt-filter")].map((b) => Math.round(b.getBoundingClientRect().left))).size), 4);
 });
 
 test("計算：余った廃重油は、1回押すと石油コークスに回って余らなくなる", async (t) => {
