@@ -1607,10 +1607,27 @@ test("配置レイアウト：別の品目を計算したら、今の工場に�
   assert.ok(Math.abs(got.flow.modular_frame - 10) < 0.01 && Math.abs(got.flow.motor - 10) < 0.01);
   Object.keys(got.flow).forEach((id) => assert.ok(got.flow[id] > -0.01 || /_ore$|^coal$/.test(id), id + " " + got.flow[id]));
   assert.equal(await page.locator("#fp-stale").isVisible(), false);
+  assert.equal(await page.locator("#fp-save-name").getAttribute("placeholder"), "モジュラー・フレームとモーターの工場");
   await page.locator("#fp-undo").click(); // 1回で戻る
   assert.deepEqual(await page.evaluate(() => fpItems().map((i) => [i.t, i.p, i.x, i.y].join())), before);
   // 手で動かした工場があるとき、配置タブから来ても、足すか並べ直すかを選べる
   await page.evaluate(() => { fpItems()[0].y += 1; saveState(); SatCalc.generate(); openFloorWithPlan(); });
   assert.equal(await page.evaluate(() => fpItems().length), before.length);
   assert.equal(await page.locator("#fp-stale-add").isVisible(), true);
+});
+
+test("配置レイアウト：発電機も実寸で置け、建てる素材が出る", async (t) => {
+  const page = await openApp(t);
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.locator('[data-fp-pick="coal_generator"]').click();
+  const g = await page.locator("#fp-grid").boundingBox();
+  await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
+  await page.keyboard.press("Escape");
+  const box = await page.locator("#fp-grid .fp-mach").boundingBox();
+  assert.ok(Math.abs(box.width / g.width - 10 / 80) < 0.01 && Math.abs(box.height / g.height - 26 / 64) < 0.01);
+  await page.locator("#fp-cost summary").click();
+  assert.match(await page.locator("#fp-cost").innerText(), /強化鉄板\s*20/);
+  // どの発電機も、発電所の表にある名前と同じ
+  assert.deepEqual(await page.evaluate(() => ["coal", "fuel", "nuclear"].filter((k) => !FP_MACHINES.some((m) => m.ja === GENERATORS[k].ja))), []);
 });

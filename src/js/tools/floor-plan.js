@@ -30,6 +30,10 @@ var FP_MACHINES = [
   { id: "converter",   ja: "変換機",           mw: 16, md: 16, io: { ib: 2, ob: 1, op: 1 }, g: "変", c: "#a05fd0" },
   { id: "accelerator", ja: "粒子加速器",       mw: 24, md: 38, io: { ib: 2, ip: 1, ob: 1 }, g: "粒", c: "#5fb0d0" },
   { id: "quantum",     ja: "量子エンコーダー", mw: 22, md: 50, io: { ib: 3, ip: 1, ob: 1, op: 1 }, g: "量", c: "#8a5fd0" },
+  /* sizes and costs: satisfactory.wiki.gg, one page per generator */
+  { id: "coal_generator", ja: "石炭発電機",    mw: 10, md: 26, io: { ib: 1, ip: 1 }, g: "石", c: "#8f8577" },
+  { id: "fuel_generator", ja: "燃料式発電機",  mw: 20, md: 20, io: { ip: 1 }, g: "燃", c: "#c98a4a" },
+  { id: "geothermal_generator", ja: "地熱発電機", mw: 19, md: 20, io: {}, g: "地", c: "#b5574a" },
   { id: "nuclear_power_plant", ja: "原子力発電所", mw: 36, md: 43, io: { ib: 1, ip: 1, ob: 1 }, g: "原", c: "#a8c74c" },
   /* space elevator: 50m wide (the long edge is the
      front) x 47m deep, three belt inputs on the rear

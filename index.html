@@ -4533,6 +4533,9 @@
         particle_accelerator: { turbo_motor: 10, supercomputer: 10, fused_modular_frame: 25, cooling_system: 50, quickwire: 500 },
         converter: { fused_modular_frame: 10, cooling_system: 25, radio_control_unit: 50, sam_fluctuator: 100 },
         quantum_encoder: { turbo_motor: 20, supercomputer: 20, cooling_system: 50, time_crystal: 50, ficsite_trigon: 100 },
+        coal_generator: { reinforced_iron_plate: 20, rotor: 10, cable: 30 },
+        fuel_generator: { motor: 15, encased_industrial_beam: 15, copper_sheet: 30, rubber: 50, quickwire: 50 },
+        geothermal_generator: { motor: 10, modular_frame: 25, high_speed_connector: 25, copper_sheet: 50, wire: 250 },
         nuclear_power_plant: { supercomputer: 10, heavy_modular_frame: 25, alclad_aluminum_sheet: 100, cable: 200, concrete: 250 },
         miner1: { portable_miner: 1, iron_plate: 10, concrete: 10 },
         miner2: { portable_miner: 2, encased_industrial_beam: 10, steel_pipe: 20, modular_frame: 10 },
@@ -28046,6 +28049,10 @@
         { id: "converter",   ja: "変換機",           mw: 16, md: 16, io: { ib: 2, ob: 1, op: 1 }, g: "変", c: "#a05fd0" },
         { id: "accelerator", ja: "粒子加速器",       mw: 24, md: 38, io: { ib: 2, ip: 1, ob: 1 }, g: "粒", c: "#5fb0d0" },
         { id: "quantum",     ja: "量子エンコーダー", mw: 22, md: 50, io: { ib: 3, ip: 1, ob: 1, op: 1 }, g: "量", c: "#8a5fd0" },
+        /* sizes and costs: satisfactory.wiki.gg, one page per generator */
+        { id: "coal_generator", ja: "石炭発電機",    mw: 10, md: 26, io: { ib: 1, ip: 1 }, g: "石", c: "#8f8577" },
+        { id: "fuel_generator", ja: "燃料式発電機",  mw: 20, md: 20, io: { ip: 1 }, g: "燃", c: "#c98a4a" },
+        { id: "geothermal_generator", ja: "地熱発電機", mw: 19, md: 20, io: {}, g: "地", c: "#b5574a" },
         { id: "nuclear_power_plant", ja: "原子力発電所", mw: 36, md: 43, io: { ib: 1, ip: 1, ob: 1 }, g: "原", c: "#a8c74c" },
         /* space elevator: 50m wide (the long edge is the
            front) x 47m deep, three belt inputs on the rear
@@ -31491,10 +31498,14 @@
       /* the name used when none is typed: what the plan makes, or
          numbered past the ones already saved */
       function fpDefaultName() {
-        var last = null;
-        balState.floor.make.forEach(function (m) { if (m.p) last = m.p; });
+        var last = null, make = balState.floor.make;
+        make.forEach(function (m) { if (m.p) last = m.p; });
         if (!last) last = fpHandGoal();
-        return freeSaveName(last ? ITEMS[last].ja + "の工場" : "配置レイアウト", localFloorPlans, ghFloorIndex);
+        /* two products on one foundation: both */
+        var ends = make.filter(function (m) {
+          return m.p && !make.some(function (o) { return o !== m && o.i && o.i[m.p]; });
+        });
+        return freeSaveName(last ? (ends.length === 2 ? ends.map(function (m) { return ITEMS[m.p].ja; }).join("と") : ITEMS[last].ja) + "の工場" : "配置レイアウト", localFloorPlans, ghFloorIndex);
       }
       function fpSyncSaveName() {
         var nameEl = document.getElementById("fp-save-name");
