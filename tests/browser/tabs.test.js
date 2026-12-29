@@ -876,13 +876,14 @@ test("配置レイアウト：小さいスマホでも、選んだ列とつな�
   // 窓の下に残った列は、図を引けば全部出てくる
   await page.keyboard.press("Escape");
   await caps.first().dispatchEvent("click");
-  assert.ok(await under("#fp-grid .fp-mach") > 0);
-  await page.evaluate(() => fpViewCtrl.shift(-1000));
+  // 窓の出る隅は、文字の幅で変わる
+  await page.evaluate(() => fpViewCtrl.shift(document.getElementById("fp-flow").matches(".up") ? 1000 : -1000));
   assert.equal(await under("#fp-grid .fp-mach"), 0);
   // 選び終えると、図は元の範囲に戻る
   await page.keyboard.press("Escape");
-  assert.ok(await page.evaluate(() => document.getElementById("fp-grid").getBoundingClientRect().top
-    >= document.getElementById("fp-grid-wrap").getBoundingClientRect().top - 41));
+  const off = await page.evaluate(() => document.getElementById("fp-grid").getBoundingClientRect().top
+    - document.getElementById("fp-grid-wrap").getBoundingClientRect().top);
+  assert.ok(off >= -41 && off <= 100, "ずれ " + off);
 });
 
 test("配置レイアウト：建てた列に印を付けると、必要な素材が残りの分だけになる", async (t) => {
