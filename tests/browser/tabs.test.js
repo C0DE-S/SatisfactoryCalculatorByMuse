@@ -1409,3 +1409,44 @@ test("配置レイアウト：配置不可エリアは、図の上をなぞっ�
   await page.locator("#fp-undo").click();
   assert.equal(await page.evaluate(() => fpItems().length), 1);
 });
+
+test("配置レイアウト：拡大した図を、ホイール・スペース・中ボタンで動かせる", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 9, depth: 0, targets: [{ id: "modular_frame", rate: 20 }] } });
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-plan").click();
+  const made = await page.evaluate(() => JSON.stringify(fpItems()));
+  await page.locator("#fp-undo").focus();
+  const at = () => page.evaluate(() => document.getElementById("fp-grid").style.transform.match(/-?[\d.]+/g).slice(0, 2).map(Number));
+  const v = await page.locator("#fp-grid-wrap").boundingBox();
+  const x = v.x + v.width * 0.75, y = v.y + v.height / 2;
+  // 全体が見えている間、ホイールはページのもの
+  await page.mouse.move(x, y);
+  const home = await at();
+  await page.mouse.wheel(0, 40);
+  await page.waitForTimeout(100);
+  assert.deepEqual(await at(), home);
+  await page.evaluate(() => scrollTo(0, 0));
+  for (let k = 0; k < 4; k++) await page.locator("#fp-zin").click();
+  await page.mouse.move(x, y);
+  let was = await at();
+  await page.mouse.wheel(0, 100);
+  await page.waitForFunction((ty) => Number(document.getElementById("fp-grid").style.transform.match(/-?[\d.]+/g)[1]) < ty, was[1]);
+  // ＋を押した直後（ボタンに焦点がある）でも、スペース＋ドラッグは図を動かす
+  await page.locator("#fp-zin").focus();
+  was = await at();
+  await page.keyboard.down("Space");
+  await page.mouse.down();
+  await page.mouse.move(x - 60, y - 30, { steps: 3 });
+  await page.mouse.up();
+  await page.keyboard.up("Space");
+  assert.deepEqual((await at()).map((n, k) => Math.round(n - was[k])), [-60, -30]);
+  was = await at();
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(x + 40, y + 20, { steps: 3 });
+  await page.mouse.up({ button: "middle" });
+  assert.deepEqual((await at()).map((n, k) => Math.round(n - was[k])), [40, 20]);
+  assert.equal(await page.evaluate(() => JSON.stringify(fpItems())), made);
+  assert.match(await page.locator("#fp-sel-lab").textContent(), /^図の移動/);
+});
