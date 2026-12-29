@@ -11479,8 +11479,8 @@
          watches there instead of at each control: a snapshot of
          the calculation conditions (targets / mode / tier /
          depth / node spec / acquired alternates / MAM research /
-         folds / tools settings — not the current tab or tool, search
-         text, generated layout or depot) is taken on each save
+         tools settings — not the current tab or tool, which sections
+         are folded, search text, generated layout or depot) is taken on each save
          and committed as one step once edits pause for 600ms,
          so typing a rate or tapping a stepper repeatedly is one
          undo step, not one per keystroke. At most 50 steps are
@@ -11507,8 +11507,6 @@
           depth: searchDepth, nodeSpec: sorted,
           alt: Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }).sort(),
           research: Object.keys(researchDone).filter(function (id) { return researchDone[id]; }).sort(),
-          folds: { picker: foldOpen.picker, process: foldOpen.process,
-            processTouched: processFoldTouched },
           progressView: progressView, layoutSwapped: layoutSwapped,
           tools: { inCount: balState.inCount,
             inputs: balState.inputs.slice(), out: balState.out,
@@ -11627,11 +11625,6 @@
         if (Array.isArray(s.research)) s.research.forEach(function (id) {
           if (MAM_IDS[id]) researchDone[id] = true;
         });
-        if (s.folds && typeof s.folds === "object") {
-          foldOpen.picker = s.folds.picker !== false;
-          foldOpen.process = s.folds.process === true;
-          processFoldTouched = s.folds.processTouched === true;
-        }
         progressView = s.progressView === "mam" ? "mam" : "alt";
         layoutSwapped = s.layoutSwapped === true;
         balState = balNormalize(Object.assign({}, s.tools, { tool: balState.tool }));
