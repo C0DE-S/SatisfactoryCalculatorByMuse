@@ -1631,3 +1631,23 @@ test("配置レイアウト：発電機も実寸で置け、建てる素材が�
   // どの発電機も、発電所の表にある名前と同じ
   assert.deepEqual(await page.evaluate(() => ["coal", "fuel", "nuclear"].filter((k) => !FP_MACHINES.some((m) => m.ja === GENERATORS[k].ja))), []);
 });
+
+test("発電計算：数えた発電機を、置いてある工場を動かさずに配置レイアウトに並べる", async (t) => {
+  const page = await openApp(t);
+  await page.evaluate(() => { SatCalc.setConditions({ tier: 9 }); openFloorWithPlan(true); });
+  const before = await page.evaluate(() => JSON.stringify(balState.floor.floors[0].items));
+  await page.locator("#toolsw-gen").click();
+  await page.locator("#gen-mw").fill("500");
+  await page.locator('[data-gen-place="coal_generator"]').first().click();
+  const got = await page.evaluate(() => {
+    const items = fpItems(), sel = fpSelList.map((i) => items[i]);
+    return { kept: JSON.stringify(items.slice(0, items.length - 8)), types: sel.map((m) => m.t), left: fpLeft().length, over: fpSurplus(),
+      fit: items.every((m, i) => fpFits(m.t, m.x, m.y, m.r, i, m)) };
+  });
+  assert.equal(got.kept, before);
+  assert.deepEqual(got.types, Array(8).fill("coal_generator"));
+  assert.deepEqual([got.left, got.over, got.fit], [0, 0, true]);
+  // 1回の「戻す」で、並べる前に戻る
+  await page.locator("#fp-undo").click();
+  assert.deepEqual(await page.evaluate(() => balState.floor.floors[0].items), JSON.parse(before));
+});

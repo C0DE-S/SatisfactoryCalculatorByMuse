@@ -403,6 +403,7 @@
 .gen-card .gen-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 14px; font-weight: 700; }
 .gen-card .gen-name b { color: var(--orange); font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 17px; white-space: nowrap; }
 .gen-card .alt-action { min-height: 44px; }
+.gen-place { margin-top: 8px; font-size: 13px; }
 .gen-card.off { opacity: .6; }
 .gen-in { color: var(--good); font-size: 12.5px; font-weight: 700; line-height: 1.4; text-align: center; }
 #gen-geysers { flex-wrap: wrap; }
