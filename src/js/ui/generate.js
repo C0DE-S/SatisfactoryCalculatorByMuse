@@ -254,7 +254,7 @@ function generateLayout() {
         return '<button class="toc-row" type="button" data-goto-step="' + n + '"><span class="step">STEP ' + n + '</span>'
           + iconImg(iid2, it2.ja)
           + '<span class="toc-names"><span class="ja">' + esc(it2.ja)
-          + (u.altId && ALT_BY_ID[u.altId] ? '<span class="alt-tag">' + esc(ALT_BY_ID[u.altId].ja) + '</span>' : '')
+          + recipeTagHtml(u)
           + '</span><span class="en">' + esc(it2.en) + '</span></span></button>';
       }).join("") + '</div>';
 

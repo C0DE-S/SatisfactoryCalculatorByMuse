@@ -289,13 +289,14 @@ function planMachineList(ofCalc) {
   }
   units.forEach(function (u) {
     var item = u.itemId || u.id;
+    var made = standInRecipe(u) || item; /* what its recipe is called in the game */
     var g = groups[item], own = g && g.producer === u;
     var n = own ? g.groups.reduce(function (sum, gr) { return sum + gr.count; }, 0) : u.count;
     if (!(n > 0)) return;
-    var same = make.find(function (m) { return m.t === u.machine && m.p === item; });
+    var same = make.find(function (m) { return m.t === u.machine && m.p === made; });
     /* two recipes, or lines at their own clocks: no one figure */
     if (same) { same.n += n; same.c = 0; }
-    else make.push(same = { t: u.machine, p: item, n: n, c: own ? 0 : u.clock, i: {}, o: {} });
+    else make.push(same = { t: u.machine, p: made, n: n, c: own ? 0 : u.clock, i: {}, o: {} });
     addFlow(same.i, u.inputs, u.machines);
     addFlow(same.o, u.by, u.machines);
     same.o[item] = (same.o[item] || 0) + u.produced;

@@ -157,7 +157,7 @@ function renderNow() {
       procRows += '<div class="toc-row static"><span class="step">STEP ' + n + '</span>'
         + iconImg(iid, it.ja)
         + '<span class="toc-names"><span class="ja">' + esc(it.ja)
-        + (u.altId && ALT_BY_ID[u.altId] ? '<span class="alt-tag">' + esc(ALT_BY_ID[u.altId].ja) + '</span>' : '')
+        + recipeTagHtml(u)
         + (v.consumerStep ? '<span class="src-tag">専用ライン → STEP ' + v.consumerStep + '</span>' : '')
         + '</span><span class="en">' + esc(it.en) + '</span></span>'
         + '<span class="toc-meta">' + esc(mc.ja) + ' ×' + v.count + '台'

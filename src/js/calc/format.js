@@ -216,3 +216,15 @@ function targetsPayload() {
         ? true : undefined };
   });
 }
+/* heavy oil residue made without an alternate recipe is what the
+   plastic recipe leaves: the item that recipe is named after */
+function standInRecipe(row) {
+  var it = ITEMS[row.itemId || row.id];
+  return !row.altId && it && it.viaByproduct && it.recipe && it.recipe.by ? Object.keys(it.recipe.by)[0] : null;
+}
+/* the recipe to choose in the machine, where the item alone does
+   not tell */
+function recipeTagHtml(row) {
+  var alt = row.altId && ALT_BY_ID[row.altId], main = standInRecipe(row);
+  return alt || main ? '<span class="alt-tag">' + esc(alt ? alt.ja : ITEMS[main].ja) + "</span>" : "";
+}
