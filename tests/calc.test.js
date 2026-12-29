@@ -717,3 +717,14 @@ test("ほかの工程から出る副産物があるときは、同じものを�
   app.layoutLegacyWastePin = true;
   assert.deepEqual(plain(rates(make({ rubber: 60, heavy_oil_residue: 60 }).raws)), { crude_oil: 270 });
 });
+
+test("副産物が余るほど出る品目を目標に足しても、ほかの目標の数は下がらない", () => {
+  const app = loadApp();
+  const p = plan(app, { ...ALL_OPEN, mode: "target", depth: "off", ocCap: 1, targets: [
+    { id: "neural_quantum_processor", rate: 14.75 },
+    { id: "heavy_oil_residue", rate: 21.18 },
+    { id: "diamond", rate: 121.06 }] });
+  assert.equal(p.demands.neural_quantum_processor, 14.75);
+  assert.equal(p.demands.diamond, 121.06);
+  assert.ok(p.res.surplus.find((s) => s.id === "heavy_oil_residue").rate > 1000);
+});
