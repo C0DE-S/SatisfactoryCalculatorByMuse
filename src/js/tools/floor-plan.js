@@ -774,12 +774,35 @@ var fpZoom = 1, fpZoomTimer = 0;
 /* names, port marks and edges keep their size on screen
    (--fp-z in the stylesheet), so zooming in makes room for
    names instead of blowing the marks up */
-function fpZoomed(scale) {
-  if (scale === fpZoom) return;
+function fpZoomed(scale, tx, left) {
+  fpViewL = (left - tx) / scale;
+  var same = scale === fpZoom;
   fpZoom = scale;
+  fpPinCaptions();
+  if (same) return;
   document.getElementById("fp-grid").style.setProperty("--fp-z", scale);
   clearTimeout(fpZoomTimer);
   fpZoomTimer = setTimeout(fpFitAll, 80);
+}
+/* the name of a row that runs off the left of the view stays at
+   the view's edge, for as long as some of its machines show */
+var fpViewL = 0, fpCaps = [];
+function fpReadCaptions() {
+  var grid = document.getElementById("fp-grid"), px = grid.offsetWidth / 8 / balState.floor.cols;
+  fpCaps = Array.prototype.map.call(grid.querySelectorAll(".fp-cap"), function (el) {
+    var ends = el.getAttribute("data-fp-ends").split(",");
+    return { el: el, l: ends[0] * px, r: ends[1] * px, end: ends[2] * px, at: 0 };
+  });
+  fpPinCaptions();
+}
+function fpPinCaptions() {
+  fpCaps.forEach(function (c) {
+    var at = Math.max(0, Math.min(fpViewL - c.l, c.r - c.l - 20 / fpZoom));
+    if (at === c.at) return;
+    c.at = at;
+    c.el.style.maxWidth = c.end - c.l - at + "px";
+    c.el.style.transform = "translate(" + at + "px, -100%)";
+  });
 }
 /* all at once: every name shown, then every size read, then
    the verdicts written, so the page lays out once however
@@ -847,7 +870,7 @@ function fpCaptions(items) {
       return o.l > run.l && Math.abs(o.t - run.t) < 4 ? Math.min(x, o.l) : x;
     }, 8 * f.cols);
     var made = f.make.find(function (m) { return m.t === run.it.t && m.p === run.it.p; });
-    return '<div class="fp-cap" data-fp-run="' + run.on.join(",") + '" title="押すと列ごと選択、ドラッグで列ごと移動" style="left:' + run.l / f.cols / 8 * 100 + "%;top:" + run.t / f.rows / 8 * 100
+    return '<div class="fp-cap" data-fp-run="' + run.on.join(",") + '" data-fp-ends="' + run.l + "," + run.r + "," + end + '" title="押すと列ごと選択、ドラッグで列ごと移動" style="left:' + run.l / f.cols / 8 * 100 + "%;top:" + run.t / f.rows / 8 * 100
       + "%;max-width:" + (end - run.l) / f.cols / 8 * 100 + '%"><span class="fp-cap-n">' + (run.it.p ? iconImg(run.it.p, "") : "") + "<span>" + esc(fpRunName(run)) + "</span>"
       + (run.n > 1 ? "<b> ×" + run.n + "</b>" : "") + "</span>" + (made && made.c ? "<span> " + fmt(made.c * 100) + "%</span>" : "") + "</div>";
   }).join("");
@@ -1234,6 +1257,7 @@ function renderFloor() {
       + (-it.r * 45) + 'deg)">' + (icon || m.g) + "</span></div>";
   }).join("") + fpCaptions(fpItems()) + fpFlowLines(flow);
   fpFitAll();
+  fpReadCaptions();
   /* selection label + action buttons */
   var lab = document.getElementById("fp-sel-lab");
   if (lab) {
@@ -1486,7 +1510,7 @@ function initFloor() {
       /* a phone's view is taller than the grid: the room goes
          below, where what is selected gets described */
       homeTop: function () { return fpNarrow() ? 8 : Infinity; },
-      onScale: fpZoomed,
+      onView: fpZoomed,
       /* a phone's grid has its height from the stylesheet */
       fitHeight: function () { return fpNarrow() ? 0 : viewHeight(); },
       /* close enough to work on one foundation at 30 x 30 */
@@ -2545,6 +2569,9 @@ function initFloor() {
   }
   function placeRow(list) {
     var t = list[0].t, last = list[list.length - 1], dm = fpDims(t, last.r, last);
+    /* one that is wanted beyond the calculated number does not
+       end the placing: more may follow */
+    var wanted = fpRemaining(t) > 0;
     historyCommitPending();
     if (fpPlacedNow.length && fpPlacedNow[0].t !== t) fpPlacedNow = [];
     list.forEach(function (p) {
@@ -2556,7 +2583,7 @@ function initFloor() {
     fpClearSel();
     fpNotice = list.length > 1 ? list.length + "台を並べました" : "";
     fpJustPlaced = { l: last.x - 4 * dm.w, r: last.x + 4 * dm.w, t: last.y - 4 * dm.d, b: last.y + 4 * dm.d };
-    if (Object.prototype.hasOwnProperty.call(balState.floor.need, t) && !fpRemaining(t)) {
+    if (wanted && !fpRemaining(t)) {
       fpPick = null;
       fpNotice = "必要な" + fpMach(t).ja + "をすべて置きました";
     }

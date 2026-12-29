@@ -1305,3 +1305,37 @@ test("配置レイアウト：回す場所が足りない列は、近くの空�
   await page.locator("#fp-undo").click();
   assert.ok(await page.evaluate(() => fpItems().slice(6).every((it, k) => it.x === 4 + 8 * k && it.y === 34 && it.r === 0)));
 });
+
+test("配置レイアウト：計算より多く置きたい機械は、続けて何台でも置ける", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 3, depth: 0, targets: [{ id: "motor", rate: 5 }] } });
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-plan").click();
+  await page.evaluate(() => { balState.floor.cols = 24; renderFloor(); });
+  const count = () => page.evaluate(() => fpItems().length);
+  const before = await count();
+  await page.locator('[data-fp-pick="smelter"]').click();
+  const box = await page.locator("#fp-grid").boundingBox();
+  for (const y of [0.3, 0.6]) await page.mouse.click(box.x + box.width * 0.95, box.y + box.height * y);
+  assert.equal(await count(), before + 2);
+  assert.equal(await page.evaluate(() => fpPick), "smelter");
+});
+
+test("配置レイアウト：左端が画面の外に出た列の名前は、見えている端に残る", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 9, depth: 0, targets: [{ id: "modular_frame", rate: 20 }] } });
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-plan").click();
+  await page.locator("#btn-floor-min").click();
+  for (let k = 0; k < 5; k++) await page.locator("#fp-zin").click();
+  // 列の一部だけが見えているとき、名前の左端は画面の内側にある
+  const rows = await page.evaluate(() => {
+    const view = document.getElementById("fp-grid-wrap").getBoundingClientRect();
+    return [...document.querySelectorAll("#fp-grid .fp-cap")].map((cap) => {
+      const on = cap.dataset.fpRun.split(",").map((i) => document.querySelector(`[data-fp-i="${i}"]`).getBoundingClientRect());
+      return { cut: on[0].left < view.left - 1, seen: on.at(-1).right - view.left, at: cap.getBoundingClientRect().left - view.left };
+    }).filter((r) => r.cut && r.seen > 40);
+  });
+  assert.ok(rows.length, "左端が隠れた列がない");
+  assert.ok(rows.every((r) => Math.abs(r.at) < 1.5), JSON.stringify(rows));
+});
