@@ -100,8 +100,8 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
     if (tf !== lastTransform) {
       lastTransform = tf;
       canvas.style.transform = tf;
-      if (opts && opts.onScale) opts.onScale(s);
     }
+    if (opts && opts.onView) opts.onView(s, tx, pad.left);
     if (zout && zout.disabled !== (s <= min * 1.001)) zout.disabled = s <= min * 1.001;
     if (zin && zin.disabled !== (s >= max * 0.999)) zin.disabled = s >= max * 0.999;
     /* with no pan room the browser scrolls the page itself
@@ -377,6 +377,7 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
       var still = homeAt && homeAt.s === s && homeAt.tx === tx && homeAt.ty === ty;
       measure();
       if (still) goHome();
+      else if (opts && opts.onView) opts.onView(s, tx, pad.left);
     },
     /* remeasure without touching the reader's zoom or pan
        (late webfonts can change the canvas height): the
