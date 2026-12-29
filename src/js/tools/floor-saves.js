@@ -58,10 +58,14 @@ function fpHandGoal() {
 /* the name used when none is typed: what the plan makes, or
    numbered past the ones already saved */
 function fpDefaultName() {
-  var last = null;
-  balState.floor.make.forEach(function (m) { if (m.p) last = m.p; });
+  var last = null, make = balState.floor.make;
+  make.forEach(function (m) { if (m.p) last = m.p; });
   if (!last) last = fpHandGoal();
-  return freeSaveName(last ? ITEMS[last].ja + "の工場" : "配置レイアウト", localFloorPlans, ghFloorIndex);
+  /* two products on one foundation: both */
+  var ends = make.filter(function (m) {
+    return m.p && !make.some(function (o) { return o !== m && o.i && o.i[m.p]; });
+  });
+  return freeSaveName(last ? (ends.length === 2 ? ends.map(function (m) { return ITEMS[m.p].ja; }).join("と") : ITEMS[last].ja) + "の工場" : "配置レイアウト", localFloorPlans, ghFloorIndex);
 }
 function fpSyncSaveName() {
   var nameEl = document.getElementById("fp-save-name");
