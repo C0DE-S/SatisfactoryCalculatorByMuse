@@ -510,7 +510,7 @@ function applyRemoteSettings(remote) {
   if (typeof remote.tier === "number" && isFinite(remote.tier)) state.tier = Math.min(9, Math.max(1, Math.floor(remote.tier)));
   if (typeof remote.nodeMaximize === "boolean") state.nodeMaximize = remote.nodeMaximize;
   if (typeof remote.recipeMix === "boolean") state.recipeMix = remote.recipeMix;
-  if (remote.nodeSpec && typeof remote.nodeSpec === "object") nodeSpec = normNodeSpec(remote.nodeSpec);
+  if (remote.nodeSpec && typeof remote.nodeSpec === "object") { nodeSpec = normNodeSpec(remote.nodeSpec); sampleNode = false; }
   renderTargetRows();
   syncPickerPressed();
   /* open the targets' tier groups, as a fresh load does */

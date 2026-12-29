@@ -49,7 +49,7 @@ function apiApplyConditions(c) {
     if (typeof c[k] === "boolean") { state[k] = c[k]; changed = true; }
   });
   if (c.nodeSpec && typeof c.nodeSpec === "object") {
-    nodeSpec = normNodeSpec(c.nodeSpec); changed = true;
+    nodeSpec = normNodeSpec(c.nodeSpec); sampleNode = false; changed = true;
   }
   if (Array.isArray(c.alt)) {
     altAcquired = {};

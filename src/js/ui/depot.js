@@ -134,6 +134,7 @@ function applyTreeSnapshot(snap) {
   /* the edited counts (the limit's input) become the current
      specification; old trees recorded only effective counts,
      which stay the specification as before */
+  sampleNode = false;
   nodeSpec = snap.nodeSpecEdited ? normNodeSpec(snap.nodeSpecEdited)
     : normNodeSpec(snap.nodeSpec);
   layoutNodeEditedPin = snap.nodeSpecEdited ? normNodeSpec(snap.nodeSpecEdited) : {};

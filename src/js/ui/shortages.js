@@ -138,6 +138,25 @@ function nodeFixIds(plan) {
     : missingNodeIds(plan.priorityInfo);
   return ids.filter(function (id) { return nodeKind(id) && !nodeSpec[id]; });
 }
+function addPlainNodes(ids) {
+  var cond = { tier: state.tier, useTierAlt: state.useTierAlt };
+  ids.forEach(function (id) {
+    var rates = nodeRates(id, cond);
+    nodeSpec[id] = nodeKind(id) === "water" ? { count: 1, flow: rates.count }
+      : { pure: 0, normal: 1, impure: 0, flow: rates.normal };
+  });
+}
+/* while the nodes are still the first visit's example, they
+   follow the item that is picked: one ordinary node of each
+   resource it takes. Returns the ones that came in */
+function sampleNodesFollow() {
+  if (!sampleNode || state.mode !== "limit") return [];
+  var ids = nodeFixIds(computePlan());
+  addPlainNodes(ids);
+  var plan = computePlan(), used = plan.res.raws.map(function (r) { return r.id; });
+  if (plan.rate > 0) Object.keys(nodeSpec).forEach(function (id) { if (used.indexOf(id) < 0) delete nodeSpec[id]; });
+  return ids;
+}
 function nodeFixHtml(ids) {
   if (!ids.length) return "";
   return '<button class="default-rate-btn node-fix" type="button" data-node-fix="' + ids.join(",") + '">'
@@ -148,8 +167,20 @@ function namesText(ids) {
     + (ids.length > 3 ? "など" + ids.length + "種" : "");
 }
 document.getElementById("tab-calc").addEventListener("click", function (e) {
-  var b = e.target.closest("[data-tier-to],[data-node-fix],[data-node-free]");
+  var b = e.target.closest("[data-tier-to],[data-node-fix],[data-node-free],[data-research-any],[data-research-go]");
   if (!b) return;
+  if (b.hasAttribute("data-research-go")) { switchTab("alt"); document.getElementById("progsw-mam").click(); return; }
+  if (b.hasAttribute("data-research-any")) {
+    historyCommitPending();
+    state.useUnresearchedAlt = true;
+    renderDepthPanel();
+    var came = sampleNodesFollow();
+    saveState();
+    renderSoon();
+    showToast("条件設定の「未研究のレシピを含める」をONにしました。"
+      + (came.length ? namesText(came) + "のノードも入れました。" : ""), true);
+    return;
+  }
   if (b.hasAttribute("data-tier-to")) { commitTier(+b.getAttribute("data-tier-to")); return; }
   if (b.hasAttribute("data-node-free")) {
     var free = b.getAttribute("data-node-free").split(",");
@@ -159,13 +190,9 @@ document.getElementById("tab-calc").addEventListener("click", function (e) {
     showToast(namesText(free) + "は、必要な分だけ使う「自動」にしました。", true);
     return;
   }
-  var cond = { tier: state.tier, useTierAlt: state.useTierAlt };
   var ids = b.getAttribute("data-node-fix").split(",");
-  ids.forEach(function (id) {
-    var rates = nodeRates(id, cond);
-    nodeSpec[id] = nodeKind(id) === "water" ? { count: 1, flow: rates.count }
-      : { pure: 0, normal: 1, impure: 0, flow: rates.normal };
-  });
+  sampleNode = false;
+  addPlainNodes(ids);
   saveState();
   renderSoon();
   showToast(namesText(ids) + "を、純度「中」のノード1つ分にしました。「ノード指定」で実際の数に直せます。", true);
@@ -345,7 +372,8 @@ function limitDiagText(plan) {
   var body = "<strong>指定した資源だけでは作れません。</strong>"
     + shortageListHtml(reasonLines);
   if (hasResearch) {
-    body += "進捗タブで研究を完了にするか、「未研究のレシピを含める」をONにすると計算できます。";
+    body += '<p class="mode-switch"><button class="default-rate-btn" type="button" data-research-any>研究の前でも計算する</button> '
+      + '<button class="default-rate-btn" type="button" data-research-go>進捗タブで研究を完了にする</button></p>';
   }
   if (hasUnspecifiable) {
     body += "ノード指定ができないものは、目標生産数モードでは自動で賄えます。";

@@ -111,9 +111,12 @@ var nodeSpec = {};
    mode lets go of it */
 var sampleNode = false;
 function dropSampleNode() {
-  var spec = sampleNode && state.mode === "target" && Object.keys(nodeSpec).join() === "iron_ore" && nodeSpec.iron_ore;
-  if (state.mode === "target") sampleNode = false;
-  if (spec && spec.normal === 1 && !spec.pure && !spec.impure && !spec.typed) nodeSpec = {};
+  if (state.mode !== "target") return;
+  if (sampleNode && Object.keys(nodeSpec).every(function (id) {
+    var spec = nodeSpec[id];
+    return (spec.normal === 1 || spec.count === 1) && !spec.pure && !spec.impure && !spec.typed;
+  })) nodeSpec = {};
+  sampleNode = false;
 }
 var layoutNodePin = null;
 /* while a layout snapshot generated before the target rate
