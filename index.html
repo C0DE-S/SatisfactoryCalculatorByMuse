@@ -7150,7 +7150,12 @@
             var err;
             var tRate = demandsOverride
               ? (demandsOverride[id] || 0) : targetRateAt(id, rate);
-            if (tRate > 0) {
+            if (tRate > 0 && !layoutLegacyWastePin && sI - cI > tRate * (1 + 1e-9) + 1e-12) {
+              /* a target that comes off as a byproduct in excess: what
+                 is over leaves on its own lines, and only too little of
+                 it would be an error */
+              err = Math.max(0, tRate - (sA - cA)) / tRate;
+            } else if (tRate > 0) {
               var capT = topCap(!!ITEMS[id].fluid);
               if (sA - cA > Math.max(1, Math.ceil(tRate / capT - 1e-9)) * capT * over + 1e-9) rejected = true;
               err = Math.abs((sA - cA) - tRate) / tRate;
