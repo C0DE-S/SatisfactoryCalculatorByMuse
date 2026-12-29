@@ -1657,4 +1657,9 @@ test("配置レイアウト：発電機だけの図は、発電量が出て、�
   await page.evaluate(() => { SatCalc.setConditions({ tier: 9 }); fpAddRows("coal_generator", 4); });
   assert.match(await page.locator("#fp-flow").innerText(), /石炭発電機\s*4台 ・ 300 MW/);
   assert.equal(await page.locator("#fp-save-name").getAttribute("placeholder"), "石炭発電機4台");
+  // 地熱は、変動をならす蓄電装置も一緒に並ぶ
+  await page.locator("#toolsw-gen").click();
+  await page.locator("#gen-geyser-pure").selectOption("2");
+  await page.locator('[data-gen-place="geothermal_generator"]').click();
+  assert.deepEqual(await page.evaluate(() => { const c = fpPlacedCounts(); return [c.geothermal_generator, c.power_storage]; }), [2, 4]);
 });

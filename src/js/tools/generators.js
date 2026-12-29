@@ -14,9 +14,9 @@ function genConditionKey() {
 }
 /* the counted generators, in rows on the floor plan with one press */
 var GEN_FLOOR = { coal: "coal_generator", fuel: "fuel_generator", nuclear: "nuclear_power_plant" }, GEN_FLOOR_MAX = 200;
-function genPlaceHtml(t, n) {
-  return t && n > 0 && n <= GEN_FLOOR_MAX ? '<button class="bal-zbtn gen-place" type="button" data-gen-place="' + t + '" data-n="' + n
-    + '" aria-label="' + FP_BY_ID[t].ja + n + '台を配置レイアウトに並べる">配置レイアウトに並べる</button>' : "";
+function genPlaceHtml(t, n, storage) {
+  return t && n > 0 && n <= GEN_FLOOR_MAX ? '<button class="bal-zbtn gen-place" type="button" data-gen-place="' + t + '" data-n="' + n + '" data-storage="' + (storage || 0)
+    + '" aria-label="' + FP_BY_ID[t].ja + n + "台" + (storage ? "と蓄電装置" + storage + "台" : "") + 'を配置レイアウトに並べる">配置レイアウトに並べる</button>' : "";
 }
 function genCardHtml(f, value, lines, button, off, place) {
   return '<div class="gen-card' + (off ? " off" : "") + '">' + iconImg(f.id, "")
@@ -38,7 +38,7 @@ function geoCardHtml(geo, left) {
     + "<p>平均 " + fmtMw(geo.mw) + " MW（" + fmtMw(geo.min) + "〜" + fmtMw(geo.max) + " MWで変動）、燃料なし</p>"
     + "<p>変動をならす蓄電装置 " + geo.storage + "台</p>"
     + "<p>" + (left > 0 ? "残り " + fmtMw(left) + " MWを燃料で補う場合は、次のとおりです。"
-      : "必要な電力を平均で賄えます。") + "</p>" + genPlaceHtml("geothermal_generator", geo.count) + "</div><span></span></div>";
+      : "必要な電力を平均で賄えます。") + "</p>" + genPlaceHtml("geothermal_generator", geo.count, geo.storage) + "</div><span></span></div>";
 }
 /* the figure follows the calc tab's plan until one is typed */
 function genMwNow() {
@@ -234,7 +234,7 @@ function initGen() {
   document.getElementById("gen-compare").addEventListener("click", compareFuels);
   document.getElementById("tool-gen").addEventListener("click", function (e) {
     var b = e.target.closest("[data-gen-fuel]"), put = e.target.closest("[data-gen-place]");
-    if (put) { fpAddRows(put.dataset.genPlace, Number(put.dataset.n)); return; }
+    if (put) { fpAddRows(put.dataset.genPlace, Number(put.dataset.n), Number(put.dataset.storage)); return; }
     if (b) useFuelAsTarget(b.dataset.genFuel, b.dataset.genMode);
   });
 }

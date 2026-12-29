@@ -43,6 +43,10 @@ var FP_MACHINES = [
   { id: "space_elevator", ja: "軌道エレベーター", mw: 50, md: 47, io: { sides: true, ib: 3 }, g: "軌", c: "#d05f6f" },
   { id: "storage",     ja: "貯蔵コンテナ",     mw: 5,  md: 11, io: { ib: 1, ob: 1 }, g: "貯", c: "#9a8a6f" },
   { id: "industrial_storage", ja: "産業用貯蔵コンテナ", mw: 5, md: 11, io: { ib: 2, ob: 2 }, g: "産", c: "#b08a4f" },
+  /* sizes: satisfactory.wiki.gg; Japanese names: satisfactory-calculator.com/ja */
+  { id: "fluid_buffer", ja: "液体タンク",       mw: 6,  md: 6, io: { ip: 1, op: 1 }, g: "液", c: "#5a8fb8" },
+  { id: "industrial_fluid_buffer", ja: "産業用液体タンク", mw: 14, md: 14, io: { ip: 1, op: 1 }, g: "槽", c: "#4a78a8" },
+  { id: "power_storage", ja: "蓄電装置",       mw: 6,  md: 6, io: {}, g: "蓄", c: "#c9b04a" },
   { id: "mam",         ja: "MAM",              mw: 5,  md: 9, io: {}, g: "M", c: "#6f9ab0" },
   { id: "hub",         ja: "HUB",              mw: 14, md: 26, io: {}, g: "H", c: "#b06f6f" },
   { id: "equipment_workshop", ja: "装備作業場", mw: 10, md: 7, io: {}, g: "装", c: "#8ab06f" },
