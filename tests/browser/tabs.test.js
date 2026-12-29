@@ -1675,3 +1675,16 @@ test("配置レイアウト：幅の狭いスマホでも、機械の一覧は2�
       cut: chips.concat(document.getElementById("fp-open")).filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent) };
   }), { cols: 2, cut: [] });
 });
+
+test("計算：余った廃重油は、1回押すと石油コークスに回って余らなくなる", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 9, targets: [{ id: "plastic", rate: 37 }, { id: "rubber", rate: 70 }], nodeSpec: {} } });
+  const crude = () => page.evaluate(() => computePlan().res.raws.map((r) => [r.id, r.rate]));
+  const before = await crude();
+  await page.locator("#use-residue").click();
+  assert.deepEqual(await page.evaluate(() => state.targets.map((x) => [x.id, x.rate])), [["plastic", 37], ["rubber", 70], ["petroleum_coke", 265.5]]);
+  assert.equal(await page.evaluate(() => computePlan().res.surplus.length), 0);
+  assert.deepEqual(await crude(), before); // 原油は増えない
+  assert.equal(await page.locator("#use-residue").count(), 0);
+  await page.getByRole("button", { name: "元に戻す" }).click();
+  assert.equal(await page.evaluate(() => state.targets.length), 2);
+});
