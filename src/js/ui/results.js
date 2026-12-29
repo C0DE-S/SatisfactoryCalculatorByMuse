@@ -302,15 +302,21 @@ function buildCostHtml(plan, totals, cond) {
 var COKE = "petroleum_coke";
 function residueCoke(surplus) {
   var left = surplus.find(function (r) { return r.id === "heavy_oil_residue"; }), rec = ITEMS[COKE].recipe;
-  var listed = state.targets.some(function (t) { return t.id === COKE; });
   /* what the clocks' last digit leaves is nothing to act on */
-  if (!left || left.rate < 0.01 || state.mode !== "target" || (!listed && state.targets.length >= TARGET_MAX)) return 0;
-  return left.rate * rec.out / rec.in.heavy_oil_residue;
+  return left && left.rate >= 0.01 ? left.rate * rec.out / rec.in.heavy_oil_residue : 0;
+}
+/* the button only where the target takes exactly the residue: a
+   node-limit plan shares its nodes out anew for each target */
+function residueJoins() {
+  return state.mode === "target" && (state.targets.length < TARGET_MAX
+    || state.targets.some(function (t) { return t.id === COKE; }));
 }
 function residueHtml(surplus) {
   var coke = residueCoke(surplus);
-  return coke > 0 ? '<div class="residue"><p>廃重油は、たまると精製機が止まります。</p><button class="alt-action" id="use-residue" type="button">'
-    + iconImg(COKE, "") + "石油コークス " + fmt(coke) + " 個/分にして使い切る</button></div>" : "";
+  if (!(coke > 0)) return "";
+  return '<div class="residue"><p>廃重油は、たまると精製機が止まります。' + (residueJoins()
+    ? '</p><button class="alt-action" id="use-residue" type="button">' + iconImg(COKE, "") + "石油コークス " + fmt(coke) + " 個/分にして使い切る</button>"
+    : "精製機をあと" + Math.ceil(coke / ITEMS[COKE].recipe.out - 1e-6) + "台建てて石油コークス " + fmt(coke) + " 個/分にすると、使い切れます。</p>") + "</div>";
 }
 function useUpResidue() {
   var coke = residueCoke(computePlan().res.surplus);
