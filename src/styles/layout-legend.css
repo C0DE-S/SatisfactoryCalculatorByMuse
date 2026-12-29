@@ -1,5 +1,7 @@
 /* ---------- layout tab ---------- */
 /* ---------- legend panel ---------- */
+/* room for the sticky tab bar when an opened panel is brought into view */
+.legend-panel, .tier { scroll-margin: 72px 0 12px; }
 .legend-panel { border: 1px solid var(--line); border-radius: 4px; overflow: hidden; margin-top: 12px; background: var(--panel); }
 .legend-head { appearance: none; cursor: pointer; width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: #101114; border: 0; border-bottom: 1px solid var(--line); font-family: inherit; font-size: 12px; font-weight: 900; letter-spacing: .14em; color: var(--ink); text-align: left; }
 .legend-head .chev { margin-left: auto; flex: none; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; color: var(--orange); transition: transform .15s; }

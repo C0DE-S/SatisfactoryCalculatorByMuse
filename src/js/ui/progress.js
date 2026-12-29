@@ -6,8 +6,15 @@ document.querySelectorAll(".fold-head").forEach(function (btn) {
     btn.setAttribute("aria-expanded", open ? "false" : "true");
     var body = btn.parentElement.querySelector(".legend-body");
     if (body) body.hidden = open;
+    if (!open) revealFold(btn.parentElement);
   });
 });
+/* a panel opened at the foot of the screen would show nothing
+   but its turned arrow: bring what it opened into view */
+function revealFold(panel) {
+  panel.scrollIntoView({ block: "nearest", behavior:
+    matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
 
 /* ---------- progress tab: alternate recipes ---------- */
 var LOCK_SVG = '<svg class="lock-ic" viewBox="0 0 24 24" width="12" height="12" focusable="false" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9z" fill="currentColor"/></svg>';
@@ -36,6 +43,7 @@ function progressGroup(title, done, total, open, onToggle) {
     onToggle(now);
     head.setAttribute("aria-expanded", now ? "true" : "false");
     body.hidden = !now;
+    if (now) revealFold(sec);
   });
   var grid = document.createElement("div");
   grid.className = "alt-grid";

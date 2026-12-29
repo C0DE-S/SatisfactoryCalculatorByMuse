@@ -535,5 +535,6 @@ function bindResourceCells(displayRaws, cond) {
     head.setAttribute("aria-expanded", unusedResourcesOpen ? "true" : "false");
     var body = document.getElementById("unused-res-body");
     if (body) body.hidden = !unusedResourcesOpen;
+    if (unusedResourcesOpen) revealFold(head.parentElement);
   });
 }
