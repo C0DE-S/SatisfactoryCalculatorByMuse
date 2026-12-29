@@ -265,12 +265,15 @@
 /* it decides nothing where the numbers are all typed */
 .target-priority.off { display: none; }
 /* an unchecked row's rate cell in node-limit mode keeps its
-   exact place and size; the number shown is the ratio
+   place and height; the number shown is the ratio
    search's weight, greyed and locked, so toggling the
-   priority check never shifts the row */
+   priority check never moves the rows below */
 .target-rate.locked input { color: var(--muted); }
 .target-rate.locked input::placeholder { color: var(--muted); font-size: 15px; opacity: 1; }
-.target-rate.locked .step-btn { opacity: .3; cursor: default; }
+.target-rate.locked .step-btn { opacity: .3; }
+/* a press anywhere in it unlocks it, which disabled parts swallow */
+.target-rate.locked { cursor: pointer; }
+.target-rate.locked > * { pointer-events: none; }
 .target-rate.locked .rate-unit { opacity: .55; }
 .add-target-btn {
   appearance: none; cursor: pointer; width: 100%; min-height: 44px;
@@ -294,6 +297,9 @@
   .target-rate .step-btn { width: 40px; font-size: 18px; }
   .target-rate input { width: 72px; font-size: 19px; }
   .target-rate .rate-unit { padding: 0 6px 0 1px; font-size: 11px; }
+  /* the amount under the name needs the room more than two
+     buttons that do nothing yet */
+  .target-row:not(.multi) .target-rate.locked .step-btn { display: none; }
   .target-del { width: 40px; }
   .target-move { width: 34px; }
   .target-priority { width: 40px; font-size: 10.5px; }
