@@ -1557,3 +1557,16 @@ test("バランサー：流量の数字が、ベルトやほかの数字に重�
     assert.deepEqual(bad, []);
   }
 });
+
+test("配置レイアウト：並べた直後から、機械の名前は入る機械にだけ出る", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 9, depth: 0, targets: [{ id: "modular_frame", rate: 10 }] } });
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-plan").click();
+  await page.waitForTimeout(200);
+  const over = await page.evaluate(() => [...document.querySelectorAll("#fp-grid .fp-mach")].filter((el) => {
+    const n = el.querySelector(".fp-name");
+    return n.offsetWidth > el.clientWidth || n.offsetHeight > el.clientHeight - 20;
+  }).length);
+  assert.equal(over, 0);
+});
