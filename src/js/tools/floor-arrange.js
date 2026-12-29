@@ -4,56 +4,61 @@
    item side by side and facing down, with an aisle before
    and between the rows for belts.
    What the user already placed stays where it is and the
-   rows start below it. The foundation grows only as far as
-   the rows need, then further floors take the rest */
+   rows fill the room around it. The foundation keeps its size
+   and further floors take the rest; only one nobody has used
+   yet is fitted to the plan */
 var FP_AISLE = 8;      /* metres between rows */
 var FP_GROUP_GAP = 4;  /* metres between groups that share a row */
 var FP_MAX_CELLS = 30; /* the size selects' largest value */
 var FP_MAX_FLOORS = 10;
 var FP_MORE_ROWS = 6;  /* deeper by this, if it shortens the belts */
-/* rows for `want` ([{ t, p, n }]) on one floor from `top`
-   metres down; takes from want what it places. Short groups
-   share a row unless one asks for its own (row), a long one
-   fills several */
-function fpArrangeRows(want, cols, rows, keep, top) {
+/* rows for `want` ([{ t, p, n }]) on one floor; takes from want
+   what it places. Short groups share a row unless one asks for
+   its own (row), a long one fills several. What stands there
+   keeps an aisle, and each row runs on beside it */
+function fpArrangeRows(want, cols, rows, keep) {
   var width = cols * 8, depth = rows * 8, put = [];
   var solid = keep.map(function (it) {
     var dm = fpDims(it.t, it.r, it);
-    /* rows from the top keep the aisle to what stands there */
-    var by = fpRowsFromTop && it.t !== "blocked" ? FP_AISLE : 0, beside = by ? FP_GROUP_GAP : 0;
+    var by = it.t === "blocked" ? 0 : FP_AISLE, beside = by ? FP_GROUP_GAP : 0;
     return { l: it.x - 4 * dm.w - beside, r: it.x + 4 * dm.w + beside, t: it.y - 4 * dm.d - by, b: it.y + 4 * dm.d + by };
   });
-  var y = top, x = 0, tall = 0;
+  var y = FP_AISLE, x = 0, tall = 0;
   function newRow() { y += tall ? tall + FP_AISLE : 4; x = 0; tall = 0; }
+  /* how many of m, up to n, stand side by side in this row, at
+     the first place from x on that holds at least `least` */
+  function room(m, n, least) {
+    var at = x, k = 0;
+    while (k < n && at + (k + 1) * m.mw <= width) {
+      var l = at + k * m.mw, hit = solid.find(function (s) {
+        return s.l < l + m.mw - 1e-9 && s.r > l + 1e-9 && s.t < y + m.md - 1e-9 && s.b > y + 1e-9;
+      });
+      if (!hit) { k++; continue; }
+      if (k >= least) break;
+      at = Math.ceil(hit.r * 2) / 2; k = 0;
+    }
+    return k >= least ? { x: at, n: k } : null;
+  }
   for (var k = 0; k < want.length; k++) {
     if (!want[k].n) continue; /* a lower floor has them */
     var m = FP_BY_ID[want[k].t];
-    if (x && (want[k].row || x + want[k].n * m.mw > width)) newRow();
+    /* where a row has no place for them all, no scraps of a few */
+    var few = Math.min(4, Math.floor(width / m.mw));
+    if (!few) continue;
+    if (tall && (want[k].row || !room(m, want[k].n, want[k].n))) newRow();
     while (want[k].n > 0 && y + m.md <= depth) {
-      if (x + m.mw > width) { newRow(); continue; }
-      if (keep.length + put.length >= FP_MAX_ITEMS) return put;
-      var hit = solid.find(function (s) {
-        return s.l < x + m.mw - 1e-9 && s.r > x + 1e-9 && s.t < y + m.md - 1e-9 && s.b > y + 1e-9;
-      });
-      if (hit) { x = Math.ceil(hit.r * 2) / 2; continue; }
-      put.push({ t: m.id, p: want[k].p, x: x + m.mw / 2, y: y + m.md / 2, r: 0 });
-      want[k].n--;
-      x += m.mw; tall = Math.max(tall, m.md);
+      var n = want[k].n, spot = room(m, n, n) || room(m, n, Math.min(few, n));
+      if (!spot) { newRow(); continue; }
+      for (var i = 0; i < spot.n; i++) {
+        if (keep.length + put.length >= FP_MAX_ITEMS) return put;
+        put.push({ t: m.id, p: want[k].p, x: spot.x + (i + 0.5) * m.mw, y: y + m.md / 2, r: 0 });
+        want[k].n--;
+      }
+      x = spot.x + spot.n * m.mw; tall = Math.max(tall, m.md);
     }
     x += FP_GROUP_GAP;
   }
   return put;
-}
-/* laying a plan out again: its old rows are gone from over what
-   the user added below them, so that room is open again */
-var fpRowsFromTop = false;
-function fpArrangeTop(items) {
-  var low = 0;
-  if (fpRowsFromTop) return FP_AISLE;
-  items.forEach(function (it) {
-    if (it.t !== "blocked") low = Math.max(low, it.y + 4 * fpDims(it.t, it.r, it).d);
-  });
-  return (low ? Math.ceil(low / 4) * 4 : 0) + FP_AISLE;
 }
 /* { cols, rows, floors: [added items per floor from the
    current one], left }. A chosen size is kept and the rest
@@ -84,7 +89,7 @@ function fpArrangeFill(want, cols, rows, top) {
   function left() { return rest.reduce(function (n, w) { return n + w.n; }, 0); }
   for (var i = f.cur; left() && i < top; i++) {
     var items = f.floors[i] ? f.floors[i].items : [];
-    floors.push(fpArrangeRows(rest, cols, rows, items, fpArrangeTop(items)));
+    floors.push(fpArrangeRows(rest, cols, rows, items));
   }
   return { cols: cols, rows: rows, floors: floors, left: left() };
 }
@@ -125,10 +130,12 @@ function fpArrangeShorter(want, got, fill) {
   if (!got) got = fill(want);
   if (!links.length) return { got: got, cost: 0 };
   var tries = Math.min(900, Math.floor(90000 / want.reduce(function (n, w) { return n + w.n; }, 0)));
+  /* a floor more is worth no shorter belts */
+  function costOf(g) { return fpArrangeBelts(g, links) + 1e5 * Math.max(0, g.floors.length - 1); }
   function score(list) {
     tries--;
     var g = fill(list);
-    return { list: list, got: g, cost: g.left > got.left ? Infinity : fpArrangeBelts(g, links) };
+    return { list: list, got: g, cost: g.left > got.left ? Infinity : costOf(g) };
   }
   /* what an item needs, directly before it */
   var chain = [], seen = Object.create(null);
@@ -139,7 +146,7 @@ function fpArrangeShorter(want, got, fill) {
     chain.push(here[k]);
   }
   want.slice().reverse().forEach(function (w) { visit(name(w)); });
-  var best = { list: want, got: got, cost: fpArrangeBelts(got, links) };
+  var best = { list: want, got: got, cost: costOf(got) };
   function climb(from) {
     for (var better = true; better && tries > 0;) {
       better = false;
@@ -362,11 +369,18 @@ function fpArrangedMark() {
   });
   return n + "-" + a.toString(36) + "-" + b.toString(36);
 }
+/* a foundation as it comes, with nothing on it: nobody chose its
+   size, so it takes that of the first factory put on it. Any
+   other keeps the size it has */
+function fpBlank() {
+  var f = balState.floor, base = balNormalize(null).floor;
+  return f.cols === base.cols && f.rows === base.rows && f.floors.every(function (fl) { return !fl.items.length; });
+}
 /* the whole plan again from an empty start; what is not part
-   of a plan stays, and a foundation that only grew for the
-   rows before goes back to its size */
+   of a plan stays, and so does the size, unless the first
+   factory on a blank foundation set it */
 function fpRearrange(size, floors) {
-  var f = balState.floor, was = f.auto, fixed = !!size || !!(was && was.fixed && !floors);
+  var f = balState.floor, was = f.auto;
   historyCommitPending();
   f.floors.forEach(function (fl) {
     fl.items = fl.items.filter(function (it) { return !fpOfPlan(it); });
@@ -376,14 +390,11 @@ function fpRearrange(size, floors) {
   if (size) {
     f.cols = size.cols; f.rows = size.rows;
     fpSanitize();
-  } else if (was && was.cols <= f.cols && was.rows <= f.rows && f.floors.every(function (fl) {
-    return fl.items.every(function (it) {
-      var d = fpDims(it.t, it.r, it);
-      return it.x + 4 * d.w <= was.cols * 8 && it.y + 4 * d.d <= was.rows * 8;
-    });
-  })) { f.cols = was.cols; f.rows = was.rows; }
+  } else if (was && (floors || !was.fixed) && f.floors.every(function (fl) { return !fl.items.length; })) {
+    f.cols = was.cols; f.rows = was.rows;
+  }
   f.auto = undefined;
-  fpAutoArrange(fixed, floors, !!(size || floors), true);
+  fpAutoArrange(!!size, floors, !!(size || floors));
 }
 /* whether the plan's machines all stand as the button put
    them, so that they can be laid out anew without asking */
@@ -392,21 +403,19 @@ function fpUntouched() {
   return !!f.auto && Object.keys(f.need).length > 0 && f.auto.mark === fpArrangedMark()
     && !f.floors.some(function (fl) { return fl.items.some(function (it) { return it.b; }); });
 }
+function fpLeftOver(n) {
+  var f = balState.floor;
+  return !n ? "" : "。残り" + n + "台は" + (f.cols * f.rows < FP_MAX_CELLS * FP_MAX_CELLS ? "、土台を大きくすると入ります" : "入りきりません");
+}
 /* stay: asked for in the settings window, which then stays open */
-function fpAutoArrange(fixed, floors, stay, again) {
+function fpAutoArrange(fixed, floors, stay) {
   var f = balState.floor, want = fpLeft().filter(function (m) { return FP_BY_ID[m.t]; });
   if (!want.length) return;
   historyCommitPending();
   var fresh = !f.floors.some(function (fl) { return fl.items.some(fpOfPlan); });
   var from = { cols: f.cols, rows: f.rows };
+  if (!floors && !fpBlank()) fixed = true;
   var got = fpArrangePlan(want, fixed, floors);
-  if (again && !fpNoMachines()) {
-    fpRowsFromTop = true;
-    var open = fpArrangePlan(want, fixed, floors);
-    fpRowsFromTop = false;
-    if (open.left < got.left || (open.left === got.left
-      && open.cols * open.rows * open.floors.length < got.cols * got.rows * got.floors.length)) got = open;
-  }
   var total = 0, grown = got.cols !== f.cols || got.rows !== f.rows;
   f.cols = got.cols; f.rows = got.rows;
   got.floors.forEach(function (items, i) {
@@ -420,7 +429,7 @@ function fpAutoArrange(fixed, floors, stay, again) {
     + (got.floors.length > 1 ? "（" + (f.cur + 1) + "〜" + (f.cur + got.floors.length) + "F）" : "")
     + (floors ? "。土台は" + (floors > 1 ? "1階あたり" : "") + f.cols + "×" + f.rows + "マスです"
       : grown ? "。土台を" + f.cols + "×" + f.rows + "マスに広げています" : "")
-    + (got.left ? "。残り" + got.left + "台は入りきりません" : "");
+    + fpLeftOver(got.left);
   while (floors > f.floors.length) f.floors.push({ items: [] });
   if (!stay) fpFoldWindowForPick();
   saveState();
@@ -435,7 +444,7 @@ function fpAddRows(t, n, storage) {
   switchTab("tools");
   renderTools();
   historyCommitPending();
-  var got = fpArrangePlan([{ t: t, n: n }].concat(storage ? { t: "power_storage", n: storage } : [])), grown = got.cols !== f.cols || got.rows !== f.rows, sel = [];
+  var got = fpArrangePlan([{ t: t, n: n }].concat(storage ? { t: "power_storage", n: storage } : []), !fpBlank()), grown = got.cols !== f.cols || got.rows !== f.rows, sel = [];
   f.cols = got.cols; f.rows = got.rows;
   got.floors.forEach(function (items, i) {
     if (!f.floors[f.cur + i]) f.floors.push({ items: [] });
@@ -448,7 +457,7 @@ function fpAddRows(t, n, storage) {
     : FP_BY_ID[t].ja + (storage ? "と蓄電装置、合わせて" : "") + (all - got.left) + "台を並べました"
     + (got.floors.length > 1 ? "（" + (f.cur + 1) + "〜" + (f.cur + got.floors.length) + "F）" : "")
     + (grown ? "。土台を" + f.cols + "×" + f.rows + "マスに広げています" : "")
-    + (got.left ? "。残り" + got.left + "台は入りきりません" : "");
+    + fpLeftOver(got.left);
   fpFoldWindowForPick();
   saveState();
   renderFloor();

@@ -1462,9 +1462,11 @@ function renderFloor() {
   fpSyncStart();
   fpSyncSaveName();
 }
+/* no factory yet: only what makes nothing, such as the space
+   elevator, stores or generators */
 function fpNoMachines() {
   return !balState.floor.floors.some(function (fl) {
-    return fl.items.some(function (it) { return it.t !== "blocked"; });
+    return fl.items.some(function (it) { return !!it.p || it.t !== "blocked" && fpCanMake(it.t).length > 0; });
   });
 }
 /* the two ways to begin, in the middle of a plan with nothing
