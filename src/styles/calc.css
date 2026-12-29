@@ -187,10 +187,11 @@
 .target-summary { margin: 0 0 10px; min-height: calc(14.5px * 1.55);
   font-size: 13px; color: var(--muted); line-height: 1.55; }
 .target-summary strong { color: var(--orange); font-size: 14.5px; }
-/* the rate-cap message: its height is reserved whether or
-   not a message stands, so clamping never moves the rows
-   below it (messages are kept to that one line at 390px) */
-.rate-cap-note { margin: 0 0 10px; min-height: calc(12.5px * 1.5);
+/* the rate-cap message takes the empty summary's line, so
+   clamping doesn't move the rows below it (messages are
+   kept to that one line at 390px) */
+.rate-cap-note:empty, .rate-cap-note:not(:empty) + .target-summary:empty { display: none; }
+.rate-cap-note { margin: 0 0 10px; min-height: calc(14.5px * 1.55);
   font-size: 12.5px; font-weight: 700; color: var(--orange); line-height: 1.5; }
 .target-rate { display: flex; align-items: stretch; flex: none; border-left: 1px solid var(--line); background: #101114; }
 .target-rate .step-btn { width: 44px; min-height: 48px; font-size: 20px; }
@@ -261,8 +262,8 @@
   transform: rotate(-45deg) translate(1px, -1px);
 }
 .target-priority.on { color: var(--orange); background: rgba(250,149,73,.10); }
-.target-priority.off { opacity: .35; cursor: default; }
-.target-priority.off input { cursor: default; }
+/* it decides nothing where the numbers are all typed */
+.target-priority.off { display: none; }
 /* an unchecked row's rate cell in node-limit mode keeps its
    exact place and size; the number shown is the ratio
    search's weight, greyed and locked, so toggling the
@@ -304,13 +305,13 @@
      child stays min-width:0 inside its cell */
   .target-row.multi {
     display: grid;
-    grid-template-columns: 34px 40px minmax(0, 1fr) 40px;
+    grid-template-columns: 34px auto minmax(0, 1fr) 40px;
     grid-template-areas:
       "move prio pick del"
       "move prio rate rate";
   }
   .target-row.multi .target-move { grid-area: move; width: auto; }
-  .target-row.multi .target-priority { grid-area: prio; width: auto; }
+  .target-row.multi .target-priority { grid-area: prio; }
   .target-row.multi .target-pick { grid-area: pick; min-height: 52px; }
   .target-row.multi .target-del { grid-area: del; width: auto; }
   .target-row.multi .target-rate {

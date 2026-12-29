@@ -523,14 +523,18 @@ function boundaryFactors(plan, capVariant) {
     seen[key] = true;
     out.push(f * (1 - 1e-9));
   }
+  /* the whole numbers of steps below a total: from where add begins
+     to take them, and only the last of millions (80 are kept) */
+  function addSteps(step, total) {
+    var n = total / step, k = Math.max(1, Math.floor(0.85 * n), Math.floor(n) - 400);
+    for (; k * step < total; k++) add(k * step / total);
+  }
   try {
     plan.res.rows.forEach(function (r) {
-      var cap = topCap(!!ITEMS[r.itemId || r.id].fluid);
-      var k;
-      for (k = 1; k * cap < r.produced; k++) add(k * cap / r.produced);
-      for (k = 1; k < r.machines; k++) add(k / r.machines);
+      addSteps(topCap(!!ITEMS[r.itemId || r.id].fluid), r.produced);
+      addSteps(1, r.machines);
       var capClock = lineClockCap(r, capVariant != null ? capVariant : effectiveOcCap());
-      for (k = 1; k * capClock < r.machines; k++) add(k * capClock / r.machines);
+      addSteps(capClock, r.machines);
     });
     if (!layoutClockPin || layoutClockPin === "plate7"
         || layoutClockPin === "plate8"
@@ -748,6 +752,12 @@ function applyCleanFlows(plan, ovr) {
       || { tier: state.tier, useTierAlt: state.useTierAlt };
     done.mw = planTotals(done, condF).mw;
     return done;
+  }
+  if (clockToleranceMode() && !layoutClockPin && plan.res.totalCeil > LAYOUT_MAX) {
+    /* too large to draw, so no belt line is given out (see
+       planGroups) and there are no clocks to bring in step */
+    return finishNominal({ plan: nominalPlan(effectiveOcCap()),
+      capVariant: effectiveOcCap(), err: { ppm: 0, exact: false } });
   }
   if (clockToleranceMode()) {
     var tolCaps = layoutClockPin

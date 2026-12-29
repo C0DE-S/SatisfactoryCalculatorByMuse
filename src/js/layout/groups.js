@@ -93,6 +93,12 @@ function planGroups(plan, units, cond) {
     });
     var mode = groupingModeForPlan(plan);
     if (mode === "manifold") return { map: {}, plates: plates };
+    /* nothing is drawn past LAYOUT_MAX machines, so no line is
+       given out either: for a million machines (a number typed
+       with a few digits too many) that took a minute */
+    if (units.reduce(function (n, u) { return n + u.count; }, 0) > LAYOUT_MAX) {
+      return { map: {}, plates: plates };
+    }
     /* one plate's per-line input amounts, memoised for
        this grouping pass: the taps, the group segments
        and the bundle fallback all read the same split */
@@ -256,17 +262,26 @@ function planGroups(plan, units, cond) {
               bounds.forEach(function (b) {
                 if (!uniq.length || b - uniq[uniq.length - 1] > 1e-9) uniq.push(b);
               });
-              function overlapParts(amounts, x, y) {
-                var parts = [], s = 0;
-                amounts.forEach(function (a, li) {
-                  var lo = Math.max(x, s), hi = Math.min(y, s + a);
-                  if (hi - lo > 1e-9) parts.push({ line: li, rate: hi - lo });
-                  s += a;
-                });
-                return parts;
+              /* the lines under x..y. The segments come in rising
+                 order, so each look starts at the line the last one
+                 began in: from the first line every time, a plan of
+                 thousands of lines took half a minute */
+              function overlapScan(amounts) {
+                var first = 0, base = 0;
+                return function (x, y) {
+                  while (first < amounts.length && base + amounts[first] <= x) base += amounts[first++];
+                  var parts = [], s = base;
+                  for (var li = first; li < amounts.length && s < y; li++) {
+                    var lo = Math.max(x, s), hi = Math.min(y, s + amounts[li]);
+                    if (hi - lo > 1e-9) parts.push({ line: li, rate: hi - lo });
+                    s += amounts[li];
+                  }
+                  return parts;
+                };
               }
-              var maxLine = Math.max.apply(null,
-                supplies.concat(consumerLineDemands).concat(0));
+              var producerParts = overlapScan(supplies);
+              var consumerParts = overlapScan(consumerLineDemands);
+              var maxLine = Math.max(largest(supplies), largest(consumerLineDemands));
               linkSegments = [];
               for (var bi = 0; bi + 1 < uniq.length; bi++) {
                 var segRate = uniq[bi + 1] - uniq[bi];
@@ -276,8 +291,8 @@ function planGroups(plan, units, cond) {
                 for (var ch = 0; ch < chunks; ch++) {
                   var x = uniq[bi] + segRate * ch / chunks;
                   var y = uniq[bi] + segRate * (ch + 1) / chunks;
-                  var pp = overlapParts(supplies, x, y);
-                  var qq = overlapParts(consumerLineDemands, x, y);
+                  var pp = producerParts(x, y);
+                  var qq = consumerParts(x, y);
                   if (!pp.length || !qq.length) continue;
                   linkSegments.push({
                     producerLines: pp.map(function (p) { return p.line; }),

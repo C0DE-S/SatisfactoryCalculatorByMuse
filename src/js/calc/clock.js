@@ -323,8 +323,9 @@ function clockUnitsFor(row, demand, floorOnly, cap) {
     /* a single line can sit on its cap while the
        flow's total stays under its whole-lines
        capacity; only then read the plate's line split,
-       the same gate clockErrorFor's rejection used */
-    if (!cross && maxFlow > minCap * 0.999999) {
+       the same gate clockErrorFor's rejection used. A step
+       past LAYOUT_MAX has no plate to split */
+    if (!cross && count <= LAYOUT_MAX && maxFlow > minCap * 0.999999) {
       var loUnits = Math.floor(units / count);
       var hiCount = units - loUnits * count;
       var pseudo = { id: row.id, itemId: iid,

@@ -114,6 +114,8 @@ var TARGET_MAX = 10;
    ceiling only ever catches values that cannot be built
    or computed. Calculation itself is unchanged. */
 var RATE_CAP_TOTAL = 100000;
+/* the most machines a diagram is made for */
+var LAYOUT_MAX = 10000;
 var rateCapNotice = null;
 function rateCapLoadNotice() {
   rateCapNotice = "保存値が上限を超えたため、合計"

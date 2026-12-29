@@ -37,6 +37,11 @@ function laneVerticalX(cx, L, v) {
   return cx + (v - (L.nLines - 1) / 2) * LANE_PITCH;
 }
 var busModel = null;
+/* the largest of a list, 0 at least. Math.max.apply takes the list as
+   arguments, and a step of 100,000 machines is too many of them */
+function largest(list) {
+  return list.reduce(function (m, v) { return Math.max(m, v); }, 0);
+}
 /* one stage's line split, shared by the plate drawing and the
    bus model so both agree on lines, per-line rates and counts.
    Per-machine rates follow the actual clock split (the
@@ -96,18 +101,18 @@ function stageLineCounts(row) {
     return out;
   }
   var outRates = ratesFor(row.produced);
-  var perOut = Math.max.apply(null, outRates.concat(0));
+  var perOut = largest(outRates);
   var inputs = Object.keys(row.inputs || {}).map(function (k) {
     var total = row.machines * row.inputs[k];
     var rates = ratesFor(total);
     return { id: k, total: total, rates: rates,
-      per: Math.max.apply(null, rates.concat(0)), fluid: !!ITEMS[k].fluid };
+      per: largest(rates), fluid: !!ITEMS[k].fluid };
   });
   var bys = Object.keys(row.by || {}).map(function (k) {
     var total = row.machines * row.by[k];
     var rates = ratesFor(total);
     return { id: k, total: total, rates: rates,
-      per: Math.max.apply(null, rates.concat(0)), fluid: !!ITEMS[k].fluid };
+      per: largest(rates), fluid: !!ITEMS[k].fluid };
   });
   var outCap = topCap(!!ITEMS[iid].fluid);
   function spreadCounts(perLine) {
@@ -430,15 +435,25 @@ function tapBinAssign(taps, lineFlow, nLines, tols) {
     .sort(function (a, b) { return eff[b] - eff[a]; });
   var grem = [], gbins = [], gj;
   for (gj = 0; gj < nLines; gj++) { grem.push(lineFlow); gbins.push([]); }
+  /* best fit, the first line of equal ones. Only the lines begun
+     and still able to take the smallest tap are looked through:
+     thousands of taps over thousands of lines took seconds */
+  var begun = [], fresh = 0, least = order.length ? eff[order[order.length - 1]] : 0;
   var greedyOk = order.every(function (i) {
-    var bestJ = -1;
-    for (var j = 0; j < nLines; j++) {
-      if (grem[j] + 1e-9 >= eff[i]
-          && (bestJ < 0 || grem[j] < grem[bestJ])) bestJ = j;
+    var at = -1;
+    for (var j = 0; j < begun.length; j++) {
+      if (grem[begun[j]] + 1e-9 >= eff[i]
+          && (at < 0 || grem[begun[j]] < grem[begun[at]])) at = j;
     }
-    if (bestJ < 0) return false;
-    grem[bestJ] -= eff[i];
-    gbins[bestJ].push(i);
+    if (fresh < nLines && (at < 0 || !(grem[begun[at]] <= lineFlow))) {
+      begun.push(fresh++);
+      at = begun.length - 1;
+    }
+    if (at < 0) return false;
+    var line = begun[at];
+    grem[line] -= eff[i];
+    gbins[line].push(i);
+    if (grem[line] + 1e-9 < least) begun.splice(at, 1);
     return true;
   });
   if (greedyOk) return gbins;
