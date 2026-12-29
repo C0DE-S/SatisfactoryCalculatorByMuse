@@ -353,18 +353,22 @@ function openFloorWithPlan(ofCalc) {
   balState.tool = "floor";
   switchTab("tools");
   renderTools();
-  fpImport(ofCalc === true);
-  if (!balState.floor.floors.some(function (fl) {
+  /* the list and its machines are one press, so one step to undo:
+     nothing is saved between them */
+  historyCommitPending();
+  fpTakePlan(ofCalc === true);
+  var left = fpLeft().length, over = fpSurplus();
+  if (left && !balState.floor.floors.some(function (fl) {
     return fl.items.some(function (it) { return it.t !== "blocked"; });
   })) { fpAutoArrange(); return; }
-  var left = fpLeft().length, over = fpSurplus();
-  if (!left && !over) return;
-  if (untouched) {
+  if ((left || over) && untouched) {
     fpRearrange();
     fpNotice = "計画に合わせて" + fpNotice;
     renderFloor();
     return;
   }
+  saveState();
+  if (!left && !over) { renderFloor(); return; }
   fpNotice = over ? "前に置いた機械が、今の計画より" + over + "台多く残っています"
     : "前に置いた機械が残っています。足りない分は「残り○台を自動で並べる」で足せます";
   renderFloor();

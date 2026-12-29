@@ -1037,3 +1037,31 @@ test("計算タブ：入れた数のとおりに作れる目標には、同じ�
   await page.locator("#target-rows .target-result").waitFor();
   assert.match(await page.locator("#target-rows .target-result").textContent(), /^→ \d+ 個\/分$/);
 });
+
+test("配置レイアウト：「戻す」は、ほかのタブで変えた条件を戻さない", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 3, depth: 0, targets: [{ id: "motor", rate: 5 }] } });
+  const commit = () => page.evaluate(() => window.SatCalc.history());
+  const now = () => page.evaluate(() => { historyCommitPending(); return { rate: state.targets[0].rate, items: balState.floor.floors.reduce((n, f) => n + f.items.length, 0) }; });
+  await page.evaluate(() => window.SatCalc.setConditions({ targets: [{ id: "motor", rate: 6 }] }));
+  await commit();
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  // まだ配置を変えていないので、戻すものはない。
+  assert.equal(await page.locator("#fp-undo").isDisabled(), true);
+  await page.locator('#tool-floor button:has-text("計算した工場を並べる")').first().click();
+  await commit();
+  const laid = (await now()).items;
+  assert.ok(laid > 0);
+  await page.evaluate(() => window.SatCalc.setConditions({ targets: [{ id: "motor", rate: 7 }] }));
+  await commit();
+  await page.locator("#fp-undo").click();
+  assert.deepEqual(await now(), { rate: 7, items: 0 });
+  assert.equal(await page.locator("#fp-undo").isDisabled(), true);
+  await page.locator("#fp-redo").click();
+  assert.deepEqual(await now(), { rate: 7, items: laid });
+  // 計算タブへ戻れば、条件の変更は順に戻せる。
+  await page.locator("#tabbtn-calc").click();
+  const rates = [];
+  for (let i = 0; i < 6; i++) { await page.keyboard.press("Control+z"); rates.push((await now()).rate); }
+  assert.ok(rates.includes(6) && rates.includes(5), rates.join());
+});

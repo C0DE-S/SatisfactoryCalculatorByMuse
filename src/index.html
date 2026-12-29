@@ -795,14 +795,12 @@
         <div class="panel-body">
           <span class="gh-label">ツリー名</span>
           <input class="gh-input" id="save-name" type="text" placeholder="" autocomplete="off" aria-label="ツリー名" />
-          <span class="gh-label">保存先</span>
-          <div class="dest-row" role="group" aria-label="保存先">
-            <button class="alt-filter dest-btn" id="dest-local" type="button" aria-pressed="true">この端末</button>
-            <button class="alt-filter dest-btn" id="dest-gh" type="button" aria-pressed="false">GitHub</button>
-          </div>
-          <p class="gh-status" id="save-gh-note" hidden>GitHubは未接続です。保存先に使うには、接続情報を入力してください。</p>
-          <div class="gh-btns" id="save-gh-goto-wrap" hidden>
-            <button class="alt-action" id="save-goto-settings" type="button">倉庫タブで設定する</button>
+          <div id="save-dest">
+            <span class="gh-label">保存先</span>
+            <div class="dest-row" role="group" aria-label="保存先">
+              <button class="alt-filter dest-btn" id="dest-local" type="button" aria-pressed="true">この端末</button>
+              <button class="alt-filter dest-btn" id="dest-gh" type="button" aria-pressed="false">GitHub</button>
+            </div>
           </div>
           <p class="gh-status" id="save-status" aria-live="polite"></p>
           <div class="modal-actions">

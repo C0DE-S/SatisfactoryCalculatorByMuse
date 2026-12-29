@@ -42,12 +42,44 @@ function historySnapshot() {
       floor: JSON.parse(JSON.stringify(balState.floor)) }
   });
 }
+/* the floor plan's own steps. Its buttons stand by the floor
+   plan, so they take back only what was done there: a target
+   changed on another tab in between stays as it is. The floor is
+   the last thing in a snapshot, so its text is compared as it
+   stands, without reading fifty plans */
+function historyFloorText(snap) { return snap.slice(snap.indexOf('"floor":')); }
+function historyFloorStep() {
+  var now = historyFloorText(historyCommitted || ""), i = historyUndoStack.length - 1;
+  while (i >= 0 && historyFloorText(historyUndoStack[i]) === now) i--;
+  return i;
+}
+function historyFloorUndo() {
+  historyCommitPending();
+  var at = historyFloorStep();
+  if (at < 0) return false;
+  var floor = historyFloorText(historyUndoStack[at]);
+  /* the steps since then keep their other changes, on the floor
+     that is coming back */
+  var states = historyUndoStack.slice(at + 1).concat(historyCommitted).map(function (s) {
+    return s.slice(0, s.indexOf('"floor":')) + floor;
+  });
+  if (states[0] !== historyUndoStack[at]) states.unshift(historyUndoStack[at]);
+  historyRedoStack.push(historyCommitted);
+  historyCommitted = states.pop();
+  historyUndoStack = historyUndoStack.slice(0, at).concat(states);
+  return historyApply(historyCommitted);
+}
+function historyFloorCanRedo() {
+  var next = historyRedoStack[historyRedoStack.length - 1];
+  return !!next && historyFloorText(next) !== historyFloorText(historyCommitted);
+}
 /* the buttons say whether there is a step to take */
 function historySyncButtons() {
   var changed = historyPending !== null && historyPending !== historyCommitted;
+  var floorChanged = changed && historyFloorText(historyPending) !== historyFloorText(historyCommitted);
   var undo = document.getElementById("fp-undo"), redo = document.getElementById("fp-redo");
-  if (undo) undo.disabled = !changed && !historyUndoStack.length;
-  if (redo) redo.disabled = changed || !historyRedoStack.length;
+  if (undo) undo.disabled = !floorChanged && historyFloorStep() < 0;
+  if (redo) redo.disabled = changed || !historyFloorCanRedo();
 }
 function historyCommitPending() {
   if (historyTimer) { clearTimeout(historyTimer); historyTimer = null; }
@@ -188,14 +220,16 @@ document.addEventListener("keydown", function (e) {
               "url", "tel"].indexOf((t.type || "text").toLowerCase()) !== -1)))
     return;
   e.preventDefault();
-  historyStep(undo);
+  historyStep(undo, currentTab === "tools" && balState.tool === "floor");
 });
 /* undo / redo by key or button, saying what changed: it can
-   be on a tab that is not showing */
-function historyStep(undo) {
+   be on a tab that is not showing. On the floor plan only its
+   own steps are taken */
+function historyStep(undo, floorOnly) {
   historyCommitPending();
   var before = JSON.parse(historyCommitted || "{}");
-  if (!(undo ? historyUndo() : historyRedo())) {
+  if (!(undo ? (floorOnly ? historyFloorUndo() : historyUndo())
+    : (!floorOnly || historyFloorCanRedo()) && historyRedo())) {
     showToast(undo ? "これ以上は戻せません。" : "やり直せる操作はありません。");
     return;
   }

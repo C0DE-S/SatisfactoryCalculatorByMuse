@@ -1771,8 +1771,8 @@ function initFloor() {
     saveState(); renderFloor();
   });
   document.getElementById("fp-done").addEventListener("click", fpEndPlacing);
-  document.getElementById("fp-undo").addEventListener("click", function () { historyStep(true); });
-  document.getElementById("fp-redo").addEventListener("click", function () { historyStep(false); });
+  document.getElementById("fp-undo").addEventListener("click", function () { historyStep(true, true); });
+  document.getElementById("fp-redo").addEventListener("click", function () { historyStep(false, true); });
   document.getElementById("fp-multi").addEventListener("click", function () {
     fpMultiMode = !fpMultiMode;
     fpNotice = fpMultiMode
