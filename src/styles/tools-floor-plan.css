@@ -345,6 +345,11 @@
   padding: 6px 6px 6px 12px; border: 1px solid var(--orange); border-radius: 6px; background: rgba(16,17,20,.95); font-size: 13px; font-weight: 700; }
 .fp-stale[hidden] { display: none; }
 .fp-stale #fp-stale-go { flex: none; background: var(--orange); color: var(--orange-ink); }
+.fp-stale #fp-stale-add { flex: none; }
+@media (max-width: 560px) {
+  .fp-stale { flex-wrap: wrap; justify-content: flex-end; }
+  .fp-stale #fp-stale-text { flex: 1 0 100%; }
+}
 .fp-stale #fp-stale-x { flex: none; min-width: 38px; }
 .fp-flow.left { right: auto; left: 10px; }
 .fp-flow.up { top: 10px; bottom: auto; }

@@ -426,6 +426,14 @@ function openFloorWithPlan(ofCalc) {
   /* the list and its machines are one press, so one step to undo:
      nothing is saved between them */
   historyCommitPending();
+  /* a factory arranged by hand and now another product: the box
+     over the grid asks whether it goes in its place or beside it */
+  if (!untouched && !fpNoMachines() && fpOtherProduct() && !fpCalcMoved()) {
+    balState.floor.goal = "-"; /* also after ×, now that it is asked for again */
+    fpNotice = "";
+    saveState(); renderFloor();
+    return;
+  }
   fpTakePlan(ofCalc === true);
   var left = fpLeft().length, over = fpSurplus();
   if (left && fpNoMachines()) { fpAutoArrange(); return; }

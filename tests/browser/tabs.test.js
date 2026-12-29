@@ -1570,3 +1570,47 @@ test("配置レイアウト：並べた直後から、機械の名前は入る�
   }).length);
   assert.equal(over, 0);
 });
+
+test("配置レイアウト：別の品目を計算したら、今の工場に足して1つの土台に置ける", async (t) => {
+  const conditions = (id, rate) => ({ mode: "target", tier: 9, depth: 0, targets: [{ id, rate }] });
+  const page = await openApp(t, { conditions: conditions("modular_frame", 10) });
+  const calc = (id, rate) => page.evaluate((c) => { switchTab("calc"); SatCalc.setConditions(c); switchTab("tools"); }, conditions(id, rate));
+  await page.evaluate(() => openFloorWithPlan());
+  const before = await page.evaluate(() => fpItems().map((i) => [i.t, i.p, i.x, i.y].join()));
+  // 同じ品目の数だけ変えたときは、並べ直しだけ
+  await calc("modular_frame", 20);
+  assert.equal(await page.locator("#fp-stale-go").isVisible(), true);
+  assert.equal(await page.locator("#fp-stale-add").isVisible(), false);
+  await calc("motor", 10);
+  // 別の工場の機械は、数に入れない
+  const alone = await page.evaluate(() => {
+    const f = balState.floor, was = [f.need, f.make, f.goal];
+    fpTakePlan(true);
+    const stator = fpLeft().find((m) => m.p === "stator");
+    [f.need, f.make, f.goal] = was;
+    return stator && stator.n;
+  });
+  assert.equal(alone, 4);
+  await page.locator("#fp-stale-add").click();
+  const got = await page.evaluate(() => {
+    const items = balState.floor.floors.flatMap((f) => f.items), flow = {};
+    balState.floor.make.forEach((m) => {
+      Object.keys(m.o).forEach((id) => { flow[id] = (flow[id] || 0) + m.o[id]; });
+      Object.keys(m.i).forEach((id) => { flow[id] = (flow[id] || 0) - m.i[id]; });
+    });
+    return { items: items.map((i) => [i.t, i.p, i.x, i.y].join()), left: fpLeft().length, over: fpSurplus(), flow,
+      clocks: balState.floor.make.every((m) => m.c > 0 && m.c <= 1) };
+  });
+  assert.ok(before.every((k) => got.items.includes(k))); // 置いてあった機械は動かない
+  assert.deepEqual([got.left, got.over, got.clocks], [0, 0, true]);
+  // 両方の完成品ができ、途中の材料は足りている
+  assert.ok(Math.abs(got.flow.modular_frame - 10) < 0.01 && Math.abs(got.flow.motor - 10) < 0.01);
+  Object.keys(got.flow).forEach((id) => assert.ok(got.flow[id] > -0.01 || /_ore$|^coal$/.test(id), id + " " + got.flow[id]));
+  assert.equal(await page.locator("#fp-stale").isVisible(), false);
+  await page.locator("#fp-undo").click(); // 1回で戻る
+  assert.deepEqual(await page.evaluate(() => fpItems().map((i) => [i.t, i.p, i.x, i.y].join())), before);
+  // 手で動かした工場があるとき、配置タブから来ても、足すか並べ直すかを選べる
+  await page.evaluate(() => { fpItems()[0].y += 1; saveState(); SatCalc.generate(); openFloorWithPlan(); });
+  assert.equal(await page.evaluate(() => fpItems().length), before.length);
+  assert.equal(await page.locator("#fp-stale-add").isVisible(), true);
+});
