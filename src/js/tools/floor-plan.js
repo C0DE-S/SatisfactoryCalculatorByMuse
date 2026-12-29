@@ -155,7 +155,8 @@ function fpPlacedCounts() {
 /* what is still to place, in building order: { t, p, n }.
    A placed machine counts for the item it carries; one
    without an item, or beyond what its item needs, for
-   whatever its type still lacks */
+   whatever its type still lacks. One of another factory
+   counts for nothing here */
 function fpLeft() {
   var f = balState.floor, have = Object.create(null), spare = fpPlacedCounts();
   f.floors.forEach(function (fl) {
@@ -167,6 +168,10 @@ function fpLeft() {
   if (!list.length) {
     list = Object.keys(f.need).map(function (t) { return { t: t, n: f.need[t] }; });
   }
+  Object.keys(have).forEach(function (k) {
+    var at = k.split("/");
+    if (list[0] && list[0].p && !list.some(function (m) { return m.t === at[0] && m.p === at[1]; })) spare[at[0]] -= have[k];
+  });
   list = list.map(function (m) {
     var used = Math.min(m.n, (m.p && have[m.t + "/" + m.p]) || 0);
     spare[m.t] = (spare[m.t] || 0) - used;
@@ -345,6 +350,38 @@ function fpSyncStale() {
   box.hidden = !f.goal || fpByHand() || f.goal === fpGoalOf(currentConditions());
   if (box.hidden) return;
   document.getElementById("fp-stale-text").textContent = "今の計算：" + calcBarTitle(computePlan());
+  /* another product can stand beside this one; another number of
+     the same is this factory again */
+  document.getElementById("fp-stale-add").hidden = !fpOtherProduct();
+}
+function fpOtherProduct() {
+  var make = balState.floor.make;
+  return make.length > 0 && state.targets.some(function (t) {
+    return !make.some(function (m) { return m.p === t.id; });
+  });
+}
+/* today's calculation on top of the one the machines are for:
+   what both make is counted once for both */
+function fpTakePlanToo() {
+  var f = balState.floor, need = f.need, make = f.make;
+  fpTakePlan(true);
+  if (!f.make.length) { f.need = need; f.make = make; return false; }
+  Object.keys(need).forEach(function (t) { f.need[t] = (f.need[t] || 0) + need[t]; });
+  var more = f.make;
+  f.make = make.map(function (m) {
+    var k = more.findIndex(function (o) { return o.t === m.t && o.p === m.p; });
+    if (k < 0) return m;
+    var o = more.splice(k, 1)[0], both = Object.assign({}, m, { n: m.n + o.n });
+    /* one clock for the row, in the game's steps of 0.0001% */
+    both.c = m.c && o.c ? Math.ceil((m.c * m.n + o.c * o.n) / both.n * 1e6 - 1e-3) / 1e6 : 0;
+    ["i", "o"].forEach(function (side) {
+      if (!m[side] || !o[side]) { delete both[side]; return; }
+      both[side] = Object.assign({}, m[side]);
+      Object.keys(o[side]).forEach(function (id) { both[side][id] = (both[side][id] || 0) + o[side][id]; });
+    });
+    return both;
+  }).concat(more);
+  return true;
 }
 function fpImport(ofCalc) {
   fpTakePlan(ofCalc);
@@ -1900,6 +1937,13 @@ function initFloor() {
     fpRearrange();
     fpNotice += "（「戻す」で前の配置に戻せます）";
     renderFloor();
+  });
+  document.getElementById("fp-stale-add").addEventListener("click", function (ev) {
+    ev.stopPropagation(); /* a click beside the machines clears the line that says what was done */
+    fpPick = null; fpPasteGroup = null; fpClearSel();
+    historyCommitPending();
+    if (fpTakePlanToo()) fpAutoArrange();
+    else renderFloor();
   });
   document.getElementById("fp-stale-x").addEventListener("click", function () {
     /* shown again when the calculation changes once more */
