@@ -1450,3 +1450,27 @@ test("配置レイアウト：拡大した図を、ホイール・スペース�
   assert.equal(await page.evaluate(() => JSON.stringify(fpItems())), made);
   assert.match(await page.locator("#fp-sel-lab").textContent(), /^図の移動/);
 });
+
+test("配置レイアウト：拡大は見えている所の中央へ、窓の大きさが変わっても中央は同じ場所", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 9, depth: 0, targets: [{ id: "modular_frame", rate: 20 }] } });
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-plan").click();
+  // 見えている所（左の窓より右）の中央が、土台のどこか
+  const mid = (open) => page.evaluate((open) => {
+    const v = document.getElementById("fp-grid-wrap").getBoundingClientRect();
+    const g = document.getElementById("fp-grid").getBoundingClientRect();
+    const l = open ? document.getElementById("floor-window").getBoundingClientRect().right : v.left;
+    return [((l + v.right) / 2 - g.left) / g.width, (v.top + v.height / 2 - g.top) / g.height];
+  }, open);
+  const near = (a, b, by) => a.forEach((n, k) => assert.ok(Math.abs(n - b[k]) < by, a + " / " + b));
+  const home = await mid(true);
+  for (let k = 0; k < 3; k++) await page.locator("#fp-zin").click();
+  near(await mid(true), home, 0.04);
+  await page.locator("#btn-floor-min").click();
+  const was = await mid(false);
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: size.width - 250, height: size.height - 120 });
+  await page.waitForTimeout(300);
+  near(await mid(false), was, 0.01);
+});

@@ -27089,6 +27089,7 @@
         var ready = false;
         var natW = 0, natH = 0, fit = 1, start = 1, min = 1, max = 1, s = 1, tx = 0, ty = 0;
         var lastTransform = "";
+        var seenW = 0, seenH = 0; /* the view when the pan was last set */
         /* the part of the viewport nothing covers (the layout tab's
            plan window rides over it), as an inset per side */
         var pad = { left: 0, right: 0, top: 0 }, whole = 1, homeAt = null;
@@ -27151,6 +27152,7 @@
             lastTransform = tf;
             canvas.style.transform = tf;
           }
+          seenW = view.clientWidth; seenH = view.clientHeight;
           if (opts && opts.onView) opts.onView(s, tx, pad.left, natW);
           if (zout && zout.disabled !== (s <= min * 1.001)) zout.disabled = s <= min * 1.001;
           if (zin && zin.disabled !== (s >= max * 0.999)) zin.disabled = s >= max * 0.999;
@@ -27208,7 +27210,10 @@
             apply();
           }
           function zoomStep(f) {
-            zoomAt(s * f, view.clientWidth / 2, view.clientHeight / 2);
+            /* the middle of what can be seen: a window may cover a side */
+            if (opts && opts.inset) pad = opts.inset();
+            zoomAt(s * f, pad.left + (view.clientWidth - pad.left - pad.right) / 2,
+              pad.top + (view.clientHeight - pad.top) / 2);
           }
           if (zin) zin.addEventListener("click", function () { zoomStep(1.3); });
           if (zout) zout.addEventListener("click", function () { zoomStep(1 / 1.3); });
@@ -27440,8 +27445,12 @@
             if (!ready || !view.clientWidth) return;
             var still = homeAt && homeAt.s === s && homeAt.tx === tx && homeAt.ty === ty;
             measure();
-            if (still) goHome();
-            else if (opts && opts.onView) opts.onView(s, tx, pad.left, natW);
+            if (still) { goHome(); return; }
+            /* a turned phone or a resized window: what was in the
+               middle stays there */
+            tx += (view.clientWidth - seenW) / 2;
+            ty += (view.clientHeight - seenH) / 2;
+            apply();
           },
           /* remeasure without touching the reader's zoom or pan
              (late webfonts can change the canvas height): the
