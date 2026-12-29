@@ -303,7 +303,8 @@ var COKE = "petroleum_coke";
 function residueCoke(surplus) {
   var left = surplus.find(function (r) { return r.id === "heavy_oil_residue"; }), rec = ITEMS[COKE].recipe;
   var listed = state.targets.some(function (t) { return t.id === COKE; });
-  if (!left || state.mode !== "target" || (!listed && state.targets.length >= TARGET_MAX)) return 0;
+  /* what the clocks' last digit leaves is nothing to act on */
+  if (!left || left.rate < 0.01 || state.mode !== "target" || (!listed && state.targets.length >= TARGET_MAX)) return 0;
   return left.rate * rec.out / rec.in.heavy_oil_residue;
 }
 function residueHtml(surplus) {
