@@ -163,7 +163,7 @@ function machinesPerLine(inputs, outRates, fluidOut, bys, useMax) {
     if (r > 0) limit = Math.min(limit, Math.floor(topCap(inp.fluid) / r + 1e-9));
   });
   var outRate = Array.isArray(outRates)
-    ? (useMax ? Math.max.apply(null, outRates.concat(0))
+    ? (useMax ? largest(outRates)
        : outRates.length
          ? outRates.reduce(function (a, b) { return a + b; }, 0)
            / outRates.length

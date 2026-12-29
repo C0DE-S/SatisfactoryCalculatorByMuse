@@ -429,10 +429,13 @@ function updateTargetResults(demands, rate) {
       span.hidden = true; span.textContent = ""; return;
     }
     var v = demands ? (demands[t.id] || 0) : targetRateAt(t.id, rate);
-    span.hidden = false;
+    var typed = isPriorityRow(t) || state.mode !== "limit";
+    /* the typed number stands beside it already: said again
+       only where the result is another one */
+    span.hidden = typed && fmtFine(v) === fmtFine(t.rate);
     span.textContent = "→ " + fmtFine(v) + " " + unit(t.id);
     span.classList.toggle("zero", !(v > 1e-9));
-    var base = isPriorityRow(t) || state.mode !== "limit"
+    var base = typed
       ? t.rate : targetWeight(t);
     span.classList.toggle("diff",
       v > 1e-9 && Math.abs(v - base) > 1e-9 * Math.max(1, base));

@@ -127,7 +127,7 @@ function exactWorkerSource() {
     ocResearchDone, effectiveOcCap, groupModeForPlan, capVariants, shardsFor, clockPlan, clockMw,
     clockFloored, lineLimitMode, lineClockCap, clockToleranceMode, clockFallbackMode, clockScaleTooDeep, roundedClockUnits, clockUnitsFor,
     extractorClockUnits, clockErrorLimitFor, clockErrorFor,
-    transportTable, topCap, machinesPerLine, stageLineCounts, feedBins,
+    transportTable, topCap, machinesPerLine, largest, stageLineCounts, feedBins,
     inputLineAmounts, outputLineAmounts, clockBundleTol, tapBinAssign, planGroups, planFlowsClocks, boundaryFactors,
     gcdInt, clockUnitRational, scaleUnitFor, bestScaleForUnit, intersectScaleUnits,
     clockRational, gcdBig, clockGridScale, flowScaleFor, extractorClock,
@@ -154,7 +154,7 @@ function exactWorkerSource() {
     + ",CLOCK_ERROR_LIMIT_MIX_PPM=" + CLOCK_ERROR_LIMIT_MIX_PPM
     + ",CLOCK_ERROR_FALLBACK_PPM=" + CLOCK_ERROR_FALLBACK_PPM + ";\n"
     + "var SEARCH_NODE_BUDGET=800000;\n"
-    + "var FLOW_UNIT=" + FLOW_UNIT + ",FLOW_QUANTA=" + JSON.stringify(FLOW_QUANTA)
+    + "var LAYOUT_MAX=" + LAYOUT_MAX + ",FLOW_UNIT=" + FLOW_UNIT + ",FLOW_QUANTA=" + JSON.stringify(FLOW_QUANTA)
     + ",FLOW_MIN_SCALE=" + FLOW_MIN_SCALE + ",FLOW_CLOCK_WINDOW=" + FLOW_CLOCK_WINDOW + ";\n"
     + fns.map(function (f) { return f.toString(); }).join("\n") + "\n"
     + exactWorkerMain.toString() + "\nexactWorkerMain();\n";

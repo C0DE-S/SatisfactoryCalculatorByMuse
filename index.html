@@ -313,10 +313,11 @@
       .target-summary { margin: 0 0 10px; min-height: calc(14.5px * 1.55);
         font-size: 13px; color: var(--muted); line-height: 1.55; }
       .target-summary strong { color: var(--orange); font-size: 14.5px; }
-      /* the rate-cap message: its height is reserved whether or
-         not a message stands, so clamping never moves the rows
-         below it (messages are kept to that one line at 390px) */
-      .rate-cap-note { margin: 0 0 10px; min-height: calc(12.5px * 1.5);
+      /* the rate-cap message takes the empty summary's line, so
+         clamping doesn't move the rows below it (messages are
+         kept to that one line at 390px) */
+      .rate-cap-note:empty, .rate-cap-note:not(:empty) + .target-summary:empty { display: none; }
+      .rate-cap-note { margin: 0 0 10px; min-height: calc(14.5px * 1.55);
         font-size: 12.5px; font-weight: 700; color: var(--orange); line-height: 1.5; }
       .target-rate { display: flex; align-items: stretch; flex: none; border-left: 1px solid var(--line); background: #101114; }
       .target-rate .step-btn { width: 44px; min-height: 48px; font-size: 20px; }
@@ -387,8 +388,8 @@
         transform: rotate(-45deg) translate(1px, -1px);
       }
       .target-priority.on { color: var(--orange); background: rgba(250,149,73,.10); }
-      .target-priority.off { opacity: .35; cursor: default; }
-      .target-priority.off input { cursor: default; }
+      /* it decides nothing where the numbers are all typed */
+      .target-priority.off { display: none; }
       /* an unchecked row's rate cell in node-limit mode keeps its
          exact place and size; the number shown is the ratio
          search's weight, greyed and locked, so toggling the
@@ -430,13 +431,13 @@
            child stays min-width:0 inside its cell */
         .target-row.multi {
           display: grid;
-          grid-template-columns: 34px 40px minmax(0, 1fr) 40px;
+          grid-template-columns: 34px auto minmax(0, 1fr) 40px;
           grid-template-areas:
             "move prio pick del"
             "move prio rate rate";
         }
         .target-row.multi .target-move { grid-area: move; width: auto; }
-        .target-row.multi .target-priority { grid-area: prio; width: auto; }
+        .target-row.multi .target-priority { grid-area: prio; }
         .target-row.multi .target-pick { grid-area: pick; min-height: 52px; }
         .target-row.multi .target-del { grid-area: del; width: auto; }
         .target-row.multi .target-rate {
@@ -4972,8 +4973,9 @@
           /* a single line can sit on its cap while the
              flow's total stays under its whole-lines
              capacity; only then read the plate's line split,
-             the same gate clockErrorFor's rejection used */
-          if (!cross && maxFlow > minCap * 0.999999) {
+             the same gate clockErrorFor's rejection used. A step
+             past LAYOUT_MAX has no plate to split */
+          if (!cross && count <= LAYOUT_MAX && maxFlow > minCap * 0.999999) {
             var loUnits = Math.floor(units / count);
             var hiCount = units - loUnits * count;
             var pseudo = { id: row.id, itemId: iid,
@@ -7246,14 +7248,18 @@
           seen[key] = true;
           out.push(f * (1 - 1e-9));
         }
+        /* the whole numbers of steps below a total: from where add begins
+           to take them, and only the last of millions (80 are kept) */
+        function addSteps(step, total) {
+          var n = total / step, k = Math.max(1, Math.floor(0.85 * n), Math.floor(n) - 400);
+          for (; k * step < total; k++) add(k * step / total);
+        }
         try {
           plan.res.rows.forEach(function (r) {
-            var cap = topCap(!!ITEMS[r.itemId || r.id].fluid);
-            var k;
-            for (k = 1; k * cap < r.produced; k++) add(k * cap / r.produced);
-            for (k = 1; k < r.machines; k++) add(k / r.machines);
+            addSteps(topCap(!!ITEMS[r.itemId || r.id].fluid), r.produced);
+            addSteps(1, r.machines);
             var capClock = lineClockCap(r, capVariant != null ? capVariant : effectiveOcCap());
-            for (k = 1; k * capClock < r.machines; k++) add(k * capClock / r.machines);
+            addSteps(capClock, r.machines);
           });
           if (!layoutClockPin || layoutClockPin === "plate7"
               || layoutClockPin === "plate8"
@@ -7471,6 +7477,12 @@
             || { tier: state.tier, useTierAlt: state.useTierAlt };
           done.mw = planTotals(done, condF).mw;
           return done;
+        }
+        if (clockToleranceMode() && !layoutClockPin && plan.res.totalCeil > LAYOUT_MAX) {
+          /* too large to draw, so no belt line is given out (see
+             planGroups) and there are no clocks to bring in step */
+          return finishNominal({ plan: nominalPlan(effectiveOcCap()),
+            capVariant: effectiveOcCap(), err: { ppm: 0, exact: false } });
         }
         if (clockToleranceMode()) {
           var tolCaps = layoutClockPin
@@ -10247,7 +10259,7 @@
           ocResearchDone, effectiveOcCap, groupModeForPlan, capVariants, shardsFor, clockPlan, clockMw,
           clockFloored, lineLimitMode, lineClockCap, clockToleranceMode, clockFallbackMode, clockScaleTooDeep, roundedClockUnits, clockUnitsFor,
           extractorClockUnits, clockErrorLimitFor, clockErrorFor,
-          transportTable, topCap, machinesPerLine, stageLineCounts, feedBins,
+          transportTable, topCap, machinesPerLine, largest, stageLineCounts, feedBins,
           inputLineAmounts, outputLineAmounts, clockBundleTol, tapBinAssign, planGroups, planFlowsClocks, boundaryFactors,
           gcdInt, clockUnitRational, scaleUnitFor, bestScaleForUnit, intersectScaleUnits,
           clockRational, gcdBig, clockGridScale, flowScaleFor, extractorClock,
@@ -10274,7 +10286,7 @@
           + ",CLOCK_ERROR_LIMIT_MIX_PPM=" + CLOCK_ERROR_LIMIT_MIX_PPM
           + ",CLOCK_ERROR_FALLBACK_PPM=" + CLOCK_ERROR_FALLBACK_PPM + ";\n"
           + "var SEARCH_NODE_BUDGET=800000;\n"
-          + "var FLOW_UNIT=" + FLOW_UNIT + ",FLOW_QUANTA=" + JSON.stringify(FLOW_QUANTA)
+          + "var LAYOUT_MAX=" + LAYOUT_MAX + ",FLOW_UNIT=" + FLOW_UNIT + ",FLOW_QUANTA=" + JSON.stringify(FLOW_QUANTA)
           + ",FLOW_MIN_SCALE=" + FLOW_MIN_SCALE + ",FLOW_CLOCK_WINDOW=" + FLOW_CLOCK_WINDOW + ";\n"
           + fns.map(function (f) { return f.toString(); }).join("\n") + "\n"
           + exactWorkerMain.toString() + "\nexactWorkerMain();\n";
@@ -10829,6 +10841,8 @@
          ceiling only ever catches values that cannot be built
          or computed. Calculation itself is unchanged. */
       var RATE_CAP_TOTAL = 100000;
+      /* the most machines a diagram is made for */
+      var LAYOUT_MAX = 10000;
       var rateCapNotice = null;
       function rateCapLoadNotice() {
         rateCapNotice = "保存値が上限を超えたため、合計"
@@ -13160,10 +13174,13 @@
             span.hidden = true; span.textContent = ""; return;
           }
           var v = demands ? (demands[t.id] || 0) : targetRateAt(t.id, rate);
-          span.hidden = false;
+          var typed = isPriorityRow(t) || state.mode !== "limit";
+          /* the typed number stands beside it already: said again
+             only where the result is another one */
+          span.hidden = typed && fmtFine(v) === fmtFine(t.rate);
           span.textContent = "→ " + fmtFine(v) + " " + unit(t.id);
           span.classList.toggle("zero", !(v > 1e-9));
-          var base = isPriorityRow(t) || state.mode !== "limit"
+          var base = typed
             ? t.rate : targetWeight(t);
           span.classList.toggle("diff",
             v > 1e-9 && Math.abs(v - base) > 1e-9 * Math.max(1, base));
@@ -15190,7 +15207,7 @@
           if (r > 0) limit = Math.min(limit, Math.floor(topCap(inp.fluid) / r + 1e-9));
         });
         var outRate = Array.isArray(outRates)
-          ? (useMax ? Math.max.apply(null, outRates.concat(0))
+          ? (useMax ? largest(outRates)
              : outRates.length
                ? outRates.reduce(function (a, b) { return a + b; }, 0)
                  / outRates.length
@@ -17437,6 +17454,11 @@
         return cx + (v - (L.nLines - 1) / 2) * LANE_PITCH;
       }
       var busModel = null;
+      /* the largest of a list, 0 at least. Math.max.apply takes the list as
+         arguments, and a step of 100,000 machines is too many of them */
+      function largest(list) {
+        return list.reduce(function (m, v) { return Math.max(m, v); }, 0);
+      }
       /* one stage's line split, shared by the plate drawing and the
          bus model so both agree on lines, per-line rates and counts.
          Per-machine rates follow the actual clock split (the
@@ -17496,18 +17518,18 @@
           return out;
         }
         var outRates = ratesFor(row.produced);
-        var perOut = Math.max.apply(null, outRates.concat(0));
+        var perOut = largest(outRates);
         var inputs = Object.keys(row.inputs || {}).map(function (k) {
           var total = row.machines * row.inputs[k];
           var rates = ratesFor(total);
           return { id: k, total: total, rates: rates,
-            per: Math.max.apply(null, rates.concat(0)), fluid: !!ITEMS[k].fluid };
+            per: largest(rates), fluid: !!ITEMS[k].fluid };
         });
         var bys = Object.keys(row.by || {}).map(function (k) {
           var total = row.machines * row.by[k];
           var rates = ratesFor(total);
           return { id: k, total: total, rates: rates,
-            per: Math.max.apply(null, rates.concat(0)), fluid: !!ITEMS[k].fluid };
+            per: largest(rates), fluid: !!ITEMS[k].fluid };
         });
         var outCap = topCap(!!ITEMS[iid].fluid);
         function spreadCounts(perLine) {
@@ -17830,15 +17852,25 @@
           .sort(function (a, b) { return eff[b] - eff[a]; });
         var grem = [], gbins = [], gj;
         for (gj = 0; gj < nLines; gj++) { grem.push(lineFlow); gbins.push([]); }
+        /* best fit, the first line of equal ones. Only the lines begun
+           and still able to take the smallest tap are looked through:
+           thousands of taps over thousands of lines took seconds */
+        var begun = [], fresh = 0, least = order.length ? eff[order[order.length - 1]] : 0;
         var greedyOk = order.every(function (i) {
-          var bestJ = -1;
-          for (var j = 0; j < nLines; j++) {
-            if (grem[j] + 1e-9 >= eff[i]
-                && (bestJ < 0 || grem[j] < grem[bestJ])) bestJ = j;
+          var at = -1;
+          for (var j = 0; j < begun.length; j++) {
+            if (grem[begun[j]] + 1e-9 >= eff[i]
+                && (at < 0 || grem[begun[j]] < grem[begun[at]])) at = j;
           }
-          if (bestJ < 0) return false;
-          grem[bestJ] -= eff[i];
-          gbins[bestJ].push(i);
+          if (fresh < nLines && (at < 0 || !(grem[begun[at]] <= lineFlow))) {
+            begun.push(fresh++);
+            at = begun.length - 1;
+          }
+          if (at < 0) return false;
+          var line = begun[at];
+          grem[line] -= eff[i];
+          gbins[line].push(i);
+          if (grem[line] + 1e-9 < least) begun.splice(at, 1);
           return true;
         });
         if (greedyOk) return gbins;
@@ -18098,6 +18130,12 @@
           });
           var mode = groupingModeForPlan(plan);
           if (mode === "manifold") return { map: {}, plates: plates };
+          /* nothing is drawn past LAYOUT_MAX machines, so no line is
+             given out either: for a million machines (a number typed
+             with a few digits too many) that took a minute */
+          if (units.reduce(function (n, u) { return n + u.count; }, 0) > LAYOUT_MAX) {
+            return { map: {}, plates: plates };
+          }
           /* one plate's per-line input amounts, memoised for
              this grouping pass: the taps, the group segments
              and the bundle fallback all read the same split */
@@ -18261,17 +18299,26 @@
                     bounds.forEach(function (b) {
                       if (!uniq.length || b - uniq[uniq.length - 1] > 1e-9) uniq.push(b);
                     });
-                    function overlapParts(amounts, x, y) {
-                      var parts = [], s = 0;
-                      amounts.forEach(function (a, li) {
-                        var lo = Math.max(x, s), hi = Math.min(y, s + a);
-                        if (hi - lo > 1e-9) parts.push({ line: li, rate: hi - lo });
-                        s += a;
-                      });
-                      return parts;
+                    /* the lines under x..y. The segments come in rising
+                       order, so each look starts at the line the last one
+                       began in: from the first line every time, a plan of
+                       thousands of lines took half a minute */
+                    function overlapScan(amounts) {
+                      var first = 0, base = 0;
+                      return function (x, y) {
+                        while (first < amounts.length && base + amounts[first] <= x) base += amounts[first++];
+                        var parts = [], s = base;
+                        for (var li = first; li < amounts.length && s < y; li++) {
+                          var lo = Math.max(x, s), hi = Math.min(y, s + amounts[li]);
+                          if (hi - lo > 1e-9) parts.push({ line: li, rate: hi - lo });
+                          s += amounts[li];
+                        }
+                        return parts;
+                      };
                     }
-                    var maxLine = Math.max.apply(null,
-                      supplies.concat(consumerLineDemands).concat(0));
+                    var producerParts = overlapScan(supplies);
+                    var consumerParts = overlapScan(consumerLineDemands);
+                    var maxLine = Math.max(largest(supplies), largest(consumerLineDemands));
                     linkSegments = [];
                     for (var bi = 0; bi + 1 < uniq.length; bi++) {
                       var segRate = uniq[bi + 1] - uniq[bi];
@@ -18281,8 +18328,8 @@
                       for (var ch = 0; ch < chunks; ch++) {
                         var x = uniq[bi] + segRate * ch / chunks;
                         var y = uniq[bi] + segRate * (ch + 1) / chunks;
-                        var pp = overlapParts(supplies, x, y);
-                        var qq = overlapParts(consumerLineDemands, x, y);
+                        var pp = producerParts(x, y);
+                        var qq = consumerParts(x, y);
                         if (!pp.length || !qq.length) continue;
                         linkSegments.push({
                           producerLines: pp.map(function (p) { return p.line; }),
@@ -24430,8 +24477,8 @@
 
       /* a diagram draws every machine. From LAYOUT_BIG machines it takes
          seconds and a phone's browser may close the page for want of
-         memory; past LAYOUT_MAX a computer's does too */
-      var LAYOUT_BIG = 3000, LAYOUT_MAX = 10000;
+         memory; past LAYOUT_MAX (see calc/format.js) a computer's does too */
+      var LAYOUT_BIG = 3000;
       var LAYOUT_BIG_KEY = "satisfactory-big-layout"; /* set while a big one is drawn */
       function confirmBigLayout(count) {
         var over = count > LAYOUT_MAX;

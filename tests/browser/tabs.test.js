@@ -1011,3 +1011,29 @@ test("計算：初めて開いた画面では、品目を選ぶだけで必要�
   await own.locator(".item-btn:visible", { hasText: "モーター" }).first().click();
   assert.deepEqual(await own.evaluate(() => Object.keys(nodeSpec)), ["iron_ore"]);
 });
+
+test("計算タブ：個数を何桁か多く打ち間違えても、固まらずに計算する", async (t) => {
+  const page = await openApp(t, {});
+  const results = await page.evaluate(() => {
+    state.useUnresearchedAlt = true;
+    return ["motor", "turbo_motor", "supercomputer", "plutonium_fuel_rod"].map((id) => {
+      window.SatCalc.setConditions({ mode: "target", tier: 9, depth: 0, targets: [{ id, rate: 99999 }] });
+      const start = performance.now();
+      const plan = window.SatCalc.compute();
+      return { id, rate: plan.rate, machines: plan.machines > 10000, slow: performance.now() - start > 5000 };
+    });
+  });
+  // 直す前は、どの品目も30秒から1分ほど画面が止まっていた。
+  results.forEach((r) => assert.deepEqual(r, { id: r.id, rate: 99999, machines: true, slow: false }));
+});
+
+test("計算タブ：入れた数のとおりに作れる目標には、同じ数を繰り返さない", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 3, depth: 0, targets: [{ id: "motor", rate: 5 }] } });
+  assert.equal(await page.locator("#target-rows .target-result").isVisible(), false);
+  assert.equal(await page.locator("#target-rows .target-priority").isVisible(), false);
+  // 資源が足りず減るときは、実際に作れる数を出す。
+  await page.evaluate(() => window.SatCalc.setConditions({ mode: "target", targets: [{ id: "iron_plate", rate: 500 }],
+    nodeSpec: { iron_ore: { pure: 0, normal: 1, impure: 0 } } }));
+  await page.locator("#target-rows .target-result").waitFor();
+  assert.match(await page.locator("#target-rows .target-result").textContent(), /^→ \d+ 個\/分$/);
+});

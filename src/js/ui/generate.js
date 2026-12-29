@@ -782,8 +782,8 @@ function fmtElapsed(ms) {
 
 /* a diagram draws every machine. From LAYOUT_BIG machines it takes
    seconds and a phone's browser may close the page for want of
-   memory; past LAYOUT_MAX a computer's does too */
-var LAYOUT_BIG = 3000, LAYOUT_MAX = 10000;
+   memory; past LAYOUT_MAX (see calc/format.js) a computer's does too */
+var LAYOUT_BIG = 3000;
 var LAYOUT_BIG_KEY = "satisfactory-big-layout"; /* set while a big one is drawn */
 function confirmBigLayout(count) {
   var over = count > LAYOUT_MAX;
