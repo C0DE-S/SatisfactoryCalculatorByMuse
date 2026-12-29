@@ -1626,7 +1626,7 @@ test("配置レイアウト：発電機も実寸で置け、建てる素材が�
   await page.keyboard.press("Escape");
   const box = await page.locator("#fp-grid .fp-mach").boundingBox();
   assert.ok(Math.abs(box.width / g.width - 10 / 80) < 0.01 && Math.abs(box.height / g.height - 26 / 64) < 0.01);
-  await page.locator("#fp-cost summary").click();
+  await page.locator("#fp-cost .fold-head").click();
   assert.match(await page.locator("#fp-cost").innerText(), /強化鉄板\s*20/);
   // どの発電機も、発電所の表にある名前と同じ
   assert.deepEqual(await page.evaluate(() => ["coal", "fuel", "nuclear"].filter((k) => !FP_MACHINES.some((m) => m.ja === GENERATORS[k].ja))), []);
