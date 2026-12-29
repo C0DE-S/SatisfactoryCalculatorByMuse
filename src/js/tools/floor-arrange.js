@@ -198,28 +198,34 @@ function fpAddMakers(row, n) {
   renderFloor();
 }
 /* everything the selected machines need, back to the raw
-   materials: each missing row goes behind those that use it */
+   materials: each missing row goes behind all that use it, so
+   an item is counted and placed only after its last user */
 function fpAddChain() {
-  var chosen = fpSelList.map(function (i) { return fpItems()[i]; }), sum = 0;
-  var todo = [chosen[0].p], seen = Object.create(null), turns = 0;
+  var chosen = fpSelList.map(function (i) { return fpItems()[i]; }), sum = 0, order = [], seen = Object.create(null);
+  function inputsOf(id) {
+    var made = fpMakeByHand().filter(function (m) { return m.p === id; });
+    var ins = Object.assign.apply(null, [{}].concat(made.length ? made.map(function (m) { return m.i; }) : (ITEMS[id].recipe || {}).in));
+    return Object.keys(ins).filter(function (k) { return !ITEMS[k].raw; });
+  }
+  (function visit(id) {
+    seen[id] = true;
+    inputsOf(id).forEach(function (k) { if (!seen[k]) visit(k); });
+    order.unshift(id);
+  })(chosen[0].p);
   historyCommitPending();
-  /* recipes can feed each other in a ring */
-  while (todo.length && turns++ < 200) {
-    var p = todo.shift(), items = fpItems();
-    if (seen[p]) continue;
-    seen[p] = true;
-    var made = fpMakeByHand().filter(function (m) { return m.p === p; });
-    Object.keys(Object.assign.apply(null, [{}].concat(made.map(function (m) { return m.i; })))).forEach(function (id) {
-      if (ITEMS[id].raw) return;
+  /* recipes can feed each other in a ring, which a second and
+     third round fill up */
+  for (var round = 0, before = -1; round < 3 && before !== sum; round++) {
+    before = sum;
+    order.forEach(function (id) {
       var lack = fpLack(id, fpMakeByHand());
-      if (lack && fpItems().length + lack.n <= FP_MAX_ITEMS) {
-        fpSelList = [];
-        items.forEach(function (it, i) { if (it.p === p) fpSelList.push(i); });
-        sum += lack.n - fpAddRow([lack.t.id, id, lack.a], lack.n);
-      }
-      /* used in more places: its own needs are counted anew */
-      if (lack) seen[id] = false;
-      todo.push(id);
+      if (!lack || fpItems().length + lack.n > FP_MAX_ITEMS) return;
+      fpSelList = [];
+      fpItems().forEach(function (it, i) {
+        var r = fpRecipeOf(it);
+        if (r && r.in[id]) fpSelList.push(i);
+      });
+      sum += lack.n - fpAddRow([lack.t.id, id, lack.a], lack.n);
     });
   }
   fpSelList = chosen.map(function (it) { return fpItems().indexOf(it); }).filter(function (i) { return i !== -1; });
