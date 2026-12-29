@@ -3130,6 +3130,8 @@
         <button class="legend-head fold-head" type="button" aria-expanded="false" aria-controls="fp-saves-body"><span class="tick" aria-hidden="true"></span>保存・共有<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button>
         <div class="legend-body" id="fp-saves-body" hidden>
           <input class="gh-input" id="fp-save-name" type="text" placeholder="" autocomplete="off" aria-label="配置レイアウト名" />
+          <span class="gh-label">メモ</span>
+          <textarea class="gh-input" id="fp-memo" rows="3" placeholder="自由記述のメモ" autocomplete="off" aria-label="配置レイアウトのメモ"></textarea>
           <div class="dest-row" role="group" aria-label="保存先">
             <button class="alt-filter dest-btn" id="fp-dest-local" type="button" aria-pressed="true">この端末</button>
             <button class="alt-filter dest-btn" id="fp-dest-gh" type="button" aria-pressed="false">GitHub</button>
@@ -3138,8 +3140,6 @@
             <button class="alt-action" id="fp-image" type="button">画像で保存</button>
             <button class="alt-action" id="fp-save-refresh" type="button">一覧を更新</button>
           </div>
-          <span class="gh-label">メモ</span>
-          <textarea class="gh-input" id="fp-memo" rows="3" placeholder="自由記述のメモ" autocomplete="off" aria-label="配置レイアウトのメモ"></textarea>
           <p class="gh-status" id="fp-save-status" aria-live="polite"></p>
           <div id="fp-save-list"></div>
         </div>
@@ -25819,7 +25819,7 @@
           var dateTxt = "";
           if (t.savedAt) { var d = new Date(t.savedAt); if (!isNaN(d.getTime())) dateTxt = d.toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" }); }
           var html = '<span class="gh-tree-name">' + esc(t.name) + "</span> "
-            + '<span class="src-badge' + (t.src === "github" ? " gh" : "") + '">' + (t.src === "github" ? "GitHub" : "端末") + "</span>"
+            + (ghConfigured() ? '<span class="src-badge' + (t.src === "github" ? " gh" : "") + '">' + (t.src === "github" ? "GitHub" : "端末") + "</span>" : "")
             + (dateTxt ? ' <span class="gh-tree-date">' + esc(dateTxt) + "</span>" : "");
           if (t.target && ITEMS[t.target] && typeof t.rate === "number") {
             /* a node-limit tree's rate field is only the fallback
@@ -26117,14 +26117,14 @@
         if (l) l.setAttribute("aria-pressed", dest === "local" ? "true" : "false");
         if (g) g.setAttribute("aria-pressed", dest === "github" ? "true" : "false");
       }
-      function openSaveModal(keep) {
+      function openSaveModal() {
         if (!layoutSnapshot) return;
         saveDefaultName = defaultTreeName();
         saveAttempt++;
         var nameEl = document.getElementById("save-name");
         if (nameEl) {
           nameEl.placeholder = saveDefaultName;
-          if (!keep) nameEl.value = "";
+          nameEl.value = "";
         }
         var configured = ghConfigured();
         if (!configured) saveDest = "local";
@@ -26172,15 +26172,23 @@
         hideModal("save-modal");
         /* a new name replaces nothing, so there is nothing to ask */
         if (!exists && !changed) { doSaveTree(dest, name, path, sha); return; }
+        askOverwrite(name, changed, localTrees, ghTreeIndex, function (as) {
+          if (as === name) doSaveTree(dest, name, path, sha);
+          else doSaveTree(dest, as, "trees/" + ghSafeName(as) + ".json", null);
+        });
+      }
+      /* a saved name again: go(name) replaces it, go(another name)
+         keeps both */
+      function askOverwrite(name, changed, local, index, go) {
+        var other = freeSaveName(name.replace(/（\d+）$/, ""), local,
+          (index || []).concat({ file: ghSafeName(name) + ".json" }));
         showConfirm({
-          title: "保存の確認",
-          bodyHtml: "ファイル名：" + esc(path) + "<br>" + (changed
-            ? "確認のあとに、ほかの端末がこの名前で保存しました。<br>上書きして保存しますか。"
-            : "同じ名前のツリーがすでに保存されています。<br>上書きして保存しますか。"),
-          yesLabel: "はい",
-          noLabel: exists ? "いいえ" : null,
-          onYes: function () { doSaveTree(dest, name, path, sha); },
-          onNo: function () { openSaveModal(true); }
+          title: "「" + name + "」は保存済みです",
+          bodyHtml: changed ? "たった今、ほかの端末がこの名前で保存しました。上書きすると、その内容は消えます。" : "上書きすると、前に保存した内容は消えます。",
+          yesLabel: "上書き保存",
+          noLabel: "「" + other + "」で保存",
+          onYes: function () { go(name); },
+          onNo: function () { go(other); }
         });
       }
       function doSaveTree(dest, name, path, sha) {
@@ -26232,7 +26240,7 @@
           document.getElementById("fp-save-list").scrollIntoView({ block: "center" });
         });
         var saveBtn = document.getElementById("btn-save-tree");
-        if (saveBtn) saveBtn.addEventListener("click", function () { openSaveModal(false); });
+        if (saveBtn) saveBtn.addEventListener("click", function () { openSaveModal(); });
         syncSaveBar();
         var dl = document.getElementById("dest-local");
         if (dl) dl.addEventListener("click", function () { setSaveDest("local"); });
@@ -31043,11 +31051,21 @@
           floor: JSON.parse(JSON.stringify(balState.floor))
         };
       }
+      /* what a hand-drawn plan is for: the item no other machine in
+         it uses, the latest one in the game where there are more */
+      function fpHandGoal() {
+        var made = fpMakeByHand().filter(function (m) { return m.p; });
+        return made.filter(function (m) {
+          return !made.some(function (o) { return o.p !== m.p && o.i[m.p]; });
+        }).sort(function (a, b) { return (RECIPE_TIER[b.p] || 1) - (RECIPE_TIER[a.p] || 1) || b.n - a.n; })
+          .map(function (m) { return m.p; })[0] || null;
+      }
       /* the name used when none is typed: what the plan makes, or
          numbered past the ones already saved */
       function fpDefaultName() {
         var last = null;
         balState.floor.make.forEach(function (m) { if (m.p) last = m.p; });
+        if (!last) last = fpHandGoal();
         return freeSaveName(last ? ITEMS[last].ja + "の工場" : "配置レイアウト", localFloorPlans, ghFloorIndex);
       }
       function fpSyncSaveName() {
@@ -31097,8 +31115,8 @@
           var dateTxt = "";
           if (en.savedAt) { var d = new Date(en.savedAt); if (!isNaN(d.getTime())) dateTxt = d.toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" }); }
           info.innerHTML = '<span class="gh-tree-name">' + esc(en.name) + "</span> "
-            + '<span class="src-badge' + (en.src === "github" ? " gh" : "") + '">'
-            + (en.src === "github" ? "GitHub" : "端末") + "</span>"
+            + (configured ? '<span class="src-badge' + (en.src === "github" ? " gh" : "") + '">'
+              + (en.src === "github" ? "GitHub" : "端末") + "</span>" : "")
             + (dateTxt ? ' <span class="gh-tree-date">' + esc(dateTxt) + "</span>" : "")
             + (en.meta ? '<span class="gh-tree-meta">' + esc(en.meta) + "</span>" : "");
           var acts = document.createElement("span");
@@ -31266,14 +31284,9 @@
       }
       function showFpSaveConfirm(dest, name, safe, exists, sha, changed) {
         if (!exists && !changed) { doSaveFpPlan(dest, name, safe, sha); return; }
-        showConfirm({
-          title: "保存の確認",
-          bodyHtml: "ファイル名：floorplans/" + esc(safe + ".json") + "<br>" + (changed
-            ? "確認のあとに、ほかの端末がこの名前で保存しました。<br>上書きして保存しますか。"
-            : "同じ名前の配置レイアウトがすでに保存されています。<br>上書きして保存しますか。"),
-          yesLabel: "はい",
-          noLabel: exists ? "いいえ" : null,
-          onYes: function () { doSaveFpPlan(dest, name, safe, sha); }
+        askOverwrite(name, changed, localFloorPlans, ghFloorIndex, function (as) {
+          if (as === name) doSaveFpPlan(dest, name, safe, sha);
+          else doSaveFpPlan(dest, as, ghSafeName(as), null);
         });
       }
       function doSaveFpPlan(dest, name, safe, sha) {

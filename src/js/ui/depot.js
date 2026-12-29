@@ -324,7 +324,7 @@ function renderDepotList() {
     var dateTxt = "";
     if (t.savedAt) { var d = new Date(t.savedAt); if (!isNaN(d.getTime())) dateTxt = d.toLocaleString("ja-JP", { dateStyle: "medium", timeStyle: "short" }); }
     var html = '<span class="gh-tree-name">' + esc(t.name) + "</span> "
-      + '<span class="src-badge' + (t.src === "github" ? " gh" : "") + '">' + (t.src === "github" ? "GitHub" : "端末") + "</span>"
+      + (ghConfigured() ? '<span class="src-badge' + (t.src === "github" ? " gh" : "") + '">' + (t.src === "github" ? "GitHub" : "端末") + "</span>" : "")
       + (dateTxt ? ' <span class="gh-tree-date">' + esc(dateTxt) + "</span>" : "");
     if (t.target && ITEMS[t.target] && typeof t.rate === "number") {
       /* a node-limit tree's rate field is only the fallback
@@ -622,14 +622,14 @@ function setSaveDest(dest) {
   if (l) l.setAttribute("aria-pressed", dest === "local" ? "true" : "false");
   if (g) g.setAttribute("aria-pressed", dest === "github" ? "true" : "false");
 }
-function openSaveModal(keep) {
+function openSaveModal() {
   if (!layoutSnapshot) return;
   saveDefaultName = defaultTreeName();
   saveAttempt++;
   var nameEl = document.getElementById("save-name");
   if (nameEl) {
     nameEl.placeholder = saveDefaultName;
-    if (!keep) nameEl.value = "";
+    nameEl.value = "";
   }
   var configured = ghConfigured();
   if (!configured) saveDest = "local";
@@ -677,15 +677,23 @@ function showSaveConfirm(dest, name, path, exists, sha, changed) {
   hideModal("save-modal");
   /* a new name replaces nothing, so there is nothing to ask */
   if (!exists && !changed) { doSaveTree(dest, name, path, sha); return; }
+  askOverwrite(name, changed, localTrees, ghTreeIndex, function (as) {
+    if (as === name) doSaveTree(dest, name, path, sha);
+    else doSaveTree(dest, as, "trees/" + ghSafeName(as) + ".json", null);
+  });
+}
+/* a saved name again: go(name) replaces it, go(another name)
+   keeps both */
+function askOverwrite(name, changed, local, index, go) {
+  var other = freeSaveName(name.replace(/（\d+）$/, ""), local,
+    (index || []).concat({ file: ghSafeName(name) + ".json" }));
   showConfirm({
-    title: "保存の確認",
-    bodyHtml: "ファイル名：" + esc(path) + "<br>" + (changed
-      ? "確認のあとに、ほかの端末がこの名前で保存しました。<br>上書きして保存しますか。"
-      : "同じ名前のツリーがすでに保存されています。<br>上書きして保存しますか。"),
-    yesLabel: "はい",
-    noLabel: exists ? "いいえ" : null,
-    onYes: function () { doSaveTree(dest, name, path, sha); },
-    onNo: function () { openSaveModal(true); }
+    title: "「" + name + "」は保存済みです",
+    bodyHtml: changed ? "たった今、ほかの端末がこの名前で保存しました。上書きすると、その内容は消えます。" : "上書きすると、前に保存した内容は消えます。",
+    yesLabel: "上書き保存",
+    noLabel: "「" + other + "」で保存",
+    onYes: function () { go(name); },
+    onNo: function () { go(other); }
   });
 }
 function doSaveTree(dest, name, path, sha) {
@@ -737,7 +745,7 @@ function doSaveTree(dest, name, path, sha) {
     document.getElementById("fp-save-list").scrollIntoView({ block: "center" });
   });
   var saveBtn = document.getElementById("btn-save-tree");
-  if (saveBtn) saveBtn.addEventListener("click", function () { openSaveModal(false); });
+  if (saveBtn) saveBtn.addEventListener("click", function () { openSaveModal(); });
   syncSaveBar();
   var dl = document.getElementById("dest-local");
   if (dl) dl.addEventListener("click", function () { setSaveDest("local"); });

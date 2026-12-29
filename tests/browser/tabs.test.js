@@ -1134,3 +1134,25 @@ test("計算：「自動」の欄を押すと、そのまま数を入れられ�
     assert.deepEqual(await page.evaluate(() => [targetList()[0].rate, !!targetList()[0].priority]), [12, true]);
   }
 });
+
+test("配置レイアウト：手で並べた工場は作るものの名前で保存され、同じ名前は両方残すこともできる", async (t) => {
+  const page = await openApp(t, { phone: true });
+  await page.locator("#tabbtn-tools").tap();
+  await page.locator("#toolsw-floor").tap();
+  await page.evaluate(() => {
+    fpItems().push({ t: "assembler", p: "reinforced_iron_plate", x: 40, y: 40, r: 0 });
+    fpSetSel([0]);
+    fpAddChain();
+  });
+  await page.locator("#fp-saves .legend-head").tap();
+  await page.locator("#fp-save-go").tap();
+  const names = () => page.locator("#fp-save-list .gh-tree-name").allTextContents();
+  assert.deepEqual(await names(), ["強化鉄板の工場"]);
+  await page.locator("#fp-save-go").tap();
+  assert.equal(await page.locator("#confirm-title").textContent(), "「強化鉄板の工場」は保存済みです");
+  await page.locator("#confirm-no").tap();
+  assert.deepEqual((await names()).sort(), ["強化鉄板の工場", "強化鉄板の工場（2）"]);
+  await page.locator("#fp-save-go").tap();
+  await page.locator("#confirm-yes").tap();
+  assert.equal((await names()).length, 2);
+});
