@@ -1596,6 +1596,14 @@ function initFloor() {
       if (chosen.every(function (e) { return e.r % 2 === 0; }) && !fpGroupFits(proposed, fpSelList)) {
         var quarter = fpGroupRotateProposed(chosen, 2 * dir);
         if (fpGroupFits(quarter, fpSelList)) proposed = quarter;
+        else {
+          /* no room to turn here: turn it in the nearest space
+             that takes it, with a belt's room at its front and
+             back if there is any */
+          var moved = fpFreeSpot(quarter, false, fpSelList, 4)
+            || fpFreeSpot(quarter, false, fpSelList);
+          if (moved) proposed = moved;
+        }
       }
       if (fpGroupFits(proposed, fpSelList)) {
         fpSelList.forEach(function (idx, k) {
@@ -1604,9 +1612,10 @@ function initFloor() {
           fpItems()[idx].r = proposed[k].r;
         });
         saveState(); renderFloor();
+        if (moved) fpSay("ここでは回せないので、近くの空きへ移して回しました");
       } else {
         proposed.forEach(function (p) { fpFlash(p.t, p.x, p.y, p.r, p); });
-        fpSay("回すとほかの機械に重なるか、土台からはみ出します。先に広い所へ動かしてください");
+        fpSay("回せる空きがありません。機械か土台を動かしてください");
       }
     } else {
       fpRot = (fpRot + dir + 8) % 8;
@@ -1731,7 +1740,7 @@ function initFloor() {
   }
   /* where copies of these fit on the current floor, nearest
      first; null when nowhere */
-  function fpFreeSpot(src, beside) {
+  function fpFreeSpot(src, beside, except, aisle) {
     var f = balState.floor;
     var minX = Infinity, maxX = -Infinity;
     var minY = Infinity, maxY = -Infinity;
@@ -1783,7 +1792,12 @@ function initFloor() {
         return { t: it.t, p: it.p, a: it.a, x: it.x + offs[o][0],
                  y: it.y + offs[o][1], r: it.r, w: it.w, h: it.h };
       });
-      if (fpGroupFits(proposed, [])) return proposed;
+      if ((aisle ? [0, aisle, -aisle] : [0]).every(function (by) {
+        var shift = off(0, by);
+        return fpGroupFits(proposed.map(function (p) {
+          return Object.assign({}, p, { x: p.x + shift[0], y: p.y + shift[1] });
+        }), except || []);
+      })) return proposed;
     }
     return null;
   }

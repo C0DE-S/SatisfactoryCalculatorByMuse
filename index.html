@@ -811,6 +811,8 @@
 
       /* ---------- layout tab ---------- */
       /* ---------- legend panel ---------- */
+      /* room for the sticky tab bar when an opened panel is brought into view */
+      .legend-panel, .tier { scroll-margin: 72px 0 12px; }
       .legend-panel { border: 1px solid var(--line); border-radius: 4px; overflow: hidden; margin-top: 12px; background: var(--panel); }
       .legend-head { appearance: none; cursor: pointer; width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: #101114; border: 0; border-bottom: 1px solid var(--line); font-family: inherit; font-size: 12px; font-weight: 900; letter-spacing: .14em; color: var(--ink); text-align: left; }
       .legend-head .chev { margin-left: auto; flex: none; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; color: var(--orange); transition: transform .15s; }
@@ -12103,6 +12105,7 @@
           rec.open = head.getAttribute("aria-expanded") !== "true";
           head.setAttribute("aria-expanded", rec.open ? "true" : "false");
           body.hidden = !rec.open;
+          if (rec.open) revealFold(sec);
         });
         sec.appendChild(head);
         var grid = document.createElement("div");
@@ -12842,6 +12845,7 @@
           head.setAttribute("aria-expanded", unusedResourcesOpen ? "true" : "false");
           var body = document.getElementById("unused-res-body");
           if (body) body.hidden = !unusedResourcesOpen;
+          if (unusedResourcesOpen) revealFold(head.parentElement);
         });
       }
       /* ---------- shortage diagnosis ----------
@@ -13825,6 +13829,7 @@
           foldOpen.build = !foldOpen.build;
           bcHead.setAttribute("aria-expanded", foldOpen.build ? "true" : "false");
           document.getElementById("build-cost-body").hidden = !foldOpen.build;
+          if (foldOpen.build) revealFold(bcHead.parentElement);
         });
         var pfHead = document.getElementById("process-fold-head");
         if (pfHead) pfHead.addEventListener("click", function () {
@@ -13834,6 +13839,7 @@
           pfHead.setAttribute("aria-expanded", foldOpen.process ? "true" : "false");
           var pfBody = document.getElementById("process-fold-body");
           if (pfBody) pfBody.hidden = !foldOpen.process;
+          if (foldOpen.process) revealFold(pfHead.parentElement);
         });
       }
       function costCells(items) {
@@ -14595,8 +14601,15 @@
           btn.setAttribute("aria-expanded", open ? "false" : "true");
           var body = btn.parentElement.querySelector(".legend-body");
           if (body) body.hidden = open;
+          if (!open) revealFold(btn.parentElement);
         });
       });
+      /* a panel opened at the foot of the screen would show nothing
+         but its turned arrow: bring what it opened into view */
+      function revealFold(panel) {
+        panel.scrollIntoView({ block: "nearest", behavior:
+          matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      }
 
       /* ---------- progress tab: alternate recipes ---------- */
       var LOCK_SVG = '<svg class="lock-ic" viewBox="0 0 24 24" width="12" height="12" focusable="false" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3H9z" fill="currentColor"/></svg>';
@@ -14625,6 +14638,7 @@
           onToggle(now);
           head.setAttribute("aria-expanded", now ? "true" : "false");
           body.hidden = !now;
+          if (now) revealFold(sec);
         });
         var grid = document.createElement("div");
         grid.className = "alt-grid";
@@ -29502,6 +29516,14 @@
             if (chosen.every(function (e) { return e.r % 2 === 0; }) && !fpGroupFits(proposed, fpSelList)) {
               var quarter = fpGroupRotateProposed(chosen, 2 * dir);
               if (fpGroupFits(quarter, fpSelList)) proposed = quarter;
+              else {
+                /* no room to turn here: turn it in the nearest space
+                   that takes it, with a belt's room at its front and
+                   back if there is any */
+                var moved = fpFreeSpot(quarter, false, fpSelList, 4)
+                  || fpFreeSpot(quarter, false, fpSelList);
+                if (moved) proposed = moved;
+              }
             }
             if (fpGroupFits(proposed, fpSelList)) {
               fpSelList.forEach(function (idx, k) {
@@ -29510,9 +29532,10 @@
                 fpItems()[idx].r = proposed[k].r;
               });
               saveState(); renderFloor();
+              if (moved) fpSay("ここでは回せないので、近くの空きへ移して回しました");
             } else {
               proposed.forEach(function (p) { fpFlash(p.t, p.x, p.y, p.r, p); });
-              fpSay("回すとほかの機械に重なるか、土台からはみ出します。先に広い所へ動かしてください");
+              fpSay("回せる空きがありません。機械か土台を動かしてください");
             }
           } else {
             fpRot = (fpRot + dir + 8) % 8;
@@ -29637,7 +29660,7 @@
         }
         /* where copies of these fit on the current floor, nearest
            first; null when nowhere */
-        function fpFreeSpot(src, beside) {
+        function fpFreeSpot(src, beside, except, aisle) {
           var f = balState.floor;
           var minX = Infinity, maxX = -Infinity;
           var minY = Infinity, maxY = -Infinity;
@@ -29689,7 +29712,12 @@
               return { t: it.t, p: it.p, a: it.a, x: it.x + offs[o][0],
                        y: it.y + offs[o][1], r: it.r, w: it.w, h: it.h };
             });
-            if (fpGroupFits(proposed, [])) return proposed;
+            if ((aisle ? [0, aisle, -aisle] : [0]).every(function (by) {
+              var shift = off(0, by);
+              return fpGroupFits(proposed.map(function (p) {
+                return Object.assign({}, p, { x: p.x + shift[0], y: p.y + shift[1] });
+              }), except || []);
+            })) return proposed;
           }
           return null;
         }

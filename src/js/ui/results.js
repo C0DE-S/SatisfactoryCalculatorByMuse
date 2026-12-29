@@ -259,6 +259,7 @@ function renderNow() {
     foldOpen.build = !foldOpen.build;
     bcHead.setAttribute("aria-expanded", foldOpen.build ? "true" : "false");
     document.getElementById("build-cost-body").hidden = !foldOpen.build;
+    if (foldOpen.build) revealFold(bcHead.parentElement);
   });
   var pfHead = document.getElementById("process-fold-head");
   if (pfHead) pfHead.addEventListener("click", function () {
@@ -268,6 +269,7 @@ function renderNow() {
     pfHead.setAttribute("aria-expanded", foldOpen.process ? "true" : "false");
     var pfBody = document.getElementById("process-fold-body");
     if (pfBody) pfBody.hidden = !foldOpen.process;
+    if (foldOpen.process) revealFold(pfHead.parentElement);
   });
 }
 function costCells(items) {

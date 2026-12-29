@@ -1273,3 +1273,35 @@ test("配置レイアウト：横を向いた機械を複製すると、前後�
   await page.locator("#fp-dup").click();
   assert.deepEqual(await page.evaluate(() => fpItems().map((it) => [it.x, it.y, it.r])), [[20, 20, 2], [20, 28, 2], [20, 36, 2]]);
 });
+
+test("画面の下端で開いた折りたたみは、開いた中身が見える位置まで動く", async (t) => {
+  const page = await openApp(t, { phone: true });
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  const head = page.locator("#fp-saves .legend-head");
+  await head.evaluate((el) => el.scrollIntoView({ block: "end" }));
+  await head.click();
+  await page.waitForFunction(() => document.getElementById("fp-save-go").getBoundingClientRect().bottom < innerHeight);
+});
+
+test("配置レイアウト：回す場所が足りない列は、近くの空きへ移して回す", async (t) => {
+  const page = await openApp(t, {});
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.evaluate(() => {
+    for (let k = 0; k < 6; k++) fpItems().push({ t: "constructor", p: "screw", x: 4 + 8 * k, y: 20, r: 0 });
+    for (let k = 0; k < 6; k++) fpItems().push({ t: "constructor", p: "iron_rod", x: 4 + 8 * k, y: 34, r: 0 });
+    fpSetSel([6, 7, 8, 9, 10, 11]);
+    renderFloor();
+  });
+  await page.locator("#fp-rotate-right").click();
+  const after = await page.evaluate(() => ({
+    turned: fpItems().slice(6).every((it) => it.r === 2),
+    stayed: fpItems().slice(0, 6).every((it, k) => it.x === 4 + 8 * k && it.y === 20 && it.r === 0),
+    fits: fpItems().every((it, k) => fpFits(it.t, it.x, it.y, it.r, k)),
+    said: document.getElementById("fp-sel-lab").textContent
+  }));
+  assert.deepEqual(after, { turned: true, stayed: true, fits: true, said: "ここでは回せないので、近くの空きへ移して回しました" });
+  await page.locator("#fp-undo").click();
+  assert.ok(await page.evaluate(() => fpItems().slice(6).every((it, k) => it.x === 4 + 8 * k && it.y === 34 && it.r === 0)));
+});

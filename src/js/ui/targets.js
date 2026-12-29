@@ -357,6 +357,7 @@ TIERS.forEach(function (tier) {
     rec.open = head.getAttribute("aria-expanded") !== "true";
     head.setAttribute("aria-expanded", rec.open ? "true" : "false");
     body.hidden = !rec.open;
+    if (rec.open) revealFold(sec);
   });
   sec.appendChild(head);
   var grid = document.createElement("div");
