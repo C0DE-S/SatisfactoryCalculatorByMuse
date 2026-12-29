@@ -1279,11 +1279,11 @@ function renderFloor() {
         + '" aria-pressed="' + (fpPick === m.id ? "true" : "false") + '">'
         + '<span class="fp-dot" style="background:' + m.c + '">'
         + m.g + "</span>"
-        + m.ja + '<span class="fp-dim">' + m.mw + "×" + m.md + "m</span>"
+        + '<span class="fp-pal-name">' + m.ja + '</span><span class="fp-pal-sub"><span class="fp-dim">' + m.mw + "×" + m.md + "m</span>"
         + (remain !== null
           ? '<span class="fp-remain">' + (placed[m.id] > f.need[m.id] ? (placed[m.id] - f.need[m.id]) + "台多い"
             : "残り" + remain) + "</span>" : "")
-        + "</button>";
+        + "</span></button>";
     }).join("");
     pal.querySelectorAll("[data-fp-pick]").forEach(function (btn) {
       btn.addEventListener("click", function (ev) {
