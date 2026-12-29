@@ -294,9 +294,13 @@ function fpMachineMw(it) {
   var rec = fpRecipeOf(it), m = MACHINES[fpMaker(it.t)];
   return it.t === "awesome_sink" ? 30 : rec && rec.mw != null ? rec.mw : m ? m.mw : 0;
 }
-/* the parts it takes to build everything on the grid, and for a
-   plan made by hand the power it runs on */
+/* the parts it takes to build everything on the grid, or the
+   machines selected on it (what to carry for the next row), and
+   for a plan made by hand the power it runs on */
 function fpSyncCost() {
+  var chosen = fpSelList.map(function (i) { return fpItems()[i]; }).filter(function (it) {
+    return it && !it.b && BUILD_COSTS[fpMaker(it.t)];
+  });
   var counts = Object.create(null), other = {}, mw = 0, left = 0, built = 0, any = false;
   balState.floor.floors.forEach(function (fl) {
     fl.items.forEach(function (it) {
@@ -307,18 +311,20 @@ function fpSyncCost() {
       any = true;
       if (it.b) { built++; return; }
       left++;
+      if (chosen.length && chosen.indexOf(it) < 0) return;
       counts[key] = (counts[key] || 0) + 1;
     });
   });
   other = Object.keys(other);
   document.getElementById("fp-cost").hidden = !any;
-  document.getElementById("fp-cost-left").textContent = !built ? "" : left ? "（残り" + left + "台）" : "（建て終わりました）";
+  document.getElementById("fp-cost-left").textContent = chosen.length ? "（選んだ" + chosen.length + "台）" : !built ? "" : left ? "（残り" + left + "台）" : "（建て終わりました）";
   if (!fpByHand()) mw = 0; /* the calculation has the power of its own factory */
   document.getElementById("fp-cost-name").textContent = mw ? "建てるのに必要な素材・電力" : "建てるのに必要な素材";
   document.getElementById("fp-cost-body").innerHTML = (mw ? '<div class="fp-power"><span>全部を100%で動かす電力 <strong class="num">' + fmtMw(mw)
     + '</strong> MW</span><button type="button" class="bal-zbtn" id="fp-to-gen" data-mw="' + mw + '">発電機の台数を見る</button></div>' : "") + '<div class="raw-grid">' + costCells(buildParts(counts))
-    + '</div><p class="prog-hint">' + (built ? "「建てた」に印のない機械を" : balState.floor.floors.length > 1 ? "全部の階の機械を" : "置いてある機械を")
-    + "建てる分です。ベルト、パイプ、土台" + (other.length ? "、" + other.join("、") : "") + "は含みません。</p>";
+    + '</div><p class="prog-hint">' + (chosen.length ? "選んだ機械を" : built ? "「建てた」に印のない機械を" : balState.floor.floors.length > 1 ? "全部の階の機械を" : "置いてある機械を")
+    + "建てる分です。ベルト、パイプ、土台" + (other.length ? "、" + other.join("、") : "") + "は含みません。</p>"
+    + (chosen.length ? '<div class="fp-actions"><button type="button" class="bal-zbtn" id="fp-cost-all">全部の機械の分を見る</button></div>' : "");
 }
 /* what a plan is for: the targets, the mode, the clock limit
    and the nodes. The rest (tier, acquired recipes) moves on as
@@ -2726,6 +2732,7 @@ function initFloor() {
     renderFloor();
   });
   document.getElementById("fp-cost").addEventListener("click", function (e) {
+    if (e.target.closest("#fp-cost-all")) { fpClearSel(); fpNotice = ""; renderFloor(); return; }
     var go = e.target.closest("#fp-to-gen");
     if (!go) return;
     historyCommitPending();

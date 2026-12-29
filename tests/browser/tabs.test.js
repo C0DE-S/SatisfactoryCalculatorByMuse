@@ -772,6 +772,7 @@ test("配置レイアウト：置き終わると、置いた機械の作るも�
   await page.locator("#fp-flow [data-fp-more]").click();
   // 建てる素材は、置いてある機械の分
   await page.locator("#fp-cost .fold-head").click();
+  await page.locator("#fp-cost-all").click();
   assert.deepEqual(await page.locator("#fp-cost .raw-cell").allTextContents(),
     ["ケーブル16 個", "ワイヤー16 個", "鉄のロッド10 個", "強化鉄板4 個"]);
   // 上に余裕がないので、全体を下げて真上に置く
@@ -861,6 +862,13 @@ test("配置レイアウト：建てた列に印を付けると、必要な素�
   const all = await parts();
   assert.equal(await left.textContent(), "");
   await page.locator("#fp-grid .fp-cap", { hasText: /^ローター/ }).first().click();
+  // 選んでいる間は、その列を建てる分
+  assert.equal(await left.textContent(), "（選んだ3台）");
+  assert.deepEqual(await parts(), await page.evaluate(() => {
+    const box = document.createElement("div");
+    box.innerHTML = costCells(buildParts({ assembler: 3 }));
+    return [...box.querySelectorAll(".raw-cell")].map((c) => c.textContent);
+  }));
   // 説明の窓は、PCで開いている設定の窓の下に入らない
   await page.locator("#fp-built").check();
   assert.equal(await built(), 3);
@@ -875,6 +883,7 @@ test("配置レイアウト：建てた列に印を付けると、必要な素�
   assert.equal(await built(), 3);
   await page.locator("#fp-grid .fp-cap", { hasText: /^ローター/ }).first().click();
   await page.locator("#fp-built").uncheck();
+  await page.keyboard.press("Escape");
   assert.deepEqual(await parts(), all);
 });
 
