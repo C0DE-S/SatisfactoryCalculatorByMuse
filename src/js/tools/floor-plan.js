@@ -303,6 +303,12 @@ function fpMachineMw(it) {
   var rec = fpRecipeOf(it), m = MACHINES[fpMaker(it.t)];
   return it.t === "awesome_sink" ? 30 : rec && rec.mw != null ? rec.mw : m ? m.mw : 0;
 }
+/* MW a generator gives at 100%; the geothermal one's goes up
+   and down with its geyser, so it has no figure here */
+function fpGenMw(t) {
+  var key = Object.keys(GEN_FLOOR).find(function (k) { return GEN_FLOOR[k] === t; });
+  return key ? GENERATORS[key].mw : 0;
+}
 /* the parts it takes to build everything on the grid, or the
    machines selected on it (what to carry for the next row), and
    for a plan made by hand the power it runs on */
@@ -310,12 +316,13 @@ function fpSyncCost() {
   var chosen = fpSelList.map(function (i) { return fpItems()[i]; }).filter(function (it) {
     return it && !it.b && BUILD_COSTS[fpMaker(it.t)];
   });
-  var counts = Object.create(null), other = {}, mw = 0, left = 0, built = 0, any = false;
+  var counts = Object.create(null), other = {}, mw = 0, gives = 0, left = 0, built = 0, any = false;
   balState.floor.floors.forEach(function (fl) {
     fl.items.forEach(function (it) {
       var key = fpMaker(it.t);
       if (it.t === "blocked") return;
       mw += fpMachineMw(it);
+      gives += fpGenMw(it.t);
       if (!BUILD_COSTS[key]) { other[FP_BY_ID[it.t].ja] = true; return; }
       any = true;
       if (it.b) { built++; return; }
@@ -330,7 +337,7 @@ function fpSyncCost() {
   if (!fpByHand()) mw = 0; /* the calculation has the power of its own factory */
   document.getElementById("fp-cost-name").textContent = mw ? "建てるのに必要な素材・電力" : "建てるのに必要な素材";
   document.getElementById("fp-cost-body").innerHTML = (mw ? '<div class="fp-power"><span>全部を100%で動かす電力 <strong class="num">' + fmtMw(mw)
-    + '</strong> MW</span><button type="button" class="bal-zbtn" id="fp-to-gen" data-mw="' + mw + '">発電機の台数を見る</button></div>' : "") + '<div class="raw-grid">' + costCells(buildParts(counts))
+    + '</strong> MW' + (gives ? '<br>置いてある発電機 <strong class="num">' + fmtMw(gives) + "</strong> MW" : "") + '</span><button type="button" class="bal-zbtn" id="fp-to-gen" data-mw="' + mw + '">発電機の台数を見る</button></div>' : "") + '<div class="raw-grid">' + costCells(buildParts(counts))
     + '</div><p class="prog-hint">' + (chosen.length ? "選んだ機械を" : built ? "「建てた」に印のない機械を" : balState.floor.floors.length > 1 ? "全部の階の機械を" : "置いてある機械を")
     + "建てる分です。ベルト、パイプ、土台" + (other.length ? "、" + other.join("、") : "") + "は含みません。</p>"
     + (chosen.length ? '<div class="fp-actions"><button type="button" class="bal-zbtn" id="fp-cost-all">全部の機械の分を見る</button></div>' : "");
@@ -1102,7 +1109,8 @@ function fpFlowHead(flow) {
   if (!on.length) return "";
   var one = on.every(function (it) { return it.t === on[0].t; });
   return '<div class="fp-flow-head"><p>' + (flow ? esc(ITEMS[flow.made.p].ja) + "の" : "") + (one ? fpMach(on[0].t).ja + " " : "機械") + '<span class="fp-nb">' + on.length + "台"
-    + (flow && flow.made.c ? " ・ " + fmt(flow.made.c * 100) + "%" : "") + '</span></p><label class="fp-built"><input type="checkbox" id="fp-built"'
+    + (flow && flow.made.c ? " ・ " + fmt(flow.made.c * 100) + "%" : "")
+    + (one && fpGenMw(on[0].t) ? " ・ " + fmtMw(fpGenMw(on[0].t) * on.length) + " MW" : "") + '</span></p><label class="fp-built"><input type="checkbox" id="fp-built"'
     + (on.every(function (it) { return it.b; }) ? " checked" : "") + ">建てた</label></div>";
 }
 /* the rows a selection belongs with stand out in the

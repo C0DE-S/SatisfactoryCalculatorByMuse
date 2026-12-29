@@ -65,6 +65,11 @@ function fpDefaultName() {
   var ends = make.filter(function (m) {
     return m.p && !make.some(function (o) { return o !== m && o.i && o.i[m.p]; });
   });
+  /* a power plant goes by its generators */
+  var placed = fpPlacedCounts(), gens = Object.keys(placed).filter(function (t) { return t !== "blocked"; });
+  if (!last && gens.length && gens.every(function (t) { return fpGenMw(t) || t === "geothermal_generator"; })) {
+    return freeSaveName(gens.map(function (t) { return FP_BY_ID[t].ja + placed[t] + "台"; }).join("と"), localFloorPlans, ghFloorIndex);
+  }
   return freeSaveName(last ? (ends.length === 2 ? ends.map(function (m) { return ITEMS[m.p].ja; }).join("と") : ITEMS[last].ja) + "の工場" : "配置レイアウト", localFloorPlans, ghFloorIndex);
 }
 function fpSyncSaveName() {
