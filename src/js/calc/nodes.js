@@ -148,6 +148,10 @@ var layoutAllocPin = null;
    were available then, so a restore reads them back instead
    of working them out from today's */
 var layoutWeightPin = null;
+/* while a layout snapshot generated before the targets took up
+   what the steps leave over (no spare marker, see growOnSpare)
+   regenerates, this pin keeps the numbers it was drawn with */
+var layoutSparePin = false;
 /* a rescue automatic composition chosen by applyCleanFlows
    when the pure-node automatic specification cannot put
    every extractor clock on the 0.0001% grid (or only at a

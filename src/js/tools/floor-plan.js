@@ -1091,16 +1091,21 @@ function fpElsewhere(m) {
     return '<button type="button" data-fp-goto="' + i + '" data-fp-row="' + m.t + "/" + m.p + '">' + (i + 1) + "F</button>";
   }).join("・");
 }
+/* where it comes from or goes: a phone leaves it to the lines
+   and frames in the plan, unless it is on another floor */
+function fpFlowPlace(text) {
+  return text ? '<span class="fp-end' + (text.indexOf("<button") === -1 ? " seen" : "") + '"> ・ ' + text + "</span>" : "";
+}
 function fpFlowHtml(flow) {
   function lines(ids, ends, word, none) {
     return Object.keys(ids).map(function (id) {
       var rate = ids[id] * flow.share, fluid = !!ITEMS[id].fluid;
       return "<li><b>" + word + "</b>" + iconImg(id, "") + "<span>" + esc(ITEMS[id].ja) + " <span class=\"fp-rate\"><strong>" + fmt(rate) + "</strong> " + unit(id) + "</span>"
-        + "<small>" + [beltToLay(rate, fluid, state.useTierAlt ? 9 : state.tier), !ends[id].length ? none
+        + "<small>" + beltToLay(rate, fluid, state.useTierAlt ? 9 : state.tier) + fpFlowPlace(!ends[id].length ? none
           /* 「銅板は銅板から」 says nothing */
           : ends[id].map(function (m) {
             return [ends[id].length === 1 && m.p === id ? "" : esc(ITEMS[m.p].ja), fpElsewhere(m)].filter(Boolean).join(" ");
-          }).filter(Boolean).join("、").replace(/[^]$/, word === "入" ? "$&から" : "$&へ")].filter(Boolean).join(" ・ ")
+          }).filter(Boolean).join("、").replace(/[^]$/, word === "入" ? "$&から" : "$&へ"))
         + "</small></span>" + (word === "入" && fpByHand() ? fpShortOf(id, flow.make) : "") + "</li>";
     }).join("");
   }
@@ -1202,7 +1207,7 @@ function fpEndPlacing() {
    of what it speaks of: once the view has its size */
 function fpPlaceFlow() {
   var el = document.getElementById("fp-flow");
-  if (!el || el.hidden) return;
+  if (!el || el.hidden) { if (fpViewCtrl) fpViewCtrl.shift(0); return; }
   var boxes = Array.prototype.map.call(document.querySelectorAll("#fp-grid .fp-mach"), function (m) {
     return { at: m.getBoundingClientRect(), w: m.matches(".sel") ? 100 : m.matches(".flow-from, .flow-to") ? 4 : 1 };
   }), best = Infinity, corner = "";
@@ -1218,6 +1223,32 @@ function fpPlaceFlow() {
     if (hides < best) { best = hides; corner = c; }
   });
   el.className = "fp-flow " + corner;
+}
+/* how far a phone's description of the selection reaches in from
+   the edge it stands at: the rows under it can be dragged clear */
+function fpFlowOver() {
+  var el = document.getElementById("fp-flow"), over = { top: 0, bottom: 0 };
+  if (!fpNarrow() || !el || el.hidden) return over;
+  var b = el.getBoundingClientRect(), v = document.getElementById("fp-grid-wrap").getBoundingClientRect();
+  if (el.matches(".up")) over.top = Math.max(0, b.bottom - v.top);
+  else over.bottom = Math.max(0, v.bottom - b.top);
+  return over;
+}
+/* a tapped row and the rows it belongs with come out from under
+   that description, where they fit beside it */
+function fpClearOfFlow() {
+  var over = fpFlowOver();
+  if (!fpViewCtrl || !(over.top || over.bottom)) return;
+  var v = document.getElementById("fp-grid-wrap").getBoundingClientRect(), top = Infinity, bottom = -Infinity;
+  document.querySelectorAll("#fp-grid .sel, #fp-grid .flow-from, #fp-grid .flow-to").forEach(function (m) {
+    var b = m.getBoundingClientRect();
+    top = Math.min(top, b.top); bottom = Math.max(bottom, b.bottom);
+  });
+  /* with room for the names over the first row */
+  var from = v.top + over.top + 20, to = v.bottom - over.bottom - 6;
+  if (bottom - top > to - from) return;
+  if (over.bottom && bottom > to) fpViewCtrl.shift(to - bottom);
+  else if (over.top && top < from) fpViewCtrl.shift(from - top);
 }
 function renderFloor() {
   var grid = document.getElementById("fp-grid");
@@ -1644,6 +1675,7 @@ function initFloor() {
       minMaxScale: function (natW) { return 72 * balState.floor.cols / natW; },
       mapOnly: true,
       edgeRoom: function () { return fpNarrow() ? 40 : null; },
+      over: fpFlowOver,
       inset: viewRoom,
       panGate: fpSpacePan,
       wheelPans: function () { return true; },
@@ -2797,6 +2829,7 @@ function initFloor() {
       }
       fpPick = null; fpPasteGroup = null;
       renderFloor();
+      fpClearOfFlow();
       return;
     }
     var cell = fpCellAt(ev);

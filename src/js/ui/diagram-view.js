@@ -97,7 +97,12 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
       my = Math.max(0, Math.round((view.clientHeight - natH * s) / 2)) + edge;
     }
     tx = Math.min(mx, Math.max(Math.min(0, view.clientWidth - natW * s - mx), tx));
-    ty = Math.min(my, Math.max(Math.min(0, view.clientHeight - natH * s - my), ty));
+    /* what lies over the top or bottom edge can be pulled clear of */
+    var over = opts && opts.over ? opts.over() : { top: 0, bottom: 0 };
+    var up = view.clientHeight - natH * s - my, down = my;
+    if (over.top) down = Math.max(down, over.top + 40);
+    if (over.bottom) up = Math.min(up, view.clientHeight - natH * s - over.bottom - 40);
+    ty = Math.min(down, Math.max(Math.min(0, up), ty));
     /* never rewrite the same transform: a same-value write
        still invalidates the canvas's rendering, and a drag
        held against the canvas edge would repaint (and
@@ -415,6 +420,13 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
       if (!view.clientWidth) return;
       measure();
       s = Math.min(max, Math.max(min, s));
+      apply();
+    },
+    /* up or down by dy, as far as the view goes; 0 only puts a
+       view back in range once nothing lies over it any more */
+    shift: function (dy) {
+      if (!ready || !view.clientWidth) return;
+      ty += dy;
       apply();
     },
     /* the least pan that shows this part of the canvas (fractions

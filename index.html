@@ -2495,6 +2495,14 @@
       @media (prefers-reduced-motion: reduce) { .fp-lines path { animation: none; } }
       .fp-grid.moving .fp-lines { visibility: hidden; }
       @media (max-width: 1023px) { .fp-flow { bottom: 58px; } }
+      /* a phone has no height to give away: one line for each item */
+      @media (max-width: 560px), (max-width: 1023px) and (max-height: 500px) {
+        .fp-flow { max-width: calc(100% - 20px); padding: 4px 10px; line-height: 1.3; }
+        .fp-flow-head { margin-bottom: 0; }
+        .fp-flow li { align-items: center; padding: 1px 0; }
+        .fp-flow small { display: inline-block; margin-left: 6px; }
+        .fp-end.seen { display: none; }
+      }
       .fp-stale { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px);
         padding: 6px 6px 6px 12px; border: 1px solid var(--orange); border-radius: 6px; background: rgba(16,17,20,.95); font-size: 13px; font-weight: 700; }
       .fp-stale[hidden] { display: none; }
@@ -3652,6 +3660,10 @@
          were available then, so a restore reads them back instead
          of working them out from today's */
       var layoutWeightPin = null;
+      /* while a layout snapshot generated before the targets took up
+         what the steps leave over (no spare marker, see growOnSpare)
+         regenerates, this pin keeps the numbers it was drawn with */
+      var layoutSparePin = false;
       /* a rescue automatic composition chosen by applyCleanFlows
          when the pure-node automatic specification cannot put
          every extractor clock on the 0.0001% grid (or only at a
@@ -6125,6 +6137,54 @@
          scales the unchecked side down uniformly, and slack a
          byproduct credit leaves behind raises every growing
          target by the same scale width (caps respected). */
+      /* once the nodes are shared out, what the steps give off beyond
+         the need still stands: plastic left over where coke is made, or
+         the residue more coke could be made of. A target that grows on
+         that alone, drawing nothing more of the nodes, takes it, so the
+         output reads as the target's and not as a leftover. The targets
+         that can grow so rise together, each by the same scale width,
+         until one of the leftovers is used up, and so on round by round */
+      function growOnSpare(rows, demandsAt, supply, ovr) {
+        function solveWith(growing, width) {
+          var demands = demandsAt();
+          growing.forEach(function (row) { demands[row.t.id] += row.w * width; });
+          var res = solveMulti(demands, { targetId: state.target,
+            targetIds: targetIdsOf(demands), ovr: ovr, flowsOnly: true });
+          return { raws: ratesOf(res.raws), spare: ratesOf(res.surplus),
+            settled: res.settled, forbidden: limitForbiddenRaws(res).length };
+        }
+        function ratesOf(list) {
+          var out = {};
+          list.forEach(function (r) { out[r.id] = r.rate; });
+          return out;
+        }
+        for (var round = 0; round < 32; round++) {
+          var now = solveWith([], 0);
+          if (now.forbidden || !now.settled || !Object.keys(now.spare).length) return;
+          var free = function (at) {
+            return at.settled && !at.forbidden && Object.keys(supply).every(function (id) {
+              return (at.raws[id] || 0) <= (now.raws[id] || 0) + 1e-9 * Math.max(1, supply[id]);
+            });
+          };
+          var probe = 1e-3;
+          var growing = rows.filter(function (row) {
+            return row.x > 0 && row.x < row.cap && free(solveWith([row], probe));
+          });
+          if (!growing.length) return;
+          var at = solveWith(growing, probe);
+          if (!free(at)) { growing = growing.slice(0, 1); at = solveWith(growing, probe); }
+          /* the first leftover to run out ends the round */
+          var width = Infinity;
+          Object.keys(now.spare).forEach(function (id) {
+            var used = (now.spare[id] - (at.spare[id] || 0)) / probe;
+            if (used > 1e-9) width = Math.min(width, now.spare[id] / used);
+          });
+          if (!isFinite(width)) return;
+          for (var cut = 0; cut < 40 && !free(solveWith(growing, width)); cut++) width /= 2;
+          if (cut === 40 || !(width > 1e-9)) return;
+          growing.forEach(function (row) { row.x += width; });
+        }
+      }
       function waterfillUnchecked(secured, unchecked, ovr) {
         var supply = specifiedNodeSupply();
         var baseRes = solveMulti(secured, { targetId: state.target,
@@ -6297,6 +6357,7 @@
           }
         }
         rows.forEach(function (row) { if (row.x < 1e-9) row.x = 0; });
+        if (!layoutSparePin) growOnSpare(rows, demandsAt, supply, ovr);
         var demands = demandsAt();
         var joint = solveMulti(demands, { targetId: state.target,
           targetIds: targetIdsOf(demands), ovr: ovr });
@@ -10279,6 +10340,7 @@
               layoutLegacyTargetPin = !!m.layoutLegacyTargetPin;
               layoutLegacyWastePin = !!m.layoutLegacyWastePin;
               layoutAllocPin = m.layoutAllocPin || null;
+              layoutSparePin = !!m.layoutSparePin;
               layoutWeightPin = m.layoutWeightPin || null;
               layoutNodeEditedPin = m.layoutNodeEditedPin; layoutTransportPin = m.layoutTransportPin;
               layoutClockPin = m.layoutClockPin; layoutCapPin = m.layoutCapPin;
@@ -10328,7 +10390,7 @@
           targetDemandsAt, targetRateAt, isPriorityRow, priorityActive,
           typedDemands, targetDifficulty, difficultyShare, shareWeights, targetWeight, shareScore, uncheckedActive, allocationActive,
           scaleDemands, representativeRate, priorityScaleLimit,
-          waterfillUnchecked, prioritySolve, targetIdsOf,
+          growOnSpare, waterfillUnchecked, prioritySolve, targetIdsOf,
           tierCap, researchNameDone, altResearchOk, altOwned, altUsable, searchScaleRate,
           altAsOvr, solveLinear, recipeLoops, loopGains, assignmentHasCycle, objectiveOf, evalAssignment, evalAssignmentSoft, objBetter,
           stageFoundations, bestSnapBetter, createExactSearch];
@@ -10337,7 +10399,7 @@
           + "BASE_RESEARCH={},SEED_MAPS={},MINERS=[],PURITIES=[],OC_RESEARCH=\"\",MAM_BY_NAME={},"
           + "ALT_BY_ID={},ALT_BY_OUT={};\n"
           + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,layoutLegacyTargetPin=false,layoutLegacyWastePin=false,"
-          + "layoutAllocPin=null,layoutWeightPin=null,layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
+          + "layoutAllocPin=null,layoutSparePin=false,layoutWeightPin=null,layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
           + "var clockCapPin=null,lineClockCaps=new WeakMap(),transportCapTier=9,tapsFitCache={},tapsFitCount=0,autoSpecOverride=null,usedSpecOverride=null,MINED=null;\n"
           + "var difficultyCache={},DIFFICULTY_POWER=" + DIFFICULTY_POWER + ",RECIPE_TIER=" + JSON.stringify(RECIPE_TIER) + ";\n"
           + "var BELTS=" + JSON.stringify(BELTS) + ",PIPES=" + JSON.stringify(PIPES) + ";\n"
@@ -10569,6 +10631,7 @@
             layoutLegacyTargetPin: layoutLegacyTargetPin,
             layoutLegacyWastePin: layoutLegacyWastePin,
             layoutAllocPin: layoutAllocPin,
+            layoutSparePin: layoutSparePin,
             /* worked out here: the workers do not carry the program */
             layoutWeightPin: cloneForWorker(allocationWeights()),
             layoutNodeEditedPin: cloneForWorker(layoutNodeEditedPin),
@@ -10658,7 +10721,7 @@
       }
       function optimizedOverrides() {
         if (layoutOvrPin) return layoutOvrPin;
-        var key = [JSON.stringify(targetList()), state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", layoutLegacyTargetPin ? "legacyTarget" : "", layoutLegacyWastePin ? "legacyWaste" : "", layoutAllocPin || "", JSON.stringify(nodeSpec),
+        var key = [JSON.stringify(targetList()), state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", layoutLegacyTargetPin ? "legacyTarget" : "", layoutLegacyWastePin ? "legacyWaste" : "", layoutAllocPin || "", layoutSparePin ? "noSpare" : "", JSON.stringify(nodeSpec),
           state.useUnacquiredAlt ? "1" : "0", searchDepth === "off" ? "off" : "small",
           state.tier, state.useTierAlt ? "1" : "0", state.useUnresearchedAlt ? "1" : "0",
           state.nodeMaximize ? "1" : "0", state.recipeMix ? "1" : "0",
@@ -10718,7 +10781,7 @@
           state.nodeMaximize ? "1" : "0",
           layoutClockPin || "", layoutCapPin || "",
           layoutLegacyTargetPin ? "legacyTarget" : "", layoutLegacyWastePin ? "legacyWaste" : "",
-          layoutAllocPin || "", JSON.stringify(allocationWeights()),
+          layoutAllocPin || "", layoutSparePin ? "noSpare" : "", JSON.stringify(allocationWeights()),
           JSON.stringify(nodeSpec),
           JSON.stringify(layoutNodePin), JSON.stringify(layoutNodeEditedPin),
           JSON.stringify(layoutTransportPin),
@@ -10985,10 +11048,12 @@
         var kind = validAllocation(snap.allocation);
         layoutAllocPin = kind === "share" ? null : kind || "legacy";
         layoutWeightPin = kind === "share" ? validAllocWeights(snap.allocWeights) || null : null;
+        layoutSparePin = snap.spare !== true;
       }
       function clearAllocationPin() {
         layoutAllocPin = null;
         layoutWeightPin = null;
+        layoutSparePin = false;
       }
       function targetsPayload() {
         return targetList().map(function (t) {
@@ -11174,6 +11239,7 @@
               byproducts: saved.layout.byproducts === true ? true : undefined,
               allocation: validAllocation(saved.layout.allocation),
               allocWeights: validAllocWeights(saved.layout.allocWeights),
+              spare: saved.layout.spare === true ? true : undefined,
               ocCap: [1, 1.5, 2, 2.5].indexOf(saved.layout.ocCap) !== -1 ? saved.layout.ocCap : 1,
               flowUnit: FLOW_UNIT,
               useUnresearchedAlt: saved.layout.useUnresearchedAlt === true,
@@ -24409,7 +24475,7 @@
           || Object.keys(groupsMap).some(function (k) {
             return groupsMap[k].groups.some(function (g) { return g.clock > 1 + 1e-9; });
           });
-        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, byproducts: layoutLegacyWastePin ? undefined : true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, nodeMaximize: state.nodeMaximize, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()), recipeMix: state.recipeMix };
+        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, byproducts: layoutLegacyWastePin ? undefined : true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, spare: layoutSparePin ? undefined : true, ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, nodeMaximize: state.nodeMaximize, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()), recipeMix: state.recipeMix };
         notePrevLayout(replaced);
         saveState();
         syncSaveBar();
@@ -25680,7 +25746,7 @@
       function ghCurrentSnapshot() {
         if (layoutSnapshot) return JSON.parse(JSON.stringify(layoutSnapshot));
         return {
-          target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: true, byproducts: true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, ocCap: state.ocCap, flowUnit: state.flowUnit,
+          target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: true, byproducts: true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, spare: true, ocCap: state.ocCap, flowUnit: state.flowUnit,
           useUnresearchedAlt: state.useUnresearchedAlt,
           nodeMaximize: state.nodeMaximize,
           nodeSpecEdited: JSON.parse(JSON.stringify(nodeSpec)),
@@ -25710,6 +25776,7 @@
              allocation they were generated with */
           allocation: validAllocation(snap.allocation),
           allocWeights: validAllocWeights(snap.allocWeights),
+          spare: snap.spare === true ? true : undefined,
           ocCap: [1.5, 2, 2.5].indexOf(snap.ocCap) !== -1 ? snap.ocCap : undefined,
           flowUnit: snap.flowUnit === FLOW_UNIT ? FLOW_UNIT : undefined,
           useUnresearchedAlt: snap.useUnresearchedAlt === true ? true : undefined,
@@ -27215,7 +27282,12 @@
             my = Math.max(0, Math.round((view.clientHeight - natH * s) / 2)) + edge;
           }
           tx = Math.min(mx, Math.max(Math.min(0, view.clientWidth - natW * s - mx), tx));
-          ty = Math.min(my, Math.max(Math.min(0, view.clientHeight - natH * s - my), ty));
+          /* what lies over the top or bottom edge can be pulled clear of */
+          var over = opts && opts.over ? opts.over() : { top: 0, bottom: 0 };
+          var up = view.clientHeight - natH * s - my, down = my;
+          if (over.top) down = Math.max(down, over.top + 40);
+          if (over.bottom) up = Math.min(up, view.clientHeight - natH * s - over.bottom - 40);
+          ty = Math.min(down, Math.max(Math.min(0, up), ty));
           /* never rewrite the same transform: a same-value write
              still invalidates the canvas's rendering, and a drag
              held against the canvas edge would repaint (and
@@ -27533,6 +27605,13 @@
             if (!view.clientWidth) return;
             measure();
             s = Math.min(max, Math.max(min, s));
+            apply();
+          },
+          /* up or down by dy, as far as the view goes; 0 only puts a
+             view back in range once nothing lies over it any more */
+          shift: function (dy) {
+            if (!ready || !view.clientWidth) return;
+            ty += dy;
             apply();
           },
           /* the least pan that shows this part of the canvas (fractions
@@ -29176,16 +29255,21 @@
           return '<button type="button" data-fp-goto="' + i + '" data-fp-row="' + m.t + "/" + m.p + '">' + (i + 1) + "F</button>";
         }).join("・");
       }
+      /* where it comes from or goes: a phone leaves it to the lines
+         and frames in the plan, unless it is on another floor */
+      function fpFlowPlace(text) {
+        return text ? '<span class="fp-end' + (text.indexOf("<button") === -1 ? " seen" : "") + '"> ・ ' + text + "</span>" : "";
+      }
       function fpFlowHtml(flow) {
         function lines(ids, ends, word, none) {
           return Object.keys(ids).map(function (id) {
             var rate = ids[id] * flow.share, fluid = !!ITEMS[id].fluid;
             return "<li><b>" + word + "</b>" + iconImg(id, "") + "<span>" + esc(ITEMS[id].ja) + " <span class=\"fp-rate\"><strong>" + fmt(rate) + "</strong> " + unit(id) + "</span>"
-              + "<small>" + [beltToLay(rate, fluid, state.useTierAlt ? 9 : state.tier), !ends[id].length ? none
+              + "<small>" + beltToLay(rate, fluid, state.useTierAlt ? 9 : state.tier) + fpFlowPlace(!ends[id].length ? none
                 /* 「銅板は銅板から」 says nothing */
                 : ends[id].map(function (m) {
                   return [ends[id].length === 1 && m.p === id ? "" : esc(ITEMS[m.p].ja), fpElsewhere(m)].filter(Boolean).join(" ");
-                }).filter(Boolean).join("、").replace(/[^]$/, word === "入" ? "$&から" : "$&へ")].filter(Boolean).join(" ・ ")
+                }).filter(Boolean).join("、").replace(/[^]$/, word === "入" ? "$&から" : "$&へ"))
               + "</small></span>" + (word === "入" && fpByHand() ? fpShortOf(id, flow.make) : "") + "</li>";
           }).join("");
         }
@@ -29287,7 +29371,7 @@
          of what it speaks of: once the view has its size */
       function fpPlaceFlow() {
         var el = document.getElementById("fp-flow");
-        if (!el || el.hidden) return;
+        if (!el || el.hidden) { if (fpViewCtrl) fpViewCtrl.shift(0); return; }
         var boxes = Array.prototype.map.call(document.querySelectorAll("#fp-grid .fp-mach"), function (m) {
           return { at: m.getBoundingClientRect(), w: m.matches(".sel") ? 100 : m.matches(".flow-from, .flow-to") ? 4 : 1 };
         }), best = Infinity, corner = "";
@@ -29303,6 +29387,32 @@
           if (hides < best) { best = hides; corner = c; }
         });
         el.className = "fp-flow " + corner;
+      }
+      /* how far a phone's description of the selection reaches in from
+         the edge it stands at: the rows under it can be dragged clear */
+      function fpFlowOver() {
+        var el = document.getElementById("fp-flow"), over = { top: 0, bottom: 0 };
+        if (!fpNarrow() || !el || el.hidden) return over;
+        var b = el.getBoundingClientRect(), v = document.getElementById("fp-grid-wrap").getBoundingClientRect();
+        if (el.matches(".up")) over.top = Math.max(0, b.bottom - v.top);
+        else over.bottom = Math.max(0, v.bottom - b.top);
+        return over;
+      }
+      /* a tapped row and the rows it belongs with come out from under
+         that description, where they fit beside it */
+      function fpClearOfFlow() {
+        var over = fpFlowOver();
+        if (!fpViewCtrl || !(over.top || over.bottom)) return;
+        var v = document.getElementById("fp-grid-wrap").getBoundingClientRect(), top = Infinity, bottom = -Infinity;
+        document.querySelectorAll("#fp-grid .sel, #fp-grid .flow-from, #fp-grid .flow-to").forEach(function (m) {
+          var b = m.getBoundingClientRect();
+          top = Math.min(top, b.top); bottom = Math.max(bottom, b.bottom);
+        });
+        /* with room for the names over the first row */
+        var from = v.top + over.top + 20, to = v.bottom - over.bottom - 6;
+        if (bottom - top > to - from) return;
+        if (over.bottom && bottom > to) fpViewCtrl.shift(to - bottom);
+        else if (over.top && top < from) fpViewCtrl.shift(from - top);
       }
       function renderFloor() {
         var grid = document.getElementById("fp-grid");
@@ -29729,6 +29839,7 @@
             minMaxScale: function (natW) { return 72 * balState.floor.cols / natW; },
             mapOnly: true,
             edgeRoom: function () { return fpNarrow() ? 40 : null; },
+            over: fpFlowOver,
             inset: viewRoom,
             panGate: fpSpacePan,
             wheelPans: function () { return true; },
@@ -30882,6 +30993,7 @@
             }
             fpPick = null; fpPasteGroup = null;
             renderFloor();
+            fpClearOfFlow();
             return;
           }
           var cell = fpCellAt(ev);

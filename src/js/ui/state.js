@@ -114,6 +114,7 @@ try {
         byproducts: saved.layout.byproducts === true ? true : undefined,
         allocation: validAllocation(saved.layout.allocation),
         allocWeights: validAllocWeights(saved.layout.allocWeights),
+        spare: saved.layout.spare === true ? true : undefined,
         ocCap: [1, 1.5, 2, 2.5].indexOf(saved.layout.ocCap) !== -1 ? saved.layout.ocCap : 1,
         flowUnit: FLOW_UNIT,
         useUnresearchedAlt: saved.layout.useUnresearchedAlt === true,
