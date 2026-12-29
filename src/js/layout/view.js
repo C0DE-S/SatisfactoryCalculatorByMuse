@@ -112,6 +112,8 @@ function setupLayoutView() {
         minMaxScale: 1.3,
         inset: layoutInset,
         mapOnly: true,
+        /* beside the plan window the page itself has nothing to scroll */
+        wheelPans: function () { return window.innerWidth >= 1024; },
         suppressClickAfterDrag: true,
         onView: function (s) { view.parentNode.classList.toggle("shrunk", s < LAYOUT_READABLE); },
         onUse: function () {

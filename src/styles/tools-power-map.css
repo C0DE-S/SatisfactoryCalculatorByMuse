@@ -20,7 +20,7 @@
 .pw-mach-top { fill: var(--orange-deep); }
 .pw-mnum { fill: #5d646e; }
 .pw-mnum-t { font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 12.5px; fill: #fff; text-anchor: middle; }
-.pw-col-lab { font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 14px; fill: var(--orange); text-anchor: middle; letter-spacing: .05em; }
+.pw-col-lab { font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-weight: 700; font-size: 14px; fill: var(--orange); text-anchor: middle; }
 .pw-in { fill: var(--orange); }
 .pw-in-lab { font-weight: 700; font-size: 14px; fill: var(--ink); }
 .from-plan { margin: 4px 0 8px; }
