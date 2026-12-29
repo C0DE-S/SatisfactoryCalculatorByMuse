@@ -314,6 +314,7 @@
 .fp-make + p { margin-top: 8px; }
 .fp-flow-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
 .fp-flow .fp-flow-head p { margin: 0; }
+.fp-nb { white-space: nowrap; }
 .fp-make + .fp-flow-head { margin-top: 8px; }
 .fp-built { display: flex; align-items: center; gap: 6px; min-height: 30px; font-weight: 700; white-space: nowrap; cursor: pointer; pointer-events: auto; }
 .fp-built input { width: 18px; height: 18px; margin: 0; accent-color: #7ed67e; }

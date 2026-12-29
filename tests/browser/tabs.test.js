@@ -1192,3 +1192,35 @@ test("配置レイアウト：計算した工場を並べると、材料を作�
   assert.ok(y.iron_ingot < y.iron_rod && y.iron_rod < y.screw && y.screw < y.reinforced_iron_plate, JSON.stringify(y));
   assert.ok(y.iron_ingot < y.iron_plate && y.iron_plate < y.reinforced_iron_plate, JSON.stringify(y));
 });
+
+test("配置レイアウト：1台をコピーして貼り付けると、作るものとレシピも同じになる", async (t) => {
+  const page = await openApp(t, {});
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.evaluate(() => {
+    fpItems().push({ t: "constructor", p: "screw", a: "cast_screw", x: 20, y: 20, r: 0 });
+    fpSetSel([0]);
+    renderFloor();
+  });
+  await page.keyboard.press("Control+c");
+  assert.match(await page.locator("#fp-sel-lab").textContent(), /1台をコピーしました/);
+  await page.keyboard.press("Control+v");
+  const g = await page.locator("#fp-grid").boundingBox();
+  await page.mouse.click(g.x + g.width * 0.5, g.y + g.height * 0.8);
+  assert.deepEqual(await page.evaluate(() => fpItems().map((it) => [it.p, it.a])), [["screw", "cast_screw"], ["screw", "cast_screw"]]);
+});
+
+test("配置レイアウト：一覧から図へドラッグした機械に、前に選んだ「作るもの」が残らない", async (t) => {
+  const page = await openApp(t, {});
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-hand").click();
+  await page.locator("#fp-pick-item").selectOption("iron_rod/constructor");
+  const from = await page.locator('[data-fp-pick="assembler"]').boundingBox();
+  const g = await page.locator("#fp-grid").boundingBox();
+  await page.mouse.move(from.x + 10, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(g.x + g.width * 0.7, g.y + g.height * 0.6, { steps: 6 });
+  await page.mouse.up();
+  assert.deepEqual(await page.evaluate(() => fpItems().map((it) => [it.t, it.p || ""])), [["assembler", ""]]);
+});

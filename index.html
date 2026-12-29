@@ -2454,6 +2454,7 @@
       .fp-make + p { margin-top: 8px; }
       .fp-flow-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
       .fp-flow .fp-flow-head p { margin: 0; }
+      .fp-nb { white-space: nowrap; }
       .fp-make + .fp-flow-head { margin-top: 8px; }
       .fp-built { display: flex; align-items: center; gap: 6px; min-height: 30px; font-weight: 700; white-space: nowrap; cursor: pointer; pointer-events: auto; }
       .fp-built input { width: 18px; height: 18px; margin: 0; accent-color: #7ed67e; }
@@ -2599,7 +2600,7 @@
           <p class="rate-cap-note" id="rate-cap-note" role="status"></p>
           <p class="target-summary" id="target-summary"></p>
           <button class="add-target-btn" id="btn-add-target" type="button" aria-pressed="false">＋ 目標を追加</button>
-          <p class="rate-lock-note" id="rate-lock-note" hidden>指定したノードで作れる最大数を自動で計算します。数を決めたい目標は「優先」にチェックしてください。</p>
+          <p class="rate-lock-note" id="rate-lock-note" hidden>指定したノードで作れる最大数を自動で計算します。数を決めたいときは「自動」を押して入力します。</p>
           <div class="target-tools" id="target-tools">
             <div class="chips" id="chips" role="group" aria-label="よく使うレート"></div>
             <button class="default-rate-btn" id="btn-default-rate" type="button">1台分に戻す</button>
@@ -27911,6 +27912,11 @@
       });
       var fpPick = null;   /* palette machine id armed for placement */
       var fpPickMake = "";  /* the item it was chosen by, or "" */
+      var fpPickAlt = "";   /* that item's recipe, "" for the standard one */
+      var fpPickCopied = false; /* a pasted machine makes what the copied one did */
+      function fpArm(t, make, alt, copied) {
+        fpPick = t; fpPickMake = make || ""; fpPickAlt = alt || ""; fpPickCopied = !!copied;
+      }
       var fpPlacedNow = []; /* the machines placed since it was armed */
       var fpBlockW = 8, fpBlockH = 8; /* no-place area size (m) */
       /* the machine record for an item: a no-place area is a
@@ -28028,7 +28034,7 @@
       }
       /* the item the next machine of a type is for */
       function fpNextMake(t) {
-        if (fpPickMake && fpPick === t && fpByHand()) return fpPickMake;
+        if (fpPickMake && fpPick === t && (fpPickCopied || fpByHand())) return fpPickMake;
         var next = fpLeft().find(function (m) { return m.t === t; });
         return next && next.p;
       }
@@ -28855,8 +28861,8 @@
         var on = fpSelList.map(function (i) { return fpItems()[i]; }).filter(function (it) { return it.t !== "blocked"; });
         if (!on.length) return "";
         var one = on.every(function (it) { return it.t === on[0].t; });
-        return '<div class="fp-flow-head"><p>' + (flow ? esc(ITEMS[flow.made.p].ja) + "の" : "") + (one ? fpMach(on[0].t).ja + " " : "機械") + on.length + "台"
-          + (flow && flow.made.c ? " ・ " + fmt(flow.made.c * 100) + "%" : "") + '</p><label class="fp-built"><input type="checkbox" id="fp-built"'
+        return '<div class="fp-flow-head"><p>' + (flow ? esc(ITEMS[flow.made.p].ja) + "の" : "") + (one ? fpMach(on[0].t).ja + " " : "機械") + '<span class="fp-nb">' + on.length + "台"
+          + (flow && flow.made.c ? " ・ " + fmt(flow.made.c * 100) + "%" : "") + '</span></p><label class="fp-built"><input type="checkbox" id="fp-built"'
           + (on.every(function (it) { return it.b; }) ? " checked" : "") + ">建てた</label></div>";
       }
       /* the rows a selection belongs with stand out in the
@@ -29028,8 +29034,7 @@
               var id = btn.getAttribute("data-fp-pick");
               /* chosen by key: there is no pointer to place it with */
               if (!ev.detail) { fpPutFree(id); return; }
-              fpPick = (fpPick === id) ? null : id;
-              fpPickMake = "";
+              fpArm(fpPick === id ? null : id);
               fpClearSel(); fpPasteGroup = null; fpNotice = "";
               if (fpPick) fpFoldWindowForPick();
               renderFloor();
@@ -29087,7 +29092,7 @@
               /* a phone's line is short, and the panel names the machine */
               ? (fpNarrow() ? "空きをタップすると、そこへ移動（正面：" : fpNameOf(fpItems()[one]) + "を選択中（正面：")
                 + fpFrontDir(fpItems()[one].r) + "）"
-              : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置をタップ"
+              : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置を" + (fpNarrow() ? "タップ" : "クリック")
               : (fpPick ? (fpNarrow() ? "タップした所に" + fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く" + (fpPick === "blocked" ? "" : "（正面：" + fpFrontDir(fpRot) + "）")
                 : fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をクリック" + (fpPick === "blocked" ? "" : "（正面：" + fpFrontDir(fpRot) + "）") + "。ドラッグで何台も並べられます")
               : fpNarrow() ? (fpItems().length ? "機械か上の名前をなぞると移動／空き：図を移動"
@@ -29359,7 +29364,7 @@
           fpBlockH = isFinite(bh) ? Math.min(240, Math.max(0.5, Math.round(bh * 2) / 2)) : 8;
           document.getElementById("fp-block-w").value = fpBlockW;
           document.getElementById("fp-block-h").value = fpBlockH;
-          fpPick = (fpPick === "blocked") ? null : "blocked";
+          fpArm(fpPick === "blocked" ? null : "blocked");
           fpClearSel(); fpPasteGroup = null; fpNotice = "";
           if (fpPick) fpFoldWindowForPick();
           renderFloor();
@@ -29701,6 +29706,7 @@
             fpClearSel();
             saveState();
           }
+          fpNotice = src.length + (cut ? "台を切り取りました" : "台をコピーしました") + "。Ctrl+Vで貼り付けます";
           renderFloor();
           return true;
         }
@@ -29709,7 +29715,7 @@
           fpClearSel(); fpNotice = "";
           if (fpClip.items.length === 1) {
             /* a single paste keeps the palette manner exactly */
-            fpPick = fpClip.items[0].t;
+            fpArm(fpClip.items[0].t, fpClip.items[0].p, fpClip.items[0].a, true);
             fpRot = fpClip.items[0].r;
             if (fpPick === "blocked") {
               fpBlockW = fpClip.items[0].w || 8;
@@ -30367,6 +30373,7 @@
           if (fpPlacedNow.length && fpPlacedNow[0].t !== t) fpPlacedNow = [];
           list.forEach(function (p) {
             var it = Object.assign({}, p, { p: fpNextMake(t) });
+            if (fpPickCopied && fpPickAlt) it.a = fpPickAlt;
             fpItems().push(it);
             if (t !== "blocked") fpPlacedNow.push(it);
           });
@@ -30389,7 +30396,7 @@
         window.addEventListener("pointermove", function (ev) {
           if (!chip || chip.moved || Math.abs(ev.clientX - chip.x) + Math.abs(ev.clientY - chip.y) < 6) return;
           chip.moved = true;
-          fpPick = chip.id; fpClearSel(); fpPasteGroup = null; fpNotice = "";
+          fpArm(chip.id); fpClearSel(); fpPasteGroup = null; fpNotice = "";
           renderFloor();
         });
         window.addEventListener("pointerup", function (ev) {
@@ -30509,8 +30516,7 @@
         initFloor();
         document.getElementById("fp-pick-item").addEventListener("change", function (e) {
           var to = e.target.value.split("/");
-          fpPick = to[1] || null;
-          fpPickMake = to[1] ? to[0] : "";
+          fpArm(to[1] || null, to[1] && to[0]);
           fpPlacedNow = [];
           fpClearSel(); fpPasteGroup = null; fpNotice = "";
           if (fpPick) fpFoldWindowForPick();
@@ -30690,7 +30696,7 @@
         var best = shorter(got.rows);
         if (fixed || floors || got.left || got.rows >= FP_MAX_CELLS || !best.cost) return best.got;
         var deep = shorter(Math.min(FP_MAX_CELLS, got.rows + FP_MORE_ROWS));
-        if (!(deep.cost < best.cost * 0.75)) return best.got;
+        if (!(deep.cost < best.cost * 0.9)) return best.got;
         var low = 0;
         deep.got.floors.forEach(function (items) {
           items.forEach(function (it) { low = Math.max(low, it.y + FP_BY_ID[it.t].md / 2); });

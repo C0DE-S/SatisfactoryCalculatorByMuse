@@ -64,7 +64,7 @@ function fpArrangePlan(want, fixed, floors) {
   var best = shorter(got.rows);
   if (fixed || floors || got.left || got.rows >= FP_MAX_CELLS || !best.cost) return best.got;
   var deep = shorter(Math.min(FP_MAX_CELLS, got.rows + FP_MORE_ROWS));
-  if (!(deep.cost < best.cost * 0.75)) return best.got;
+  if (!(deep.cost < best.cost * 0.9)) return best.got;
   var low = 0;
   deep.got.floors.forEach(function (items) {
     items.forEach(function (it) { low = Math.max(low, it.y + FP_BY_ID[it.t].md / 2); });
