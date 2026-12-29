@@ -1474,3 +1474,31 @@ test("配置レイアウト：拡大は見えている所の中央へ、窓の�
   await page.waitForTimeout(300);
   near(await mid(false), was, 0.01);
 });
+
+test("配置レイアウト：拡大中に選んだ機械が画面の外へ移ると、図がそこまで動く", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 9, depth: 0, targets: [{ id: "modular_frame", rate: 20 }] } });
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-plan").click();
+  await page.locator("#btn-floor-min").click();
+  for (let k = 0; k < 4; k++) await page.locator("#fp-zin").click();
+  // 選んだ機械のうち、図の見えている所に入る割合
+  const seen = () => page.evaluate(() => {
+    const v = document.getElementById("fp-grid-wrap").getBoundingClientRect();
+    const g = document.getElementById("fp-grid").getBoundingClientRect(), f = balState.floor;
+    return fpSelList.filter((i) => {
+      const it = fpItems()[i], x = g.left + it.x / 8 / f.cols * g.width, y = g.top + it.y / 8 / f.rows * g.height;
+      return x > v.left && x < v.right && y > v.top && y < v.bottom;
+    }).length / fpSelList.length;
+  });
+  const at = () => page.evaluate(() => document.getElementById("fp-grid").style.transform);
+  await page.evaluate(() => { fpSetSel(fpItems().map((it, i) => it.p === "screw" ? i : -1).filter((i) => i >= 0)); renderFloor(); });
+  await page.keyboard.press("e");
+  assert.match(await page.locator("#fp-sel-lab").textContent(), /近くの空きへ移して/);
+  assert.equal(await seen(), 1);
+  // 見えている機械をその場で回しても、図は動かない
+  const was = await at();
+  await page.keyboard.press("e");
+  await page.keyboard.press("e");
+  assert.equal(await at(), was);
+});

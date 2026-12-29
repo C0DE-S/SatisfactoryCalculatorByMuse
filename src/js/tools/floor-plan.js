@@ -783,7 +783,7 @@ var fpZoom = 1, fpZoomTimer = 0;
 var FP_IDLE = ["機械をドラッグで移動、上の名前をドラッグで列ごと移動", "図の移動：ホイール、またはスペースを押しながらドラッグ"];
 function fpIdleHint() { return FP_IDLE[fpZoom > 1.01 ? 1 : 0]; }
 function fpZoomed(scale, tx, left, width) {
-  fpViewW = width;
+  fpGridW = width;
   fpViewL = (left - tx) / scale;
   var same = scale === fpZoom;
   fpZoom = scale;
@@ -802,7 +802,7 @@ function fpZoomed(scale, tx, left, width) {
 }
 /* the name of a row that runs off the left of the view stays at
    the view's edge, for as long as some of its machines show */
-var fpViewL = 0, fpViewW = 0, fpCaps = [];
+var fpViewL = 0, fpGridW = 0, fpCaps = [];
 function fpReadCaptions() {
   fpCaps = Array.prototype.map.call(document.querySelectorAll("#fp-grid .fp-cap"), function (el) {
     var ends = el.getAttribute("data-fp-ends").split(",").map(Number);
@@ -813,7 +813,7 @@ function fpReadCaptions() {
 function fpPinCaptions() {
   /* metres to the grid's own px, which change with the room the
      window beside it leaves */
-  var px = fpViewW / 8 / balState.floor.cols;
+  var px = fpGridW / 8 / balState.floor.cols;
   if (!px) return;
   fpCaps.forEach(function (c) {
     var at = Math.max(0, Math.min(fpViewL - c.l * px, (c.r - c.l) * px - 20 / fpZoom));
@@ -1393,6 +1393,20 @@ function fpSyncView() {
     fpViewCtrl.remeasure();
   }
 }
+/* a zoomed view goes to where the selection was put, if that is
+   out of it */
+function fpShowSel(items) {
+  items = items || fpSelList.map(function (i) { return fpItems()[i]; });
+  if (!fpViewCtrl || !items.length) return;
+  var f = balState.floor, box = [Infinity, Infinity, -Infinity, -Infinity];
+  items.forEach(function (it) {
+    var d = fpDims(it.t, it.r, it);
+    box = [Math.min(box[0], it.x / 8 - d.w / 2), Math.min(box[1], it.y / 8 - d.d / 2),
+      Math.max(box[2], it.x / 8 + d.w / 2), Math.max(box[3], it.y / 8 + d.d / 2)];
+  });
+  fpViewCtrl.reveal(box[0] / f.cols, box[1] / f.rows, box[2] / f.cols, box[3] / f.rows);
+  fpPlaceFlow();
+}
 /* the window folded, moved or resized: the grid takes the
    room that is left, and names are measured again */
 function fpCoverChanged() {
@@ -1675,7 +1689,7 @@ function initFloor() {
           fpItems()[idx].r = proposed[k].r;
         });
         saveState(); renderFloor();
-        if (moved) fpSay("ここでは回せないので、近くの空きへ移して回しました");
+        if (moved) { fpShowSel(); fpSay("ここでは回せないので、近くの空きへ移して回しました"); }
       } else {
         proposed.forEach(function (p) { fpFlash(p.t, p.x, p.y, p.r, p); });
         fpSay("回せる空きがありません。機械か土台を動かしてください");
@@ -1733,7 +1747,7 @@ function initFloor() {
     }
     fpPutSelected(proposed);
     if (was !== f.cols + "×" + f.rows) fpNotice = "土台を" + f.cols + "×" + f.rows + "マスに広げて複製しました";
-    saveState(); renderFloor();
+    saveState(); renderFloor(); fpShowSel();
     return true;
   }
   function fpPutSelected(list) {
@@ -1762,7 +1776,7 @@ function initFloor() {
     f.floors[from].items = f.floors[from].items.filter(function (it) { return src.indexOf(it) < 0; });
     fpPutSelected(landed);
     fpNotice = src.length + "個を" + (to + 1) + "Fへ移しました";
-    saveState(); renderFloor();
+    saveState(); renderFloor(); fpShowSel();
   }
   /* onto the free ground nearest the middle, selected, so
      that the arrow keys take it from there */
@@ -1774,7 +1788,7 @@ function initFloor() {
     historyCommitPending();
     fpPutSelected(spot);
     fpNotice = fpNameOf(spot[0]) + "を置きました。矢印キーで動かし、Q・Eで回します";
-    saveState(); renderFloor();
+    saveState(); renderFloor(); fpShowSel();
   };
   /* the same on a larger foundation where this one is full: a
      strip that surely holds them on the side where it is smaller,
@@ -2845,7 +2859,7 @@ function initFloor() {
     fpSetSel(fpItems().map(function (it, i) { return it.t + "/" + it.p === b.dataset.fpRow ? i : -1; })
       .filter(function (i) { return i >= 0; }));
     saveState();
-    renderFloor();
+    renderFloor(); fpShowSel();
   });
   var prc = document.getElementById("pow-rowcount");
   var ppl = document.getElementById("pow-pole");
