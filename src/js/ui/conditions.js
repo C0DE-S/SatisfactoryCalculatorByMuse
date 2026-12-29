@@ -343,8 +343,10 @@ function rawCellHtml(r, cond) {
   var usedDiffers = edited && Object.keys(editSpec).some(function (k) {
     return k !== "flow" && k !== "typed" && (spec[k] || 0) !== (editSpec[k] || 0);
   });
-  html += '<div class="node-supply">'
-    + extractorSupplyHtml(info, r.rate, r.id)
+  /* "supply 0, in use: none" under a typed 60 read as if the 60
+     had been lost */
+  html += '<div class="node-supply">' + (edited && !r.rate && specifiedSupplyCap(r.id, editSpec, cond)
+    ? "この計算では使っていません" : extractorSupplyHtml(info, r.rate, r.id)
         .split(" " + unit(r.id)).join("")
     + (clockLabel
         ? '・<b class="num">' + esc(clockLabel) + "</b>" : "")
@@ -354,8 +356,7 @@ function rawCellHtml(r, cond) {
             : nodeCountText(r.id, spec) === "ノード未指定"
               ? "なし" : nodeCountText(r.id, spec)
                 + (kind === "nitrogen" ? "基" : "台"))
-        : "")
-    + "</div>";
+        : "")) + "</div>";
   /* flow input: low / normal / pure buttons at the current
      extractor's per-node rates, each tap adding that flow
      (and that node) to the specification, and one textbox
