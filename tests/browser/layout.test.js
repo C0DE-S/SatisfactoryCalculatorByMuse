@@ -37,3 +37,34 @@ for (const [name, conditions] of Object.entries(cases)) {
     });
   }
 }
+
+test("配置図：何本ものベルトを束ねた大きな工場でも、実際にない余剰を描かない", async (t) => {
+  const ore = (pure, normal, impure) => ({ pure, normal, impure });
+  const page = await openApp(t, { conditions: {
+    mode: "limit", useTierAlt: true, useUnacquiredAlt: true, recipeMix: false, tier: 1, depth: 1,
+    targets: [{ id: "fused_modular_frame", rate: 3 }, { id: "modular_frame", rate: 4.205 }],
+    nodeSpec: {
+      iron_ore: ore(1, 1, 0),
+      copper_ore: ore(1, 1, 1),
+      limestone: ore(0, 1, 0),
+      coal: ore(0, 1, 0),
+      crude_oil: ore(0, 1, 0),
+      caterium_ore: ore(1, 1, 0),
+      quartz: ore(0, 1, 0),
+      sulfur: ore(0, 1, 1),
+      bauxite: ore(0, 1, 0),
+      uranium: ore(0, 1, 0),
+      nitrogen: ore(1, 1, 0),
+      sam: ore(0, 1, 0),
+      water: { count: 6 }
+    }
+  } });
+  await generate(page);
+  const surplus = await page.evaluate(() => computePlan().res.surplus.map((r) => ITEMS[r.id].ja));
+  const drawn = await page.locator("#bus-plan .exit-term").allTextContents();
+  assert.ok(await page.evaluate(() => computePlan().res.rows.some((r) => r.produced > 12000)), "ベルト10本を超える品目がある");
+  drawn.filter((text) => text.includes("余剰")).forEach((text) => {
+    assert.ok(surplus.some((name) => text.includes(name)), text);
+  });
+  assert.deepEqual(await findProblems(page), []);
+});
