@@ -1947,7 +1947,7 @@ function layoutPlan(models, bus, availW) {
       });
       pl.model.plugBars.forEach(function (pb) {
         plugBarsAbs.push({
-          x: pl.left + (pl.orient.inSide > 0 ? pb.dxR : pb.dxL),
+          x: pl.left + ((pb.out ? pl.orient.outSide : pl.orient.inSide) > 0 ? pb.dxR : pb.dxL),
           y0: pl.top + pb.dy0, y1: pl.top + pb.dy1
         });
       });

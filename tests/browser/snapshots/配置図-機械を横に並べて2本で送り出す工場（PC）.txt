@@ -1,0 +1,76 @@
+stage | left:0px;top:102px;width:360px;height:826px | STEP 0 採掘・抽出 鉄鉱石 採鉱機 Mk.1 容量 120 個/分 1 60% 高純度 36/分 出力 ：36 個/分（1/2ライン）2 60% 高純度 36/分 出力 ：36 個/分（2/2ライン） 石炭 採鉱機 Mk.1 容量 120 個/分 1 60% 高純度 36/分 出力 ：36 個/分（1/2ライン）2 60% 高純度 36/分 出力 ：36 個/分（2/2ライン） 石灰岩 採鉱機 Mk.1 容量 120 個/分 1 90% 高純度 54/分 出力 ：54 個/分（1/2ライン）2 90% 高純度 54/分 出力 ：54 個/分（2/2ライン） | 98a890ce2692
+stage | left:508px;top:110px;width:482px;height:355px | STEP 1 鋼鉄のインゴット 鉄鉱石 36 個/分 石炭 36 個/分 1 80% 鋳造炉 36/分 2 80% 鋳造炉 36/分 出力 ：鋼鉄のインゴット 72 個/分 | 1a24b61c9d23
+stage | left:504px;top:479px;width:490px;height:285px | STEP 2 コンクリート 石灰岩 36 個/分 1 80% 製作機 12/分 2 80% 製作機 12/分 3 80% 製作機 12/分 出力 ：コンクリート 36 個/分 | 3a3bcf667aed
+stage | left:1122px;top:354px;width:342px;height:265px | STEP 3 鋼梁 鋼鉄のインゴット 36 個/分 1 60% 製作機 9/分 2 60% 製作機 9/分 出力 ：鋼梁 18 個/分 | 36864b5fcbb6
+stage | left:1122px;top:633px;width:360px;height:295px | STEP 4 コンクリート被覆型鋼梁 鋼梁 18 個/分 コンクリート 36 個/分 1 組立機 6/分 出力 コンクリート被覆型鋼梁 6 個/分 | 2dfe97ac8095
+bus-hbar bbg-1 | left:351px;top:253px;width:53px | dfd09b50c5b1
+bus-hbar bbg-1 | left:351px;top:363px;width:37px | 9d5ebced70fa
+bus-hbar bbg-1 | left:396px;top:253px;width:415px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 21px,transparent 21px,transparent 35px,#000 35px,#000 415px);mask-image:linear-gradient(90deg,#000 0px,#000 21px,transparent 21px,transparent 35px,#000 35px,#000 415px) | 044b82b807b1
+bus-hbar bbg-1 | left:380px;top:293px;width:199px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 37px,transparent 37px,transparent 51px,#000 51px,#000 53px,transparent 53px,transparent 67px,#000 67px,#000 199px);mask-image:linear-gradient(90deg,#000 0px,#000 37px,transparent 37px,transparent 51px,#000 51px,#000 53px,transparent 53px,transparent 67px,#000 67px,#000 199px) | 9f757a55d60a
+bus-hbar bbg-1 | left:351px;top:512px;width:77px | 56399491df97
+bus-hbar bbg-1 | left:351px;top:622px;width:93px | 0cd42a1ccb85
+bus-hbar bbg-1 | left:420px;top:233px;width:507px | 7769295837f0
+bus-hbar bbg-1 | left:436px;top:273px;width:259px | 8c5df820ee7f
+bus-hbar bbg-1 | left:351px;top:771px;width:117px | 11ca2e8fad84
+bus-hbar bbg-1 | left:351px;top:881px;width:117px | cd2b0f45e7d4
+bus-hbar bbg-1 | left:460px;top:881px;width:24px | 76e077edb06a
+bus-hbar bbg-1 | left:460px;top:572px;width:441px | 4de47e4e46e0
+bus-hbar bbg-1 | left:476px;top:592px;width:277px | f97f5421c46e
+bus-hbar bbg-1 | left:476px;top:612px;width:129px | 2d1756023270
+bus-hbar bbg-1 | left:460px;top:612px;width:24px | 7ea210ef86bd
+bus-hbar bbg-1 | left:629px;top:403px;width:393px | 3667a88d4153
+bus-hbar bbg-1 | left:861px;top:383px;width:177px | 4843f1fd1489
+bus-hbar bbg-1 | left:1030px;top:447px;width:341px | 0923444b1053
+bus-hbar bbg-1 | left:1014px;top:467px;width:209px | af3921fe2390
+bus-hbar bbg-1 | left:979px;top:702px;width:87px | f9e462278973
+bus-hbar bbg-1 | left:1058px;top:756px;width:333.5px;-webkit-mask-image:linear-gradient(90deg,#000 0px,#000 29px,transparent 29px,transparent 43px,#000 43px,#000 333.5px);mask-image:linear-gradient(90deg,#000 0px,#000 29px,transparent 29px,transparent 43px,#000 43px,#000 333.5px) | 0f467ea6b033
+bus-hbar bbg-1 | left:1090px;top:557px;width:47px | c287dc84f3fe
+bus-hbar bbg-1 | left:1090px;top:776px;width:130.5px | 6392b4f42218
+bus-hbar feed-stub bbg-1 | left:597px;top:702px;width:152px | 51b68fd9f7be
+bus-hbar feed-stub bbg-1 | left:749px;top:702px;width:148px | cbf43644f462
+bus-hbar feed-stub bbg-1 | left:897px;top:702px;width:90px | 60acf33141ca
+nd merge-r | left:749px;top:702px | 63cdb289f57b
+nd merge-r | left:897px;top:702px | 28843d8fcd1c
+bus-hbar feed-stub bbg-1 | left:1219px;top:557px;width:152px | d0c00e78f059
+bus-hbar feed-stub bbg-1 | left:1129px;top:557px;width:90px | 65ace95207ac
+nd merge-l | left:1219px;top:557px | 36394489119a
+bus-vrun | left:384px;top:293px;width:12px;height:70px | d39234e5f04e
+bus-vrun | left:424px;top:233px;width:12px;height:279px | 86ea4b6a20f9
+bus-vrun | left:440px;top:273px;width:12px;height:349px | 0bed60dc4e13
+bus-vrun | left:464px;top:572px;width:12px;height:309px | d3e012085a43
+bus-vrun | left:480px;top:592px;width:12px;height:289px | 15ac9c651827
+nd split-v-up | left:464px;top:612px | 1785d4f94e9b
+nd split-r | left:480px;top:604px | c15ae43f78fc
+nd merge-r | left:480px;top:620px | 1d563cc05f02
+nd merge-v-up | left:464px;top:771px | dbc164414c80
+nd split-r | left:464px;top:881px | 924da2131ce1
+bus-vrun | left:1018px;top:403px;width:12px;height:64px | 77142a149313
+bus-vrun | left:1034px;top:383px;width:12px;height:64px | 8e4745358f78
+bus-vrun | left:1062px;top:702px;width:12px;height:54px | d567709892b2
+bus-vrun | left:1094px;top:557px;width:12px;height:219px | 3f58cc1c7fbd
+bus-head-leader | left:392px;top:181px;height:72px | a183d94c3366
+bus-head-leader-h | left:392px;top:180px;width:24px | 14b7dfbc5cb0
+bus-head | left:416px;top:157px | 鉄鉱石72/分 | 3ddb85289f2b
+bus-head-leader | left:432px;top:622px;height:153px | 8f02b8487b08
+bus-head-leader-h | left:432px;top:775px;width:108px | 6d94282c2721
+bus-head | left:540px;top:775px | 石炭72/分 | 624326069b02
+bus-head-leader | left:472px;top:881px;height:72px | ee5de527ddd2
+bus-head | left:472px;top:953px | 石灰岩108/分 | 722d9f91ca35
+bus-head-leader | left:1026px;top:311px;height:72px | 5693a0fd0b5c
+bus-head-leader-h | left:1026px;top:310px;width:48px | 63d4641b7455
+bus-head | left:1074px;top:287px | 鋼鉄のインゴット72/分 | 7c0de132003e
+bus-head-leader | left:1062px;top:702px;height:121px | 8a3624144e37
+bus-head-leader-h | left:1050px;top:822px;width:12px | d4e88d8e1e7b
+bus-head | left:1050px;top:799px | コンクリート36/分 | 1de4f5fb6f6b
+bus-head-leader | left:1094px;top:543px;height:14px | 993744f75d1e
+bus-head-leader-h | left:1070px;top:542px;width:24px | 3920c3c23dac
+bus-head | left:1070px;top:519px | 鋼梁18/分 | 87fc809b22d5
+bus-line-lab | left:384px;top:231px | 36/分 | d54d333332ee
+bus-line-lab | left:424px;top:628px | 36/分 | 83e3e3edc812
+bus-line-lab | left:426px;top:646px | 36/分 | caa9b7026291
+bus-line-lab | left:464px;top:887px | 60/分 | 298638422c01
+bus-line-lab | left:480px;top:905px | 48/分 | e00480061a4b
+bus-line-lab | left:1018px;top:361px | 36/分 | f002e1a2686a
+bus-line-lab | left:1034px;top:343px | 36/分 | 49b51b3b7724
+panel-body | 目標： コンクリート被覆型鋼梁 6 個/分 で生産する工場ライン 1つ前の配置に戻す STEP 0 採掘・抽出 EXTRACTION STEP 1 鋼鉄のインゴット Steel Ingot STEP 2 コンクリート Concrete STEP 3 鋼梁 Steel Beam STEP 4 コンクリート被覆型鋼梁 Encased Industrial Beam 必要土台 約50枚 分配器 3個 合流器 5個 土台の上に実寸で並べる 凡例 ベルト 分岐 合流 Mk.1 60/分 Mk.2 120/分 Mk.3 270/分 Mk.4 480/分 Mk.5 780/分 Mk.6 1200/分 パイプ ＝液体・気体 パイプ分岐 Mk.1 300 m³/分 Mk.2 600 m³/分50% アンダークロック 150% オーバークロック 生産機械タイルのバッジなし＝100%（STEP 0の抽出タイルは100%も表示） 縦線＝アイテムごとの幹線 （上限を超える幹線は並行ラインとして複数本並び、各ラインの流量は幹線タグの下の小タグです。専用ラインは1本ごとに別の縦線、プレート端の縦線はライン間の分配・合流です） ⚠ 上限超過 1台の機械（または1ノード）の流量がベルト／パイプ上限を超え、そのままでは建てられない区間です | cfb33331a7af
+#layout-notes | 読み方・補足 読み方プレートと幹線の並び プレートはSTEP順に左上から右下へ、列に並びます。スマホ幅でも2列に折り返し、画面が広いほど列が増えます。 幹線（アイテムごとの縦線）は列のすき間を通ります。使う工程に近いすき間を通るため、ラインが左端へ戻ることはありません。離れた列へはプレートのすき間を通ります。 幹線の読み方 幹線 ：アイテムごとに1本です。採掘・抽出と生産（副産物を含みます）が、上限に収まるラインごとに合流します。分岐・合流 ：分岐で消費STEPへ取り出し、生産物は合流して戻ります。丸＝分配器、三角＝合流器です（曲がり角には付きません）。生産が消費より下にある幹線は上向きに流れ、流量は取り出すと減り、合流すると増えます。終端タグ ：ラインの終わりのアイコンと流量です。橙色は完成品、緑色は余剰・副産物です。並行ライン ：流量が1本の上限を超える幹線は、複数本の縦線として並びます。各ラインの流量は幹線タグの下の小タグ、終端タグもラインごとです。合流・分岐は分配器・合流器の印の所でラインへ分かれて入ります。合計流量を1本で運ぶ区間はありません。流量のない区間は描かれないため、縦線が途中で終わって次の合流・分岐から始まることがあります。プレート内の本線 入口（上の本線） ：分配器で1台ずつ機械へ分岐します。進むほど残量が減ります。出力（下の本線） ：合流器で集めます。進むほど流量が増えます。終端の出力は下のタグへつなぎます。合計が1本の上限に収まる流量は、行の折り返しや出力ラインの数によらず、1本の本線で全台を順につなぎます。見出しの数字はその合計です。 本線は行の端で折り返して次の行へ続きます。折り返しの縦線がその接続です。 数字とバー タグの数字 ：幹線タグは合流する合計流量（/分）、その下の小タグは各並行ラインの流量です。専用ラインはその流量です。バー ：色と数字は、必要なベルト／パイプのMk.です（凡例を参照してください）。機械が1台のライン 本線は引かず、入力は機械の上辺へ、出力は下辺から直結します。 複数入力は遠いものほど上を通り、交差しません。横並びの機械の出力は同じ高さでつながります。 ライン分割 上限（ベルト最大60個/分・パイプ最大300m³/分、生成時のティアで解放されている範囲）を超える工程は、流量が上限に収まる台数ずつラインを分けます（点線枠＝1ライン。1台のラインは横並びです）。 幹線との出入りはプレート単位にまとめ、上限に収まる分ずつ分けます。プレート端の縦線が各ラインへ分配・合流し、幹線側も並行ラインに分かれて受けます。 前提 分岐はマニフォールド方式です。比率分割はしません。 台数・クロックの決め方は計算タブ「補足・出典」のとおりです。クロックは機械カードのバッジ（100%はバッジなし）、パワー・シャード数は計算タブで確認できます。 土台は設置面積＋前後のライン幅からの概算です（1列8台で折り返します）。 採掘・抽出とノード指定 採鉱機のMk.はティアで決まります（Mk.2＝ティア4、Mk.3＝ティア8。「未解放ティアを含める」ONではMk.3です）。 1ノード（100%）：固体は高120・中60・低30×Mk.倍率（×1／×2／×4）、原油は高240・中120・低60、水は120m³/分（揚水ポンプ1台）、窒素は高120・中60・低30m³/分（サブノード1基）です。1ノードの供給は、解放済みのベルト1本の上限（ティア1では60/分）までです。 純度・個数は計算タブ一番上のノード指定で指定します。指定したノードのうち、必要量を満たせる一番少ない個数だけを使い（同じ個数なら高純度を優先）、使わない指定ノードはSTEP 0に表示しません。目標生産数モードの初期値は高純度で足りる個数で、通常はこの構成のまま計算します。その構成では厳密に釣り合わず、全体を下げる低下が大きい場合だけ容量の小さい純度構成を選ぶことがあり、STEP 0にその構成を表示します。ノード限界モードでは、指定した資源だけを使います。 採掘・抽出は、使うノード1台ごとにタイルで表示します。タイルには純度とその台の流量、右上にクロックのバッジ（100%も表示）が出ます。純度が混ざる場合も全台同じクロック設定で、必要量だけを出す値です。各タイルの出力は他の工程と同じ合流バーで集まって幹線へつながります。見出し右の「容量」は使うノードの100%時の供給容量です（供給量そのものは出力行の流量です）。 目標生産数モードで指定した供給が足りない場合は、達成できないことと不足量を表示し、プランは到達できる上限の範囲で生成します。 | e3c7793794af

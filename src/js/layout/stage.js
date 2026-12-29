@@ -414,6 +414,9 @@ function stageModel(row, stepNo, totals, opts) {
   var plugRow = numLines > 1
     && lineCounts.every(function (lc) { return lc === 1; })
     && numLines * Math.max(232, inputs.length * 116) <= 696;
+  /* units side by side have no trunk running through them: their
+     shared line is dealt out by a feed run along the horizontal */
+  if (plugRow) { serialIn = {}; serialOut = false; }
   /* a flow nothing taps leaves the plan from this plate's
      footer tag (the target's output in orange, an untapped
      leftover in the surplus green), and the belt must
@@ -642,7 +645,7 @@ function stageModel(row, stepNo, totals, opts) {
         dxL: groupX + (li + 0.5) * plugUnitW };
       ports.push(outPort);
       outPorts[li] = outPort;
-      plugBars.push({ dxR: outPort.dxR, dxL: outPort.dxL,
+      plugBars.push({ out: true, dxR: outPort.dxR, dxL: outPort.dxL,
         dy0: tileTopY + LAY.machine,
         dy1: tileTopY + LAY.machine + 26 + extraOut });
     });
@@ -1195,8 +1198,11 @@ function stageModel(row, stepNo, totals, opts) {
             + tileClockBadge(grp.start) + iconImg(iid, it.ja)
             + '<span class="mn">' + esc(mc.ja) + '</span><span class="mi">'
             + fmt(tileRate(grp.start)) + '/分</span></div>';
+          /* the output's lines count from the edge it leaves by:
+             where that is the far one, the row reads the other
+             way round and so do the bars' lengths */
           html += plugOutputHtml(tileRate(grp.start), fluidOut,
-            grp.extraOut);
+            groups[inSide * outSide > 0 ? grp.li : numLines - 1 - grp.li].extraOut);
           html += '</div>';
         });
         html += '</div>';
