@@ -16,6 +16,7 @@ var BUILD_COSTS = {
   particle_accelerator: { turbo_motor: 10, supercomputer: 10, fused_modular_frame: 25, cooling_system: 50, quickwire: 500 },
   converter: { fused_modular_frame: 10, cooling_system: 25, radio_control_unit: 50, sam_fluctuator: 100 },
   quantum_encoder: { turbo_motor: 20, supercomputer: 20, cooling_system: 50, time_crystal: 50, ficsite_trigon: 100 },
+  biomass_burner: { iron_plate: 15, iron_rod: 15, wire: 25 },
   coal_generator: { reinforced_iron_plate: 20, rotor: 10, cable: 30 },
   fuel_generator: { motor: 15, encased_industrial_beam: 15, copper_sheet: 30, rubber: 50, quickwire: 50 },
   geothermal_generator: { motor: 10, modular_frame: 25, high_speed_connector: 25, copper_sheet: 50, wire: 250 },

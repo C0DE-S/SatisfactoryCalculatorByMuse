@@ -1629,7 +1629,7 @@ test("配置レイアウト：発電機も実寸で置け、建てる素材が�
   await page.locator("#fp-cost .fold-head").click();
   assert.match(await page.locator("#fp-cost").innerText(), /強化鉄板\s*20/);
   // どの発電機も、発電所の表にある名前と同じ
-  assert.deepEqual(await page.evaluate(() => ["coal", "fuel", "nuclear"].filter((k) => !FP_MACHINES.some((m) => m.ja === GENERATORS[k].ja))), []);
+  assert.deepEqual(await page.evaluate(() => Object.keys(GENERATORS).filter((k) => FP_BY_ID[GEN_FLOOR[k]].ja !== GENERATORS[k].ja)), []);
 });
 
 test("発電計算：数えた発電機を、置いてある工場を動かさずに配置レイアウトに並べる", async (t) => {

@@ -13,7 +13,7 @@ function genConditionKey() {
     Object.keys(researchDone).filter(function (id) { return researchDone[id]; }).sort()]);
 }
 /* the counted generators, in rows on the floor plan with one press */
-var GEN_FLOOR = { coal: "coal_generator", fuel: "fuel_generator", nuclear: "nuclear_power_plant" }, GEN_FLOOR_MAX = 200;
+var GEN_FLOOR = { biomass: "biomass_burner", coal: "coal_generator", fuel: "fuel_generator", nuclear: "nuclear_power_plant" }, GEN_FLOOR_MAX = 200;
 function genPlaceHtml(t, n, storage) {
   return t && n > 0 && n <= GEN_FLOOR_MAX ? '<button class="bal-zbtn gen-place" type="button" data-gen-place="' + t + '" data-n="' + n + '" data-storage="' + (storage || 0)
     + '" aria-label="' + FP_BY_ID[t].ja + n + "台" + (storage ? "と蓄電装置" + storage + "台" : "") + 'を配置レイアウトに並べる">配置レイアウトに並べる</button>' : "";
