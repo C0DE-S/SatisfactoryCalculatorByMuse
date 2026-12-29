@@ -417,6 +417,23 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
       s = Math.min(max, Math.max(min, s));
       apply();
     },
+    /* the least pan that shows this part of the canvas (fractions
+       of its size), zoomed out as far as it needs to be whole */
+    reveal: function (l, t, r, b) {
+      if (!ready || !view.clientWidth) return;
+      if (opts && opts.inset) pad = opts.inset();
+      if (tx + l * natW * s > pad.left - 2 && tx + r * natW * s < view.clientWidth - pad.right + 2
+          && ty + t * natH * s > pad.top - 2 && ty + b * natH * s < view.clientHeight + 2) return;
+      var w = view.clientWidth - pad.left - pad.right - 48, h = view.clientHeight - pad.top - 48;
+      s = Math.max(Math.min(s, whole), Math.min(s, w / ((r - l) * natW), h / ((b - t) * natH)));
+      function into(at, from, to, lo, hi) {
+        if (at + to > hi) at = hi - to;
+        return at + from < lo ? lo - from : at;
+      }
+      tx = into(tx, l * natW * s, r * natW * s, pad.left + 24, view.clientWidth - pad.right - 24);
+      ty = into(ty, t * natH * s, b * natH * s, pad.top + 24, view.clientHeight - 24);
+      apply();
+    },
     /* bring the canvas y to the viewport's top. From the
        fitted view of a shrunk diagram (fit below natural
        size) the scale first steps up to natural size — still

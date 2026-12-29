@@ -229,10 +229,12 @@ function fpAddBehind(row, n) {
 function fpAddMakers(row, n) {
   if (!fpHasRoom(n)) return;
   historyCommitPending();
+  var had = fpItems().slice();
   n -= fpAddRow(row, n);
   fpNotice = ITEMS[row[1]].ja + "の" + FP_BY_ID[row[0]].ja + "を" + n + "台足しました";
   saveState();
   renderFloor();
+  fpShowSel(fpItems().filter(function (it) { return had.indexOf(it) < 0; }));
 }
 /* everything the selected machines need, back to the raw
    materials: each missing row goes behind all that use it, so
