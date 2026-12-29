@@ -30786,22 +30786,36 @@
         var on = fpSelList.map(function (i) { return solid[i]; });
         function edge(list, k, pick) { return pick.apply(null, list.map(function (b) { return b[k]; })); }
         var low = edge(on, "t", Math.min) - FP_AISLE - m.md, high = Math.min(low, edge(solid, "t", Math.min) - FP_AISLE - m.md);
-        var mid = Math.round((edge(on, "l", Math.min) + edge(on, "r", Math.max) - w) / 2), best = null;
+        var mid = Math.round((edge(on, "l", Math.min) + edge(on, "r", Math.max) - w) / 2);
+        function nearest(cols, from, to) {
+          var best = null, step = to < from ? -2 : 2;
+          for (var y = from; step < 0 ? y >= to : y <= to; y += step) {
+            var far = Math.abs(y - low);
+            if (best && far >= best.cost) break;
+            for (var x = 0; x + w <= cols * 8; x++) {
+              var cost = far + Math.abs(x - mid);
+              if (best && cost >= best.cost) continue;
+              if (!solid.some(function (s) {
+                return s.l < x + w + FP_GROUP_GAP && s.r > x - FP_GROUP_GAP && s.t < y + m.md + FP_AISLE && s.b > y - FP_AISLE;
+              })) best = { x: x, y: y, cost: cost };
+            }
+          }
+          return best;
+        }
+        function downFor(at) { return Math.max(0, Math.ceil((4 - at.y) / 8) * 8); }
         var cols = Math.max(f.cols, Math.ceil(w / 8));
         if (cols > FP_MAX_CELLS) return false;
-        for (var y = low; y >= high; y -= 2) {
-          if (best && low - y >= best.cost) break;
-          for (var x = 0; x + w <= cols * 8; x++) {
-            var cost = low - y + Math.abs(x - mid);
-            if (best && cost >= best.cost) continue;
-            if (!solid.some(function (s) {
-              return s.l < x + w + FP_GROUP_GAP && s.r > x - FP_GROUP_GAP && s.t < y + m.md + FP_AISLE && s.b > y - FP_AISLE;
-            })) best = { x: x, y: y, cost: cost };
-          }
+        var best = nearest(cols, low, high);
+        /* as deep as it gets: behind but to the side, or else about
+           level with them, on a wider plan */
+        if (!best || f.rows + downFor(best) / 8 > FP_MAX_CELLS) {
+          var top = 4 - (FP_MAX_CELLS - f.rows) * 8;
+          best = low >= top && nearest(FP_MAX_CELLS, low, Math.max(high, top))
+            || nearest(FP_MAX_CELLS, Math.max(low, top), Math.min(Math.max(low, top) + 40, f.rows * 8 - m.md));
+          if (!best) return false;
+          cols = Math.max(cols, Math.ceil((best.x + w) / 8));
         }
-        if (!best) return false;
-        var down = Math.max(0, Math.ceil((4 - best.y) / 8) * 8);
-        if (f.rows + down / 8 > FP_MAX_CELLS) return false;
+        var down = downFor(best);
         f.cols = cols; f.rows += down / 8;
         if (down) f.floors.forEach(function (fl) { fl.items.forEach(function (it) { it.y += down; }); });
         for (var i = 0; i < n; i++)
