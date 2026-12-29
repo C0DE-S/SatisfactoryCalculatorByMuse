@@ -16,5 +16,6 @@ module.exports = {
   "循環のある工場": { targets: [{ id: "aluminum_ingot", rate: 120 }] },
   "列のすき間が狭い工場": { targets: [{ id: "circuit_board", rate: 7 }] },
   "列のすき間が名札より狭い工場": { targets: [{ id: "sam_fluctuator", rate: 7 }] },
-  "終盤品目の長い工場": { targets: [{ id: "supercomputer", rate: 2 }] }
+  "終盤品目の長い工場": { targets: [{ id: "supercomputer", rate: 2 }] },
+  "機械を横に並べて2本で送り出す工場": { targets: [{ id: "encased_industrial_beam", rate: 6 }], tier: 1 }
 };

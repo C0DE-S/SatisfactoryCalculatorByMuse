@@ -20,6 +20,9 @@ function findProblems(page) {
     const belts = boxes(".bus-overlay .bus-hbar, .bus-overlay .bus-vpart");
     const inner = boxes(".stage .mbox");
     const labels = boxes(".bus-head, .bus-line-lab, .bus-lab, .bus-overlay .exit-term");
+    const bars = boxes(".stage .plug-bar").filter((b) => b.r > b.l);
+    const thin = boxes(".bus-overlay *, .stage [class*=mani], .stage [class*=bar], .stage [class*=run], .stage [class*=term]")
+      .filter((b) => b.r > b.l && b.b > b.t && Math.min(b.r - b.l, b.b - b.t) < 24);
     const width = base.width, height = base.height;
     canvas.style.transform = zoomed;
     plan.classList.remove("measuring");
@@ -48,6 +51,13 @@ function findProblems(page) {
         const joined = targets.some((o) => o !== b && px > o.l - 5 && px < o.r + 5 && py > o.t - 5 && py < o.b + 5);
         if (!joined) problems.push("ベルトの端がどこにもつながっていない：（" + Math.round(px) + ", " + Math.round(py) + "）");
       });
+    });
+    // 機械につながる短い縦のベルトの反対の端は、横のベルトか分岐・合流に触れているはず。
+    bars.forEach((b) => {
+      const x = (b.l + b.r) / 2, y = b.el.classList.contains("out") ? b.b : b.t;
+      const joined = thin.some((o) => o.el !== b.el && !o.el.contains(b.el) && !b.el.contains(o.el)
+        && x > o.l - 5 && x < o.r + 5 && y > o.t - 6 && y < o.b + 6);
+      if (!joined) problems.push("機械のベルトが途中で切れている" + at(b));
     });
     return problems;
   });
