@@ -1224,3 +1224,19 @@ test("配置レイアウト：一覧から図へドラッグした機械に、�
   await page.mouse.up();
   assert.deepEqual(await page.evaluate(() => fpItems().map((it) => [it.t, it.p || ""])), [["assembler", ""]]);
 });
+
+test("計算：アイテムは略称・別名・短くした名前でも見つかる", async (t) => {
+  const page = await openApp(t, {});
+  const box = page.locator('input[placeholder="アイテム名で検索"]').first();
+  const found = async (q) => {
+    await box.fill(q);
+    return page.evaluate(() => [...document.querySelectorAll(".item-btn")].filter((el) => el.offsetParent).map((el) => el.dataset.item));
+  };
+  assert.deepEqual(await found("hmf"), ["heavy_modular_frame"]);
+  assert.deepEqual(await found("ヘビモジュ"), ["heavy_modular_frame"]);
+  assert.deepEqual(await found("銅シート"), ["copper_sheet"]);
+  assert.deepEqual(await found("てついた"), ["iron_plate", "reinforced_iron_plate"]);
+  assert.deepEqual(await found("回路基盤"), ["circuit_board"]);
+  assert.deepEqual(await found("ネジ"), ["screw"]); // ぴったり合うものがあれば、似た名前は出さない
+  assert.deepEqual(await found("んんん"), []);
+});
