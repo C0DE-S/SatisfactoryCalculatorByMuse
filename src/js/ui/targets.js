@@ -384,9 +384,16 @@ TIERS.forEach(function (tier) {
    are only ever open when they are needed. While the whole tier
    list is folded away, the matches instead drop down under the
    search box as predictive candidates to pick from */
+var pickerAsked = null, pickerNear = false; /* the last query, and that nothing matches it exactly */
 function pickerItemHit(id, q) {
-  var it = ITEMS[id];
-  return searchHit(it.ja + " " + it.en + " " + MACHINES[it.recipe.m].ja, q);
+  function text(k) { return ITEMS[k].ja + " " + ITEMS[k].en + " " + MACHINES[ITEMS[k].recipe.m].ja; }
+  if (pickerAsked !== q) {
+    pickerAsked = q;
+    pickerNear = !TIERS.some(function (tier) {
+      return tier.items.some(function (k) { return searchHit(text(k), q); });
+    });
+  }
+  return pickerNear ? searchNear(ITEMS[id].ja, q) : searchHit(text(id), q);
 }
 function renderPickerSuggest(q) {
   if (!pickerSuggestEl) return;
