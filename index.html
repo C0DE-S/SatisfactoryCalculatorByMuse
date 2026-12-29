@@ -3611,6 +3611,10 @@
          nodes' limit rate, even above the typed target. Fresh
          plans never set it, so the typed target always caps them */
       var layoutLegacyTargetPin = false;
+      /* while a layout snapshot generated before a step's byproducts
+         covered every other step's need (no byproducts marker)
+         regenerates, this pin keeps the plan it was drawn with */
+      var layoutLegacyWastePin = false;
       /* while a layout snapshot generated before the priority
          check came to decide number-setting (no allocation
          marker: unchecked rows scaled at their typed ratio, or
@@ -6623,14 +6627,28 @@
           }
           return null;
         }
-        var settled = true;
-        if (!looped && !Object.keys(ovr).some(function (id) { return ovr[id].mix; })) walk(null);
-        else {
+        /* an item made new although another step gives it off: the
+           single walk reached the item before that step */
+        function wastes() {
+          return Object.keys(made).some(function (id) {
+            return Object.keys(made[id]).some(function (k) {
+              return k !== id && rows[k] && surplus[k] > 1e-7 * rows[k].produced;
+            });
+          });
+        }
+        var settled = true, balance = looped
+          || Object.keys(ovr).some(function (id) { return ovr[id].mix; });
+        var single = !balance;
+        if (single) {
+          walk(null);
+          balance = !layoutLegacyWastePin && wastes();
+        }
+        if (balance) {
           /* a mixed or looped plan is balanced to its resources, so no
              byproduct may be lost to the walking order: walk again
-             with the byproducts found until they stop moving.
-             Plans of one recipe per item keep the single walk
-             they were always calculated (and saved) with */
+             with the byproducts found until they stop moving. So is
+             a plan whose single walk makes an item that it also
+             throws away. The others keep that walk */
           var credit = (looped && loopCredit()) || {}, older = {}, drawn = {}, moved = true;
           for (var pass = 0; moved && pass < 200; pass++) {
             drawn = walk(credit);
@@ -6656,6 +6674,7 @@
             credit = made;
           }
           settled = !looped || !moved;
+          if (single && moved) { walk(null); drawn = {}; }
           Object.keys(drawn).forEach(function (id) {
             if (surplus[id]) surplus[id] = Math.max(0, surplus[id] - drawn[id]);
           });
@@ -10224,6 +10243,7 @@
               state = m.state; altAcquired = m.altAcquired; researchDone = m.researchDone;
               nodeSpec = m.nodeSpec; layoutNodePin = m.layoutNodePin;
               layoutLegacyTargetPin = !!m.layoutLegacyTargetPin;
+              layoutLegacyWastePin = !!m.layoutLegacyWastePin;
               layoutAllocPin = m.layoutAllocPin || null;
               layoutWeightPin = m.layoutWeightPin || null;
               layoutNodeEditedPin = m.layoutNodeEditedPin; layoutTransportPin = m.layoutTransportPin;
@@ -10282,7 +10302,7 @@
           + "var MACHINES=null,FOOTPRINTS=null,ITEMS=null,ALT_RECIPES=[],ALT_TIER={},ALT_ROUTES={},"
           + "BASE_RESEARCH={},SEED_MAPS={},MINERS=[],PURITIES=[],OC_RESEARCH=\"\",MAM_BY_NAME={},"
           + "ALT_BY_ID={},ALT_BY_OUT={};\n"
-          + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,layoutLegacyTargetPin=false,"
+          + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,layoutLegacyTargetPin=false,layoutLegacyWastePin=false,"
           + "layoutAllocPin=null,layoutWeightPin=null,layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
           + "var clockCapPin=null,lineClockCaps=new WeakMap(),transportCapTier=9,tapsFitCache={},tapsFitCount=0,autoSpecOverride=null,usedSpecOverride=null,MINED=null;\n"
           + "var difficultyCache={},DIFFICULTY_POWER=" + DIFFICULTY_POWER + ",RECIPE_TIER=" + JSON.stringify(RECIPE_TIER) + ";\n"
@@ -10513,6 +10533,7 @@
             researchDone: cloneForWorker(researchDone), nodeSpec: cloneForWorker(nodeSpec),
             layoutNodePin: cloneForWorker(layoutNodePin),
             layoutLegacyTargetPin: layoutLegacyTargetPin,
+            layoutLegacyWastePin: layoutLegacyWastePin,
             layoutAllocPin: layoutAllocPin,
             /* worked out here: the workers do not carry the program */
             layoutWeightPin: cloneForWorker(allocationWeights()),
@@ -10603,7 +10624,7 @@
       }
       function optimizedOverrides() {
         if (layoutOvrPin) return layoutOvrPin;
-        var key = [JSON.stringify(targetList()), state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", layoutLegacyTargetPin ? "legacyTarget" : "", layoutAllocPin || "", JSON.stringify(nodeSpec),
+        var key = [JSON.stringify(targetList()), state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", layoutLegacyTargetPin ? "legacyTarget" : "", layoutLegacyWastePin ? "legacyWaste" : "", layoutAllocPin || "", JSON.stringify(nodeSpec),
           state.useUnacquiredAlt ? "1" : "0", searchDepth === "off" ? "off" : "small",
           state.tier, state.useTierAlt ? "1" : "0", state.useUnresearchedAlt ? "1" : "0",
           state.nodeMaximize ? "1" : "0", state.recipeMix ? "1" : "0",
@@ -10662,7 +10683,7 @@
           state.useUnresearchedAlt ? "1" : "0",
           state.nodeMaximize ? "1" : "0",
           layoutClockPin || "", layoutCapPin || "",
-          layoutLegacyTargetPin ? "legacyTarget" : "",
+          layoutLegacyTargetPin ? "legacyTarget" : "", layoutLegacyWastePin ? "legacyWaste" : "",
           layoutAllocPin || "", JSON.stringify(allocationWeights()),
           JSON.stringify(nodeSpec),
           JSON.stringify(layoutNodePin), JSON.stringify(layoutNodeEditedPin),
@@ -11104,6 +11125,7 @@
                  older snapshots, which restore at the rate they
                  were generated at (layoutLegacyTargetPin) */
               targetCap: saved.layout.targetCap === true ? true : undefined,
+              byproducts: saved.layout.byproducts === true ? true : undefined,
               allocation: validAllocation(saved.layout.allocation),
               allocWeights: validAllocWeights(saved.layout.allocWeights),
               ocCap: [1, 1.5, 2, 2.5].indexOf(saved.layout.ocCap) !== -1 ? saved.layout.ocCap : 1,
@@ -24281,7 +24303,7 @@
           || Object.keys(groupsMap).some(function (k) {
             return groupsMap[k].groups.some(function (g) { return g.clock > 1 + 1e-9; });
           });
-        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, nodeMaximize: state.nodeMaximize, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()), recipeMix: state.recipeMix };
+        layoutSnapshot = { target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: layoutLegacyTargetPin ? undefined : true, byproducts: layoutLegacyWastePin ? undefined : true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, ocCap: state.ocCap, flowUnit: state.flowUnit, useUnresearchedAlt: state.useUnresearchedAlt, nodeMaximize: state.nodeMaximize, useUnacquiredAlt: state.useUnacquiredAlt, tier: cond.tier, useTierAlt: cond.useTierAlt, nodeSpec: recordedSpecs, nodeSpecEdited: JSON.parse(JSON.stringify(layoutNodeEditedPin || (layoutNodePin ? {} : nodeSpec))), clockGrid: layoutClockPin === "legacy" ? undefined : clockMarkerForMode(plan.groupMode), clockCap: plan.clockCap, altMap: autoAltMap(optimizedOverrides()), recipeMix: state.recipeMix };
         notePrevLayout(replaced);
         saveState();
         syncSaveBar();
@@ -25552,7 +25574,7 @@
       function ghCurrentSnapshot() {
         if (layoutSnapshot) return JSON.parse(JSON.stringify(layoutSnapshot));
         return {
-          target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, ocCap: state.ocCap, flowUnit: state.flowUnit,
+          target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: true, byproducts: true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, ocCap: state.ocCap, flowUnit: state.flowUnit,
           useUnresearchedAlt: state.useUnresearchedAlt,
           nodeMaximize: state.nodeMaximize,
           nodeSpecEdited: JSON.parse(JSON.stringify(nodeSpec)),
@@ -25576,6 +25598,7 @@
           /* absent in trees saved before the target-rate cap;
              those restore at their generated rate */
           targetCap: snap.targetCap === true ? true : undefined,
+          byproducts: snap.byproducts === true ? true : undefined,
           /* absent in trees saved before the priority check came
              to decide number-setting; those restore under the
              allocation they were generated with */
@@ -25670,9 +25693,11 @@
           ? snap.clockCap : null;
         render();
         layoutLegacyTargetPin = snap.targetCap !== true;
+        layoutLegacyWastePin = snap.byproducts !== true;
         pinAllocation(snap);
         generateLayout();
         layoutLegacyTargetPin = false;
+        layoutLegacyWastePin = false;
         clearAllocationPin();
         layoutOvrPin = null;
         layoutTransportPin = null;
@@ -28118,6 +28143,7 @@
           layoutCapPin = [1, 1.5, 2, 2.5].indexOf(snap.clockCap) !== -1
             ? snap.clockCap : null;
           layoutLegacyTargetPin = snap.targetCap !== true;
+          layoutLegacyWastePin = snap.byproducts !== true;
           pinAllocation(snap);
           planCache = { key: "", plan: null };
         }
@@ -28129,6 +28155,7 @@
         var groups = planGroups(plan, units, cond).map;
         if (snap) {
           layoutLegacyTargetPin = false;
+          layoutLegacyWastePin = false;
           clearAllocationPin();
           layoutOvrPin = null;
           layoutTransportPin = null;
@@ -31711,12 +31738,14 @@
         layoutCapPin = [1, 1.5, 2, 2.5].indexOf(layoutSnapshot.clockCap) !== -1
           ? layoutSnapshot.clockCap : null;
         layoutLegacyTargetPin = layoutSnapshot.targetCap !== true;
+        layoutLegacyWastePin = layoutSnapshot.byproducts !== true;
         pinAllocation(layoutSnapshot);
         /* a snapshot that cannot be regenerated must not stop the
            whole page on every load */
         try { generateLayout(); }
         catch (e) { layoutSnapshot = null; showToast("前回の配置を復元できませんでした。計算タブから生成し直してください。"); }
         layoutLegacyTargetPin = false;
+        layoutLegacyWastePin = false;
         clearAllocationPin();
         layoutOvrPin = null;
         layoutTransportPin = null;

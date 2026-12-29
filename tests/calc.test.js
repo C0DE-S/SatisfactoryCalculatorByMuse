@@ -700,3 +700,20 @@ test("以前の配置は、1台の流量の上限を加える前の台数で復�
   app.layoutCapPin = 1;
   assert.equal(count(), 1);
 });
+
+test("ほかの工程から出る副産物があるときは、同じものを新しく作らない", () => {
+  const app = loadApp(ALL_OPEN);
+  const make = (demands) => app.solveMulti(demands, { ovr: {} });
+  // ゴム60個からは廃重油が60出るので、廃重油60も石油コークス120も原油90だけで足りる
+  for (const other of [{ heavy_oil_residue: 60 }, { petroleum_coke: 120 }]) {
+    const res = make({ rubber: 60, ...other });
+    assert.deepEqual(plain(rates(res.raws)), { crude_oil: 90 });
+    assert.ok(!res.rows.some((r) => r.itemId === "heavy_oil_residue"));
+  }
+  // 足りない分だけを作る
+  const part = make({ rubber: 60, heavy_oil_residue: 80 });
+  assert.equal(Math.round(part.rows.find((r) => r.itemId === "heavy_oil_residue").produced), 20);
+  // 以前の版で作った配置は、作ったときの計画のまま開く
+  app.layoutLegacyWastePin = true;
+  assert.deepEqual(plain(rates(make({ rubber: 60, heavy_oil_residue: 60 }).raws)), { crude_oil: 270 });
+});

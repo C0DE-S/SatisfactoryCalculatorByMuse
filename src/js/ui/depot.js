@@ -25,7 +25,7 @@ function ghSafeName(name) {
 function ghCurrentSnapshot() {
   if (layoutSnapshot) return JSON.parse(JSON.stringify(layoutSnapshot));
   return {
-    target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, ocCap: state.ocCap, flowUnit: state.flowUnit,
+    target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: true, byproducts: true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, ocCap: state.ocCap, flowUnit: state.flowUnit,
     useUnresearchedAlt: state.useUnresearchedAlt,
     nodeMaximize: state.nodeMaximize,
     nodeSpecEdited: JSON.parse(JSON.stringify(nodeSpec)),
@@ -49,6 +49,7 @@ function treePayload(name) {
     /* absent in trees saved before the target-rate cap;
        those restore at their generated rate */
     targetCap: snap.targetCap === true ? true : undefined,
+    byproducts: snap.byproducts === true ? true : undefined,
     /* absent in trees saved before the priority check came
        to decide number-setting; those restore under the
        allocation they were generated with */
@@ -143,9 +144,11 @@ function applyTreeSnapshot(snap) {
     ? snap.clockCap : null;
   render();
   layoutLegacyTargetPin = snap.targetCap !== true;
+  layoutLegacyWastePin = snap.byproducts !== true;
   pinAllocation(snap);
   generateLayout();
   layoutLegacyTargetPin = false;
+  layoutLegacyWastePin = false;
   clearAllocationPin();
   layoutOvrPin = null;
   layoutTransportPin = null;

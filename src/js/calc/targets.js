@@ -958,14 +958,28 @@ function solveMulti(demands, opts) {
     }
     return null;
   }
-  var settled = true;
-  if (!looped && !Object.keys(ovr).some(function (id) { return ovr[id].mix; })) walk(null);
-  else {
+  /* an item made new although another step gives it off: the
+     single walk reached the item before that step */
+  function wastes() {
+    return Object.keys(made).some(function (id) {
+      return Object.keys(made[id]).some(function (k) {
+        return k !== id && rows[k] && surplus[k] > 1e-7 * rows[k].produced;
+      });
+    });
+  }
+  var settled = true, balance = looped
+    || Object.keys(ovr).some(function (id) { return ovr[id].mix; });
+  var single = !balance;
+  if (single) {
+    walk(null);
+    balance = !layoutLegacyWastePin && wastes();
+  }
+  if (balance) {
     /* a mixed or looped plan is balanced to its resources, so no
        byproduct may be lost to the walking order: walk again
-       with the byproducts found until they stop moving.
-       Plans of one recipe per item keep the single walk
-       they were always calculated (and saved) with */
+       with the byproducts found until they stop moving. So is
+       a plan whose single walk makes an item that it also
+       throws away. The others keep that walk */
     var credit = (looped && loopCredit()) || {}, older = {}, drawn = {}, moved = true;
     for (var pass = 0; moved && pass < 200; pass++) {
       drawn = walk(credit);
@@ -991,6 +1005,7 @@ function solveMulti(demands, opts) {
       credit = made;
     }
     settled = !looped || !moved;
+    if (single && moved) { walk(null); drawn = {}; }
     Object.keys(drawn).forEach(function (id) {
       if (surplus[id]) surplus[id] = Math.max(0, surplus[id] - drawn[id]);
     });
