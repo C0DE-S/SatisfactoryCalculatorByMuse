@@ -28794,13 +28794,17 @@
       var FP_IDLE = ["機械をドラッグで移動、上の名前をドラッグで列ごと移動", "図の移動：ホイール、またはスペースを押しながらドラッグ"];
       function fpIdleHint() { return FP_IDLE[fpZoom > 1.01 ? 1 : 0]; }
       function fpZoomed(scale, tx, left, width) {
+        var sized = width !== fpGridW;
         fpGridW = width;
         fpViewL = (left - tx) / scale;
         var same = scale === fpZoom;
         fpZoom = scale;
         fpPinCaptions();
-        if (same) return;
+        if (same && !sized) return;
         document.getElementById("fp-grid").style.setProperty("--fp-z", scale);
+        /* the machines have another size, not just another scale */
+        if (sized) fpFitAll();
+        if (same) return;
         clearTimeout(fpZoomTimer);
         fpZoomTimer = setTimeout(function () {
           fpFitAll();
