@@ -20,6 +20,12 @@ var BUILD_COSTS = {
   fuel_generator: { motor: 15, encased_industrial_beam: 15, copper_sheet: 30, rubber: 50, quickwire: 50 },
   geothermal_generator: { motor: 10, modular_frame: 25, high_speed_connector: 25, copper_sheet: 50, wire: 250 },
   nuclear_power_plant: { supercomputer: 10, heavy_modular_frame: 25, alclad_aluminum_sheet: 100, cable: 200, concrete: 250 },
+  /* satisfactory.wiki.gg, one page per building */
+  storage: { iron_plate: 10, iron_rod: 10 },
+  industrial_storage: { steel_beam: 20, steel_pipe: 20 },
+  fluid_buffer: { copper_sheet: 10, modular_frame: 5 },
+  industrial_fluid_buffer: { encased_industrial_beam: 5, copper_sheet: 10, plastic: 25 },
+  power_storage: { encased_industrial_beam: 5, modular_frame: 10, wire: 100 },
   miner1: { portable_miner: 1, iron_plate: 10, concrete: 10 },
   miner2: { portable_miner: 2, encased_industrial_beam: 10, steel_pipe: 20, modular_frame: 10 },
   miner3: { portable_miner: 3, steel_pipe: 50, supercomputer: 5, fused_modular_frame: 10, turbo_motor: 3 },
