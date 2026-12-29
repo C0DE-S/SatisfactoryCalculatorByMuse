@@ -634,12 +634,8 @@ function openSaveModal(keep) {
   var configured = ghConfigured();
   if (!configured) saveDest = "local";
   setSaveDest(saveDest);
-  var ghBtn = document.getElementById("dest-gh");
-  if (ghBtn) ghBtn.disabled = !configured;
-  var note = document.getElementById("save-gh-note");
-  if (note) note.hidden = configured;
-  var gotoWrap = document.getElementById("save-gh-goto-wrap");
-  if (gotoWrap) gotoWrap.hidden = configured;
+  /* one place to save to is no choice to make */
+  document.getElementById("save-dest").hidden = !configured;
   var st = document.getElementById("save-status");
   if (st) st.textContent = "";
   var go = document.getElementById("save-go");
@@ -764,13 +760,6 @@ function doSaveTree(dest, name, path, sha) {
   var renameNameEl = document.getElementById("rename-name");
   if (renameNameEl) renameNameEl.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!renameGoBtn.disabled) requestRenameTree(); }
-  });
-  var gotoBtn = document.getElementById("save-goto-settings");
-  if (gotoBtn) gotoBtn.addEventListener("click", function () {
-    hideModal("save-modal");
-    switchTab("depot");
-    var head = document.getElementById("depot-settings-head");
-    if (head && head.getAttribute("aria-expanded") !== "true") head.click();
   });
   var cy = document.getElementById("confirm-yes");
   if (cy) cy.addEventListener("click", function () { closeConfirm("yes"); });

@@ -84,12 +84,15 @@ function backupRestore(b) {
     fileInput.value = "";
     if (!b) { say("このファイルは読み込めません。「バックアップを書き出す」で作ったファイルを選んでください。"); return; }
     var made = new Date(b.savedAt);
+    var saved = [["ツリー", b.trees], ["配置レイアウト", b.floorPlans]].map(function (kind) {
+      var n = Object.keys(kind[1]).length;
+      return n ? kind[0] + n + "件" : "";
+    }).filter(Boolean);
     showConfirm({
       title: "バックアップの読み込み",
       bodyHtml: (isNaN(made.getTime()) ? "" : esc(made.toLocaleString("ja-JP")) + " に書き出したバックアップです。<br>")
         + "計算条件、今の配置図、獲得リスト、MAM研究、道具タブの内容は、バックアップの内容に置き換わります。<br>"
-        + "保存済みのツリー（" + Object.keys(b.trees).length + "件）と配置レイアウト（" + Object.keys(b.floorPlans).length
-        + "件）は、この端末の保存に追加します。",
+        + (saved.length ? "保存した" + saved.join("と") + "は、この端末の保存に追加します。" : ""),
       yesLabel: "読み込む",
       onYes: function () {
         /* the page starts again from the stored data, and must not

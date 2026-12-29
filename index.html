@@ -3262,14 +3262,12 @@
         <div class="panel-body">
           <span class="gh-label">ツリー名</span>
           <input class="gh-input" id="save-name" type="text" placeholder="" autocomplete="off" aria-label="ツリー名" />
-          <span class="gh-label">保存先</span>
-          <div class="dest-row" role="group" aria-label="保存先">
-            <button class="alt-filter dest-btn" id="dest-local" type="button" aria-pressed="true">この端末</button>
-            <button class="alt-filter dest-btn" id="dest-gh" type="button" aria-pressed="false">GitHub</button>
-          </div>
-          <p class="gh-status" id="save-gh-note" hidden>GitHubは未接続です。保存先に使うには、接続情報を入力してください。</p>
-          <div class="gh-btns" id="save-gh-goto-wrap" hidden>
-            <button class="alt-action" id="save-goto-settings" type="button">倉庫タブで設定する</button>
+          <div id="save-dest">
+            <span class="gh-label">保存先</span>
+            <div class="dest-row" role="group" aria-label="保存先">
+              <button class="alt-filter dest-btn" id="dest-local" type="button" aria-pressed="true">この端末</button>
+              <button class="alt-filter dest-btn" id="dest-gh" type="button" aria-pressed="false">GitHub</button>
+            </div>
           </div>
           <p class="gh-status" id="save-status" aria-live="polite"></p>
           <div class="modal-actions">
@@ -11446,12 +11444,44 @@
             floor: JSON.parse(JSON.stringify(balState.floor)) }
         });
       }
+      /* the floor plan's own steps. Its buttons stand by the floor
+         plan, so they take back only what was done there: a target
+         changed on another tab in between stays as it is. The floor is
+         the last thing in a snapshot, so its text is compared as it
+         stands, without reading fifty plans */
+      function historyFloorText(snap) { return snap.slice(snap.indexOf('"floor":')); }
+      function historyFloorStep() {
+        var now = historyFloorText(historyCommitted || ""), i = historyUndoStack.length - 1;
+        while (i >= 0 && historyFloorText(historyUndoStack[i]) === now) i--;
+        return i;
+      }
+      function historyFloorUndo() {
+        historyCommitPending();
+        var at = historyFloorStep();
+        if (at < 0) return false;
+        var floor = historyFloorText(historyUndoStack[at]);
+        /* the steps since then keep their other changes, on the floor
+           that is coming back */
+        var states = historyUndoStack.slice(at + 1).concat(historyCommitted).map(function (s) {
+          return s.slice(0, s.indexOf('"floor":')) + floor;
+        });
+        if (states[0] !== historyUndoStack[at]) states.unshift(historyUndoStack[at]);
+        historyRedoStack.push(historyCommitted);
+        historyCommitted = states.pop();
+        historyUndoStack = historyUndoStack.slice(0, at).concat(states);
+        return historyApply(historyCommitted);
+      }
+      function historyFloorCanRedo() {
+        var next = historyRedoStack[historyRedoStack.length - 1];
+        return !!next && historyFloorText(next) !== historyFloorText(historyCommitted);
+      }
       /* the buttons say whether there is a step to take */
       function historySyncButtons() {
         var changed = historyPending !== null && historyPending !== historyCommitted;
+        var floorChanged = changed && historyFloorText(historyPending) !== historyFloorText(historyCommitted);
         var undo = document.getElementById("fp-undo"), redo = document.getElementById("fp-redo");
-        if (undo) undo.disabled = !changed && !historyUndoStack.length;
-        if (redo) redo.disabled = changed || !historyRedoStack.length;
+        if (undo) undo.disabled = !floorChanged && historyFloorStep() < 0;
+        if (redo) redo.disabled = changed || !historyFloorCanRedo();
       }
       function historyCommitPending() {
         if (historyTimer) { clearTimeout(historyTimer); historyTimer = null; }
@@ -11592,14 +11622,16 @@
                     "url", "tel"].indexOf((t.type || "text").toLowerCase()) !== -1)))
           return;
         e.preventDefault();
-        historyStep(undo);
+        historyStep(undo, currentTab === "tools" && balState.tool === "floor");
       });
       /* undo / redo by key or button, saying what changed: it can
-         be on a tab that is not showing */
-      function historyStep(undo) {
+         be on a tab that is not showing. On the floor plan only its
+         own steps are taken */
+      function historyStep(undo, floorOnly) {
         historyCommitPending();
         var before = JSON.parse(historyCommitted || "{}");
-        if (!(undo ? historyUndo() : historyRedo())) {
+        if (!(undo ? (floorOnly ? historyFloorUndo() : historyUndo())
+          : (!floorOnly || historyFloorCanRedo()) && historyRedo())) {
           showToast(undo ? "これ以上は戻せません。" : "やり直せる操作はありません。");
           return;
         }
@@ -26070,12 +26102,8 @@
         var configured = ghConfigured();
         if (!configured) saveDest = "local";
         setSaveDest(saveDest);
-        var ghBtn = document.getElementById("dest-gh");
-        if (ghBtn) ghBtn.disabled = !configured;
-        var note = document.getElementById("save-gh-note");
-        if (note) note.hidden = configured;
-        var gotoWrap = document.getElementById("save-gh-goto-wrap");
-        if (gotoWrap) gotoWrap.hidden = configured;
+        /* one place to save to is no choice to make */
+        document.getElementById("save-dest").hidden = !configured;
         var st = document.getElementById("save-status");
         if (st) st.textContent = "";
         var go = document.getElementById("save-go");
@@ -26200,13 +26228,6 @@
         var renameNameEl = document.getElementById("rename-name");
         if (renameNameEl) renameNameEl.addEventListener("keydown", function (e) {
           if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!renameGoBtn.disabled) requestRenameTree(); }
-        });
-        var gotoBtn = document.getElementById("save-goto-settings");
-        if (gotoBtn) gotoBtn.addEventListener("click", function () {
-          hideModal("save-modal");
-          switchTab("depot");
-          var head = document.getElementById("depot-settings-head");
-          if (head && head.getAttribute("aria-expanded") !== "true") head.click();
         });
         var cy = document.getElementById("confirm-yes");
         if (cy) cy.addEventListener("click", function () { closeConfirm("yes"); });
@@ -29564,8 +29585,8 @@
           saveState(); renderFloor();
         });
         document.getElementById("fp-done").addEventListener("click", fpEndPlacing);
-        document.getElementById("fp-undo").addEventListener("click", function () { historyStep(true); });
-        document.getElementById("fp-redo").addEventListener("click", function () { historyStep(false); });
+        document.getElementById("fp-undo").addEventListener("click", function () { historyStep(true, true); });
+        document.getElementById("fp-redo").addEventListener("click", function () { historyStep(false, true); });
         document.getElementById("fp-multi").addEventListener("click", function () {
           fpMultiMode = !fpMultiMode;
           fpNotice = fpMultiMode
@@ -30884,18 +30905,22 @@
         balState.tool = "floor";
         switchTab("tools");
         renderTools();
-        fpImport(ofCalc === true);
-        if (!balState.floor.floors.some(function (fl) {
+        /* the list and its machines are one press, so one step to undo:
+           nothing is saved between them */
+        historyCommitPending();
+        fpTakePlan(ofCalc === true);
+        var left = fpLeft().length, over = fpSurplus();
+        if (left && !balState.floor.floors.some(function (fl) {
           return fl.items.some(function (it) { return it.t !== "blocked"; });
         })) { fpAutoArrange(); return; }
-        var left = fpLeft().length, over = fpSurplus();
-        if (!left && !over) return;
-        if (untouched) {
+        if ((left || over) && untouched) {
           fpRearrange();
           fpNotice = "計画に合わせて" + fpNotice;
           renderFloor();
           return;
         }
+        saveState();
+        if (!left && !over) { renderFloor(); return; }
         fpNotice = over ? "前に置いた機械が、今の計画より" + over + "台多く残っています"
           : "前に置いた機械が残っています。足りない分は「残り○台を自動で並べる」で足せます";
         renderFloor();
@@ -31775,12 +31800,15 @@
           fileInput.value = "";
           if (!b) { say("このファイルは読み込めません。「バックアップを書き出す」で作ったファイルを選んでください。"); return; }
           var made = new Date(b.savedAt);
+          var saved = [["ツリー", b.trees], ["配置レイアウト", b.floorPlans]].map(function (kind) {
+            var n = Object.keys(kind[1]).length;
+            return n ? kind[0] + n + "件" : "";
+          }).filter(Boolean);
           showConfirm({
             title: "バックアップの読み込み",
             bodyHtml: (isNaN(made.getTime()) ? "" : esc(made.toLocaleString("ja-JP")) + " に書き出したバックアップです。<br>")
               + "計算条件、今の配置図、獲得リスト、MAM研究、道具タブの内容は、バックアップの内容に置き換わります。<br>"
-              + "保存済みのツリー（" + Object.keys(b.trees).length + "件）と配置レイアウト（" + Object.keys(b.floorPlans).length
-              + "件）は、この端末の保存に追加します。",
+              + (saved.length ? "保存した" + saved.join("と") + "は、この端末の保存に追加します。" : ""),
             yesLabel: "読み込む",
             onYes: function () {
               /* the page starts again from the stored data, and must not
