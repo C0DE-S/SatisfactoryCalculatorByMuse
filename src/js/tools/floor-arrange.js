@@ -426,9 +426,7 @@ function openFloorWithPlan(ofCalc) {
   historyCommitPending();
   fpTakePlan(ofCalc === true);
   var left = fpLeft().length, over = fpSurplus();
-  if (left && !balState.floor.floors.some(function (fl) {
-    return fl.items.some(function (it) { return it.t !== "blocked"; });
-  })) { fpAutoArrange(); return; }
+  if (left && fpNoMachines()) { fpAutoArrange(); return; }
   if ((left || over) && untouched) {
     fpRearrange();
     fpNotice = "計画に合わせて" + fpNotice;

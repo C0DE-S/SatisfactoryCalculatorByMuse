@@ -1185,8 +1185,12 @@ function renderFloor() {
   var left = lacking.reduce(function (n, m) { return n + m.n; }, 0);
   var auto = document.getElementById("fp-auto");
   if (auto) {
-    auto.hidden = !left;
-    auto.textContent = "残り" + left + "台を自動で並べる";
+    /* before the first machine: the whole calculated factory,
+       around the no-place areas drawn so far. An untouched plan
+       offers it over the grid */
+    var none = !hasNeed && fpNoMachines() && (fpStarted || f.floors.some(function (fl) { return fl.items.length; }));
+    auto.hidden = !left && !none;
+    auto.textContent = none ? "計算した工場を並べる" : "残り" + left + "台を自動で並べる";
   }
   var over = fpSurplus(), again = document.getElementById("fp-again");
   if (again) again.hidden = !over;
@@ -1337,6 +1341,11 @@ function renderFloor() {
   fpPlaceFlow();
   fpSyncStart();
   fpSyncSaveName();
+}
+function fpNoMachines() {
+  return !balState.floor.floors.some(function (fl) {
+    return fl.items.some(function (it) { return it.t !== "blocked"; });
+  });
 }
 /* the two ways to begin, in the middle of a plan with nothing
    on it yet, until one is taken */
@@ -1835,7 +1844,10 @@ function initFloor() {
   }
   document.getElementById("fp-delete").addEventListener("click", fpDeleteSel);
   document.getElementById("fp-dup").addEventListener("click", function () { historyCommitPending(); fpDuplicateSel(); });
-  document.getElementById("fp-auto").addEventListener("click", function () { fpAutoArrange(); });
+  document.getElementById("fp-auto").addEventListener("click", function () {
+    if (Object.keys(balState.floor.need).length || !fpNoMachines()) fpAutoArrange();
+    else { fpPick = null; openFloorWithPlan(fpCalcMoved()); }
+  });
   document.getElementById("fp-again").addEventListener("click", function () {
     fpRearrange();
     fpNotice += "（「戻す」で前の配置に戻せます）";
