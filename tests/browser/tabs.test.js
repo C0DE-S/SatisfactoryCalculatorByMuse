@@ -1685,8 +1685,12 @@ test("計算：余った廃重油は、1回押すと石油コークスに回っ�
   assert.equal(await page.evaluate(() => computePlan().res.surplus.length), 0);
   assert.deepEqual(await crude(), before); // 原油は増えない
   assert.equal(await page.locator("#use-residue").count(), 0);
+  // 工程を開いて確かめたあとでも、1回で戻せる（開いたことは操作に数えない）
+  await page.locator("#process-fold-head").click();
   await page.getByRole("button", { name: "元に戻す" }).click();
   assert.equal(await page.evaluate(() => state.targets.length), 2);
+  assert.equal(await page.locator("#process-fold-head").getAttribute("aria-expanded"), "true");
+  await page.locator("#process-fold-head").click();
   // 廃重油が出る精製機は、ゲームで選ぶレシピの名前で示す
   await page.evaluate(() => SatCalc.setConditions({ targets: [{ id: "plastic", rate: 60 }, { id: "petroleum_coke", rate: 90 }] }));
   await page.locator("#process-fold-head").click();
