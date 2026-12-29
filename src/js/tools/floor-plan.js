@@ -814,20 +814,22 @@ function fpFitLabels(els) {
   }).forEach(function (look, i) { if (look) els[i].className += " " + look; });
 }
 function fpFitAll() { fpFitLabels(document.querySelectorAll("#fp-grid .fp-mach")); }
-/* machines of one kind, for one item if any, side by side */
+/* machines of one kind, for one item if any, side by side:
+   one above the other where they face sideways */
 function fpRuns(items) {
   var runs = [];
   items.map(function (it, i) {
     var dm = fpDims(it.t, it.r, it);
-    return { it: it, i: i, l: it.x - 4 * dm.w, r: it.x + 4 * dm.w, t: it.y - 4 * dm.d };
+    return { it: it, i: i, l: it.x - 4 * dm.w, r: it.x + 4 * dm.w, t: it.y - 4 * dm.d, b: it.y + 4 * dm.d };
   }).filter(function (b) { return b.it.t !== "blocked"; }).sort(function (a, b) {
     return a.t - b.t || a.l - b.l;
   }).forEach(function (b) {
     var run = runs.find(function (o) {
-      return o.it.t === b.it.t && o.it.p === b.it.p && (o.it.a || "") === (b.it.a || "") && o.it.r === b.it.r && o.t === b.t && Math.abs(o.r - b.l) < 0.6;
+      return o.it.t === b.it.t && o.it.p === b.it.p && (o.it.a || "") === (b.it.a || "") && o.it.r === b.it.r
+        && (b.it.r % 4 === 2 ? o.l === b.l && Math.abs(o.b - b.t) < 0.6 : o.t === b.t && Math.abs(o.r - b.l) < 0.6);
     });
-    if (run) { run.r = b.r; run.n++; run.on.push(b.i); }
-    else runs.push({ it: b.it, l: b.l, r: b.r, t: b.t, n: 1, on: [b.i] });
+    if (run) { run.r = b.r; run.b = b.b; run.n++; run.on.push(b.i); }
+    else runs.push({ it: b.it, l: b.l, r: b.r, t: b.t, b: b.b, n: 1, on: [b.i] });
   });
   return runs;
 }
@@ -1036,7 +1038,7 @@ function fpFlowLines(flow) {
        unless its ports say otherwise */
     var dir = (fpFrontClass(m) === "front-in") === out ? -1 : 1;
     var dx = -Math.sin(a) * dir, dy = Math.cos(a) * dir;
-    return { x: (run.l + run.r) / 2 + dx * 4 * m.d, y: it.y + dy * 4 * m.d, dx: dx, dy: dy };
+    return { x: (run.l + run.r) / 2 + dx * 4 * m.d, y: (run.t + run.b) / 2 + dy * 4 * m.d, dx: dx, dy: dy };
   }
   function near(a, list) {
     return list.reduce(function (best, b) {
@@ -1741,15 +1743,24 @@ function initFloor() {
     /* flush beside it, or past what stands there, so pressing
        again builds a row, also from its middle */
     var spanX = Math.ceil((maxX - minX) * 2 - 1e-6) / 2, spanY = Math.ceil((maxY - minY) * 2 - 1e-6) / 2;
+    /* machines facing sideways stand beside each other one below
+       the other: for them the two directions trade places */
+    var side = src.every(function (it) { return it.r % 4 === 2; });
+    var wide = side ? spanY : spanX, deep = side ? spanX : spanY;
+    var room = side ? 8 * f.rows - maxY : 8 * f.cols - maxX;
+    function off(along, away) { return side ? [away, along] : [along, away]; }
     /* several rows keep an aisle to the next copy, for the names
        and belts between them, and a gap beside it */
-    var tallest = src.reduce(function (m, it) { return Math.max(m, 8 * fpDims(it.t, it.r, it).d); }, 0);
-    if (spanY > tallest + 1) {
-      spanY = Math.ceil((spanY + 8) / 8) * 8;
-      spanX = Math.ceil((spanX + 4) / 8) * 8;
+    var tallest = src.reduce(function (m, it) {
+      var dm = fpDims(it.t, it.r, it);
+      return Math.max(m, 8 * (side ? dm.w : dm.d));
+    }, 0);
+    if (deep > tallest + 1) {
+      deep = Math.ceil((deep + 8) / 8) * 8;
+      wide = Math.ceil((wide + 4) / 8) * 8;
     }
-    var offs = beside ? [[0, spanY], [-spanX, 0], [0, -spanY]] : [[0, 0]];
-    if (beside) for (var k = Math.max(1, Math.floor((8 * f.cols - maxX) / spanX)); k > 0; k--) offs.unshift([k * spanX, 0]);
+    var offs = beside ? [off(0, deep), off(-wide, 0), off(0, -deep)] : [[0, 0]];
+    if (beside) for (var k = Math.max(1, Math.floor(room / wide)); k > 0; k--) offs.unshift(off(k * wide, 0));
     var rest = [];
     for (var dx = Math.ceil(-minX * 2) / 2;
          dx <= Math.floor((8 * f.cols - maxX) * 2) / 2; dx += 0.5)

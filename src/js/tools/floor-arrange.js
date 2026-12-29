@@ -182,7 +182,7 @@ function fpAddBehind(row, n) {
     var dm = fpDims(it.t, it.r, it);
     return { l: it.x - 4 * dm.w, r: it.x + 4 * dm.w, t: it.y - 4 * dm.d, b: it.y + 4 * dm.d };
   });
-  if (!fpSelList.length || fpSelList.some(function (i) { return items[i].r; })) return false;
+  if (!fpSelList.length || fpSelList.some(function (i) { return items[i].r > 1; })) return false;
   var on = fpSelList.map(function (i) { return solid[i]; });
   function edge(list, k, pick) { return pick.apply(null, list.map(function (b) { return b[k]; })); }
   var low = edge(on, "t", Math.min) - FP_AISLE - m.md, high = Math.min(low, edge(solid, "t", Math.min) - FP_AISLE - m.md);
@@ -273,10 +273,32 @@ function fpAddChain() {
   saveState();
   renderFloor();
 }
+/* the whole plan turned clockwise by quarter turns, so that a
+   row can be added as if the machines it is for faced down */
+function fpTurnPlan(quarters) {
+  var f = balState.floor;
+  for (var q = 0; q < quarters; q++) {
+    var deep = f.rows * 8;
+    f.floors.forEach(function (fl) {
+      fl.items.forEach(function (it) {
+        var x = it.x;
+        it.x = deep - it.y; it.y = x; it.r = (it.r + 2) % 8;
+      });
+    });
+    f.rows = f.cols; f.cols = deep / 8;
+  }
+}
 /* puts n machines on the grid, returns how many found no place */
 function fpAddRow(row, n) {
+  var first = fpItems()[fpSelList[0]], turned = first ? Math.floor(first.r / 2) : 0;
+  fpTurnPlan((4 - turned) % 4);
+  var left = fpAddRowDown(row, n);
+  fpTurnPlan(turned);
+  return left;
+}
+function fpAddRowDown(row, n) {
   var f = balState.floor, items = fpItems(), m = FP_BY_ID[row[0]], left = n;
-  fpRuns(items).filter(function (r) { return r.it.t === row[0] && r.it.p === row[1] && (r.it.a || "") === (row[2] || "") && r.it.r % 4 === 0; }).forEach(function (r) {
+  fpRuns(items).filter(function (r) { return r.it.t === row[0] && r.it.p === row[1] && (r.it.a || "") === (row[2] || "") && r.it.r % 4 === 0; /* those side by side */ }).forEach(function (r) {
     for (var x = r.r + m.mw / 2; left > 0 && fpFits(row[0], x, r.it.y, r.it.r); x += m.mw, left--)
       items.push({ t: row[0], p: row[1], a: row[2] || undefined, x: x, y: r.it.y, r: r.it.r });
   });

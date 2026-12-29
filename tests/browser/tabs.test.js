@@ -1240,3 +1240,36 @@ test("計算：アイテムは略称・別名・短くした名前でも見つ�
   assert.deepEqual(await found("ネジ"), ["screw"]); // ぴったり合うものがあれば、似た名前は出さない
   assert.deepEqual(await found("んんん"), []);
 });
+
+test("配置レイアウト：横を向いた機械にも、材料の列を入口の側に足し、名前は列に1つだけ出す", async (t) => {
+  const page = await openApp(t, {});
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  for (const [r, behind] of [[2, (it, at) => it.x > at.x], [4, (it, at) => it.y > at.y], [6, (it, at) => it.x < at.x]]) {
+    const items = await page.evaluate((r) => {
+      balState.floor = balNormalize({}).floor;
+      fpItems().push({ t: "assembler", p: "reinforced_iron_plate", x: 40, y: 32, r });
+      fpSetSel([0]);
+      fpAddChain();
+      return fpItems();
+    }, r);
+    assert.equal(items.length, 10);
+    assert.ok(items.slice(1).every((it) => it.r === r && behind(it, items[0])), `向き${r}：${JSON.stringify(items)}`);
+    assert.deepEqual((await page.locator("#fp-grid .fp-cap").allTextContents()).sort(),
+      ["ネジ ×2", "強化鉄板", "鉄のインゴット ×3", "鉄のロッド ×2", "鉄板 ×2"].sort());
+  }
+});
+
+test("配置レイアウト：横を向いた機械を複製すると、前後ではなく隣に並ぶ", async (t) => {
+  const page = await openApp(t, {});
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.evaluate(() => {
+    fpItems().push({ t: "constructor", p: "screw", x: 20, y: 20, r: 2 });
+    fpSetSel([0]);
+    renderFloor();
+  });
+  await page.locator("#fp-dup").click();
+  await page.locator("#fp-dup").click();
+  assert.deepEqual(await page.evaluate(() => fpItems().map((it) => [it.x, it.y, it.r])), [[20, 20, 2], [20, 28, 2], [20, 36, 2]]);
+});
