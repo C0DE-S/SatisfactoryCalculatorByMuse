@@ -1175,7 +1175,9 @@ function assignLane(L, pts, quick) {
         balance += (f / cap) * (f / cap);
       });
       if (n > 0) balance /= n;
-      var score = invalid * 100000 + cross * 10000
+      /* a wide lane can cross ten times at one junction, and a
+         deal that cannot be built is still no way out of that */
+      var score = invalid * 1e8 + cross * 10000
         + devTotal * 100 + pref * 2 + balance
         + length * 0.01;
       return { junctions: junctions, score: score };
@@ -1453,6 +1455,15 @@ function assignLane(L, pts, quick) {
       return runs;
     });
     var cross = 0, pref = 0, length = 0, balance = 0;
+    /* lines that end over their cap, or with leftovers that other
+       lines owe: tags for a surplus nobody makes */
+    var broken = 0, owed = false, spare = false;
+    res.verticals.forEach(function (vt) {
+      if (vt.maxFlow > cap + 1e-6) broken++;
+      if (vt.leftover > 1e-6) spare = true;
+      if (vt.leftover < -1e-6) owed = true;
+    });
+    if (owed && spare) broken++;
     res.groups.forEach(function (g) {
       var flowAboveSum = 0, flowBelowSum = 0, mergeTotal = 0;
       g.flowAbove.forEach(function (f) { flowAboveSum += f; });
@@ -1489,12 +1500,13 @@ function assignLane(L, pts, quick) {
     if (res.groups.length && n > 0) {
       balance /= res.groups.length * n;
     }
-    return { cross: cross,
+    return { broken: broken, cross: cross,
       dev: res.devices.split + res.devices.merge
         + res.devices.junction,
       order: pref * 2 + balance, length: length };
   }
   function betterEval(a, b) {
+    if (a.broken !== b.broken) return a.broken < b.broken;
     if (a.cross !== b.cross) return a.cross < b.cross;
     if (a.dev !== b.dev) return a.dev < b.dev;
     if (Math.abs(a.order - b.order) > 1e-9) {
