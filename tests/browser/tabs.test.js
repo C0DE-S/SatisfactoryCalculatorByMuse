@@ -1534,3 +1534,26 @@ test("配置図：PCでは、ふつうのホイールで下まで見られる", 
   await page.waitForTimeout(200);
   assert.ok(Math.abs((await at()).below) < 2); // 端で止まる
 });
+
+test("バランサー：流量の数字が、ベルトやほかの数字に重ならない", async (t) => {
+  for (const phone of [false, true]) {
+    const page = await openApp(t, { phone });
+    await page.locator("#tabbtn-tools").click();
+    await page.locator("#toolsw-balancer").click();
+    const bad = await page.evaluate(() => {
+      const out = [];
+      for (const [m, n, rate] of [[1, 24, 356.25], [1, 16, 468.75], [1, 13, 356.25], [3, 2, 356.25], [3, 5, 1200], [3, 14, 600], [2, 21, 97.3333]]) {
+        balState.inCount = m; balState.out = n; balState.inputs = Array(m).fill(rate);
+        renderBalOutput();
+        const boxes = [...document.querySelectorAll("#bal-diagram .srate, #bal-diagram .sbundle")].map((el) => {
+          const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect();
+        });
+        const belts = [...document.querySelectorAll("#bal-diagram .bal-vrun, #bal-diagram .bal-riser")].map((el) => el.getBoundingClientRect());
+        const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+        if (boxes.some((a, i) => belts.some((b) => hit(a, b)) || boxes.slice(i + 1).some((b) => hit(a, b)))) out.push([m, n, rate].join("/"));
+      }
+      return out;
+    });
+    assert.deepEqual(bad, []);
+  }
+});

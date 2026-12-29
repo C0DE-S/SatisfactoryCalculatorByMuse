@@ -44,6 +44,9 @@ function balFactorK(N) {
     K++;
   }
 }
+/* on the diagram a rate is read, not copied: two decimals keep
+   it between the belts, the exact one is in the figures above */
+function balRate(v) { return fmt(Math.round(v * 100) / 100); }
 /* segment labels for the balancer's buses: the same parts and
    the same stagger estimate as the layout tab's segLabels —
    leftward buses included, since their bars now carry the Mk
@@ -64,34 +67,31 @@ function balLabels(segs, side, caption, natW) {
   var breakdowns = segs.map(function (s) {
     return bundleBreakdown(s.rate, false);
   });
-  var maxW = 0;
-  segs.forEach(function (s, i) {
-    maxW = Math.max(maxW, fmt(s.rate).length * digitW,
-      showChip ? estTextW(labels[i], charW, charW * 2) + chipPad
-        : estTextW(breakdowns[i], charW, charW * 2));
+  /* wider than its own short bar: starts beside the belt that
+     comes down to it, or ends beside the trunk that its bar
+     runs into, instead of lying across that belt. Labels that
+     would then meet take turns on two rows */
+  var stagger = false, prevR = -Infinity;
+  var sides = segs.map(function (s, i) {
+    var w = Math.max(balRate(s.rate).length * digitW,
+      estTextW(breakdowns[i], charW, charW * 2), showChip ? estTextW(labels[i], charW, charW * 2) + chipPad : 0);
+    var from = s.from * plateW / 100, to = s.to * plateW / 100;
+    var before = side === "out" && s.flip === false && segs[i + 1] && segs[i + 1].flip && to - from < w + 24;
+    var beside = !before && (i === 0 || side === "in") && to - from < w + 24;
+    var l = before ? to - 12 - w : beside ? from + 12 : (from + to - w) / 2;
+    if (l < prevR + 4) stagger = true;
+    prevR = l + w;
+    return before ? " before" : beside ? " beside" : "";
   });
-  /* tightest spacing = the smallest gap between neighbouring
-     label centres, in px at the estimated plate width */
-  var pitchPx = Infinity, prevC = null;
-  segs.forEach(function (s) {
-    var c = (s.from + s.to) / 2;
-    if (prevC !== null) pitchPx = Math.min(pitchPx, (c - prevC) * plateW / 100);
-    prevC = c;
-  });
-  var stagger = isFinite(pitchPx) && maxW > pitchPx - 4;
   var tall = !showChip && breakdowns.some(function (bd) { return !!bd; });
   var rowH = showChip || tall ? 30 : 15;
   var h = stagger ? rowH * 2 : rowH;
   var html = '<div class="mani-labels ' + side + (stagger ? " stagger" : "")
     + (showChip ? "" : " flat") + (tall ? " tall" : "") + '">'
     + segs.map(function (s, i) {
-      /* wider than its own short bar at the spine: starts beside
-         the spine's belt instead of lying across it */
-      var beside = i === 0 && (s.to - s.from) * plateW / 100
-        < Math.max(fmt(s.rate).length * digitW, estTextW(breakdowns[i], charW, charW * 2)) + 24;
-      return '<span class="lab' + (stagger && i % 2 === 1 ? " alt" : "") + (beside ? " beside" : "")
+      return '<span class="lab' + (stagger && i % 2 === 1 ? " alt" : "") + sides[i]
         + '" style="left:' + s.from + '%;width:' + (s.to - s.from) + '%"><span class="srate num">'
-        + (caption ? '<span class="bal-cap-in">' + caption + '</span> ' : "") + fmt(s.rate)
+        + (caption ? '<span class="bal-cap-in">' + caption + '</span> ' : "") + balRate(s.rate)
         + '</span>' + (showChip ? '<span class="smk">' + labels[i] + '</span>'
           : breakdowns[i] ? '<span class="sbundle">' + breakdowns[i] + '</span>' : "") + '</span>';
     }).join("") + '</div>';
@@ -588,5 +588,7 @@ function setupBalView() {
     document.getElementById("bal-zin"),
     document.getElementById("bal-zout"),
     document.getElementById("bal-zfit"),
-    document.getElementById("bal-zhome"), null);
+    document.getElementById("bal-zhome"),
+    /* many outputs on a phone: the start at a size that can be read */
+    { readable: function (fit) { return fit < 0.6 ? 0.72 : 0; } });
 }
