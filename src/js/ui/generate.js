@@ -310,7 +310,8 @@ function generateLayout() {
     + '</div></div>'
     + '<p class="layout-hint" id="layout-hint"' + (layoutHintSeen ? ' hidden' : '') + '>'
     + (window.matchMedia("(hover: hover)").matches
-      ? 'ドラッグで移動、Ctrl＋ホイールで拡大・縮小' : 'ドラッグで移動、2本指で拡大・縮小') + '</p>'
+      ? '<span>クリックで拡大、</span>ドラッグで移動、Ctrl＋ホイールで拡大・縮小'
+      : '<span>タップで拡大、</span>ドラッグで移動、2本指で拡大・縮小') + '</p>'
     + '<div class="layout-stale" id="layout-stale" role="status" hidden>'
     + '<p id="layout-stale-text"></p>'
     + '<button class="bal-zbtn fit" id="layout-rebuild" type="button">今の条件で作り直す</button>'
@@ -450,29 +451,7 @@ function generateLayout() {
   });
   layoutEl.querySelectorAll("[data-goto-step]").forEach(function (b) {
     b.addEventListener("click", function () {
-      var el = document.getElementById("stage-step-" + b.getAttribute("data-goto-step"));
-      if (!el) return;
-      /* panToCanvasY pans the diagram itself to the STEP
-         (zooming up to natural size first when the fitted
-         view is shrunk) beside whatever the plan window
-         covers, and flashes its outline, so the tapped STEP
-         is what the reader sees. Before the
-         viewport has a size (it fits itself when the tab is
-         shown) the old scroll-into-view stands in. */
-      /* on a phone the window covers the diagram: fold it first */
-      if (planWinCtrl && window.matchMedia("(max-width: 1023px)").matches)
-        planWinCtrl.setMinimized(true);
-      if (layoutViewCtrl && layoutViewCtrl.panToCanvasY(el.offsetTop, el.offsetLeft)) {
-        if (document.getElementById("layout-view").getBoundingClientRect().top < 84)
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        el.classList.remove("found");
-        void el.offsetWidth; /* a second tap flashes it again */
-        el.classList.add("found");
-        /* kept on, it would flash again on the next entry to the tab */
-        setTimeout(function () { el.classList.remove("found"); }, 1700);
-      } else {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
+      showLayoutStep(document.getElementById("stage-step-" + b.getAttribute("data-goto-step")));
     });
   });
   var guideBtn = document.getElementById("layout-guide-toggle");

@@ -64,6 +64,32 @@ function layoutCoverChanged() {
   if (layoutViewCtrl && currentTab === "layout") layoutViewCtrl.coverChanged();
 }
 var layoutHintSeen = false;
+/* below this the names in the diagram cannot be read, and a
+   press on a step shows it at natural size */
+var LAYOUT_READABLE = 0.7;
+/* pans the diagram itself to the STEP (zooming up to natural
+   size first when the view is shrunk) beside whatever the plan
+   window covers, and flashes its outline, so the tapped STEP is
+   what the reader sees. Before the viewport has a size (it fits
+   itself when the tab is shown) the old scroll-into-view stands
+   in. */
+function showLayoutStep(el) {
+  if (!el) return;
+  /* on a phone the window covers the diagram: fold it first */
+  if (planWinCtrl && window.matchMedia("(max-width: 1023px)").matches)
+    planWinCtrl.setMinimized(true);
+  if (layoutViewCtrl && layoutViewCtrl.panToCanvasY(el.offsetTop, el.offsetLeft, el.offsetWidth)) {
+    if (document.getElementById("layout-view").getBoundingClientRect().top < 84)
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    el.classList.remove("found");
+    void el.offsetWidth; /* a second tap flashes it again */
+    el.classList.add("found");
+    /* kept on, it would flash again on the next entry to the tab */
+    setTimeout(function () { el.classList.remove("found"); }, 1700);
+  } else {
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
 function layoutNeedW() { return layoutCanvasW; }
 function setupLayoutView() {
   var view = document.getElementById("layout-view");
@@ -86,12 +112,21 @@ function setupLayoutView() {
         minMaxScale: 1.3,
         inset: layoutInset,
         mapOnly: true,
+        suppressClickAfterDrag: true,
+        onView: function (s) { view.parentNode.classList.toggle("shrunk", s < LAYOUT_READABLE); },
         onUse: function () {
           if (layoutHintSeen) return;
           layoutHintSeen = true;
           var hint = document.getElementById("layout-hint");
           if (hint) hint.hidden = true;
         } });
+    view.addEventListener("click", function (e) {
+      if (!view.parentNode.classList.contains("shrunk")) return;
+      /* the view holds the pointer: ask what lies under it */
+      showLayoutStep(document.elementsFromPoint(e.clientX, e.clientY).map(function (el) {
+        return el.closest('#layout-canvas .stage[id^="stage-step-"]');
+      }).find(Boolean));
+    });
   }
   layoutViewCtrl.init();
 }
