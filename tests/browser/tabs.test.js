@@ -1687,4 +1687,8 @@ test("計算：余った廃重油は、1回押すと石油コークスに回っ�
   assert.equal(await page.locator("#use-residue").count(), 0);
   await page.getByRole("button", { name: "元に戻す" }).click();
   assert.equal(await page.evaluate(() => state.targets.length), 2);
+  // クロックの端数で残るごくわずかな量には、ボタンを出さない
+  await page.evaluate(() => SatCalc.setConditions({ targets: [{ id: "circuit_board", rate: 7 }] }));
+  await page.locator("#use-residue").click();
+  assert.equal(await page.locator("#use-residue").count(), 0);
 });
