@@ -9,7 +9,7 @@
    r counts quarter turns clockwise from front-down).
    Placement is tap-to-place from the palette (the pick
    stays, so a row of the same machine is one tap each; it
-   ends with 置き終わる, Esc, or the last machine an
+   ends with 完了, Esc, or the last machine an
    imported count asks for), or drag from the palette. Tap a
    placed machine to
    select it and tap a cell to move it, or drag it. Overlap

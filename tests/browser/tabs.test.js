@@ -1114,3 +1114,23 @@ test("配置レイアウト：スマホで「自分で1台ずつ置く」を押�
   await page.locator("#fp-start-hand").tap();
   assert.equal(await page.locator("#fp-sel-lab").textContent(), "機械を選び、図をタップして置きます");
 });
+
+test("計算：「自動」の欄を押すと、そのまま数を入れられる", async (t) => {
+  for (const phone of [true, false]) {
+    const page = await openApp(t, { phone });
+    await page.evaluate(() => SatCalc.setConditions({ mode: "limit", supplies: { iron_ore: 60 }, targets: [{ id: "iron_plate", rate: 20 }] }));
+    await page.locator("#tabbtn-calc").click();
+    const cell = page.locator(".target-rate.locked");
+    assert.equal(await cell.count(), 1);
+    if (phone) {
+      const pick = await page.locator(".target-pick").evaluate((el) => {
+        const res = el.querySelector(".target-result");
+        return el.getBoundingClientRect().right - res.getBoundingClientRect().right;
+      });
+      assert.ok(pick >= 0, "作れる数が欄からはみ出しています");
+    }
+    await cell.click();
+    await page.keyboard.type("12");
+    assert.deepEqual(await page.evaluate(() => [targetList()[0].rate, !!targetList()[0].priority]), [12, true]);
+  }
+});

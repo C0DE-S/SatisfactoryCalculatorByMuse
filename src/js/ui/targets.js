@@ -179,6 +179,15 @@ function renderTargetRows() {
         && rows[idx].querySelector('[data-act="priority"]');
       if (box) box.focus({ preventScroll: true });
     });
+    /* 自動 pressed: who wants to type a number there needs no
+       trip to the priority check first */
+    var cell = rowEl.querySelector(".target-rate.locked");
+    if (cell) cell.addEventListener("click", function () {
+      prioBox.click();
+      var box = targetRowsEl.querySelectorAll('[data-act="rate"]')[idx];
+      box.focus({ preventScroll: true });
+      box.select();
+    });
     var input = rowEl.querySelector('[data-act="rate"]');
     input.addEventListener("focus", function () {
       if (activeTargetIdx !== idx || pendingAddTarget) {
