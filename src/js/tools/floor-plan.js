@@ -1118,6 +1118,23 @@ function fpFlowHead(flow) {
     + (one && fpGenMw(on[0].t) ? " ・ " + fmtMw(fpGenMw(on[0].t) * on.length) + " MW" : "") + '</span></p><label class="fp-built"><input type="checkbox" id="fp-built"'
     + (on.every(function (it) { return it.b; }) ? " checked" : "") + ">建てた</label></div>";
 }
+/* what the selected generators burn at 100%: water, and one of
+   the fuels the current tier can make */
+function fpBurnHtml() {
+  var on = fpSelList.map(function (i) { return fpItems()[i]; });
+  if (!on.length || !fpGenMw(on[0].t) || on.some(function (it) { return it.t !== on[0].t; })) return "";
+  var key = Object.keys(GEN_FLOOR).find(function (k) { return GEN_FLOOR[k] === on[0].t; }), g = GENERATORS[key];
+  var tier = state.useTierAlt ? 9 : state.tier;
+  var fuels = POWER_FUELS.filter(function (f) { return f.gen === key; });
+  var now = fuels.filter(function (f) { return f.tier <= tier; });
+  function line(word, id, rate) {
+    return "<li>" + word + iconImg(id, "") + "<span>" + esc(ITEMS[id].ja) + ' <span class="fp-rate"><strong>' + fmt(rate) + "</strong> " + unit(id) + "</span></span></li>";
+  }
+  return '<ul class="in">' + (g.water ? line("<b>入</b>", "water", g.water * on.length) : "")
+    + (now.length ? now : fuels.slice(0, 1)).map(function (f, i) {
+      return line(i ? '<i class="fp-or">又は</i>' : "<b>入</b>", f.id, fuelRateFor(f, g.mw * on.length));
+    }).join("") + "</ul>";
+}
 /* the rows a selection belongs with stand out in the
    colours of their ports */
 function fpFlowMarks(flow) {
@@ -1312,7 +1329,7 @@ function renderFloor() {
   if (same) same.hidden = !under.length || fpItems().length > 0 || !!fpPick || !!fpPasteGroup;
   var flow = fpFlow(), marks = fpFlowMarks(flow), flowEl = document.getElementById("fp-flow");
   if (flowEl) {
-    var panel = fpMakePickHtml() + fpFlowHead(flow) + (flow ? fpFlowHtml(flow) : "");
+    var panel = fpMakePickHtml() + fpFlowHead(flow) + (flow ? fpFlowHtml(flow) : fpBurnHtml());
     flowEl.hidden = !panel;
     flowEl.innerHTML = panel;
   }

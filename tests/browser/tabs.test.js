@@ -1656,6 +1656,8 @@ test("配置レイアウト：発電機だけの図は、発電量が出て、�
   const page = await openApp(t);
   await page.evaluate(() => { SatCalc.setConditions({ tier: 9 }); fpAddRows("coal_generator", 4); });
   assert.match(await page.locator("#fp-flow").innerText(), /石炭発電機\s*4台 ・ 300 MW/);
+  // 要る水と、燃料ごとの量（どれか1つ）
+  assert.match(await page.locator("#fp-flow").innerText(), /入\s*水 180 m³\/分\s*入\s*石炭 60 個\/分\s*又は\s*圧縮石炭/);
   assert.equal(await page.locator("#fp-save-name").getAttribute("placeholder"), "石炭発電機4台");
   // 地熱は、変動をならす蓄電装置も一緒に並ぶ
   await page.locator("#toolsw-gen").click();
