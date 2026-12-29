@@ -12,10 +12,16 @@ function genConditionKey() {
     state.useUnresearchedAlt, state.recipeMix, searchDepth === "off", Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }).sort(),
     Object.keys(researchDone).filter(function (id) { return researchDone[id]; }).sort()]);
 }
-function genCardHtml(f, value, lines, button, off) {
+/* the counted generators, in rows on the floor plan with one press */
+var GEN_FLOOR = { coal: "coal_generator", fuel: "fuel_generator", nuclear: "nuclear_power_plant" }, GEN_FLOOR_MAX = 200;
+function genPlaceHtml(t, n) {
+  return t && n > 0 && n <= GEN_FLOOR_MAX ? '<button class="bal-zbtn gen-place" type="button" data-gen-place="' + t + '" data-n="' + n
+    + '" aria-label="' + FP_BY_ID[t].ja + n + '台を配置レイアウトに並べる">配置レイアウトに並べる</button>' : "";
+}
+function genCardHtml(f, value, lines, button, off, place) {
   return '<div class="gen-card' + (off ? " off" : "") + '">' + iconImg(f.id, "")
     + '<div><div class="gen-name">' + esc(ITEMS[f.id].ja) + (value ? "<b>" + esc(value) + "</b>" : "") + "</div>"
-    + lines.map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("") + "</div>"
+    + lines.map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("") + (place || "") + "</div>"
     + (button === "in" ? '<span class="gen-in">目標に<br>入っています</span>' : button && !ITEMS[f.id].raw
       ? '<button class="alt-action" type="button" data-gen-fuel="' + f.id + '" data-gen-mode="' + button
         + '" aria-label="' + esc(ITEMS[f.id].ja) + 'を生産目標に' + (button === "add" ? "足す" : "する") + '">目標に' + (button === "add" ? "足す" : "する") + "</button>" : "<span></span>")
@@ -32,7 +38,7 @@ function geoCardHtml(geo, left) {
     + "<p>平均 " + fmtMw(geo.mw) + " MW（" + fmtMw(geo.min) + "〜" + fmtMw(geo.max) + " MWで変動）、燃料なし</p>"
     + "<p>変動をならす蓄電装置 " + geo.storage + "台</p>"
     + "<p>" + (left > 0 ? "残り " + fmtMw(left) + " MWを燃料で補う場合は、次のとおりです。"
-      : "必要な電力を平均で賄えます。") + "</p></div><span></span></div>";
+      : "必要な電力を平均で賄えます。") + "</p>" + genPlaceHtml("geothermal_generator", geo.count) + "</div><span></span></div>";
 }
 /* the figure follows the calc tab's plan until one is typed */
 function genMwNow() {
@@ -64,7 +70,7 @@ function renderGenNeed() {
       "原料：" + BIOMASS_SOURCES.map(function (b) {
         return b.ja + " " + fmt(Math.ceil(p.rate * f.biomass * b.per * 100 - 1e-6) / 100);
       }).join("、") + " 個/分のどれか1種類").concat(locked(f) ? "ティア" + f.tier + "で解放（今はティア" + state.tier + "）" : []),
-      !genJoins(f.id) ? "target" : genJoined(f) ? "in" : "add", locked(f));
+      !genJoins(f.id) ? "target" : genJoined(f) ? "in" : "add", locked(f), locked(f) ? "" : genPlaceHtml(GEN_FLOOR[f.gen], p.count));
   }).join("");
 }
 function renderGenBest() {
@@ -227,7 +233,8 @@ function initGen() {
   });
   document.getElementById("gen-compare").addEventListener("click", compareFuels);
   document.getElementById("tool-gen").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-gen-fuel]");
+    var b = e.target.closest("[data-gen-fuel]"), put = e.target.closest("[data-gen-place]");
+    if (put) { fpAddRows(put.dataset.genPlace, Number(put.dataset.n)); return; }
     if (b) useFuelAsTarget(b.dataset.genFuel, b.dataset.genMode);
   });
 }

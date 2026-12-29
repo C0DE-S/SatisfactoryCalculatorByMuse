@@ -529,6 +529,7 @@
       .gen-card .gen-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 14px; font-weight: 700; }
       .gen-card .gen-name b { color: var(--orange); font-family: "Rajdhani", "Noto Sans JP", sans-serif; font-size: 17px; white-space: nowrap; }
       .gen-card .alt-action { min-height: 44px; }
+      .gen-place { margin-top: 8px; font-size: 13px; }
       .gen-card.off { opacity: .6; }
       .gen-in { color: var(--good); font-size: 12.5px; font-weight: 700; line-height: 1.4; text-align: center; }
       #gen-geysers { flex-wrap: wrap; }
@@ -27798,10 +27799,16 @@
           state.useUnresearchedAlt, state.recipeMix, searchDepth === "off", Object.keys(altAcquired).filter(function (id) { return altAcquired[id]; }).sort(),
           Object.keys(researchDone).filter(function (id) { return researchDone[id]; }).sort()]);
       }
-      function genCardHtml(f, value, lines, button, off) {
+      /* the counted generators, in rows on the floor plan with one press */
+      var GEN_FLOOR = { coal: "coal_generator", fuel: "fuel_generator", nuclear: "nuclear_power_plant" }, GEN_FLOOR_MAX = 200;
+      function genPlaceHtml(t, n) {
+        return t && n > 0 && n <= GEN_FLOOR_MAX ? '<button class="bal-zbtn gen-place" type="button" data-gen-place="' + t + '" data-n="' + n
+          + '" aria-label="' + FP_BY_ID[t].ja + n + '台を配置レイアウトに並べる">配置レイアウトに並べる</button>' : "";
+      }
+      function genCardHtml(f, value, lines, button, off, place) {
         return '<div class="gen-card' + (off ? " off" : "") + '">' + iconImg(f.id, "")
           + '<div><div class="gen-name">' + esc(ITEMS[f.id].ja) + (value ? "<b>" + esc(value) + "</b>" : "") + "</div>"
-          + lines.map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("") + "</div>"
+          + lines.map(function (l) { return "<p>" + esc(l) + "</p>"; }).join("") + (place || "") + "</div>"
           + (button === "in" ? '<span class="gen-in">目標に<br>入っています</span>' : button && !ITEMS[f.id].raw
             ? '<button class="alt-action" type="button" data-gen-fuel="' + f.id + '" data-gen-mode="' + button
               + '" aria-label="' + esc(ITEMS[f.id].ja) + 'を生産目標に' + (button === "add" ? "足す" : "する") + '">目標に' + (button === "add" ? "足す" : "する") + "</button>" : "<span></span>")
@@ -27818,7 +27825,7 @@
           + "<p>平均 " + fmtMw(geo.mw) + " MW（" + fmtMw(geo.min) + "〜" + fmtMw(geo.max) + " MWで変動）、燃料なし</p>"
           + "<p>変動をならす蓄電装置 " + geo.storage + "台</p>"
           + "<p>" + (left > 0 ? "残り " + fmtMw(left) + " MWを燃料で補う場合は、次のとおりです。"
-            : "必要な電力を平均で賄えます。") + "</p></div><span></span></div>";
+            : "必要な電力を平均で賄えます。") + "</p>" + genPlaceHtml("geothermal_generator", geo.count) + "</div><span></span></div>";
       }
       /* the figure follows the calc tab's plan until one is typed */
       function genMwNow() {
@@ -27850,7 +27857,7 @@
             "原料：" + BIOMASS_SOURCES.map(function (b) {
               return b.ja + " " + fmt(Math.ceil(p.rate * f.biomass * b.per * 100 - 1e-6) / 100);
             }).join("、") + " 個/分のどれか1種類").concat(locked(f) ? "ティア" + f.tier + "で解放（今はティア" + state.tier + "）" : []),
-            !genJoins(f.id) ? "target" : genJoined(f) ? "in" : "add", locked(f));
+            !genJoins(f.id) ? "target" : genJoined(f) ? "in" : "add", locked(f), locked(f) ? "" : genPlaceHtml(GEN_FLOOR[f.gen], p.count));
         }).join("");
       }
       function renderGenBest() {
@@ -28013,7 +28020,8 @@
         });
         document.getElementById("gen-compare").addEventListener("click", compareFuels);
         document.getElementById("tool-gen").addEventListener("click", function (e) {
-          var b = e.target.closest("[data-gen-fuel]");
+          var b = e.target.closest("[data-gen-fuel]"), put = e.target.closest("[data-gen-place]");
+          if (put) { fpAddRows(put.dataset.genPlace, Number(put.dataset.n)); return; }
           if (b) useFuelAsTarget(b.dataset.genFuel, b.dataset.genMode);
         });
       }
@@ -31397,6 +31405,32 @@
           + (got.left ? "。残り" + got.left + "台は入りきりません" : "");
         while (floors > f.floors.length) f.floors.push({ items: [] });
         if (!stay) fpFoldWindowForPick();
+        saveState();
+        renderFloor();
+      }
+      /* so many of one machine from another tool, in rows clear of what
+         stands there. They are of no plan: laying one out again leaves
+         them where they are */
+      function fpAddRows(t, n) {
+        var f = balState.floor;
+        balState.tool = "floor";
+        switchTab("tools");
+        renderTools();
+        historyCommitPending();
+        var got = fpArrangePlan([{ t: t, n: n }]), grown = got.cols !== f.cols || got.rows !== f.rows, sel = [];
+        f.cols = got.cols; f.rows = got.rows;
+        got.floors.forEach(function (items, i) {
+          if (!f.floors[f.cur + i]) f.floors.push({ items: [] });
+          var fl = f.floors[f.cur + i];
+          if (!i) sel = items.map(function (it, k) { return fl.items.length + k; });
+          fl.items = fl.items.concat(items);
+        });
+        fpPick = null; fpPasteGroup = null; fpSetSel(sel);
+        fpNotice = FP_BY_ID[t].ja + (n - got.left) + "台を並べました"
+          + (got.floors.length > 1 ? "（" + (f.cur + 1) + "〜" + (f.cur + got.floors.length) + "F）" : "")
+          + (grown ? "。土台を" + f.cols + "×" + f.rows + "マスに広げています" : "")
+          + (got.left ? "。残り" + got.left + "台は入りきりません" : "");
+        fpFoldWindowForPick();
         saveState();
         renderFloor();
       }

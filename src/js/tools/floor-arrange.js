@@ -412,6 +412,32 @@ function fpAutoArrange(fixed, floors, stay) {
   saveState();
   renderFloor();
 }
+/* so many of one machine from another tool, in rows clear of what
+   stands there. They are of no plan: laying one out again leaves
+   them where they are */
+function fpAddRows(t, n) {
+  var f = balState.floor;
+  balState.tool = "floor";
+  switchTab("tools");
+  renderTools();
+  historyCommitPending();
+  var got = fpArrangePlan([{ t: t, n: n }]), grown = got.cols !== f.cols || got.rows !== f.rows, sel = [];
+  f.cols = got.cols; f.rows = got.rows;
+  got.floors.forEach(function (items, i) {
+    if (!f.floors[f.cur + i]) f.floors.push({ items: [] });
+    var fl = f.floors[f.cur + i];
+    if (!i) sel = items.map(function (it, k) { return fl.items.length + k; });
+    fl.items = fl.items.concat(items);
+  });
+  fpPick = null; fpPasteGroup = null; fpSetSel(sel);
+  fpNotice = FP_BY_ID[t].ja + (n - got.left) + "台を並べました"
+    + (got.floors.length > 1 ? "（" + (f.cur + 1) + "〜" + (f.cur + got.floors.length) + "F）" : "")
+    + (grown ? "。土台を" + f.cols + "×" + f.rows + "マスに広げています" : "")
+    + (got.left ? "。残り" + got.left + "台は入りきりません" : "");
+  fpFoldWindowForPick();
+  saveState();
+  renderFloor();
+}
 /* from the layout tab: this plan's machines, laid out at once
    on an empty floor plan, or in place of an earlier plan's
    that were laid out the same way and not touched since. One
