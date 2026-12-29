@@ -184,18 +184,20 @@ test("道具：配置タブの台数を配置レイアウトに読み込む", as
   assert.equal(await page.evaluate(() => fpItems()[0].p), "iron_plate");
   assert.match(await page.locator("#fp-stats").textContent(), /製作機 1台（残り2）/);
 
-  // 置いてある機械と配置不可エリアを避けて、入る大きさまで土台と階を広げる
+  // 置いてある機械と配置不可エリアを避け、土台の大きさは変えずに上の階へ積む
   const big = await page.evaluate(() => {
     const f = balState.floor;
     f.floors = [{ items: [{ t: "blocked", x: 20, y: 60, r: 0, w: 40, h: 24 }, { t: "hub", x: 60, y: 13, r: 0 }] }];
+    f.cols = 20; f.rows = 20;
     f.need = { constructor: 500, quantum: 9 };
     f.make = [];
     fpAutoArrange();
     const before = f.floors.map((fl) => fl.items.length);
     fpSanitize(); // 重なりやはみ出しがあれば消える
-    return { before, after: f.floors.map((fl) => fl.items.length), placed: fpPlacedCounts(), kept: f.floors[0].items.slice(0, 2).map((it) => it.t) };
+    return { before, after: f.floors.map((fl) => fl.items.length), placed: fpPlacedCounts(), size: [f.cols, f.rows], kept: f.floors[0].items.slice(0, 2).map((it) => it.t) };
   });
   assert.deepEqual(big.after, big.before);
+  assert.deepEqual(big.size, [20, 20]);
   assert.equal(big.placed.constructor, 500);
   assert.equal(big.placed.quantum, 9);
   assert.deepEqual(big.kept, ["blocked", "hub"]);
@@ -852,6 +854,33 @@ test("配置レイアウト：スマホで土台が広がっても、説明の�
       return m.right <= b.left || m.left >= b.right || m.bottom <= b.top || m.top >= b.bottom;
     });
   }));
+});
+
+test("配置レイアウト：自動で並べるとき、土台の大きさは変えず、軌道エレベーターの横の空きも使う", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 6, targets: [{ id: "heavy_modular_frame", rate: 2 }, { id: "motor", rate: 10 }] } });
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  const place = async (rows) => {
+    await page.evaluate((rows) => {
+      const f = balState.floor;
+      Object.assign(f, { cols: 24, rows, cur: 0, need: {}, make: [], auto: undefined, floors: [{ items: [{ t: "space_elevator", x: 43, y: 42, r: 1 }] }] });
+      floorWinCtrl.setMinimized(false);
+      renderFloor();
+    }, rows);
+    await page.locator("#fp-auto").click();
+    return page.evaluate(() => {
+      const f = balState.floor, d = fpDims("space_elevator", 1), on = f.floors[0].items;
+      return { size: [f.cols, f.rows], floors: f.floors.length, left: fpLeft().length, elevator: on[0],
+        beside: on.filter((m) => m.x > 43 + 4 * d.w && m.y < 42 + 4 * d.d).length,
+        fit: f.floors.every((fl, k) => { f.cur = k; return fl.items.every((m, i) => fpFits(m.t, m.x, m.y, m.r, i, m)); }) };
+    });
+  };
+  const one = await place(25);
+  assert.deepEqual([one.size, one.floors, one.left, one.fit], [[24, 25], 1, 0, true]);
+  assert.deepEqual([one.elevator.x, one.elevator.y], [43, 42]);
+  assert.ok(one.beside >= 20, "横に並んだ数 " + one.beside);
+  const two = await place(18); // 入りきらない分は上の階へ
+  assert.deepEqual([two.size, two.floors, two.left, two.fit], [[24, 18], 2, 0, true]);
 });
 
 test("配置レイアウト：小さいスマホでも、選んだ列とつながる列は説明の窓の下に入らず、隠れた列は引き出せる", async (t) => {
@@ -1672,12 +1701,12 @@ test("発電計算：数えた発電機を、置いてある工場を動かさ�
   await page.locator("#gen-mw").fill("500");
   await page.locator('[data-gen-place="coal_generator"]').first().click();
   const got = await page.evaluate(() => {
-    const items = fpItems(), sel = fpSelList.map((i) => items[i]);
-    return { kept: JSON.stringify(items.slice(0, items.length - 8)), types: sel.map((m) => m.t), left: fpLeft().length, over: fpSurplus(),
+    const items = fpItems(), f = balState.floor, on = f.floors.flatMap((fl) => fl.items).filter((m) => m.t === "coal_generator");
+    return { kept: JSON.stringify(items.filter((m) => m.t !== "coal_generator")), size: [f.cols, f.rows], n: on.length, sel: fpSelList.every((i) => items[i].t === "coal_generator"), left: fpLeft().length, over: fpSurplus(),
       fit: items.every((m, i) => fpFits(m.t, m.x, m.y, m.r, i, m)) };
   });
   assert.equal(got.kept, before);
-  assert.deepEqual(got.types, Array(8).fill("coal_generator"));
+  assert.deepEqual([got.n, got.sel, got.size], [8, true, [10, 8]]); // 土台は変えず、余りは上の階へ
   assert.deepEqual([got.left, got.over, got.fit], [0, 0, true]);
   // 1回の「戻す」で、並べる前に戻る
   await page.locator("#fp-undo").click();
