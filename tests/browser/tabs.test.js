@@ -1364,3 +1364,18 @@ test("バランサー：スマホでも、設計図の数字が縮まずに読�
   assert.ok(view.scale > 0.95, `倍率 ${view.scale}`);
   assert.ok(view.out <= 1);
 });
+
+test("配置図：全体が小さく表示されているとき、工程を押すと読める大きさになる", async (t) => {
+  for (const phone of [true, false]) {
+    const page = await openApp(t, { phone, conditions: { mode: "target", tier: 9, targets: [{ id: "computer", rate: 20 }] } });
+    await page.evaluate(() => SatCalc.generate());
+    await page.locator("#tabbtn-layout").click();
+    await page.waitForFunction(() => layoutViewCtrl && layoutViewCtrl.scale() < 0.7);
+    const card = page.locator('#layout-canvas .stage[id^="stage-step-"]').last();
+    const box = await card.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    assert.ok(await page.evaluate(() => layoutViewCtrl.scale()) >= 0.7);
+    const now = await card.boundingBox(), view = await page.locator("#layout-view").boundingBox();
+    assert.ok(now.x >= view.x - 1 && now.y >= view.y - 1 && now.y < view.y + view.height, "押した工程が見えていない");
+  }
+});

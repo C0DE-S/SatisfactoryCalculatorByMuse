@@ -405,10 +405,12 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
        otherwise stay unreadably small; an already-zoomed
        view keeps its scale. Returns false before the view
        has a size. */
-    panToCanvasY: function (y, x) {
+    panToCanvasY: function (y, x, w) {
       if (!ready) return false;
-      if (s <= fit * 1.001 && fit < 1) s = Math.min(max, 1);
       if (opts && opts.inset) pad = opts.inset();
+      /* the whole width w, while that can still be read */
+      if ((s <= fit * 1.001 || s < 0.7) && s < 1)
+        s = Math.min(max, 1, Math.max(0.7, w ? (view.clientWidth - pad.left - pad.right - 16) / w : 1));
       ty = pad.top - y * s;
       /* a step in the far column also pans horizontally to
          its left edge (apply clamps to the canvas) */
