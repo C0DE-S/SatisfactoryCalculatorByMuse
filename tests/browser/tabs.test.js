@@ -1088,3 +1088,29 @@ test("配置レイアウト：工場をまるごと複製すると、足りな�
   await page.locator("#fp-undo").click();
   assert.deepEqual(await now(), before);
 });
+
+test("配置レイアウト：原料からの機械を全部足すと、材料を作る列は使う列より必ず奥に並ぶ", async (t) => {
+  const page = await openApp(t, {});
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  const wrong = await page.evaluate(() => ["reinforced_iron_plate", "motor", "modular_frame", "circuit_board"].flatMap((id) => {
+    const t = FP_MACHINES.find((m) => fpMaker(m.id) === ITEMS[id].recipe.m).id;
+    balState.floor = balNormalize({}).floor;
+    fpItems().push({ t, p: id, x: 40, y: 40, r: 0 });
+    fpSetSel([0]);
+    fpAddChain();
+    const items = fpItems();
+    return items.flatMap((user) => items
+      .filter((maker) => fpRecipeOf(user).in[maker.p] && maker.y >= user.y)
+      .map((maker) => id + "：" + maker.p + " → " + user.p));
+  }));
+  assert.deepEqual([...new Set(wrong)], []);
+});
+
+test("配置レイアウト：スマホで「自分で1台ずつ置く」を押すと、開いた一覧に合った案内を出す", async (t) => {
+  const page = await openApp(t, { phone: true });
+  await page.locator("#tabbtn-tools").tap();
+  await page.locator("#toolsw-floor").tap();
+  await page.locator("#fp-start-hand").tap();
+  assert.equal(await page.locator("#fp-sel-lab").textContent(), "機械を選び、図をタップして置きます");
+});

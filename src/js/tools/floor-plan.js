@@ -1238,8 +1238,9 @@ function renderFloor() {
         ? (fpNarrow() ? "空きをタップすると、そこへ移動（正面：" : fpNameOf(fpItems()[one]) + "を選択中（正面：")
           + fpFrontDir(fpItems()[one].r) + "）"
         : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置をタップ"
-        : (fpPick ? fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置を" + (fpNarrow() ? "タップ" : "クリック") + "（正面："
-            + fpFrontDir(fpRot) + "）。" + (fpNarrow() ? "続けて置けます" : "ドラッグで何台も並べられます")
+        : (fpPick ? (fpNarrow() ? "タップした所に" + fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く（正面：" + fpFrontDir(fpRot) + "）"
+          : fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をクリック（正面："
+            + fpFrontDir(fpRot) + "）。ドラッグで何台も並べられます")
         : fpNarrow() ? (fpItems().length ? "機械か上の名前をなぞると移動／空き：図を移動"
           : floorWindowFolded() ? "「機械・設定を開く」で機械を選び、図をタップ" : "機械を選び、図をタップして置きます")
         : fpItems().length ? "機械をドラッグで移動、上の名前をドラッグで列ごと移動"
@@ -1791,8 +1792,10 @@ function initFloor() {
   document.getElementById("fp-start-hand").addEventListener("click", function (ev) {
     fpStarted = true;
     fpNotice = "";
+    var folded = floorWindowFolded();
+    if (folded) floorWinCtrl.setMinimized(false); /* first: the line says what to do with it open */
     renderFloor();
-    if (floorWindowFolded()) { floorWinCtrl.setMinimized(false); fpSyncOpen(); fpCoverChanged(); }
+    if (folded) { fpSyncOpen(); fpCoverChanged(); }
     if (!ev.detail) document.querySelector("[data-fp-pick]").focus();
   });
   document.getElementById("fp-same").addEventListener("click", function () {
