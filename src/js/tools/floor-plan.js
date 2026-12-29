@@ -1276,8 +1276,9 @@ function renderFloor() {
         ? (fpNarrow() ? "空きをタップすると、そこへ移動（正面：" : fpNameOf(fpItems()[one]) + "を選択中（正面：")
           + fpFrontDir(fpItems()[one].r) + "）"
         : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置を" + (fpNarrow() ? "タップ" : "クリック")
-        : (fpPick ? (fpNarrow() ? "タップした所に" + fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く" + (fpPick === "blocked" ? "" : "（正面：" + fpFrontDir(fpRot) + "）")
-          : fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をクリック" + (fpPick === "blocked" ? "" : "（正面：" + fpFrontDir(fpRot) + "）") + "。ドラッグで何台も並べられます")
+        : fpPick === "blocked" ? "機械を置けない範囲を、" + (fpNarrow() ? "なぞって囲む" : "ドラッグで囲む。クリックなら" + fpBlockW + "×" + fpBlockH + "m")
+        : (fpPick ? (fpNarrow() ? "タップした所に" + fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く（正面：" + fpFrontDir(fpRot) + "）"
+          : fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をクリック（正面：" + fpFrontDir(fpRot) + "）。ドラッグで何台も並べられます")
         : fpNarrow() ? (fpItems().length ? "機械か上の名前をなぞると移動／空き：図を移動"
           : floorWindowFolded() ? "「機械・設定を開く」で機械を選び、図をタップ" : "機械を選び、図をタップして置きます")
         : fpItems().length ? "機械をドラッグで移動、上の名前をドラッグで列ごと移動"
@@ -1531,6 +1532,7 @@ function initFloor() {
            included — nothing here is interactive then */
         if (e.pointerType !== "touch" && fpSpaceDown) return false;
         if (e.target.closest("[data-fp-i], [data-fp-run]")) return true;
+        if (fpPick === "blocked") return !!e.target.closest("#fp-grid");
         /* an empty-grid drag without space is a rubber-band
            range selection (mouse/pen always; touch only in
            multi mode, its plain drag stays the pan) */
@@ -2092,6 +2094,20 @@ function initFloor() {
     }
     return list;
   }
+  /* the no-place area is drawn: from the press to the pointer,
+     on the foundations' edges where they are near */
+  function areaPlan(cell) {
+    var f = balState.floor;
+    function span(a, b, cells) {
+      var ends = [a, b].map(function (v) {
+        var m = Math.min(8 * cells, Math.max(0, 8 * v)), edge = 8 * Math.round(m / 8);
+        return Math.abs(m - edge) <= 1.5 ? edge : Math.round(m);
+      }).sort(function (p, q) { return p - q; });
+      return { at: (ends[0] + ends[1]) / 2, size: ends[1] - ends[0] };
+    }
+    var x = span(row.cell.x, cell.x, f.cols), y = span(row.cell.y, cell.y, f.rows);
+    return x.size && y.size ? [{ t: "blocked", r: 0, x: x.at, y: y.at, w: x.size, h: y.size }] : [];
+  }
   var lp = null; /* pending / fired long-press on a machine */
   function lpCancel() {
     if (lp && lp.timer) clearTimeout(lp.timer);
@@ -2129,6 +2145,7 @@ function initFloor() {
   });
   fpDragRef.cancel = function () {
     lpCancel();
+    if (row) fpGhostHide();
     row = null;
     if (band) { band.el.remove(); band = null; }
     if (!drag) return;
@@ -2150,9 +2167,9 @@ function initFloor() {
     }
     var el = ev.target.closest ? ev.target.closest("[data-fp-i], [data-fp-run]") : null;
     if (!el) {
-      if ((ev.pointerType !== "touch" || fpMultiMode || ev.shiftKey)
+      if ((ev.pointerType !== "touch" || fpMultiMode || ev.shiftKey || fpPick === "blocked")
           && ev.button === 0
-          && fpPick && fpPick !== "blocked" && !fpMultiMode) {
+          && fpPick && !fpMultiMode) {
         row = { cell: fpCellAt(ev), sx: ev.clientX, sy: ev.clientY, id: ev.pointerId, list: null };
       } else if ((ev.pointerType !== "touch" || fpMultiMode || ev.shiftKey)
           && ev.button === 0
@@ -2220,6 +2237,13 @@ function initFloor() {
     }
     if (row && ev.pointerId === row.id) {
       if (!row.list && Math.abs(ev.clientX - row.sx) + Math.abs(ev.clientY - row.sy) <= 6) return;
+      if (fpPick === "blocked") {
+        row.list = areaPlan(fpCellAt(ev));
+        var area = row.list[0];
+        fpGhostShow(row.list, !!area && !fpGroupFits(row.list, []));
+        fpSay(area ? area.w + "×" + area.h + "mを配置不可にします" : "");
+        return;
+      }
       row.list = rowPlan(fpCellAt(ev));
       fpGhostShow(row.list, false);
       fpSay(fpMach(fpPick).ja + "を" + row.list.length + "台並べます");
@@ -2371,7 +2395,10 @@ function initFloor() {
       fpGhostHide();
       grid.dataset.fpSuppressClick = "1";
       setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 50);
-      if (put.length) placeRow(put);
+      if (put.length && put[0].t === "blocked" && !fpGroupFits(put, [])) {
+        fpFlash("blocked", put[0].x, put[0].y, 0, put[0]);
+        fpSay("機械のある所は配置不可にできません");
+      } else if (put.length && fpHasRoom(put.length)) placeRow(put);
       return;
     }
     if (band && ev.pointerId === band.id) {

@@ -1379,3 +1379,27 @@ test("配置図：全体が小さく表示されているとき、工程を押�
     assert.ok(now.x >= view.x - 1 && now.y >= view.y - 1 && now.y < view.y + view.height, "押した工程が見えていない");
   }
 });
+
+test("配置レイアウト：配置不可エリアは、図の上をなぞって囲む", async (t) => {
+  const page = await openApp(t, {});
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.evaluate(() => { fpItems().push({ t: "constructor", p: "screw", x: 68, y: 53, r: 0 }); renderFloor(); });
+  await page.locator("#fp-block-pick").click();
+  const g = await page.locator("#fp-grid").boundingBox(), size = await page.evaluate(() => [balState.floor.cols * 8, balState.floor.rows * 8]);
+  const drag = async (x0, y0, x1, y1) => {
+    const at = (x, y) => [g.x + x / size[0] * g.width, g.y + y / size[1] * g.height];
+    await page.mouse.move(...at(x0, y0));
+    await page.mouse.down();
+    await page.mouse.move(...at(x1, y1), { steps: 4 });
+    await page.mouse.up();
+  };
+  const areas = () => page.evaluate(() => fpItems().filter((it) => it.t === "blocked").map((it) => [it.x, it.y, it.w, it.h]));
+  // 土台の境目の近くは境目に合わせる
+  await drag(7, 9, 33, 20);
+  assert.deepEqual(await areas(), [[20, 14, 24, 12]]);
+  // 機械のある所は囲めない
+  await drag(56, 40, 79, 60);
+  assert.equal((await areas()).length, 1);
+  assert.match(await page.locator("#fp-sel-lab").textContent(), /機械のある所/);
+});

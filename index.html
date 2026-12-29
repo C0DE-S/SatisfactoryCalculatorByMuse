@@ -3171,7 +3171,7 @@
               <li>機械を選んで図をタップすると置けます。選んだままなので、同じ機械を続けて置けます（「完了」かEscで終わり）。PCでは、選んだまま図の上をドラッグすると、その長さだけ一度に並びます。一覧から図へドラッグしても置けます。置く位置は50cm刻みで、隣の機械の辺や土台の線が近いとそこにぴったり付きます。細かくずらすときは、拡大するか矢印キーを使います。カーソルを合わせると置ける形が薄く表示されます（置けない位置では赤くなります）。置いた機械はタップで選択できます（選択しただけでは薄い表示は出ません）。ドラッグで動かすと着地位置が薄く表示され、重なる位置では赤くなります。スマホでは、選択して空きをタップしても移せます。「複製」を押すと、すぐ隣に同じものを並べます。他の配置物と重なっていなければ置けます（土台からはみ出す位置は不可です）。機械名は回転しても水平に表示されます。</li>
               <li>回転は選択中の機械、または置く前の向きに効きます。45°の向きがほかの機械に当たるときは、次の90°まで回します。置いた機械は右クリック（スマホでは長押し）でも回転・複製・階の移動・削除のメニューが出ます。土台を小さくすると、自動で並べたままの配置は、その大きさで上の階へ積んで並べ直します。自分で動かした配置では、はみ出した機械が消えます（「戻す」で戻せます）。</li>
               <li>「計算した機械の台数を読み込む」と、計算で必要になった機械の残り台数が出ます。置くたびに減り、消すと戻ります（全階の合計）。「残り○台を自動で並べる」と、作るものごとに工程の順で、ベルトを通す1マスの通路を空けて並べ、上に品目・台数・クロックを出します。この品目名を押すと列ごと選択、ドラッグすると列ごと移動できます。選ぶと、入る材料・出る品目の毎分の量と必要なベルトを表示し、材料が来る列をオレンジ、届け先の列を緑の枠で示します。ゲームで建て終えた列は「建てた」に印を付けると、図では薄くなり、「建てるのに必要な素材」が残りの分だけになります。配置タブの「土台の上に実寸で並べる」からも始められます。置いてある機械は動かさず、足りない分だけ土台を広げます。</li>
-              <li>配置不可エリアは横×縦のメートルを指定して置けます。エリアと重なる機械は置けず、機械と重なるエリアも置けません。移動・回転・削除・保存は機械と同じです。小さい機械は色と1文字の印で見分けられます（パレットの色付き印と同じ色・文字です）。</li>
+              <li>配置不可エリアは「エリアを置く」を押してから、図の上をドラッグで囲んで置きます。横×縦のメートルを決めてから1回押して置くこともできます。エリアと重なる機械は置けず、機械と重なるエリアも置けません。移動・回転・削除・保存は機械と同じです。小さい機械は色と1文字の印で見分けられます（パレットの色付き印と同じ色・文字です）。</li>
               <li>複数選択もできます。空きをドラッグすると範囲選択です（Shift併用で今の選択に追加）。ShiftまたはCtrlを押しながらクリックでも追加選択できます。図の「複数選択」を入れると、タップで追加・解除、空きドラッグで範囲選択になります（スマホはこちら）。選択したままドラッグでまとめて移動、回転・削除・コピー・切り取りもまとめて効きます。回転は選択全体の中心を中心にまとめて回り（機械の向きも一緒に回ります）、全部収まる時だけ回ります。図の移動はスペースキーを押しながらドラッグです（スマホではそのままドラッグで移動できます）。</li>
               <li>Ctrlを押しながらドラッグすると複製でき、Shiftを押しながらドラッグすると水平・垂直のどちらか大きい方向への直線移動になります。どちらもドラッグの途中で押す・離すと切り替わります。</li>
               <li>階は図の「1F」「2F」で切り替え、「＋階」で足せます。上の階では、下の階の機械を点線で薄く表示し、その辺にも揃います。何も置いていない階は「下の階と同じ配置にする」で写せます。</li>
@@ -29229,8 +29229,9 @@
               ? (fpNarrow() ? "空きをタップすると、そこへ移動（正面：" : fpNameOf(fpItems()[one]) + "を選択中（正面：")
                 + fpFrontDir(fpItems()[one].r) + "）"
               : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置を" + (fpNarrow() ? "タップ" : "クリック")
-              : (fpPick ? (fpNarrow() ? "タップした所に" + fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く" + (fpPick === "blocked" ? "" : "（正面：" + fpFrontDir(fpRot) + "）")
-                : fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をクリック" + (fpPick === "blocked" ? "" : "（正面：" + fpFrontDir(fpRot) + "）") + "。ドラッグで何台も並べられます")
+              : fpPick === "blocked" ? "機械を置けない範囲を、" + (fpNarrow() ? "なぞって囲む" : "ドラッグで囲む。クリックなら" + fpBlockW + "×" + fpBlockH + "m")
+              : (fpPick ? (fpNarrow() ? "タップした所に" + fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く（正面：" + fpFrontDir(fpRot) + "）"
+                : fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をクリック（正面：" + fpFrontDir(fpRot) + "）。ドラッグで何台も並べられます")
               : fpNarrow() ? (fpItems().length ? "機械か上の名前をなぞると移動／空き：図を移動"
                 : floorWindowFolded() ? "「機械・設定を開く」で機械を選び、図をタップ" : "機械を選び、図をタップして置きます")
               : fpItems().length ? "機械をドラッグで移動、上の名前をドラッグで列ごと移動"
@@ -29484,6 +29485,7 @@
                  included — nothing here is interactive then */
               if (e.pointerType !== "touch" && fpSpaceDown) return false;
               if (e.target.closest("[data-fp-i], [data-fp-run]")) return true;
+              if (fpPick === "blocked") return !!e.target.closest("#fp-grid");
               /* an empty-grid drag without space is a rubber-band
                  range selection (mouse/pen always; touch only in
                  multi mode, its plain drag stays the pan) */
@@ -30045,6 +30047,20 @@
           }
           return list;
         }
+        /* the no-place area is drawn: from the press to the pointer,
+           on the foundations' edges where they are near */
+        function areaPlan(cell) {
+          var f = balState.floor;
+          function span(a, b, cells) {
+            var ends = [a, b].map(function (v) {
+              var m = Math.min(8 * cells, Math.max(0, 8 * v)), edge = 8 * Math.round(m / 8);
+              return Math.abs(m - edge) <= 1.5 ? edge : Math.round(m);
+            }).sort(function (p, q) { return p - q; });
+            return { at: (ends[0] + ends[1]) / 2, size: ends[1] - ends[0] };
+          }
+          var x = span(row.cell.x, cell.x, f.cols), y = span(row.cell.y, cell.y, f.rows);
+          return x.size && y.size ? [{ t: "blocked", r: 0, x: x.at, y: y.at, w: x.size, h: y.size }] : [];
+        }
         var lp = null; /* pending / fired long-press on a machine */
         function lpCancel() {
           if (lp && lp.timer) clearTimeout(lp.timer);
@@ -30082,6 +30098,7 @@
         });
         fpDragRef.cancel = function () {
           lpCancel();
+          if (row) fpGhostHide();
           row = null;
           if (band) { band.el.remove(); band = null; }
           if (!drag) return;
@@ -30103,9 +30120,9 @@
           }
           var el = ev.target.closest ? ev.target.closest("[data-fp-i], [data-fp-run]") : null;
           if (!el) {
-            if ((ev.pointerType !== "touch" || fpMultiMode || ev.shiftKey)
+            if ((ev.pointerType !== "touch" || fpMultiMode || ev.shiftKey || fpPick === "blocked")
                 && ev.button === 0
-                && fpPick && fpPick !== "blocked" && !fpMultiMode) {
+                && fpPick && !fpMultiMode) {
               row = { cell: fpCellAt(ev), sx: ev.clientX, sy: ev.clientY, id: ev.pointerId, list: null };
             } else if ((ev.pointerType !== "touch" || fpMultiMode || ev.shiftKey)
                 && ev.button === 0
@@ -30173,6 +30190,13 @@
           }
           if (row && ev.pointerId === row.id) {
             if (!row.list && Math.abs(ev.clientX - row.sx) + Math.abs(ev.clientY - row.sy) <= 6) return;
+            if (fpPick === "blocked") {
+              row.list = areaPlan(fpCellAt(ev));
+              var area = row.list[0];
+              fpGhostShow(row.list, !!area && !fpGroupFits(row.list, []));
+              fpSay(area ? area.w + "×" + area.h + "mを配置不可にします" : "");
+              return;
+            }
             row.list = rowPlan(fpCellAt(ev));
             fpGhostShow(row.list, false);
             fpSay(fpMach(fpPick).ja + "を" + row.list.length + "台並べます");
@@ -30324,7 +30348,10 @@
             fpGhostHide();
             grid.dataset.fpSuppressClick = "1";
             setTimeout(function () { delete grid.dataset.fpSuppressClick; }, 50);
-            if (put.length) placeRow(put);
+            if (put.length && put[0].t === "blocked" && !fpGroupFits(put, [])) {
+              fpFlash("blocked", put[0].x, put[0].y, 0, put[0]);
+              fpSay("機械のある所は配置不可にできません");
+            } else if (put.length && fpHasRoom(put.length)) placeRow(put);
             return;
           }
           if (band && ev.pointerId === band.id) {
