@@ -190,11 +190,15 @@ function generateLayout() {
   layoutTransportTrack = null;
 
   var t = ITEMS[state.target];
+  /* a rate lowered by less than 0.01% for the clocks is still
+     the one that was asked for */
+  var asked = planScaled(plan) && !planScaledSeen(plan) && plan.pureRate != null;
+  var echo = { rate: asked ? plan.pureRate : plan.rate, demands: (asked ? plan.pureDemands : plan.demands) || null };
   var html = '<div class="target-echo layout-target" style="margin:0 0 12px">'
     + (plan.modeEff === "limit" && (plan.limit || plan.priorityInfo)
-      ? '<span class="lt-head">限界率：</span>' + targetsEchoHtml(plan.rate, plan.demands || null)
+      ? '<span class="lt-head">限界率：</span>' + targetsEchoHtml(echo.rate, echo.demands)
         + '<span class="lt-foot">で生産する工場ライン（'
-        + (planScaled(plan)
+        + (planScaledSeen(plan)
           ? '純粋な限界 ' + esc(targetsRateText(
               plan.pureRate != null ? plan.pureRate
                 : plan.limit ? plan.limit.rate : plan.rate,
@@ -211,13 +215,13 @@ function generateLayout() {
             : plan.priorityInfo && plan.priorityInfo.q != null
               ? '優先確保後の残りで最大化' : '優先目標を確保')
         + '）</span></div>'
-      : '<span class="lt-head">目標：</span>' + targetsEchoHtml(plan.rate, plan.demands || null)
+      : '<span class="lt-head">目標：</span>' + targetsEchoHtml(echo.rate, echo.demands)
         + '<span class="lt-foot">で生産する工場ライン'
         + (function () {
             var parts = [];
             var ce = targetCheckEcho(plan);
             if (ce) parts.push(ce);
-            if (planScaled(plan)) {
+            if (planScaledSeen(plan)) {
               parts.push((plan.targetCheck && !plan.targetCheck.reachable
                   ? '到達上限 ' : '指定 ')
                 + targetsRateText(plan.pureRate != null ? plan.pureRate : state.rate,

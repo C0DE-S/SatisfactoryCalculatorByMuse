@@ -313,6 +313,10 @@ function pickPickerItem(id, rec) {
   pendingAddTarget = false;
   if (rec) rec.open = true;
   syncTargetMirror();
+  if (done) {
+    var came = sampleNodesFollow();
+    if (came.length) done += namesText(came) + "のノードも1つ" + (came.length > 1 ? "ずつ" : "") + "入れました。";
+  }
   syncAddTargetBtn();
   renderTargetRows();
   syncPickerPressed();

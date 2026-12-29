@@ -49,7 +49,7 @@ function renderNow() {
   if (plan.modeEff === "limit" && (plan.limit || plan.priorityInfo)) {
     updateTargetResults(plan.demands || null, plan.rate);
     summaryEl.innerHTML = "<strong>作れる上限</strong>（"
-      + (planScaled(plan)
+      + (planScaledSeen(plan)
         ? "純粋な限界 " + targetsRateText(
             plan.pureRate != null ? plan.pureRate
               : plan.limit ? plan.limit.rate : plan.rate,
@@ -82,7 +82,7 @@ function renderNow() {
       ? "指定した資源は未使用"
       : check.reachable ? "指定ノードで達成可能"
       : "指定ノードでは達成不可");
-    if (planScaled(plan)) {
+    if (planScaledSeen(plan)) {
       echoParts.push((plan.targetCheck && !plan.targetCheck.reachable
           ? "到達上限" : "指定レート")
         + "から -" + fmtLossPct(plan) + "%");

@@ -3589,9 +3589,12 @@
          mode lets go of it */
       var sampleNode = false;
       function dropSampleNode() {
-        var spec = sampleNode && state.mode === "target" && Object.keys(nodeSpec).join() === "iron_ore" && nodeSpec.iron_ore;
-        if (state.mode === "target") sampleNode = false;
-        if (spec && spec.normal === 1 && !spec.pure && !spec.impure && !spec.typed) nodeSpec = {};
+        if (state.mode !== "target") return;
+        if (sampleNode && Object.keys(nodeSpec).every(function (id) {
+          var spec = nodeSpec[id];
+          return (spec.normal === 1 || spec.count === 1) && !spec.pure && !spec.impure && !spec.typed;
+        })) nodeSpec = {};
+        sampleNode = false;
       }
       var layoutNodePin = null;
       /* while a layout snapshot generated before the target rate
@@ -10751,13 +10754,17 @@
       function planScaled(plan) {
         return plan.cleanScale != null && plan.cleanScale < 1 - 1e-12;
       }
+      /* ... by enough to be worth a figure beside the rate */
+      function planScaledSeen(plan) { return plan.cleanScale != null && plan.cleanScale < 0.9999; }
       /* one line on how far the rounded clocks may drift from the
          nominal rate; empty for an exact plan, which has no drift.
          In percent, since nobody types ppm into the game */
       function clockDriftNote(plan) {
-        if (!(plan && plan.clockErrorPpm > 0)) return "";
+        var ppm = !plan ? 0 : plan.clockErrorPpm > 0 ? plan.clockErrorPpm
+          : planScaled(plan) && !planScaledSeen(plan) ? 100 : 0;
+        if (!ppm) return "";
         return "クロックは、ゲームで入力できる0.0001%刻みに丸めてあります。計算した数とのずれは"
-          + (plan.clockErrorPpm <= 100 ? "0.01%以下" : "最大" + (Math.ceil(plan.clockErrorPpm / 100) / 100) + "%") + "です。";
+          + (ppm <= 100 ? "0.01%以下" : "最大" + (Math.ceil(ppm / 100) / 100) + "%") + "です。";
       }
       function unit(id) { return ITEMS[id].fluid ? "m³/分" : "個/分"; }
       function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
@@ -11953,6 +11960,10 @@
         pendingAddTarget = false;
         if (rec) rec.open = true;
         syncTargetMirror();
+        if (done) {
+          var came = sampleNodesFollow();
+          if (came.length) done += namesText(came) + "のノードも1つ" + (came.length > 1 ? "ずつ" : "") + "入れました。";
+        }
         syncAddTargetBtn();
         renderTargetRows();
         syncPickerPressed();
@@ -12858,6 +12869,25 @@
           : missingNodeIds(plan.priorityInfo);
         return ids.filter(function (id) { return nodeKind(id) && !nodeSpec[id]; });
       }
+      function addPlainNodes(ids) {
+        var cond = { tier: state.tier, useTierAlt: state.useTierAlt };
+        ids.forEach(function (id) {
+          var rates = nodeRates(id, cond);
+          nodeSpec[id] = nodeKind(id) === "water" ? { count: 1, flow: rates.count }
+            : { pure: 0, normal: 1, impure: 0, flow: rates.normal };
+        });
+      }
+      /* while the nodes are still the first visit's example, they
+         follow the item that is picked: one ordinary node of each
+         resource it takes. Returns the ones that came in */
+      function sampleNodesFollow() {
+        if (!sampleNode || state.mode !== "limit") return [];
+        var ids = nodeFixIds(computePlan());
+        addPlainNodes(ids);
+        var plan = computePlan(), used = plan.res.raws.map(function (r) { return r.id; });
+        if (plan.rate > 0) Object.keys(nodeSpec).forEach(function (id) { if (used.indexOf(id) < 0) delete nodeSpec[id]; });
+        return ids;
+      }
       function nodeFixHtml(ids) {
         if (!ids.length) return "";
         return '<button class="default-rate-btn node-fix" type="button" data-node-fix="' + ids.join(",") + '">'
@@ -12868,8 +12898,20 @@
           + (ids.length > 3 ? "など" + ids.length + "種" : "");
       }
       document.getElementById("tab-calc").addEventListener("click", function (e) {
-        var b = e.target.closest("[data-tier-to],[data-node-fix],[data-node-free]");
+        var b = e.target.closest("[data-tier-to],[data-node-fix],[data-node-free],[data-research-any],[data-research-go]");
         if (!b) return;
+        if (b.hasAttribute("data-research-go")) { switchTab("alt"); document.getElementById("progsw-mam").click(); return; }
+        if (b.hasAttribute("data-research-any")) {
+          historyCommitPending();
+          state.useUnresearchedAlt = true;
+          renderDepthPanel();
+          var came = sampleNodesFollow();
+          saveState();
+          renderSoon();
+          showToast("条件設定の「未研究のレシピを含める」をONにしました。"
+            + (came.length ? namesText(came) + "のノードも入れました。" : ""), true);
+          return;
+        }
         if (b.hasAttribute("data-tier-to")) { commitTier(+b.getAttribute("data-tier-to")); return; }
         if (b.hasAttribute("data-node-free")) {
           var free = b.getAttribute("data-node-free").split(",");
@@ -12879,13 +12921,9 @@
           showToast(namesText(free) + "は、必要な分だけ使う「自動」にしました。", true);
           return;
         }
-        var cond = { tier: state.tier, useTierAlt: state.useTierAlt };
         var ids = b.getAttribute("data-node-fix").split(",");
-        ids.forEach(function (id) {
-          var rates = nodeRates(id, cond);
-          nodeSpec[id] = nodeKind(id) === "water" ? { count: 1, flow: rates.count }
-            : { pure: 0, normal: 1, impure: 0, flow: rates.normal };
-        });
+        sampleNode = false;
+        addPlainNodes(ids);
         saveState();
         renderSoon();
         showToast(namesText(ids) + "を、純度「中」のノード1つ分にしました。「ノード指定」で実際の数に直せます。", true);
@@ -13065,7 +13103,8 @@
         var body = "<strong>指定した資源だけでは作れません。</strong>"
           + shortageListHtml(reasonLines);
         if (hasResearch) {
-          body += "進捗タブで研究を完了にするか、「未研究のレシピを含める」をONにすると計算できます。";
+          body += '<p class="mode-switch"><button class="default-rate-btn" type="button" data-research-any>研究の前でも計算する</button> '
+            + '<button class="default-rate-btn" type="button" data-research-go>進捗タブで研究を完了にする</button></p>';
         }
         if (hasUnspecifiable) {
           body += "ノード指定ができないものは、目標生産数モードでは自動で賄えます。";
@@ -13458,7 +13497,7 @@
         if (plan.modeEff === "limit" && (plan.limit || plan.priorityInfo)) {
           updateTargetResults(plan.demands || null, plan.rate);
           summaryEl.innerHTML = "<strong>作れる上限</strong>（"
-            + (planScaled(plan)
+            + (planScaledSeen(plan)
               ? "純粋な限界 " + targetsRateText(
                   plan.pureRate != null ? plan.pureRate
                     : plan.limit ? plan.limit.rate : plan.rate,
@@ -13491,7 +13530,7 @@
             ? "指定した資源は未使用"
             : check.reachable ? "指定ノードで達成可能"
             : "指定ノードでは達成不可");
-          if (planScaled(plan)) {
+          if (planScaledSeen(plan)) {
             echoParts.push((plan.targetCheck && !plan.targetCheck.reachable
                 ? "到達上限" : "指定レート")
               + "から -" + fmtLossPct(plan) + "%");
@@ -23793,11 +23832,15 @@
         layoutTransportTrack = null;
 
         var t = ITEMS[state.target];
+        /* a rate lowered by less than 0.01% for the clocks is still
+           the one that was asked for */
+        var asked = planScaled(plan) && !planScaledSeen(plan) && plan.pureRate != null;
+        var echo = { rate: asked ? plan.pureRate : plan.rate, demands: (asked ? plan.pureDemands : plan.demands) || null };
         var html = '<div class="target-echo layout-target" style="margin:0 0 12px">'
           + (plan.modeEff === "limit" && (plan.limit || plan.priorityInfo)
-            ? '<span class="lt-head">限界率：</span>' + targetsEchoHtml(plan.rate, plan.demands || null)
+            ? '<span class="lt-head">限界率：</span>' + targetsEchoHtml(echo.rate, echo.demands)
               + '<span class="lt-foot">で生産する工場ライン（'
-              + (planScaled(plan)
+              + (planScaledSeen(plan)
                 ? '純粋な限界 ' + esc(targetsRateText(
                     plan.pureRate != null ? plan.pureRate
                       : plan.limit ? plan.limit.rate : plan.rate,
@@ -23814,13 +23857,13 @@
                   : plan.priorityInfo && plan.priorityInfo.q != null
                     ? '優先確保後の残りで最大化' : '優先目標を確保')
               + '）</span></div>'
-            : '<span class="lt-head">目標：</span>' + targetsEchoHtml(plan.rate, plan.demands || null)
+            : '<span class="lt-head">目標：</span>' + targetsEchoHtml(echo.rate, echo.demands)
               + '<span class="lt-foot">で生産する工場ライン'
               + (function () {
                   var parts = [];
                   var ce = targetCheckEcho(plan);
                   if (ce) parts.push(ce);
-                  if (planScaled(plan)) {
+                  if (planScaledSeen(plan)) {
                     parts.push((plan.targetCheck && !plan.targetCheck.reachable
                         ? '到達上限 ' : '指定 ')
                       + targetsRateText(plan.pureRate != null ? plan.pureRate : state.rate,
@@ -25239,7 +25282,7 @@
         if (typeof remote.tier === "number" && isFinite(remote.tier)) state.tier = Math.min(9, Math.max(1, Math.floor(remote.tier)));
         if (typeof remote.nodeMaximize === "boolean") state.nodeMaximize = remote.nodeMaximize;
         if (typeof remote.recipeMix === "boolean") state.recipeMix = remote.recipeMix;
-        if (remote.nodeSpec && typeof remote.nodeSpec === "object") nodeSpec = normNodeSpec(remote.nodeSpec);
+        if (remote.nodeSpec && typeof remote.nodeSpec === "object") { nodeSpec = normNodeSpec(remote.nodeSpec); sampleNode = false; }
         renderTargetRows();
         syncPickerPressed();
         /* open the targets' tier groups, as a fresh load does */
@@ -25474,6 +25517,7 @@
         /* the edited counts (the limit's input) become the current
            specification; old trees recorded only effective counts,
            which stay the specification as before */
+        sampleNode = false;
         nodeSpec = snap.nodeSpecEdited ? normNodeSpec(snap.nodeSpecEdited)
           : normNodeSpec(snap.nodeSpec);
         layoutNodeEditedPin = snap.nodeSpecEdited ? normNodeSpec(snap.nodeSpecEdited) : {};
@@ -31484,7 +31528,7 @@
           if (typeof c[k] === "boolean") { state[k] = c[k]; changed = true; }
         });
         if (c.nodeSpec && typeof c.nodeSpec === "object") {
-          nodeSpec = normNodeSpec(c.nodeSpec); changed = true;
+          nodeSpec = normNodeSpec(c.nodeSpec); sampleNode = false; changed = true;
         }
         if (Array.isArray(c.alt)) {
           altAcquired = {};

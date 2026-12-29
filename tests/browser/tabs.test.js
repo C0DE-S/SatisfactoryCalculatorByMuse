@@ -977,3 +977,37 @@ test("配置レイアウト：階の数を増やすと、計算した工場を�
   await page.locator("#fp-floorcount").selectOption("3");
   assert.deepEqual((await plan()).floors, [edited, 0, 0]);
 });
+
+test("計算：初めて開いた画面では、品目を選ぶだけで必要なノードが入る", async (t) => {
+  const page = await openApp(t);
+  const pick = async (name) => {
+    await page.locator("#picker-search").fill(name);
+    await page.locator(".item-btn:visible", { hasText: name }).first().click();
+  };
+  const now = () => page.evaluate(() => ({ nodes: Object.keys(nodeSpec).sort(), rate: computePlan().rate, any: state.useUnresearchedAlt }));
+  await pick("モーター");
+  let got = await now();
+  assert.deepEqual(got.nodes, ["coal", "copper_ore", "iron_ore"]);
+  assert.ok(got.rate > 0);
+  // 使わなくなったノードは外れる
+  await pick("ケーブル");
+  assert.deepEqual((await now()).nodes, ["copper_ore"]);
+  // 研究が済んでいない品目は、ボタン1つで計算できる
+  await pick("カテリウムのインゴット");
+  assert.equal((await now()).rate, 0);
+  await page.locator("[data-research-any]").click();
+  got = await now();
+  assert.deepEqual(got.nodes, ["caterium_ore"]);
+  assert.ok(got.rate > 0 && got.any);
+  assert.equal(await page.locator("#alt-use-unresearched").getAttribute("aria-checked"), "true");
+  await page.locator(".toast button, #toast button").first().click();
+  assert.equal((await now()).any, false);
+  assert.equal(await page.locator("#alt-use-unresearched").getAttribute("aria-checked"), "false");
+  await page.locator("[data-research-go]").click();
+  assert.equal(await page.locator("#progsw-mam").getAttribute("aria-pressed"), "true");
+  // 自分でノードを決めたあとは、勝手に足さない
+  const own = await openApp(t, { conditions: { mode: "limit", tier: 4, nodeSpec: { iron_ore: { normal: 2 } }, targets: [{ id: "iron_plate" }] } });
+  await own.locator("#picker-search").fill("モーター");
+  await own.locator(".item-btn:visible", { hasText: "モーター" }).first().click();
+  assert.deepEqual(await own.evaluate(() => Object.keys(nodeSpec)), ["iron_ore"]);
+});

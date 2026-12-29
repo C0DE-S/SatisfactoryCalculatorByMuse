@@ -39,13 +39,17 @@ function fmtLossPct(plan) {
 function planScaled(plan) {
   return plan.cleanScale != null && plan.cleanScale < 1 - 1e-12;
 }
+/* ... by enough to be worth a figure beside the rate */
+function planScaledSeen(plan) { return plan.cleanScale != null && plan.cleanScale < 0.9999; }
 /* one line on how far the rounded clocks may drift from the
    nominal rate; empty for an exact plan, which has no drift.
    In percent, since nobody types ppm into the game */
 function clockDriftNote(plan) {
-  if (!(plan && plan.clockErrorPpm > 0)) return "";
+  var ppm = !plan ? 0 : plan.clockErrorPpm > 0 ? plan.clockErrorPpm
+    : planScaled(plan) && !planScaledSeen(plan) ? 100 : 0;
+  if (!ppm) return "";
   return "クロックは、ゲームで入力できる0.0001%刻みに丸めてあります。計算した数とのずれは"
-    + (plan.clockErrorPpm <= 100 ? "0.01%以下" : "最大" + (Math.ceil(plan.clockErrorPpm / 100) / 100) + "%") + "です。";
+    + (ppm <= 100 ? "0.01%以下" : "最大" + (Math.ceil(ppm / 100) / 100) + "%") + "です。";
 }
 function unit(id) { return ITEMS[id].fluid ? "m³/分" : "個/分"; }
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
