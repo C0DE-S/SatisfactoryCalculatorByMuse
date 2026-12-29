@@ -1156,3 +1156,19 @@ test("配置レイアウト：手で並べた工場は作るものの名前で�
   await page.locator("#confirm-yes").tap();
   assert.equal((await names()).length, 2);
 });
+
+test("配置レイアウト：奥に場所がなくなった大きな工場も、下の余白や別の階に離さず近くに足す", async (t) => {
+  const page = await openApp(t, {});
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  const got = await page.evaluate(() => {
+    fpItems().push({ t: "manufacturer", p: "radio_control_unit", x: 40, y: 40, r: 0 });
+    fpSetSel([0]);
+    fpAddChain();
+    const low = Math.max(...fpItems().map((it) => it.y));
+    return { floors: balState.floor.floors.length, last: fpItems().find((it) => it.y === low).p, cols: balState.floor.cols };
+  });
+  assert.equal(got.floors, 1);
+  assert.equal(got.last, "radio_control_unit");
+  assert.ok(got.cols < 30, "横" + got.cols + "マス");
+});
