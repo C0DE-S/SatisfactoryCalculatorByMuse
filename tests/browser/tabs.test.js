@@ -1402,4 +1402,10 @@ test("配置レイアウト：配置不可エリアは、図の上をなぞっ�
   await drag(56, 40, 79, 60);
   assert.equal((await areas()).length, 1);
   assert.match(await page.locator("#fp-sel-lab").textContent(), /機械のある所/);
+  // 囲んだあと、計算した工場をよけて並べられる
+  await page.evaluate(() => { fpItems().length = 0; fpItems().push({ t: "blocked", x: 20, y: 14, r: 0, w: 24, h: 12 }); fpPick = null; renderFloor(); });
+  await page.locator("#fp-auto").click();
+  assert.ok(await page.evaluate(() => fpItems().length > 1 && fpItems().every((it, k) => fpFits(it.t, it.x, it.y, it.r, k, it))));
+  await page.locator("#fp-undo").click();
+  assert.equal(await page.evaluate(() => fpItems().length), 1);
 });
