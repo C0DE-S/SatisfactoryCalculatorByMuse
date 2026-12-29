@@ -42,7 +42,7 @@
    and scale() so measured geometry can be unscaled. */
 function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
   var ready = false;
-  var natW = 0, natH = 0, fit = 1, min = 1, max = 1, s = 1, tx = 0, ty = 0;
+  var natW = 0, natH = 0, fit = 1, start = 1, min = 1, max = 1, s = 1, tx = 0, ty = 0;
   var lastTransform = "";
   /* the part of the viewport nothing covers (the layout tab's
      plan window rides over it), as an inset per side */
@@ -55,7 +55,7 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
   }
   function goHome() {
     if (opts && opts.wholeHome) showWhole();
-    else { s = fit; tx = pad.left; ty = pad.top; }
+    else { s = start; tx = pad.left; ty = pad.top; }
     apply();
     homeAt = { s: s, tx: tx, ty: ty };
   }
@@ -66,7 +66,12 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
   /* opts.mapOnly: a drag inside is always the diagram's and one
      outside always the page's. Without it the box hands a
      vertical drag to the page while there is no pan room */
-  function ownsTouch() { return !!(opts && opts.mapOnly) || panRoom(); }
+  function ownsTouch() {
+    /* only wider than its box: sideways is the diagram's, up and
+       down stay the page's */
+    if (start > fit && natH * s <= view.clientHeight + 1) return false;
+    return !!(opts && opts.mapOnly) || panRoom();
+  }
   function apply() {
     /* half a screen of overscroll room on every side: at the
        fitted scale the canvas is exactly the viewport's width,
@@ -129,7 +134,11 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
        layout tab) keeps that height, and apply() clamps
        the pan against the real clientHeight either way */
     view.style.height = "";
+    /* a canvas too wide to be read when it fits starts at a
+       readable size instead, and is panned */
+    start = Math.max(fit, opts && opts.readable ? opts.readable() : 0);
     var fitH = Math.round(natH * fit);
+    if (start > fit) fitH = Math.ceil(natH * start);
     if (opts && opts.maxFitHeight) fitH = Math.min(fitH, opts.maxFitHeight());
     if (opts && opts.fitHeight) fitH = opts.fitHeight();
     view.style.minHeight = fitH + "px";

@@ -223,8 +223,11 @@ function renderBalOutput() {
      column keeps a readable pitch, however many outputs the
      split tree has. The plate shows a fitted view of this
      canvas and the rest is reached by zooming and panning */
-  var natW = Math.max(640, K * 40);
+  var cardW = dg.clientWidth || (window.innerWidth || 920) - 22;
   var Tp = T * K / N, leaf = T / N, R = leaf * r;
+  /* a phone's card shows it at full size where the rates fit
+     between the drops */
+  var natW = Math.max(Math.min(640, Math.max(cardW - 2, K * (fmt(leaf).length * 6 + 16))), K * 40, m * 64);
   var mergers = (m - 1) + (r > 0 ? r : 0);
   st.innerHTML = '<div class="stats">'
     + '<div class="stat"><div class="k">合計入力</div><div class="v num">' + fmt(T) + '<span class="u">個/分</span></div></div>'

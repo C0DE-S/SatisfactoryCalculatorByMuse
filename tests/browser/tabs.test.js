@@ -951,7 +951,11 @@ test("配電マップ：列が多くても、開いたときに全体が見え�
     await page.locator("#toolsw-power").click();
     const sizes = () => page.evaluate(() => ["pow-view", "pow-canvas"].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().width)));
     const [view, map] = await sizes();
-    assert.ok(map > 0 && map <= view + 1, `図 ${map}px、枠 ${view}px`);
+    // スマホでは文字が読める大きさから始め、横になぞって見る（縦はページのスクロール）
+    if (phone) {
+      assert.ok(await page.evaluate(() => document.querySelector(".pw-col-lab").getBoundingClientRect().height) >= 9);
+      assert.equal(await page.locator("#pow-view").evaluate((el) => el.style.touchAction), "pan-y");
+    } else assert.ok(map > 0 && map <= view + 1, `図 ${map}px、枠 ${view}px`);
     await page.locator("#pow-zin").click();
     assert.ok((await sizes())[1] > map);
     await page.locator("#pow-zfit").click();
@@ -1347,4 +1351,16 @@ test("配置レイアウト：左端が画面の外に出た列の名前は、�
   });
   assert.ok(rows.length, "左端が隠れた列がない");
   assert.ok(rows.every((r) => Math.abs(r.at) < 1.5), JSON.stringify(rows));
+});
+
+test("バランサー：スマホでも、設計図の数字が縮まずに読める", async (t) => {
+  const page = await openApp(t, { phone: true });
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-balancer").click();
+  const view = await page.evaluate(() => {
+    const canvas = document.getElementById("bal-canvas"), box = document.getElementById("bal-view");
+    return { scale: canvas.getBoundingClientRect().width / canvas.offsetWidth, out: canvas.getBoundingClientRect().width - box.clientWidth };
+  });
+  assert.ok(view.scale > 0.95, `倍率 ${view.scale}`);
+  assert.ok(view.out <= 1);
 });

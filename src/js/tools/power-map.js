@@ -239,7 +239,9 @@ function renderPowOutput() {
   setupDiagramView(document.getElementById("pow-view"), document.getElementById("pow-canvas"),
     document.getElementById("pow-zin"), document.getElementById("pow-zout"), document.getElementById("pow-zfit"), null,
     /* the whole map across the card, a small one not blown up */
-    { natWidth: function (viewW) { return Math.max(W, Math.round(viewW / 1.4)); } });
+    { natWidth: function (viewW) { return Math.max(W, Math.round(viewW / 1.4)); },
+      /* a phone would show the whole map in letters of 5px */
+      readable: function () { return window.innerWidth <= 560 ? 0.72 : 0; } });
 }
 /* a column is nine letters wide */
 function powLabel(name) {

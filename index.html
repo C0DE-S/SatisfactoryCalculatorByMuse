@@ -26655,8 +26655,11 @@
            column keeps a readable pitch, however many outputs the
            split tree has. The plate shows a fitted view of this
            canvas and the rest is reached by zooming and panning */
-        var natW = Math.max(640, K * 40);
+        var cardW = dg.clientWidth || (window.innerWidth || 920) - 22;
         var Tp = T * K / N, leaf = T / N, R = leaf * r;
+        /* a phone's card shows it at full size where the rates fit
+           between the drops */
+        var natW = Math.max(Math.min(640, Math.max(cardW - 2, K * (fmt(leaf).length * 6 + 16))), K * 40, m * 64);
         var mergers = (m - 1) + (r > 0 ? r : 0);
         st.innerHTML = '<div class="stats">'
           + '<div class="stat"><div class="k">合計入力</div><div class="v num">' + fmt(T) + '<span class="u">個/分</span></div></div>'
@@ -27063,7 +27066,7 @@
          and scale() so measured geometry can be unscaled. */
       function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
         var ready = false;
-        var natW = 0, natH = 0, fit = 1, min = 1, max = 1, s = 1, tx = 0, ty = 0;
+        var natW = 0, natH = 0, fit = 1, start = 1, min = 1, max = 1, s = 1, tx = 0, ty = 0;
         var lastTransform = "";
         /* the part of the viewport nothing covers (the layout tab's
            plan window rides over it), as an inset per side */
@@ -27076,7 +27079,7 @@
         }
         function goHome() {
           if (opts && opts.wholeHome) showWhole();
-          else { s = fit; tx = pad.left; ty = pad.top; }
+          else { s = start; tx = pad.left; ty = pad.top; }
           apply();
           homeAt = { s: s, tx: tx, ty: ty };
         }
@@ -27087,7 +27090,12 @@
         /* opts.mapOnly: a drag inside is always the diagram's and one
            outside always the page's. Without it the box hands a
            vertical drag to the page while there is no pan room */
-        function ownsTouch() { return !!(opts && opts.mapOnly) || panRoom(); }
+        function ownsTouch() {
+          /* only wider than its box: sideways is the diagram's, up and
+             down stay the page's */
+          if (start > fit && natH * s <= view.clientHeight + 1) return false;
+          return !!(opts && opts.mapOnly) || panRoom();
+        }
         function apply() {
           /* half a screen of overscroll room on every side: at the
              fitted scale the canvas is exactly the viewport's width,
@@ -27150,7 +27158,11 @@
              layout tab) keeps that height, and apply() clamps
              the pan against the real clientHeight either way */
           view.style.height = "";
+          /* a canvas too wide to be read when it fits starts at a
+             readable size instead, and is panned */
+          start = Math.max(fit, opts && opts.readable ? opts.readable() : 0);
           var fitH = Math.round(natH * fit);
+          if (start > fit) fitH = Math.ceil(natH * start);
           if (opts && opts.maxFitHeight) fitH = Math.min(fitH, opts.maxFitHeight());
           if (opts && opts.fitHeight) fitH = opts.fitHeight();
           view.style.minHeight = fitH + "px";
@@ -27671,7 +27683,9 @@
         setupDiagramView(document.getElementById("pow-view"), document.getElementById("pow-canvas"),
           document.getElementById("pow-zin"), document.getElementById("pow-zout"), document.getElementById("pow-zfit"), null,
           /* the whole map across the card, a small one not blown up */
-          { natWidth: function (viewW) { return Math.max(W, Math.round(viewW / 1.4)); } });
+          { natWidth: function (viewW) { return Math.max(W, Math.round(viewW / 1.4)); },
+            /* a phone would show the whole map in letters of 5px */
+            readable: function () { return window.innerWidth <= 560 ? 0.72 : 0; } });
       }
       /* a column is nine letters wide */
       function powLabel(name) {
