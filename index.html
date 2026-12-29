@@ -2198,8 +2198,8 @@
       .fp-pick-item { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
       .fp-pick-item[hidden] { display: none; }
       .fp-pick-item .bal-select { flex: 1; min-width: 0; }
-      .fp-palette { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-      .fp-palette .alt-filter .fp-dim { font-family: "Rajdhani", sans-serif; font-weight: 700; opacity: .75; margin-left: 5px; }
+      .fp-palette { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+      .fp-palette .alt-filter .fp-dim { font-family: "Rajdhani", sans-serif; font-weight: 700; opacity: .75; }
       .fp-actions { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
       .fp-actions .bal-zbtn { font-family: inherit; font-size: 12.5px; min-height: 36px; }
       /* the status line keeps its own row whether or not it has
@@ -2299,7 +2299,9 @@
       /* palette chip: the glyph dot and the name share one flex
          row, so their vertical centres agree mechanically at
          any font size — no hand-tuned vertical-align offset */
-      .fp-palette .alt-filter { display: inline-flex; align-items: center; }
+      .fp-palette .alt-filter { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 7px; align-items: center; text-align: left; border-radius: 6px; padding: 5px 8px; line-height: 1.35; }
+      .fp-palette .alt-filter .fp-dot { grid-row: 1 / 3; margin: 0; width: 24px; height: 24px; font-size: 13px; }
+      .fp-pal-sub { grid-column: 2; display: flex; gap: 8px; white-space: nowrap; }
       /* a machine whose name does not fit its rectangle (the
          measured name box, counter-rotated, against the
          footprint — fpFitLabel) shows the glyph instead of a
@@ -2369,7 +2371,7 @@
       .fp-float .alt-filter { pointer-events: auto; min-width: 44px; justify-content: center; }
       .fp-actions .fp-auto, .fp-actions .fp-done { border-color: var(--orange); background: var(--orange); color: var(--orange-ink); }
       .fp-palette .alt-filter .fp-remain { display: inline-block; min-width: 3.8em;
-        color: var(--orange); font-weight: 700; margin-left: 5px; }
+        color: var(--orange); font-weight: 700; }
       .fp-palette .alt-filter[aria-pressed="true"] .fp-remain { color: inherit; }
       .fp-palette .alt-filter.done { opacity: .5; }
       /* rotate / delete carry an SVG icon beside the word, in
@@ -2411,6 +2413,7 @@
       }
       @media (max-width: 359px) {
         .fp-grid-card .bal-zbtn { padding-inline: 7px; font-size: 12px; }
+        .fp-grid-card .fp-open { padding-inline: 4px; font-size: 11px; letter-spacing: 0; }
         .fp-grid-card .fp-bar { column-gap: 4px; }
         .fp-grid-card .fp-bar .bal-zbtn { padding: 4px 0; font-size: 11px; }
         .fp-grid-card .fp-bar .fp-done { font-size: 10px; letter-spacing: 0; }
@@ -29312,11 +29315,11 @@
               + '" aria-pressed="' + (fpPick === m.id ? "true" : "false") + '">'
               + '<span class="fp-dot" style="background:' + m.c + '">'
               + m.g + "</span>"
-              + m.ja + '<span class="fp-dim">' + m.mw + "×" + m.md + "m</span>"
+              + '<span class="fp-pal-name">' + m.ja + '</span><span class="fp-pal-sub"><span class="fp-dim">' + m.mw + "×" + m.md + "m</span>"
               + (remain !== null
                 ? '<span class="fp-remain">' + (placed[m.id] > f.need[m.id] ? (placed[m.id] - f.need[m.id]) + "台多い"
                   : "残り" + remain) + "</span>" : "")
-              + "</button>";
+              + "</span></button>";
           }).join("");
           pal.querySelectorAll("[data-fp-pick]").forEach(function (btn) {
             btn.addEventListener("click", function (ev) {

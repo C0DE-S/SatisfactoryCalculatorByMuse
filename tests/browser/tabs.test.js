@@ -1663,3 +1663,15 @@ test("配置レイアウト：発電機だけの図は、発電量が出て、�
   await page.locator('[data-gen-place="geothermal_generator"]').click();
   assert.deepEqual(await page.evaluate(() => { const c = fpPlacedCounts(); return [c.geothermal_generator, c.power_storage]; }), [2, 4]);
 });
+
+test("配置レイアウト：幅の狭いスマホでも、機械の一覧は2列で、名前もボタンの文字も切れない", async (t) => {
+  const page = await openApp(t, { viewport: { width: 320, height: 568 } });
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-hand").click();
+  assert.deepEqual(await page.evaluate(() => {
+    const chips = [...document.querySelectorAll("#fp-palette .alt-filter")];
+    return { cols: new Set(chips.map((b) => Math.round(b.getBoundingClientRect().left))).size,
+      cut: chips.concat(document.getElementById("fp-open")).filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent) };
+  }), { cols: 2, cut: [] });
+});
