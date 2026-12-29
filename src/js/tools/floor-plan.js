@@ -780,7 +780,10 @@ var fpZoom = 1, fpZoomTimer = 0;
 /* names, port marks and edges keep their size on screen
    (--fp-z in the stylesheet), so zooming in makes room for
    names instead of blowing the marks up */
-function fpZoomed(scale, tx, left) {
+var FP_IDLE = ["機械をドラッグで移動、上の名前をドラッグで列ごと移動", "図の移動：ホイール、またはスペースを押しながらドラッグ"];
+function fpIdleHint() { return FP_IDLE[fpZoom > 1.01 ? 1 : 0]; }
+function fpZoomed(scale, tx, left, width) {
+  fpViewW = width;
   fpViewL = (left - tx) / scale;
   var same = scale === fpZoom;
   fpZoom = scale;
@@ -788,25 +791,35 @@ function fpZoomed(scale, tx, left) {
   if (same) return;
   document.getElementById("fp-grid").style.setProperty("--fp-z", scale);
   clearTimeout(fpZoomTimer);
-  fpZoomTimer = setTimeout(fpFitAll, 80);
+  fpZoomTimer = setTimeout(function () {
+    fpFitAll();
+    var lab = document.getElementById("fp-sel-lab");
+    /* zooming in is past what the last notice was about */
+    var idle = !fpNarrow() && !fpSelList.length && !fpPick && !fpPasteGroup && fpItems().length;
+    if (idle && fpZoom > 1.01 && lab.textContent === fpNotice) fpNotice = "";
+    if (idle && !fpNotice) lab.textContent = lab.title = fpIdleHint();
+  }, 80);
 }
 /* the name of a row that runs off the left of the view stays at
    the view's edge, for as long as some of its machines show */
-var fpViewL = 0, fpCaps = [];
+var fpViewL = 0, fpViewW = 0, fpCaps = [];
 function fpReadCaptions() {
-  var grid = document.getElementById("fp-grid"), px = grid.offsetWidth / 8 / balState.floor.cols;
-  fpCaps = Array.prototype.map.call(grid.querySelectorAll(".fp-cap"), function (el) {
-    var ends = el.getAttribute("data-fp-ends").split(",");
-    return { el: el, l: ends[0] * px, r: ends[1] * px, end: ends[2] * px, at: 0 };
+  fpCaps = Array.prototype.map.call(document.querySelectorAll("#fp-grid .fp-cap"), function (el) {
+    var ends = el.getAttribute("data-fp-ends").split(",").map(Number);
+    return { el: el, l: ends[0], r: ends[1], end: ends[2], at: 0 };
   });
   fpPinCaptions();
 }
 function fpPinCaptions() {
+  /* metres to the grid's own px, which change with the room the
+     window beside it leaves */
+  var px = fpViewW / 8 / balState.floor.cols;
+  if (!px) return;
   fpCaps.forEach(function (c) {
-    var at = Math.max(0, Math.min(fpViewL - c.l, c.r - c.l - 20 / fpZoom));
-    if (at === c.at) return;
-    c.at = at;
-    c.el.style.maxWidth = c.end - c.l - at + "px";
+    var at = Math.max(0, Math.min(fpViewL - c.l * px, (c.r - c.l) * px - 20 / fpZoom));
+    if (at === c.at && (!at || px === c.px)) return;
+    c.at = at; c.px = px;
+    c.el.style.maxWidth = (c.end - c.l) * px - at + "px";
     c.el.style.transform = "translate(" + at + "px, -100%)";
   });
 }
@@ -1285,7 +1298,7 @@ function renderFloor() {
           : fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をクリック（正面：" + fpFrontDir(fpRot) + "）。ドラッグで何台も並べられます")
         : fpNarrow() ? (fpItems().length ? "機械か上の名前をなぞると移動／空き：図を移動"
           : floorWindowFolded() ? "「機械・設定を開く」で機械を選び、図をタップ" : "機械を選び、図をタップして置きます")
-        : fpItems().length ? "機械をドラッグで移動、上の名前をドラッグで列ごと移動"
+        : fpItems().length ? fpIdleHint()
         : "左の一覧から機械を選んで図をクリックするか、図へドラッグして置きます"))));
     lab.title = lab.textContent;
   }
@@ -1484,13 +1497,21 @@ function initFloor() {
      one-finger pan and pinch — a phone has no space key */
   var fpSpaceDown = false;
   function fpSpacePan(e) {
-    return e.pointerType === "touch" || fpSpaceDown;
+    return e.pointerType === "touch" || fpSpaceDown || e.button === 1;
   }
+  /* the middle button pans too, without the browser's own
+     scrolling from it */
+  document.getElementById("fp-grid-wrap").addEventListener("mousedown", function (ev) {
+    if (ev.button === 1) ev.preventDefault();
+  });
   document.addEventListener("keydown", function (ev) {
     if ((ev.key !== " " && ev.code !== "Space") || openModal()) return;
     if (currentTab !== "tools" || balState.tool !== "floor") return;
     var t = ev.target;
-    if (t && (t.isContentEditable || t.tagName === "TEXTAREA"
+    /* a button just pressed (+) keeps the focus: with the pointer
+       over the grid the key is for the grid, not that button */
+    if (t && t.tagName === "BUTTON" && document.getElementById("fp-grid-wrap").matches(":hover")) t.blur();
+    else if (t && (t.isContentEditable || t.tagName === "TEXTAREA"
         || t.tagName === "SELECT" || t.tagName === "BUTTON"
         || t.tagName === "INPUT")) return;
     ev.preventDefault(); /* no page scroll while panning */
@@ -1535,11 +1556,12 @@ function initFloor() {
       edgeRoom: function () { return fpNarrow() ? 40 : null; },
       inset: viewRoom,
       panGate: fpSpacePan,
+      wheelPans: true,
       interactive: function (e) {
         if (!e.target.closest) return false;
         /* space held: grab anywhere and pan, machines
            included — nothing here is interactive then */
-        if (e.pointerType !== "touch" && fpSpaceDown) return false;
+        if (e.pointerType !== "touch" && (fpSpaceDown || e.button === 1)) return false;
         if (e.target.closest("[data-fp-i], [data-fp-run]")) return true;
         if (fpPick === "blocked") return !!e.target.closest("#fp-grid");
         /* an empty-grid drag without space is a rubber-band
