@@ -197,10 +197,12 @@ function pinAllocation(snap) {
   var kind = validAllocation(snap.allocation);
   layoutAllocPin = kind === "share" ? null : kind || "legacy";
   layoutWeightPin = kind === "share" ? validAllocWeights(snap.allocWeights) || null : null;
+  layoutSparePin = snap.spare !== true;
 }
 function clearAllocationPin() {
   layoutAllocPin = null;
   layoutWeightPin = null;
+  layoutSparePin = false;
 }
 function targetsPayload() {
   return targetList().map(function (t) {

@@ -427,6 +427,54 @@ function priorityScaleLimit(base, increment, ovr, cap) {
    scales the unchecked side down uniformly, and slack a
    byproduct credit leaves behind raises every growing
    target by the same scale width (caps respected). */
+/* once the nodes are shared out, what the steps give off beyond
+   the need still stands: plastic left over where coke is made, or
+   the residue more coke could be made of. A target that grows on
+   that alone, drawing nothing more of the nodes, takes it, so the
+   output reads as the target's and not as a leftover. The targets
+   that can grow so rise together, each by the same scale width,
+   until one of the leftovers is used up, and so on round by round */
+function growOnSpare(rows, demandsAt, supply, ovr) {
+  function solveWith(growing, width) {
+    var demands = demandsAt();
+    growing.forEach(function (row) { demands[row.t.id] += row.w * width; });
+    var res = solveMulti(demands, { targetId: state.target,
+      targetIds: targetIdsOf(demands), ovr: ovr, flowsOnly: true });
+    return { raws: ratesOf(res.raws), spare: ratesOf(res.surplus),
+      settled: res.settled, forbidden: limitForbiddenRaws(res).length };
+  }
+  function ratesOf(list) {
+    var out = {};
+    list.forEach(function (r) { out[r.id] = r.rate; });
+    return out;
+  }
+  for (var round = 0; round < 32; round++) {
+    var now = solveWith([], 0);
+    if (now.forbidden || !now.settled || !Object.keys(now.spare).length) return;
+    var free = function (at) {
+      return at.settled && !at.forbidden && Object.keys(supply).every(function (id) {
+        return (at.raws[id] || 0) <= (now.raws[id] || 0) + 1e-9 * Math.max(1, supply[id]);
+      });
+    };
+    var probe = 1e-3;
+    var growing = rows.filter(function (row) {
+      return row.x > 0 && row.x < row.cap && free(solveWith([row], probe));
+    });
+    if (!growing.length) return;
+    var at = solveWith(growing, probe);
+    if (!free(at)) { growing = growing.slice(0, 1); at = solveWith(growing, probe); }
+    /* the first leftover to run out ends the round */
+    var width = Infinity;
+    Object.keys(now.spare).forEach(function (id) {
+      var used = (now.spare[id] - (at.spare[id] || 0)) / probe;
+      if (used > 1e-9) width = Math.min(width, now.spare[id] / used);
+    });
+    if (!isFinite(width)) return;
+    for (var cut = 0; cut < 40 && !free(solveWith(growing, width)); cut++) width /= 2;
+    if (cut === 40 || !(width > 1e-9)) return;
+    growing.forEach(function (row) { row.x += width; });
+  }
+}
 function waterfillUnchecked(secured, unchecked, ovr) {
   var supply = specifiedNodeSupply();
   var baseRes = solveMulti(secured, { targetId: state.target,
@@ -599,6 +647,7 @@ function waterfillUnchecked(secured, unchecked, ovr) {
     }
   }
   rows.forEach(function (row) { if (row.x < 1e-9) row.x = 0; });
+  if (!layoutSparePin) growOnSpare(rows, demandsAt, supply, ovr);
   var demands = demandsAt();
   var joint = solveMulti(demands, { targetId: state.target,
     targetIds: targetIdsOf(demands), ovr: ovr });

@@ -728,3 +728,21 @@ test("副産物が余るほど出る品目を目標に足しても、ほかの�
   assert.equal(p.demands.diamond, 121.06);
   assert.ok(p.res.surplus.find((s) => s.id === "heavy_oil_residue").rate > 1000);
 });
+
+test("ノード限界では、副産物からできる分も余剰に回さず目標に数える", () => {
+  const app = loadApp();
+  const p = () => plan(app, { ...ALL_OPEN, mode: "limit", depth: "off", ocCap: 1,
+    targets: [{ id: "plastic", rate: 10 }, { id: "petroleum_coke", rate: 10 }],
+    nodeSpec: { crude_oil: { normal: 2 } } });
+  const spare = (r) => r.res.surplus.some((s) => s.id === "plastic" && s.rate > 1e-3);
+  const now = p();
+  assert.deepEqual([now.demands.plastic, now.demands.petroleum_coke].map(Math.round), [160, 240]);
+  assert.equal(spare(now), false);
+  // 以前の版で作った配置は、作ったときの数のまま開く
+  app.pinAllocation({ allocation: "share" });
+  const old = p();
+  assert.equal(Math.round(old.demands.plastic * 1000), 117551);
+  assert.equal(spare(old), true);
+  app.pinAllocation({ allocation: "share", spare: true });
+  assert.equal(Math.round(p().demands.plastic), 160);
+});

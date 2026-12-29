@@ -25,7 +25,7 @@ function ghSafeName(name) {
 function ghCurrentSnapshot() {
   if (layoutSnapshot) return JSON.parse(JSON.stringify(layoutSnapshot));
   return {
-    target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: true, byproducts: true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, ocCap: state.ocCap, flowUnit: state.flowUnit,
+    target: state.target, rate: state.rate, rateText: state.rateText || undefined, targets: targetsPayload(), mode: state.mode, targetCap: true, byproducts: true, allocation: allocationMark(), allocWeights: allocationWeights() || undefined, spare: true, ocCap: state.ocCap, flowUnit: state.flowUnit,
     useUnresearchedAlt: state.useUnresearchedAlt,
     nodeMaximize: state.nodeMaximize,
     nodeSpecEdited: JSON.parse(JSON.stringify(nodeSpec)),
@@ -55,6 +55,7 @@ function treePayload(name) {
        allocation they were generated with */
     allocation: validAllocation(snap.allocation),
     allocWeights: validAllocWeights(snap.allocWeights),
+    spare: snap.spare === true ? true : undefined,
     ocCap: [1.5, 2, 2.5].indexOf(snap.ocCap) !== -1 ? snap.ocCap : undefined,
     flowUnit: snap.flowUnit === FLOW_UNIT ? FLOW_UNIT : undefined,
     useUnresearchedAlt: snap.useUnresearchedAlt === true ? true : undefined,

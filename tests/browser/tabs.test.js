@@ -854,6 +854,37 @@ test("配置レイアウト：スマホで土台が広がっても、説明の�
   }));
 });
 
+test("配置レイアウト：小さいスマホでも、選んだ列とつながる列は説明の窓の下に入らず、隠れた列は引き出せる", async (t) => {
+  const page = await openApp(t, { viewport: { width: 375, height: 667 },
+    conditions: { mode: "target", tier: 5, targets: [{ id: "motor", rate: 5 }] } });
+  await tab(page, "tools");
+  await page.locator("#toolsw-floor").click();
+  await page.evaluate(() => openFloorWithPlan());
+  const under = (q) => page.evaluate((q) => {
+    const b = document.getElementById("fp-flow").getBoundingClientRect();
+    return [...document.querySelectorAll(q)].filter((el) => {
+      const m = el.getBoundingClientRect();
+      return m.right > b.left + 1 && m.left < b.right - 1 && m.bottom > b.top + 1 && m.top < b.bottom - 1;
+    }).length;
+  }, q);
+  const caps = page.locator("#fp-grid .fp-cap");
+  // 鉄のロッドはネジとローターの両方に届くので、間がいちばん空く
+  for (const name of [/^鉄のロッド/, /^モーター/, /^ローター/]) {
+    await caps.filter({ hasText: name }).first().dispatchEvent("click");
+    assert.equal(await under("#fp-grid .sel, #fp-grid .flow-from, #fp-grid .flow-to"), 0, String(name));
+  }
+  // 窓の下に残った列は、図を引けば全部出てくる
+  await page.keyboard.press("Escape");
+  await caps.first().dispatchEvent("click");
+  assert.ok(await under("#fp-grid .fp-mach") > 0);
+  await page.evaluate(() => fpViewCtrl.shift(-1000));
+  assert.equal(await under("#fp-grid .fp-mach"), 0);
+  // 選び終えると、図は元の範囲に戻る
+  await page.keyboard.press("Escape");
+  assert.ok(await page.evaluate(() => document.getElementById("fp-grid").getBoundingClientRect().top
+    >= document.getElementById("fp-grid-wrap").getBoundingClientRect().top - 41));
+});
+
 test("配置レイアウト：建てた列に印を付けると、必要な素材が残りの分だけになる", async (t) => {
   const page = await openApp(t, { conditions: { mode: "target", tier: 6, targets: [{ id: "motor", rate: 5 }] } });
   await page.evaluate(() => openFloorWithPlan());

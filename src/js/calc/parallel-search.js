@@ -88,6 +88,7 @@ function exactWorkerMain() {
         layoutLegacyTargetPin = !!m.layoutLegacyTargetPin;
         layoutLegacyWastePin = !!m.layoutLegacyWastePin;
         layoutAllocPin = m.layoutAllocPin || null;
+        layoutSparePin = !!m.layoutSparePin;
         layoutWeightPin = m.layoutWeightPin || null;
         layoutNodeEditedPin = m.layoutNodeEditedPin; layoutTransportPin = m.layoutTransportPin;
         layoutClockPin = m.layoutClockPin; layoutCapPin = m.layoutCapPin;
@@ -137,7 +138,7 @@ function exactWorkerSource() {
     targetDemandsAt, targetRateAt, isPriorityRow, priorityActive,
     typedDemands, targetDifficulty, difficultyShare, shareWeights, targetWeight, shareScore, uncheckedActive, allocationActive,
     scaleDemands, representativeRate, priorityScaleLimit,
-    waterfillUnchecked, prioritySolve, targetIdsOf,
+    growOnSpare, waterfillUnchecked, prioritySolve, targetIdsOf,
     tierCap, researchNameDone, altResearchOk, altOwned, altUsable, searchScaleRate,
     altAsOvr, solveLinear, recipeLoops, loopGains, assignmentHasCycle, objectiveOf, evalAssignment, evalAssignmentSoft, objBetter,
     stageFoundations, bestSnapBetter, createExactSearch];
@@ -146,7 +147,7 @@ function exactWorkerSource() {
     + "BASE_RESEARCH={},SEED_MAPS={},MINERS=[],PURITIES=[],OC_RESEARCH=\"\",MAM_BY_NAME={},"
     + "ALT_BY_ID={},ALT_BY_OUT={};\n"
     + "var state=null,altAcquired={},researchDone={},nodeSpec={},layoutNodePin=null,layoutLegacyTargetPin=false,layoutLegacyWastePin=false,"
-    + "layoutAllocPin=null,layoutWeightPin=null,layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
+    + "layoutAllocPin=null,layoutSparePin=false,layoutWeightPin=null,layoutNodeEditedPin=null,layoutTransportPin=null,layoutClockPin=null,layoutCapPin=null;\n"
     + "var clockCapPin=null,lineClockCaps=new WeakMap(),transportCapTier=9,tapsFitCache={},tapsFitCount=0,autoSpecOverride=null,usedSpecOverride=null,MINED=null;\n"
     + "var difficultyCache={},DIFFICULTY_POWER=" + DIFFICULTY_POWER + ",RECIPE_TIER=" + JSON.stringify(RECIPE_TIER) + ";\n"
     + "var BELTS=" + JSON.stringify(BELTS) + ",PIPES=" + JSON.stringify(PIPES) + ";\n"
@@ -378,6 +379,7 @@ function createParallelExactSearch(limits) {
       layoutLegacyTargetPin: layoutLegacyTargetPin,
       layoutLegacyWastePin: layoutLegacyWastePin,
       layoutAllocPin: layoutAllocPin,
+      layoutSparePin: layoutSparePin,
       /* worked out here: the workers do not carry the program */
       layoutWeightPin: cloneForWorker(allocationWeights()),
       layoutNodeEditedPin: cloneForWorker(layoutNodeEditedPin),
@@ -467,7 +469,7 @@ function depthJa(id) {
 }
 function optimizedOverrides() {
   if (layoutOvrPin) return layoutOvrPin;
-  var key = [JSON.stringify(targetList()), state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", layoutLegacyTargetPin ? "legacyTarget" : "", layoutLegacyWastePin ? "legacyWaste" : "", layoutAllocPin || "", JSON.stringify(nodeSpec),
+  var key = [JSON.stringify(targetList()), state.mode, state.ocCap, state.flowUnit, layoutClockPin || "", layoutCapPin || "", layoutLegacyTargetPin ? "legacyTarget" : "", layoutLegacyWastePin ? "legacyWaste" : "", layoutAllocPin || "", layoutSparePin ? "noSpare" : "", JSON.stringify(nodeSpec),
     state.useUnacquiredAlt ? "1" : "0", searchDepth === "off" ? "off" : "small",
     state.tier, state.useTierAlt ? "1" : "0", state.useUnresearchedAlt ? "1" : "0",
     state.nodeMaximize ? "1" : "0", state.recipeMix ? "1" : "0",
@@ -527,7 +529,7 @@ function computePlan() {
     state.nodeMaximize ? "1" : "0",
     layoutClockPin || "", layoutCapPin || "",
     layoutLegacyTargetPin ? "legacyTarget" : "", layoutLegacyWastePin ? "legacyWaste" : "",
-    layoutAllocPin || "", JSON.stringify(allocationWeights()),
+    layoutAllocPin || "", layoutSparePin ? "noSpare" : "", JSON.stringify(allocationWeights()),
     JSON.stringify(nodeSpec),
     JSON.stringify(layoutNodePin), JSON.stringify(layoutNodeEditedPin),
     JSON.stringify(layoutTransportPin),
