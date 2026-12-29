@@ -1238,9 +1238,8 @@ function renderFloor() {
         ? (fpNarrow() ? "空きをタップすると、そこへ移動（正面：" : fpNameOf(fpItems()[one]) + "を選択中（正面：")
           + fpFrontDir(fpItems()[one].r) + "）"
         : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置をタップ"
-        : (fpPick ? (fpNarrow() ? "タップした所に" + fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く（正面：" + fpFrontDir(fpRot) + "）"
-          : fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をクリック（正面："
-            + fpFrontDir(fpRot) + "）。ドラッグで何台も並べられます")
+        : (fpPick ? (fpNarrow() ? "タップした所に" + fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く" + (fpPick === "blocked" ? "" : "（正面：" + fpFrontDir(fpRot) + "）")
+          : fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をクリック" + (fpPick === "blocked" ? "" : "（正面：" + fpFrontDir(fpRot) + "）") + "。ドラッグで何台も並べられます")
         : fpNarrow() ? (fpItems().length ? "機械か上の名前をなぞると移動／空き：図を移動"
           : floorWindowFolded() ? "「機械・設定を開く」で機械を選び、図をタップ" : "機械を選び、図をタップして置きます")
         : fpItems().length ? "機械をドラッグで移動、上の名前をドラッグで列ごと移動"
@@ -1739,9 +1738,12 @@ function initFloor() {
        again builds a row, also from its middle */
     var spanX = Math.ceil((maxX - minX) * 2 - 1e-6) / 2, spanY = Math.ceil((maxY - minY) * 2 - 1e-6) / 2;
     /* several rows keep an aisle to the next copy, for the names
-       and belts between them */
+       and belts between them, and a gap beside it */
     var tallest = src.reduce(function (m, it) { return Math.max(m, 8 * fpDims(it.t, it.r, it).d); }, 0);
-    if (spanY > tallest + 1) spanY = Math.ceil((spanY + 8) / 8) * 8;
+    if (spanY > tallest + 1) {
+      spanY = Math.ceil((spanY + 8) / 8) * 8;
+      spanX = Math.ceil((spanX + 4) / 8) * 8;
+    }
     var offs = beside ? [[0, spanY], [-spanX, 0], [0, -spanY]] : [[0, 0]];
     if (beside) for (var k = Math.max(1, Math.floor((8 * f.cols - maxX) / spanX)); k > 0; k--) offs.unshift([k * spanX, 0]);
     var rest = [];

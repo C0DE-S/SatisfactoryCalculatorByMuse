@@ -10,9 +10,11 @@ var FP_AISLE = 8;      /* metres between rows */
 var FP_GROUP_GAP = 4;  /* metres between groups that share a row */
 var FP_MAX_CELLS = 30; /* the size selects' largest value */
 var FP_MAX_FLOORS = 10;
+var FP_MORE_ROWS = 6;  /* deeper by this, if it shortens the belts */
 /* rows for `want` ([{ t, p, n }]) on one floor from `top`
    metres down; takes from want what it places. Short groups
-   share a row, a long one fills rows of its own */
+   share a row unless one asks for its own (row), a long one
+   fills several */
 function fpArrangeRows(want, cols, rows, keep, top) {
   var width = cols * 8, depth = rows * 8, put = [];
   var solid = keep.map(function (it) {
@@ -24,7 +26,7 @@ function fpArrangeRows(want, cols, rows, keep, top) {
   for (var k = 0; k < want.length; k++) {
     if (!want[k].n) continue; /* a lower floor has them */
     var m = FP_BY_ID[want[k].t];
-    if (x && x + want[k].n * m.mw > width) newRow();
+    if (x && (want[k].row || x + want[k].n * m.mw > width)) newRow();
     while (want[k].n > 0 && y + m.md <= depth) {
       if (x + m.mw > width) { newRow(); continue; }
       if (keep.length + put.length >= FP_MAX_ITEMS) return put;
@@ -49,16 +51,30 @@ function fpArrangeTop(items) {
 }
 /* { cols, rows, floors: [added items per floor from the
    current one], left }. A chosen size is kept and the rest
-   goes up; otherwise the size grows until `floors` hold it */
+   goes up; otherwise the size grows until `floors` hold it,
+   and a few rows more where those save a good part of the
+   belts */
 function fpArrangePlan(want, fixed, floors) {
   var f = balState.floor, got = fpArrangeFit(want, fixed, floors);
-  return fpArrangeShorter(want, got, function (list) {
-    return fpArrangeFill(list, got.cols, got.rows, f.cur + got.floors.length);
+  function shorter(rows) {
+    return fpArrangeShorter(want, rows === got.rows ? got : null, function (list) {
+      return fpArrangeFill(list, got.cols, rows, f.cur + got.floors.length);
+    });
+  }
+  var best = shorter(got.rows);
+  if (fixed || floors || got.left || got.rows >= FP_MAX_CELLS || !best.cost) return best.got;
+  var deep = shorter(Math.min(FP_MAX_CELLS, got.rows + FP_MORE_ROWS));
+  if (!(deep.cost < best.cost * 0.75)) return best.got;
+  var low = 0;
+  deep.got.floors.forEach(function (items) {
+    items.forEach(function (it) { low = Math.max(low, it.y + FP_BY_ID[it.t].md / 2); });
   });
+  deep.got.rows = Math.max(got.rows, Math.ceil(low / 8 - 1e-6));
+  return deep.got;
 }
 function fpArrangeFill(want, cols, rows, top) {
   var f = balState.floor, floors = [];
-  var rest = want.map(function (w) { return { t: w.t, p: w.p, n: w.n }; });
+  var rest = want.map(function (w) { return { t: w.t, p: w.p, n: w.n, row: w.row }; });
   function left() { return rest.reduce(function (n, w) { return n + w.n; }, 0); }
   for (var i = f.cur; left() && i < top; i++) {
     var items = f.floors[i] ? f.floors[i].items : [];
@@ -87,7 +103,8 @@ function fpArrangeBelts(got, links) {
 }
 /* the same rows with the groups in a better order: from the
    plan's own order and from chain after chain, groups move
-   one at a time as long as the belts get shorter. Bounded by
+   one at a time, or start a row of their own in front of
+   what feeds them, as long as the belts get shorter. Bounded by
    a count, not by time: the same plan always looks the same */
 function fpArrangeShorter(want, got, fill) {
   var make = balState.floor.make, name = function (m) { return m.t + "/" + m.p; };
@@ -99,7 +116,8 @@ function fpArrangeShorter(want, got, fill) {
         && Object.keys(a.o).some(function (id) { return b.i[id] > 0; })) links.push([name(a), name(b)]);
     });
   });
-  if (!links.length || want.length < 3) return got;
+  if (!got) got = fill(want);
+  if (!links.length) return { got: got, cost: 0 };
   var tries = Math.min(900, Math.floor(90000 / want.reduce(function (n, w) { return n + w.n; }, 0)));
   function score(list) {
     tries--;
@@ -120,6 +138,9 @@ function fpArrangeShorter(want, got, fill) {
     for (var better = true; better && tries > 0;) {
       better = false;
       for (var i = 0; i < want.length && tries > 0; i++) {
+        var own = from.list.map(function (w, k) { return k === i ? Object.assign({}, w, { row: !w.row }) : w; });
+        var split = score(own);
+        if (split.cost < from.cost - 0.5) { from = split; better = true; }
         for (var j = 0; j < want.length && tries > 0; j++) {
           if (i === j) continue;
           var list = from.list.slice();
@@ -131,9 +152,11 @@ function fpArrangeShorter(want, got, fill) {
     }
     return from;
   }
-  var other = score(chain);
-  best = climb(other.cost < best.cost ? other : best);
-  return best.got;
+  [chain, chain.map(function (w) { return Object.assign({}, w, { row: true }); })].forEach(function (list) {
+    var other = score(list);
+    if (other.cost < best.cost) best = other;
+  });
+  return climb(best);
 }
 function fpArrangeFit(want, fixed, floors) {
   var f = balState.floor, fill = function (cols, rows, top) { return fpArrangeFill(want, cols, rows, top); };
@@ -244,6 +267,9 @@ function fpAddChain() {
   }
   fpSelList = chosen.map(function (it) { return fpItems().indexOf(it); }).filter(function (i) { return i !== -1; });
   fpNotice = "足りない機械を" + sum + "台足しました";
+  /* on a phone the selected machines' card would lie over the
+     ones that just came */
+  if (sum && matchMedia("(max-width: 1023px)").matches && !order.some(function (id) { return fpLack(id, fpMakeByHand()); })) fpClearSel();
   saveState();
   renderFloor();
 }

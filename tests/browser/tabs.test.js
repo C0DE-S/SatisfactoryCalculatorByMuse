@@ -399,9 +399,9 @@ test("道具：配置レイアウトの品目名をつかむと列ごと動き�
   const b = await cap.boundingBox();
   await page.mouse.move(b.x + 20, b.y + 5);
   await page.mouse.down();
-  await page.mouse.move(b.x + 20, b.y + 105, { steps: 6 });
+  await page.mouse.move(b.x + 125, b.y + 5, { steps: 6 });
   await page.mouse.up();
-  const moved = (await where()).filter((it, i) => it[2] !== before[i][2]);
+  const moved = (await where()).filter((it, i) => it[1] !== before[i][1]);
   assert.equal(moved.length, 2);
   assert.ok(moved.every((it) => it[0] === "screw"));
   assert.match(await page.locator("#fp-sel-lab").innerText(), /（ネジ）2台を選択中/);
@@ -1073,7 +1073,7 @@ test("配置レイアウト：工場をまるごと複製すると、足りな�
   await page.locator("#fp-start-plan").click();
   const now = () => page.evaluate(() => {
     const f = balState.floor;
-    return { cols: f.cols, rows: f.rows, n: fpItems().length, low: Math.max(...fpItems().map((it) => it.y + 4 * fpDims(it.t, it.r, it).d)) };
+    return { cols: f.cols, rows: f.rows, n: fpItems().length };
   });
   const before = await now();
   await page.evaluate(() => { fpSetSel(fpItems().map((it, i) => i)); renderFloor(); });
@@ -1082,9 +1082,16 @@ test("配置レイアウト：工場をまるごと複製すると、足りな�
   assert.equal(after.n, before.n * 2);
   assert.ok(after.cols * after.rows > before.cols * before.rows);
   assert.match(await page.locator("#fp-sel-lab").textContent(), /土台を\d+×\d+マスに広げて複製しました/);
-  // 複製した側の一番上は、元の一番下から1マス以上離れている。
-  const top = await page.evaluate((n) => Math.min(...fpItems().slice(n).map((it) => it.y - 4 * fpDims(it.t, it.r, it).d)), before.n);
-  assert.ok(top - before.low >= 8, `${top} - ${before.low}`);
+  // 複製した側は、横に並ぶなら4m以上、手前に並ぶなら通路の8m以上離れている。
+  const gap = await page.evaluate((n) => {
+    const box = (list) => ({
+      l: Math.min(...list.map((it) => it.x - 4 * fpDims(it.t, it.r, it).w)), r: Math.max(...list.map((it) => it.x + 4 * fpDims(it.t, it.r, it).w)),
+      t: Math.min(...list.map((it) => it.y - 4 * fpDims(it.t, it.r, it).d)), b: Math.max(...list.map((it) => it.y + 4 * fpDims(it.t, it.r, it).d)),
+    });
+    const a = box(fpItems().slice(0, n)), b = box(fpItems().slice(n));
+    return { x: b.l - a.r, y: b.t - a.b };
+  }, before.n);
+  assert.ok(gap.x >= 4 || gap.y >= 8, JSON.stringify(gap));
   await page.locator("#fp-undo").click();
   assert.deepEqual(await now(), before);
 });
@@ -1144,6 +1151,9 @@ test("配置レイアウト：手で並べた工場は作るものの名前で�
     fpSetSel([0]);
     fpAddChain();
   });
+  // 足した機械を隠さないよう、選んだ機械の欄は閉じる
+  assert.equal(await page.locator("#fp-flow").isVisible(), false);
+  assert.equal(await page.locator("#fp-sel-lab").textContent(), "足りない機械を9台足しました");
   await page.locator("#fp-saves .legend-head").tap();
   await page.locator("#fp-save-go").tap();
   const names = () => page.locator("#fp-save-list .gh-tree-name").allTextContents();
@@ -1171,4 +1181,14 @@ test("配置レイアウト：奥に場所がなくなった大きな工場も�
   assert.equal(got.floors, 1);
   assert.equal(got.last, "radio_control_unit");
   assert.ok(got.cols < 30, "横" + got.cols + "マス");
+});
+
+test("配置レイアウト：計算した工場を並べると、材料を作る機械は使う機械の奥に来る", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "target", tier: 3, targets: [{ id: "reinforced_iron_plate", rate: 5 }] } });
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-floor").click();
+  await page.locator("#fp-start-plan").click();
+  const y = await page.evaluate(() => Object.fromEntries(fpItems().map((it) => [it.p, it.y])));
+  assert.ok(y.iron_ingot < y.iron_rod && y.iron_rod < y.screw && y.screw < y.reinforced_iron_plate, JSON.stringify(y));
+  assert.ok(y.iron_ingot < y.iron_plate && y.iron_plate < y.reinforced_iron_plate, JSON.stringify(y));
 });
