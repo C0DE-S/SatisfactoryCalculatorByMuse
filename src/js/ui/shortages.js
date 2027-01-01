@@ -99,6 +99,11 @@ function loopNotes(res) {
     var need = needs[r.itemId] = needs[r.itemId] || { in: {}, out: 1 };
     Object.keys(r.inputs).forEach(function (k) { need.in[k] = 1; });
   });
+  /* canisters that only go round: filled with water, and handed
+     back where the fuel is taken out */
+  var canisters = res.rows.some(function (r) { return r.by && r.by.empty_canister; })
+    && !res.rows.some(function (r) { return r.itemId === "empty_canister"; })
+    ? [ITEMS.empty_canister.ja + "は、開封した充填機から戻して使い回します。最初の稼働時だけ" + ITEMS.empty_canister.ja + "を手で投入してください。"] : [];
   return recipeLoops(Object.keys(needs), function (id) { return needs[id] || null; }).map(function (loop) {
     var names = loop.map(function (id) { return ITEMS[id].ja; });
     var fed = res.raws.some(function (r) {
@@ -110,7 +115,7 @@ function loopNotes(res) {
     });
     return names.join("と") + "は、互いを材料にする循環レシピで作ります。"
       + (fed ? "" : "循環の外からの供給がないため、最初の稼働時だけ" + names.join("か") + "を手で投入してください。");
-  });
+  }).concat(canisters);
 }
 function shortageListHtml(lines) {
   if (!lines.length) return "";

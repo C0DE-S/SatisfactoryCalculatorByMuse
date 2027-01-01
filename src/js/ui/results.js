@@ -277,7 +277,7 @@ function renderNow() {
 function costCells(items) {
   return items.map(function (c) {
     var own = ITEMS[c.id];
-    return '<div class="raw-cell"><div class="n">' + (own ? iconImg(c.id, own.ja) + esc(own.ja) : "携帯式採鉱機")
+    return '<div class="raw-cell"><div class="n">' + (own ? iconImg(c.id, own.ja) + esc(own.ja) : c.id === SOMERSLOOP ? "サマースループ" : "携帯式採鉱機")
       + '</div><div class="v num">' + fmtInt(c.amount) + ' <span class="u">個</span></div></div>';
   }).join("");
 }

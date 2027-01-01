@@ -67,7 +67,7 @@ function fpDefaultName() {
   });
   /* a power plant goes by its generators */
   var placed = fpPlacedCounts(), gens = Object.keys(placed).filter(function (t) { return t !== "blocked"; });
-  if (!last && gens.length && gens.every(function (t) { return fpGenMw(t) || t === "geothermal_generator" || t === "power_storage"; })) {
+  if (!last && gens.length && gens.every(function (t) { return fpGenMw(t) || t === "geothermal_generator" || t === "power_storage" || t === "alien_power_augmenter"; })) {
     return freeSaveName(gens.length > 2 ? "発電所" : gens.map(function (t) { return FP_BY_ID[t].ja + placed[t] + "台"; }).join("と"), localFloorPlans, ghFloorIndex);
   }
   return freeSaveName(last ? (ends.length === 2 ? ends.map(function (m) { return ITEMS[m.p].ja; }).join("と") : ITEMS[last].ja) + "の工場" : "配置レイアウト", localFloorPlans, ghFloorIndex);

@@ -546,6 +546,7 @@
             <option value="2.5">250%（3個）</option>
           </select></div>
           <div class="bal-set-row" id="gen-geysers"><span class="bal-set-label">地熱発電に使う間欠泉の数</span></div>
+          <div class="bal-set-row" id="gen-augmenters"><span class="bal-set-label">異星の増幅装置（パワーマトリックスの投入）</span></div>
           <div id="gen-need"></div>
         </div>
       </section>
@@ -571,7 +572,8 @@
               <li>「差引」は、発電量から、燃料の生産・採掘と発電機の揚水に使う電力を引いた値です。</li>
               <li>指定した水が、燃料の生産と発電機の両方には足りない場合は、足りる量まで全体を減らして計算します。</li>
               <li>プルトニウム燃料棒とFICSONIUM燃料棒は、材料の廃棄物を出す発電所の発電量も含みます。</li>
-              <li>燃料棒の廃棄物の処理は含みません。異星の増幅装置は対象外です。</li>
+              <li>燃料棒の廃棄物の処理は含みません。</li>
+              <li>異星の増幅装置は1台で500 MWを出し、送電網の発電量の合計（増幅装置の分も含む）を10%、異星のパワーマトリックスを毎分5個入れると30%増やします。割合は台数分を足します。1台にサマースループを10個使います。解放にはMAM研究『パワー増幅装置』が必要です（出典：<a href="https://satisfactory.wiki.gg/wiki/Alien_Power_Augmenter" target="_blank" rel="noopener">公式Wiki</a>）。「ノードから最大の発電量」には含みません。</li>
               <li>バイオ燃料を生産目標にすると、バイオマスは葉から作る計算になります。葉・木・菌糸・タンパク質は手で集めるため、ノードの比較には入りません。</li>
               <li>地熱発電機はクロックを変えられません。1分周期で平均の0.5〜1.5倍に変動するため、必要な電力から平均の出力を引いています。蓄電装置の台数は、全台の変動が重なる場合の値です。解放にはMAM研究『地熱発電機』が必要です（出典：<a href="https://satisfactory.wiki.gg/wiki/Geothermal_Generator" target="_blank" rel="noopener">公式Wiki</a>）。</li>
               <li>数値の出典は<a href="https://github.com/factoriolab/factoriolab" target="_blank" rel="noopener">FactorioLab</a>（ゲーム1.2のデータ）と<a href="https://github.com/greeny/SatisfactoryTools" target="_blank" rel="noopener">SatisfactoryTools</a>（1.0のデータ）です。</li>

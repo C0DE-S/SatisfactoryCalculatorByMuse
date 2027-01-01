@@ -51,7 +51,7 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
   /* the whole canvas in the middle of what is left uncovered */
   function showWhole() {
     s = whole;
-    tx = pad.left + (view.clientWidth - pad.left - pad.right - natW * s) / 2;
+    tx = opts && opts.homeLeft && opts.homeLeft() ? 0 : pad.left + (view.clientWidth - pad.left - pad.right - natW * s) / 2;
     ty = pad.top + (opts && opts.wholeHome ? Math.min(opts.homeTop ? opts.homeTop() : Infinity, Math.max(0, (view.clientHeight - pad.top - natH * s) / 2)) : 0);
   }
   function goHome() {
@@ -60,6 +60,7 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
     apply();
     homeAt = { s: s, tx: tx, ty: ty };
   }
+  function atHome() { return !!homeAt && homeAt.s === s && homeAt.tx === tx && homeAt.ty === ty; }
   function panRoom() {
     return natW * s > view.clientWidth + 1
       || natH * s > view.clientHeight + 1;
@@ -403,7 +404,7 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
        not moved follows it, any other stays put */
     coverChanged: function () {
       if (!ready || !view.clientWidth) return;
-      var still = homeAt && homeAt.s === s && homeAt.tx === tx && homeAt.ty === ty;
+      var still = atHome();
       measure();
       if (still) { goHome(); return; }
       /* a turned phone or a resized window: what was in the
@@ -426,8 +427,11 @@ function setupDiagramView(view, canvas, zin, zout, zfit, zhome, opts) {
        view back in range once nothing lies over it any more */
     shift: function (dy) {
       if (!ready || !view.clientWidth) return;
+      var still = atHome();
       ty += dy;
       apply();
+      /* not the reader's own move */
+      if (still) homeAt = { s: s, tx: tx, ty: ty };
     },
     /* the least pan that shows this part of the canvas (fractions
        of its size), zoomed out as far as it needs to be whole */

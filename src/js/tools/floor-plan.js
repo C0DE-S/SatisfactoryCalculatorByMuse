@@ -35,6 +35,7 @@ var FP_MACHINES = [
   { id: "coal_generator", ja: "石炭発電機",    mw: 10, md: 26, io: { ib: 1, ip: 1 }, g: "石", c: "#8f8577" },
   { id: "fuel_generator", ja: "燃料式発電機",  mw: 20, md: 20, io: { ip: 1 }, g: "燃", c: "#c98a4a" },
   { id: "geothermal_generator", ja: "地熱発電機", mw: 19, md: 20, io: {}, g: "地", c: "#b5574a" },
+  { id: "alien_power_augmenter", ja: "異星の増幅装置", mw: 28, md: 28, io: { ib: 1 }, g: "増", c: "#c05f9a" },
   { id: "nuclear_power_plant", ja: "原子力発電所", mw: 36, md: 43, io: { ib: 1, ip: 1, ob: 1 }, g: "原", c: "#a8c74c" },
   /* space elevator: 50m wide (the long edge is the
      front) x 47m deep, three belt inputs on the rear
@@ -343,13 +344,14 @@ function fpSyncCost() {
   var chosen = fpSelList.map(function (i) { return fpItems()[i]; }).filter(function (it) {
     return it && !it.b && BUILD_COSTS[fpMaker(it.t)];
   });
-  var counts = Object.create(null), other = {}, mw = 0, gives = 0, left = 0, built = 0, any = false;
+  var counts = Object.create(null), other = {}, mw = 0, gives = 0, left = 0, built = 0, aug = 0, any = false;
   balState.floor.floors.forEach(function (fl) {
     fl.items.forEach(function (it) {
       var key = fpMaker(it.t);
       if (it.t === "blocked") return;
       mw += fpMachineMw(it);
       gives += fpGenMw(it.t);
+      if (it.t === "alien_power_augmenter") aug++;
       if (!BUILD_COSTS[key]) { other[FP_BY_ID[it.t].ja] = true; return; }
       any = true;
       if (it.b) { built++; return; }
@@ -358,6 +360,8 @@ function fpSyncCost() {
       counts[key] = (counts[key] || 0) + 1;
     });
   });
+  aug = augmenterPlan({ plain: aug });
+  gives = (gives + aug.mw) * aug.boost;
   other = Object.keys(other);
   document.getElementById("fp-cost").hidden = !any;
   document.getElementById("fp-cost-left").textContent = chosen.length ? "（選んだ" + chosen.length + "台）" : !built ? "" : left ? "（残り" + left + "台）" : "（建て終わりました）";
@@ -1247,12 +1251,28 @@ function fpEndPlacing() {
   fpClearSel();
   if (fpByHand()) fpSelList = now.map(function (it) { return items.indexOf(it); }).filter(function (i) { return i !== -1; });
   renderFloor();
+  fpClearOfFlow();
+}
+/* a phone's plan is too small to share: what the selection makes
+   stands below it, or beside it when the phone is on its side */
+function fpDocks() {
+  return window.matchMedia("(max-width: 560px), (max-width: 1023px) and (max-height: 500px)").matches;
+}
+function fpDockFlow() {
+  var el = document.getElementById("fp-flow"), wrap = document.getElementById("fp-grid-wrap"), dock = fpDocks();
+  if (!el) return;
+  var card = wrap.parentNode, home = dock ? card : wrap;
+  if (el.parentNode !== home) home.insertBefore(el, dock ? wrap.nextSibling : document.getElementById("fp-start"));
+  el.classList.toggle("docked", dock);
+  /* the floor buttons stay on the plan's own corner */
+  card.style.setProperty("--fp-dock", (dock ? el.offsetHeight : 0) + "px");
 }
 /* what the selection makes, in the corner that hides the least
    of what it speaks of: once the view has its size */
 function fpPlaceFlow() {
   var el = document.getElementById("fp-flow");
   if (!el || el.hidden) { if (fpViewCtrl) fpViewCtrl.shift(0); return; }
+  if (el.matches(".docked")) return;
   var boxes = Array.prototype.map.call(document.querySelectorAll("#fp-grid .fp-mach"), function (m) {
     return { at: m.getBoundingClientRect(), w: m.matches(".sel") ? 100 : m.matches(".flow-from, .flow-to") ? 4 : 1 };
   }), best = Infinity, corner = "";
@@ -1269,12 +1289,20 @@ function fpPlaceFlow() {
   });
   el.className = "fp-flow " + corner;
 }
-/* how far a phone's description of the selection reaches in from
-   the edge it stands at: the rows under it can be dragged clear */
+/* how far what lies over the plan, on a small screen, reaches in
+   from the edge it stands at: the rows under it can be dragged
+   clear. That is the description of the selection, or on a phone
+   the floor buttons */
 function fpFlowOver() {
   var el = document.getElementById("fp-flow"), over = { top: 0, bottom: 0 };
-  if (!fpNarrow() || !el || el.hidden) return over;
-  var b = el.getBoundingClientRect(), v = document.getElementById("fp-grid-wrap").getBoundingClientRect();
+  if (!fpNarrow() || !el) return over;
+  var v = document.getElementById("fp-grid-wrap").getBoundingClientRect();
+  if (fpDocks()) {
+    over.bottom = Math.max(0, v.bottom - document.getElementById("fp-floors").getBoundingClientRect().top);
+    return over;
+  }
+  if (el.hidden) return over;
+  var b = el.getBoundingClientRect();
   if (el.matches(".up")) over.top = Math.max(0, b.bottom - v.top);
   else over.bottom = Math.max(0, v.bottom - b.top);
   return over;
@@ -1282,8 +1310,10 @@ function fpFlowOver() {
 /* a tapped row and the rows it belongs with come out from under
    that description, where they fit beside it */
 function fpClearOfFlow() {
+  if (!fpViewCtrl) return;
+  if (fpDocks()) { fpClearOfButtons(); fpScrollToFlow(); return; }
   var over = fpFlowOver();
-  if (!fpViewCtrl || !(over.top || over.bottom)) return;
+  if (!(over.top || over.bottom)) return;
   var v = document.getElementById("fp-grid-wrap").getBoundingClientRect(), top = Infinity, bottom = -Infinity;
   document.querySelectorAll("#fp-grid .sel, #fp-grid .flow-from, #fp-grid .flow-to").forEach(function (m) {
     var b = m.getBoundingClientRect();
@@ -1294,6 +1324,35 @@ function fpClearOfFlow() {
   if (bottom - top > to - from) return;
   if (over.bottom && bottom > to) fpViewCtrl.shift(to - bottom);
   else if (over.top && top < from) fpViewCtrl.shift(from - top);
+}
+/* the same for the floor buttons: with the rows it belongs with
+   if the plan has the height, else the tapped row alone */
+function fpClearOfButtons() {
+  var v = document.getElementById("fp-grid-wrap").getBoundingClientRect();
+  var b = document.querySelector(".fp-float").getBoundingClientRect();
+  var all = "#fp-grid .sel, #fp-grid .flow-from, #fp-grid .flow-to";
+  /* with room for the names over the first row, or without */
+  [[all, 20], [all, 0], ["#fp-grid .sel", 20]].some(function (way) {
+    var top = Infinity, up = 0;
+    document.querySelectorAll(way[0]).forEach(function (m) {
+      var at = m.getBoundingClientRect();
+      top = Math.min(top, at.top);
+      if (at.right > b.left && at.left < b.right && at.top < v.bottom) up = Math.max(up, at.bottom + way[1] / 4 - b.top);
+    });
+    if (up && top - way[1] - up < v.top) return false;
+    if (up) fpViewCtrl.shift(-up);
+    return true;
+  });
+}
+/* the page follows when the description lands below the screen,
+   as long as the tapped row stays in sight */
+function fpScrollToFlow() {
+  var el = document.getElementById("fp-flow"), sel = document.querySelector("#fp-grid .sel");
+  if (el.hidden || !sel) return;
+  var by = Math.min(el.getBoundingClientRect().bottom + 8 - window.innerHeight,
+    sel.getBoundingClientRect().top - 24 - document.querySelector(".tabbar").getBoundingClientRect().bottom);
+  if (by > 0) window.scrollBy({ top: by,
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 function renderFloor() {
   var grid = document.getElementById("fp-grid");
@@ -1409,6 +1468,7 @@ function renderFloor() {
     var panel = fpMakePickHtml() + fpFlowHead(flow) + (flow ? fpFlowHtml(flow) : fpBurnHtml());
     flowEl.hidden = !panel;
     flowEl.innerHTML = panel;
+    fpDockFlow();
   }
   grid.innerHTML = under.map(function (it) {
     var m = fpMach(it.t, it);
@@ -1565,7 +1625,10 @@ function fpShowSel(items) {
    room that is left, and names are measured again */
 function fpCoverChanged() {
   if (!fpViewCtrl) return;
+  fpDockFlow();
   fpViewCtrl.coverChanged();
+  fpPlaceFlow();
+  if (fpDocks()) fpClearOfButtons();
   fpFitAll();
   fpSyncStart();
 }
@@ -1715,6 +1778,8 @@ function initFloor() {
       /* a phone's view is taller than the grid: the room goes
          below, where what is selected gets described */
       homeTop: function () { return fpNarrow() ? 8 : Infinity; },
+      /* ... and beside it on a phone on its side */
+      homeLeft: function () { return fpDocks() && window.innerWidth > 560; },
       onView: fpZoomed,
       /* a phone's grid has its height from the stylesheet */
       fitHeight: function () { return fpNarrow() ? 0 : viewHeight(); },
