@@ -391,12 +391,13 @@ function balNormalize(t) {
     d.floor.rot45 = t.floor.rot45 === true;
     d.floor.snap1m = t.floor.snap1m === true;
     /* what the imported count's machines make: { t: machine,
-       p: item, n: count, c: clock } in building order */
+       p: item, a: recipe ("" standard), n: count, c: clock } in building order */
     if (Array.isArray(t.floor.make)) {
       d.floor.make = t.floor.make.slice(0, 300).filter(function (m) {
         return m && typeof m.t === "string" && Object.prototype.hasOwnProperty.call(ITEMS, m.p) && Number(m.n) > 0;
       }).map(function (m) {
         var out = { t: m.t, p: m.p, n: Math.min(9999, Math.floor(Number(m.n))), c: Number(m.c) > 0 ? Number(m.c) : 0 };
+        if (typeof m.a === "string" && (!m.a || ALT_BY_ID[m.a] && ALT_BY_ID[m.a].out === m.p)) out.a = m.a;
         /* i / o: what the row takes in and gives out a minute */
         if (m.i && m.o) ["i", "o"].forEach(function (side) {
           out[side] = {};

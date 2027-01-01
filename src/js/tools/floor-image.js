@@ -97,7 +97,7 @@ function fpDrawFloor(g, f, items, s, icons) {
   g.textAlign = "left"; g.textBaseline = "alphabetic";
   runs.forEach(function (run) {
     var end = runs.reduce(function (x, o) { return o.l > run.l && Math.abs(o.t - run.t) < 4 ? Math.min(x, o.l) : x; }, 8 * f.cols);
-    var made = f.make.find(function (m) { return m.t === run.it.t && m.p === run.it.p; });
+    var made = f.make.find(function (m) { return fpInRow(run.it, m); });
     var room = (end - run.l) * s - 6, y = Math.max(cap, run.t * s - 4);
     var count = (run.n > 1 ? " ×" + run.n : ""), clock = made && made.c ? " " + fmt(made.c * 100) + "%" : "";
     font(cap, true);

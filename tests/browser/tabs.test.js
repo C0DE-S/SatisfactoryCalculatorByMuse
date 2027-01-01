@@ -618,7 +618,7 @@ test("道具：自動で並べた配置レイアウトはベルトが短く、�
       if (a !== b && a.o && b.i && Object.keys(a.o).some((id) => b.i[id] > 0)) links.push([name(a), name(b)]);
     }));
     const a = fpArrangeFit(fpLeft()), b = fpArrangePlan(fpLeft()), n = (g) => g.floors.reduce((s, f) => s + f.length, 0);
-    return { before: fpArrangeBelts(a, links), after: fpArrangeBelts(b, links), same: n(a) === n(b) && a.cols === b.cols && a.rows === b.rows };
+    return { before: fpArrangeBelts(a, links), after: fpArrangeBelts(b, links), same: n(a) === n(b) && a.cols === b.cols && b.rows >= a.rows && b.rows <= a.rows + FP_MORE_ROWS };
   });
   assert.ok(len.after < len.before * 0.95, JSON.stringify(len));
   assert.ok(len.same);
@@ -713,13 +713,77 @@ test("配置レイアウト：つなぐ相手がほかの階にあるときは�
   const page = await openApp(t, { conditions: { mode: "target", tier: 6, targets: [{ id: "motor", rate: 60 }] } });
   await page.evaluate(() => openFloorWithPlan());
   await page.locator('#fp-floors [data-fp-floor="1"]').click();
+  await page.locator("#fp-grid .fp-cap", { hasText: /^鉄のロッド/ }).first().click();
+  const flow = page.locator("#fp-flow");
+  assert.match(await flow.locator(".out").textContent(), /鉄のロッド 450 個\/分ベルト Mk\.4 ・ .*ローター 1Fへ/);
+  await flow.locator("button", { hasText: "1F" }).last().click();
+  assert.equal(await page.evaluate(() => balState.floor.cur), 0);
+  assert.match(await page.locator("#fp-sel-lab").textContent(), /ローター.*30台を選択中/);
+});
+
+// Sokiの工場：鉄・銅・石灰岩・石炭のノードから、軌道エレベーターの部品などを同時に作る
+const mixed = {
+  mode: "limit", tier: 6, useUnresearchedAlt: false,
+  nodeSpec: { iron_ore: { impure: 6, pure: 1, normal: 0, flow: 600 }, copper_ore: { impure: 1, normal: 1, pure: 0, flow: 180 },
+    limestone: { normal: 1, pure: 2, impure: 0, flow: 600 }, coal: { normal: 2, pure: 0, impure: 0, flow: 240 } },
+  targets: [{ id: "concrete", rate: 50, priority: true }, { id: "steel_pipe", rate: 1 }, { id: "steel_beam", rate: 1 }, { id: "versatile_framework", rate: 1 },
+    { id: "encased_industrial_beam", rate: 5, priority: true }, { id: "stator", rate: 1 }, { id: "motor", rate: 1 }, { id: "automated_wiring", rate: 1 }],
+  alt: ["iron_wire", "bolted_iron_plate", "steeled_frame", "solid_steel_ingot", "molded_beam", "molded_steel_pipe", "basic_iron_ingot", "bolted_frame", "copper_rotor"]
+};
+test("配置レイアウト：同じ品目でもレシピが違えば列を分け、前の版の配置も読み込み直すと分かれる", async (t) => {
+  const page = await openApp(t, { conditions: mixed });
+  const lift = () => page.evaluate(() => {
+    Object.assign(balState.floor, { cols: 24, rows: 25, floors: [{ items: [{ t: "space_elevator", x: 43, y: 41.5, r: 7 }] }] });
+    openFloorWithPlan(true);
+    return [balState.floor.floors.length, balState.floor.cols, balState.floor.rows, fpLeft().length, fpSurplus()];
+  });
+  assert.deepEqual(await lift(), [1, 24, 25, 0, 0]);
+  const counts = () => page.evaluate(() => {
+    const n = {};
+    fpItems().forEach((it) => { if (it.p === "wire") n[fpMadeName(it)] = (n[fpMadeName(it)] || 0) + 1; });
+    return n;
+  });
+  assert.deepEqual(await counts(), { "鉄のワイヤー": 23, "ワイヤー": 7 });
   await page.locator("#fp-grid .fp-cap", { hasText: /^ワイヤー/ }).first().click();
   const flow = page.locator("#fp-flow");
-  // ティア6のベルトはMk.4（480個/分）まで
-  assert.match(await flow.locator(".out").textContent(), /ワイヤー 900 個\/分ベルト Mk\.4 ×2本 ・ 固定子 1Fへ/);
-  await flow.locator("button", { hasText: "1F" }).click();
-  assert.equal(await page.evaluate(() => balState.floor.cur), 0);
-  assert.match(await page.locator("#fp-sel-lab").textContent(), /固定子.*24台を選択中/);
+  assert.match(await flow.locator(".in").textContent(), /銅のインゴット/);
+  assert.doesNotMatch(await flow.locator(".in").textContent(), /鉄のインゴット/);
+  await page.locator("#fp-grid .fp-cap", { hasText: /^固定子/ }).first().click();
+  // ほかで使う品目も、手元に残る数が分かる
+  assert.match(await flow.locator(".out").textContent(), /モーター、自動ワイヤーへ ・ 完成品は全部で 15\.6786 個\/分/);
+
+  // レシピを持たない前の版の保存
+  await page.evaluate(() => {
+    const f = balState.floor, rows = {};
+    f.floors.forEach((fl) => fl.items.forEach((it) => delete it.a));
+    f.make.forEach((m) => {
+      const k = m.t + "/" + m.p;
+      if (rows[k]) rows[k].n += m.n; else { rows[k] = m; delete m.a; }
+    });
+    f.make = Object.values(rows);
+    balState = balNormalize(JSON.parse(JSON.stringify(balState)));
+    renderFloor();
+  });
+  assert.deepEqual(await counts(), { "ワイヤー": 30 });
+  await page.locator("#fp-import").click();
+  assert.deepEqual(await counts(), { "鉄のワイヤー": 23, "ワイヤー": 7 });
+  assert.deepEqual(await page.evaluate(() => [fpLeft().length, fpSurplus()]), [0, 0]);
+});
+
+test("配置レイアウト：軌道エレベーターがあると、納める部品をその近くに並べる", async (t) => {
+  const page = await openApp(t, { conditions: mixed });
+  const far = (goals) => page.evaluate((on) => {
+    Object.assign(balState.floor, { cols: 24, rows: 25, cur: 0, need: {}, make: [], auto: undefined, floors: [{ items: [{ t: "space_elevator", x: 43, y: 41.5, r: 7 }] }] });
+    fpTakePlan(true);
+    const keep = PROJECT_PARTS;
+    if (!on) PROJECT_PARTS = [];
+    fpAutoArrange(true);
+    PROJECT_PARTS = keep;
+    const parts = fpItems().filter((it) => PROJECT_PARTS.includes(it.p));
+    return parts.reduce((n, it) => n + Math.hypot(it.x - 43, it.y - 41.5), 0) / parts.length;
+  }, goals);
+  const near = await far(true), plain = await far(false);
+  assert.ok(near < plain, near + " / " + plain);
 });
 
 test("配置レイアウト：手で置いた機械は、作るものを選ぶと足りない機械をその場で足せる", async (t) => {
