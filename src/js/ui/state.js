@@ -208,7 +208,7 @@ function renderStoreNotice() {
 var adoptingSave = false;
 var adoptRenderDue = false;
 function savedTools() {
-  return { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powItems: balState.powItems.slice(), powMk: balState.powMk, powAuto: balState.powAuto, genMw: balState.genMw, genAuto: balState.genAuto, genClock: balState.genClock, geysers: Object.assign({}, balState.geysers), floor: JSON.parse(JSON.stringify(balState.floor)) };
+  return { tool: balState.tool, inCount: balState.inCount, inputs: balState.inputs.slice(), out: balState.out, powRows: balState.powRows.slice(), powItems: balState.powItems.slice(), powMk: balState.powMk, powAuto: balState.powAuto, genMw: balState.genMw, genAuto: balState.genAuto, genClock: balState.genClock, geysers: Object.assign({}, balState.geysers), augmenters: Object.assign({}, balState.augmenters), floor: JSON.parse(JSON.stringify(balState.floor)) };
 }
 function idMap(list, known) {
   var out = {};
@@ -295,7 +295,7 @@ var FP_MAX_ITEMS = 400; /* per floor */
 var POW_MAX_ROWS = 40, POW_MAX_PER = 30;
 var GEN_MAX_MW = 10000000;
 function balNormalize(t) {
-  var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powItems: [], powMk: 1, powAuto: true, genMw: 1000, genAuto: true, genClock: 1, geysers: {},
+  var d = { tool: "balancer", inCount: 1, inputs: [600], out: 4, powRows: [6, 6], powItems: [], powMk: 1, powAuto: true, genMw: 1000, genAuto: true, genClock: 1, geysers: {}, augmenters: {},
     floor: { cols: 10, rows: 8, cur: 0, floors: [{ items: [] }], need: {}, make: [], goal: "", rot45: true, snap1m: true, memo: "" } };
   if (!t || typeof t !== "object") return d;
   if (t.tool === "power" || t.tool === "gen" || t.tool === "floor") d.tool = t.tool;
@@ -306,6 +306,11 @@ function balNormalize(t) {
   GEYSERS.forEach(function (g) {
     var c = Math.floor(Number((t.geysers || {})[g.key]));
     d.geysers[g.key] = c > 0 ? Math.min(g.count, c) : 0;
+  });
+  var augLeft = AUGMENTER.max;
+  AUGMENTER.kinds.forEach(function (k) {
+    var c = Math.floor(Number((t.augmenters || {})[k.key]));
+    augLeft -= d.augmenters[k.key] = c > 0 ? Math.min(augLeft, c) : 0;
   });
   var n = Math.floor(Number(t.inCount));
   if (isFinite(n)) d.inCount = Math.min(BAL_MAX_IN, Math.max(1, n));

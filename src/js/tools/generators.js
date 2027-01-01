@@ -27,18 +27,41 @@ function genCardHtml(f, value, lines, button, off, place) {
         + '" aria-label="' + esc(ITEMS[f.id].ja) + 'を生産目標に' + (button === "add" ? "足す" : "する") + '">目標に' + (button === "add" ? "足す" : "する") + "</button>" : "<span></span>")
     + "</div>";
 }
-/* the MW left for the fuel generators once the geysers gave
-   their average */
+/* the MW the fuel generators have to give themselves, before the
+   augmenters raise the sum: what the geysers and the augmenters
+   give is off it */
 function genFuelNeed() {
-  return Math.max(0, genMwNow() - geothermalPlan(balState.geysers).mw);
+  var aug = augmenterPlan(balState.augmenters);
+  return Math.max(0, genMwNow() / aug.boost - aug.mw - geothermalPlan(balState.geysers).mw);
 }
-function geoCardHtml(geo, left) {
+function augCardHtml(aug, left) {
+  var row = aug.matrices && state.mode === "target" && state.targets.find(function (t) { return t.id === "alien_power_matrix"; });
+  return '<div class="gen-card">' + iconImg("alien_power_matrix", "")
+    + '<div><div class="gen-name">' + AUGMENTER.ja + "<b>" + aug.count + "台</b></div>"
+    + "<p>" + fmtMw(aug.mw) + " MWを出し、発電量の合計を" + fmt((aug.boost - 1) * 100) + "%増やす</p>"
+    + (aug.matrices ? "<p>" + ITEMS.alien_power_matrix.ja + " " + fmt(aug.matrices) + " 個/分</p>" : "")
+    + "<p>" + (left > 0 ? "燃料の発電機は " + fmtMw(left) + " MW分で足ります。" : "燃料の発電機は要りません。") + "</p>"
+    + genPlaceHtml("alien_power_augmenter", aug.count) + "</div>"
+    + (row && row.rate >= aug.matrices ? '<span class="gen-in">目標に<br>入っています</span>'
+      : aug.matrices && state.mode === "target" && (row || state.targets.length < TARGET_MAX)
+        ? '<button class="alt-action" type="button" data-gen-matrix="' + aug.matrices + '" aria-label="' + ITEMS.alien_power_matrix.ja + 'を生産目標に足す">目標に足す</button>' : "<span></span>")
+    + "</div>";
+}
+/* the matrices the augmenters take, made along with the rest */
+function addMatrixTarget(rate) {
+  historyCommitPending();
+  state.targets = normTargets(state.targets.filter(function (t) { return t.id !== "alien_power_matrix"; })
+    .concat([{ id: "alien_power_matrix", rate: rate }]), true);
+  showGenTargets();
+  showToast("「" + ITEMS.alien_power_matrix.ja + "」を生産目標に足しました。", true);
+}
+function geoCardHtml(geo, left, last) {
   return '<div class="gen-card"><img src="' + ICON_DATA.geothermal + '" alt="" />'
     + '<div><div class="gen-name">地熱発電機<b>' + geo.count + "台</b></div>"
     + "<p>平均 " + fmtMw(geo.mw) + " MW（" + fmtMw(geo.min) + "〜" + fmtMw(geo.max) + " MWで変動）、燃料なし</p>"
     + "<p>変動をならす蓄電装置 " + geo.storage + "台</p>"
-    + "<p>" + (left > 0 ? "残り " + fmtMw(left) + " MWを燃料で補う場合は、次のとおりです。"
-      : "必要な電力を平均で賄えます。") + "</p>" + genPlaceHtml("geothermal_generator", geo.count, geo.storage) + "</div><span></span></div>";
+    + (!last ? "" : "<p>" + (left > 0 ? "残り " + fmtMw(left) + " MWを燃料で補う場合は、次のとおりです。"
+      : "必要な電力を平均で賄えます。") + "</p>") + genPlaceHtml("geothermal_generator", geo.count, geo.storage) + "</div><span></span></div>";
 }
 /* the figure follows the calc tab's plan until one is typed */
 function genMwNow() {
@@ -55,13 +78,13 @@ function genFollowPlan() {
   document.getElementById("gen-from-plan").hidden = mw > 0;
 }
 function renderGenNeed() {
-  var geo = geothermalPlan(balState.geysers), mw = genFuelNeed();
+  var geo = geothermalPlan(balState.geysers), aug = augmenterPlan(balState.augmenters), mw = genFuelNeed();
   /* what the current tier can burn comes first */
   function locked(f) { return f.tier > state.tier && !state.useTierAlt; }
   var fuels = POWER_FUELS.filter(function (f) { return !locked(f); }).concat(POWER_FUELS.filter(locked));
   document.getElementById("gen-need").innerHTML = !(genMwNow() > 0)
     ? '<p class="gh-status">必要な電力を入力すると、燃料ごとの台数と量が出ます。</p>'
-    : (geo.count ? geoCardHtml(geo, mw) : "") + (mw > 0 ? fuels : []).map(function (f) {
+    : (geo.count ? geoCardHtml(geo, mw, !aug.count) : "") + (aug.count ? augCardHtml(aug, mw) : "") + (mw > 0 ? fuels : []).map(function (f) {
     var g = GENERATORS[f.gen], p = generatorPlan(f, genMwWithPumps(f), balState.genClock);
     return genCardHtml(f, p.count + "台", [
       g.ja + "（" + generatorClockText(p.clock) + "）、燃料 " + fmt(p.rate) + " " + unit(f.id)
@@ -100,6 +123,9 @@ function renderGen() {
   GEYSERS.forEach(function (g) {
     document.getElementById("gen-geyser-" + g.key).value = String(balState.geysers[g.key] || 0);
   });
+  AUGMENTER.kinds.forEach(function (k) {
+    document.getElementById("gen-augmenter-" + k.key).value = String(balState.augmenters[k.key] || 0);
+  });
   renderGenNeed();
   renderGenBest();
 }
@@ -136,7 +162,7 @@ function genJoins(id) {
 /* what the generators have to give: their own pumps run on it too */
 function genMwWithPumps(f) {
   var g = GENERATORS[f.gen];
-  return genFuelNeed() / (1 - pumpMw(g.water || 0) / g.mw);
+  return genFuelNeed() / (1 - pumpMw(g.water || 0) / g.mw / augmenterPlan(balState.augmenters).boost);
 }
 function genFuelToRun(f) { return fuelRateFor(f, genMwWithPumps(f)); }
 function genJoined(f) {
@@ -182,6 +208,11 @@ function useFuelAsTarget(id, mode) {
     state.mode = mode;
     dropSampleNode();
   }
+  showGenTargets();
+  showToast(added ? "工場と燃料づくりの電力をまかなう分の「" + ITEMS[id].ja + "」を、生産目標に足しました。"
+    : "生産目標を「" + ITEMS[id].ja + "」に置き換えました。", true);
+}
+function showGenTargets() {
   activeTargetIdx = 0;
   pendingAddTarget = false;
   syncTargetMirror();
@@ -190,8 +221,6 @@ function useFuelAsTarget(id, mode) {
   syncPickerPressed();
   render();
   switchTab("calc");
-  showToast(added ? "工場と燃料づくりの電力をまかなう分の「" + ITEMS[id].ja + "」を、生産目標に足しました。"
-    : "生産目標を「" + ITEMS[id].ja + "」に置き換えました。", true);
 }
 function initGen() {
   var input = document.getElementById("gen-mw");
@@ -226,6 +255,22 @@ function initGen() {
     });
     geyserRow.appendChild(sel);
   });
+  AUGMENTER.kinds.forEach(function (k) {
+    var sel = document.createElement("select");
+    sel.className = "bal-select";
+    sel.id = "gen-augmenter-" + k.key;
+    sel.setAttribute("aria-label", "パワーマトリックスの投入" + k.ja + "の増幅装置の数");
+    for (var n = 0; n <= AUGMENTER.max; n++) sel.add(new Option(k.ja + " " + n + "台", String(n)));
+    sel.addEventListener("change", function () {
+      var now = balState.augmenters, n = Number(sel.value);
+      /* the two together stay within what can be built: the one
+         just chosen stands */
+      AUGMENTER.kinds.forEach(function (o) { now[o.key] = o === k ? n : Math.min(now[o.key] || 0, AUGMENTER.max - n); });
+      saveState();
+      renderGen();
+    });
+    document.getElementById("gen-augmenters").appendChild(sel);
+  });
   document.getElementById("gen-from-plan").addEventListener("click", function () {
     balState.genAuto = true;
     saveState();
@@ -235,6 +280,8 @@ function initGen() {
   document.getElementById("tool-gen").addEventListener("click", function (e) {
     var b = e.target.closest("[data-gen-fuel]"), put = e.target.closest("[data-gen-place]");
     if (put) { fpAddRows(put.dataset.genPlace, Number(put.dataset.n), Number(put.dataset.storage)); return; }
+    var feed = e.target.closest("[data-gen-matrix]");
+    if (feed) { addMatrixTarget(Number(feed.dataset.genMatrix)); return; }
     if (b) useFuelAsTarget(b.dataset.genFuel, b.dataset.genMode);
   });
 }

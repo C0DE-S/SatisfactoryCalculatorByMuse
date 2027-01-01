@@ -44,3 +44,12 @@ var GEYSERS = [
   { key: "normal", ja: "中純度", mw: 200, count: 13, storage: 1 },
   { key: "pure", ja: "高純度", mw: 400, count: 9, storage: 2 }
 ];
+/* alien power augmenters: each gives its own MW and raises all
+   that the grid's generators give, itself included, by a share
+   (the shares add up), a larger one while it is fed alien power
+   matrices. A save holds somersloops for max of them. Values:
+   satisfactory.wiki.gg/wiki/Alien_Power_Augmenter */
+var AUGMENTER = { ja: "異星の増幅装置", mw: 500, max: 10, feed: 5, kinds: [
+  { key: "plain", ja: "なし", boost: 0.1 },
+  { key: "fed", ja: "あり", boost: 0.3 }
+] };

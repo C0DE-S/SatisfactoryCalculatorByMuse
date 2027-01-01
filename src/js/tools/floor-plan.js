@@ -35,6 +35,7 @@ var FP_MACHINES = [
   { id: "coal_generator", ja: "石炭発電機",    mw: 10, md: 26, io: { ib: 1, ip: 1 }, g: "石", c: "#8f8577" },
   { id: "fuel_generator", ja: "燃料式発電機",  mw: 20, md: 20, io: { ip: 1 }, g: "燃", c: "#c98a4a" },
   { id: "geothermal_generator", ja: "地熱発電機", mw: 19, md: 20, io: {}, g: "地", c: "#b5574a" },
+  { id: "alien_power_augmenter", ja: "異星の増幅装置", mw: 28, md: 28, io: { ib: 1 }, g: "増", c: "#c05f9a" },
   { id: "nuclear_power_plant", ja: "原子力発電所", mw: 36, md: 43, io: { ib: 1, ip: 1, ob: 1 }, g: "原", c: "#a8c74c" },
   /* space elevator: 50m wide (the long edge is the
      front) x 47m deep, three belt inputs on the rear
@@ -322,13 +323,14 @@ function fpSyncCost() {
   var chosen = fpSelList.map(function (i) { return fpItems()[i]; }).filter(function (it) {
     return it && !it.b && BUILD_COSTS[fpMaker(it.t)];
   });
-  var counts = Object.create(null), other = {}, mw = 0, gives = 0, left = 0, built = 0, any = false;
+  var counts = Object.create(null), other = {}, mw = 0, gives = 0, left = 0, built = 0, aug = 0, any = false;
   balState.floor.floors.forEach(function (fl) {
     fl.items.forEach(function (it) {
       var key = fpMaker(it.t);
       if (it.t === "blocked") return;
       mw += fpMachineMw(it);
       gives += fpGenMw(it.t);
+      if (it.t === "alien_power_augmenter") aug++;
       if (!BUILD_COSTS[key]) { other[FP_BY_ID[it.t].ja] = true; return; }
       any = true;
       if (it.b) { built++; return; }
@@ -337,6 +339,8 @@ function fpSyncCost() {
       counts[key] = (counts[key] || 0) + 1;
     });
   });
+  aug = augmenterPlan({ plain: aug });
+  gives = (gives + aug.mw) * aug.boost;
   other = Object.keys(other);
   document.getElementById("fp-cost").hidden = !any;
   document.getElementById("fp-cost-left").textContent = chosen.length ? "（選んだ" + chosen.length + "台）" : !built ? "" : left ? "（残り" + left + "台）" : "（建て終わりました）";

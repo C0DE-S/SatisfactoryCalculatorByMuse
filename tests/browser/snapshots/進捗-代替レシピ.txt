@@ -37,6 +37,7 @@ alt-card | シリコン回路基板 Silicon Circuit Board 未獲得 組立機 �
 alt-card | カテリウム回路基板 Caterium Circuit Board 未獲得 組立機 生産物：回路基板 プラスチック 12.5 ＋ クイックワイヤー 37.5→ 回路基板 8.75 個/分/台 | 2faf42e89eae
 alt-card | リサイクル・プラスチック Recycled Plastic 未獲得 精製機 生産物：プラスチック ゴム 30 ＋ 燃料 30→ プラスチック 60 個/分/台 | ea4d2d14efa3
 alt-card | リサイクル・ゴム Recycled Rubber 未獲得 精製機 生産物：ゴム プラスチック 30 ＋ 燃料 30→ ゴム 60 個/分/台 | 2aeacb60a06b
+alt-card | 容器入り希釈燃料 Diluted Packaged Fuel 未獲得 精製機 生産物：包装済み燃料 廃重油 30 ＋ 包装済み水 60→ 包装済み燃料 60 個/分/台 | 4da54ec718a8
 alt-card | ラバー・コンクリート Rubber Concrete 未獲得 組立機 生産物：コンクリート 石灰岩 100 ＋ ゴム 20→ コンクリート 90 個/分/台 | f1129e2f0bf1
 alt-card | 純石英結晶 Pure Quartz Crystal 未獲得 精製機 生産物：石英結晶 未加工石英 67.5 ＋ 水 37.5→ 石英結晶 52.5 個/分/台 | e5e394009096
 alt-card | 絶縁ケーブル Insulated Cable 未獲得 組立機 生産物：ケーブル ワイヤー 45 ＋ ゴム 30→ ケーブル 100 個/分/台 | 2974fe93a322
