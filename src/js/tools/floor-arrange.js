@@ -51,7 +51,7 @@ function fpArrangeRows(want, cols, rows, keep) {
       if (!spot) { newRow(); continue; }
       for (var i = 0; i < spot.n; i++) {
         if (keep.length + put.length >= FP_MAX_ITEMS) return put;
-        put.push({ t: m.id, p: want[k].p, x: spot.x + (i + 0.5) * m.mw, y: y + m.md / 2, r: 0 });
+        put.push(Object.assign(fpOfRow(want[k]), { x: spot.x + (i + 0.5) * m.mw, y: y + m.md / 2, r: 0 }));
         want[k].n--;
       }
       x = spot.x + spot.n * m.mw; tall = Math.max(tall, m.md);
@@ -85,7 +85,7 @@ function fpArrangePlan(want, fixed, floors) {
 }
 function fpArrangeFill(want, cols, rows, top) {
   var f = balState.floor, floors = [];
-  var rest = want.map(function (w) { return { t: w.t, p: w.p, n: w.n, row: w.row }; });
+  var rest = want.map(function (w) { return { t: w.t, p: w.p, a: w.a, n: w.n, row: w.row }; });
   function left() { return rest.reduce(function (n, w) { return n + w.n; }, 0); }
   for (var i = f.cur; left() && i < top; i++) {
     var items = f.floors[i] ? f.floors[i].items : [];
@@ -95,12 +95,13 @@ function fpArrangeFill(want, cols, rows, top) {
 }
 /* how far belts have to run in a layout: along the grid from
    the front of the machines that make an item to the back of
-   those that use it, and round them when that lies behind */
-function fpArrangeBelts(got, links) {
+   those that use it, and round them when that lies behind; and
+   from the project parts to a space elevator that stands there */
+function fpArrangeBelts(got, links, goals) {
   var at = Object.create(null);
   got.floors.forEach(function (items, level) {
     items.forEach(function (it) {
-      var k = it.t + "/" + it.p, g = at[k] || (at[k] = { n: 0, x: 0, y: 0, z: 0, d: FP_BY_ID[it.t].md / 2 });
+      var k = fpKey(it), g = at[k] || (at[k] = { n: 0, x: 0, y: 0, z: 0, d: FP_BY_ID[it.t].md / 2 });
       g.n++; g.x += it.x; g.y += it.y; g.z += level;
     });
   });
@@ -110,7 +111,22 @@ function fpArrangeBelts(got, links) {
     var down = (b.y / b.n - b.d) - (a.y / a.n + a.d), up = Math.abs(a.z / a.n - b.z / b.n);
     return sum + Math.abs(a.x / a.n - b.x / b.n) + 60 * up
       + (up ? Math.abs(down) : down < 0 ? -2 * down : down);
+  }, 0) + (goals || []).reduce(function (sum, g) {
+    var a = at[g.row];
+    return a ? sum + Math.abs(a.x / a.n - g.x) + Math.abs(a.y / a.n - g.y) + 60 * Math.abs(a.z / a.n - g.z) : sum;
   }, 0);
+}
+/* each row whose item goes up the space elevator, with where that
+   stands: { row, x, y, z }, z counted from the current floor */
+function fpArrangeGoals(want) {
+  var f = balState.floor, lift = null;
+  f.floors.forEach(function (fl, i) {
+    fl.items.forEach(function (it) {
+      if (it.t === "space_elevator" && !lift) lift = { x: it.x, y: it.y, z: i - f.cur };
+    });
+  });
+  return !lift ? [] : want.filter(function (w) { return PROJECT_PARTS.indexOf(w.p) !== -1; })
+    .map(function (w) { return Object.assign({ row: fpKey(w) }, lift); });
 }
 /* the same rows with the groups in a better order: from the
    plan's own order and from chain after chain, groups move
@@ -118,7 +134,7 @@ function fpArrangeBelts(got, links) {
    what feeds them, as long as the belts get shorter. Bounded by
    a count, not by time: the same plan always looks the same */
 function fpArrangeShorter(want, got, fill) {
-  var make = balState.floor.make, name = function (m) { return m.t + "/" + m.p; };
+  var make = balState.floor.make, name = fpKey, goals = fpArrangeGoals(want);
   var here = Object.create(null), links = [];
   want.forEach(function (w) { here[name(w)] = w; });
   make.forEach(function (a) {
@@ -128,14 +144,14 @@ function fpArrangeShorter(want, got, fill) {
     });
   });
   if (!got) got = fill(want);
-  if (!links.length) return { got: got, cost: 0 };
-  var tries = Math.min(900, Math.floor(90000 / want.reduce(function (n, w) { return n + w.n; }, 0)));
+  if (!links.length && !goals.length) return { got: got, cost: 0 };
+  var tries = Math.min(8000, Math.floor(1e6 / want.reduce(function (n, w) { return n + w.n; }, 0)));
   /* a floor more is worth no shorter belts */
-  function costOf(g) { return fpArrangeBelts(g, links) + 1e5 * Math.max(0, g.floors.length - 1); }
+  function costOf(g) { return fpArrangeBelts(g, links, goals) + 1e5 * Math.max(0, g.floors.length - 1); }
   function score(list) {
     tries--;
     var g = fill(list);
-    return { list: list, got: g, cost: g.left > got.left ? Infinity : costOf(g) };
+    return { list: list, got: g, cost: costOf(g) + 1e6 * Math.max(0, g.left - got.left) };
   }
   /* what an item needs, directly before it */
   var chain = [], seen = Object.create(null);
@@ -146,7 +162,7 @@ function fpArrangeShorter(want, got, fill) {
     chain.push(here[k]);
   }
   want.slice().reverse().forEach(function (w) { visit(name(w)); });
-  var best = { list: want, got: got, cost: costOf(got) };
+  var starts = [{ list: want, got: got, cost: costOf(got) }];
   function climb(from) {
     for (var better = true; better && tries > 0;) {
       better = false;
@@ -166,10 +182,48 @@ function fpArrangeShorter(want, got, fill) {
     return from;
   }
   [chain, chain.map(function (w) { return Object.assign({}, w, { row: true }); })].forEach(function (list) {
-    var other = score(list);
-    if (other.cost < best.cost) best = other;
+    starts.push(score(list));
   });
-  return climb(best);
+  /* each start ends in an order of its own: the best of them */
+  return starts.sort(function (a, b) { return a.cost - b.cost; }).map(climb)
+    .reduce(function (a, b) { return b.cost < a.cost ? b : a; });
+}
+/* short groups that share a row move apart where it has room to
+   spare, so that the name over each can be read. `put` is what
+   fpArrangeRows gave for one floor, `keep` what stood there */
+function fpArrangeSpread(put, cols, keep) {
+  var rows = Object.create(null);
+  var solid = keep.map(function (it) {
+    var dm = fpDims(it.t, it.r, it);
+    var by = it.t === "blocked" ? 0 : FP_AISLE, beside = by ? FP_GROUP_GAP : 0;
+    return { l: it.x - 4 * dm.w - beside, t: it.y - 4 * dm.d - by, b: it.y + 4 * dm.d + by };
+  });
+  fpRuns(put).forEach(function (run) {
+    /* as far as it may go: the edge or what stands there */
+    run.end = solid.reduce(function (x, s) {
+      return s.l >= run.r - 1e-9 && s.t < run.b && s.b > run.t ? Math.min(x, s.l) : x;
+    }, cols * 8);
+    (rows[run.t] = rows[run.t] || []).push(run);
+  });
+  Object.keys(rows).forEach(function (t) {
+    var row = rows[t].sort(function (a, b) { return a.l - b.l; });
+    for (var i = 0; i < row.length;) {
+      var part = [], from = i, x = row[i].l;
+      while (i < row.length && row[i].end === row[from].end) part.push(row[i++]);
+      /* the place a name takes beyond its machines: some 4 m a
+         letter, its icon and count. All get the same share of it */
+      var more = part.map(function (run) {
+        return Math.max(0, 8 + 4 * fpRunName(run).length + (run.n > 1 ? 10 : 0) - (run.r - run.l) - FP_GROUP_GAP);
+      });
+      var spare = part.reduce(function (n, run) { return n - (run.r - run.l); }, part[0].end - x - FP_GROUP_GAP * (part.length - 1));
+      var share = Math.min(1, spare / more.reduce(function (n, m) { return n + m; }, 1e-9));
+      part.forEach(function (run, k) {
+        run.on.forEach(function (j) { put[j].x += x - run.l; });
+        x += run.r - run.l + FP_GROUP_GAP + Math.floor(Math.max(0, share) * more[k] * 2) / 2;
+      });
+    }
+  });
+  return put;
 }
 function fpArrangeFit(want, fixed, floors) {
   var f = balState.floor, fill = function (cols, rows, top) { return fpArrangeFill(want, cols, rows, top); };
@@ -319,11 +373,10 @@ function fpAddRowDown(row, n) {
   });
   if (left && fpAddBehind(row, left)) left = 0;
   if (left) {
-    var got = fpArrangePlan([{ t: row[0], p: row[1], n: left }]);
+    var got = fpArrangePlan([{ t: row[0], p: row[1], a: row[2], n: left }]);
     f.cols = got.cols; f.rows = got.rows;
     got.floors.forEach(function (more, i) {
       if (!f.floors[f.cur + i]) f.floors.push({ items: [] });
-      if (row[2]) more.forEach(function (it) { it.a = row[2]; });
       f.floors[f.cur + i].items = f.floors[f.cur + i].items.concat(more);
     });
     left = got.left;
@@ -416,6 +469,9 @@ function fpAutoArrange(fixed, floors, stay) {
   var from = { cols: f.cols, rows: f.rows };
   if (!floors && !fpBlank()) fixed = true;
   var got = fpArrangePlan(want, fixed, floors);
+  got.floors.forEach(function (items, i) {
+    fpArrangeSpread(items, got.cols, f.floors[f.cur + i] ? f.floors[f.cur + i].items : []);
+  });
   var total = 0, grown = got.cols !== f.cols || got.rows !== f.rows;
   f.cols = got.cols; f.rows = got.rows;
   got.floors.forEach(function (items, i) {

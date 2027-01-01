@@ -68,6 +68,10 @@ FP_MACHINES.forEach(function (m) {
   m.d = m.md / 8;
   FP_BY_ID[m.id] = m;
 });
+/* what the space elevator takes */
+var PROJECT_PARTS = ["smart_plating", "versatile_framework", "automated_wiring", "modular_engine", "adaptive_control_unit",
+  "assembly_director_system", "magnetic_field_generator", "nuclear_pasta", "thermal_propulsion_rocket",
+  "biochemical_sculptor", "ballistic_warp_drive", "ai_expansion_server"];
 var fpPick = null;   /* palette machine id armed for placement */
 var fpPickMake = "";  /* the item it was chosen by, or "" */
 var fpPickAlt = "";   /* that item's recipe, "" for the standard one */
@@ -161,7 +165,17 @@ function fpPlacedCounts() {
   });
   return counts;
 }
-/* what is still to place, in building order: { t, p, n }.
+/* a machine's row in the plan: its type, its item and, where the
+   plan says so (not in older saves), its recipe */
+function fpKey(m) { return m.t + "/" + m.p + (m.a ? "/" + m.a : ""); }
+/* a row that holds every recipe of its item */
+function fpRowKey(m) { return m.a === undefined ? m.t + "/" + m.p + "/*" : fpKey(m); }
+/* a machine for a row */
+function fpOfRow(m) { return m.a ? { t: m.t, p: m.p, a: m.a } : { t: m.t, p: m.p }; }
+function fpInRow(it, m) {
+  return m.t === it.t && m.p === it.p && (m.a === undefined || m.a === (it.a || ""));
+}
+/* what is still to place, in building order: { t, p, a, n }.
    A placed machine counts for the item it carries; one
    without an item, or beyond what its item needs, for
    whatever its type still lacks. One of another factory
@@ -170,7 +184,7 @@ function fpLeft() {
   var f = balState.floor, have = Object.create(null), spare = fpPlacedCounts();
   f.floors.forEach(function (fl) {
     fl.items.forEach(function (it) {
-      if (it.p) have[it.t + "/" + it.p] = (have[it.t + "/" + it.p] || 0) + 1;
+      if (it.p) have[fpKey(it)] = (have[fpKey(it)] || 0) + 1;
     });
   });
   var list = f.make.filter(function (m) { return Object.prototype.hasOwnProperty.call(f.need, m.t); });
@@ -182,9 +196,9 @@ function fpLeft() {
     if (list[0] && list[0].p && !list.some(function (m) { return m.t === at[0] && m.p === at[1]; })) spare[at[0]] -= have[k];
   });
   list = list.map(function (m) {
-    var used = Math.min(m.n, (m.p && have[m.t + "/" + m.p]) || 0);
+    var used = Math.min(m.n, (m.p && have[fpKey(m)]) || 0);
     spare[m.t] = (spare[m.t] || 0) - used;
-    return { t: m.t, p: m.p, n: m.n - used };
+    return { t: m.t, p: m.p, a: m.a, n: m.n - used };
   });
   list.forEach(function (m) {
     var used = Math.min(m.n, spare[m.t] || 0);
@@ -195,15 +209,21 @@ function fpLeft() {
 function fpRemaining(t, left) {
   return (left || fpLeft()).reduce(function (n, m) { return m.t === t ? n + m.n : n; }, 0);
 }
-/* the item the next machine of a type is for */
-function fpNextMake(t) {
-  if (fpPickMake && fpPick === t && (fpPickCopied || fpByHand())) return fpPickMake;
+/* the next machine of a type, with the item and the recipe it is for */
+function fpNext(t) {
+  var copied = fpPick === t && fpPickCopied;
+  if (fpPickMake && fpPick === t && (copied || fpByHand())) return fpOfRow({ t: t, p: fpPickMake, a: copied && fpPickAlt });
   var next = fpLeft().find(function (m) { return m.t === t; });
-  return next && next.p;
+  return next ? fpOfRow(next) : { t: t };
+}
+/* what to choose in the machine: its recipe's name, which is the
+   item's own for the standard one */
+function fpMadeName(it) {
+  return it.a && ALT_BY_ID[it.a] ? ALT_BY_ID[it.a].ja : ITEMS[it.p].ja;
 }
 /* 製作機（鉄板） */
 function fpNameOf(it) {
-  return fpMach(it.t, it).ja + (it.p ? "（" + ITEMS[it.p].ja + "）" : "");
+  return fpMach(it.t, it).ja + (it.p ? "（" + fpMadeName(it) + "）" : "");
 }
 /* read the machine counts of the generated layout — the
    same count the layout tab builds (dedicated-line groups
@@ -291,13 +311,14 @@ function planMachineList(ofCalc) {
   units.forEach(function (u) {
     var item = u.itemId || u.id;
     var made = standInRecipe(u) || item; /* what its recipe is called in the game */
+    var alt = u.altId && ALT_BY_ID[u.altId] && ALT_BY_ID[u.altId].out === made ? u.altId : "";
     var g = groups[item], own = g && g.producer === u;
     var n = own ? g.groups.reduce(function (sum, gr) { return sum + gr.count; }, 0) : u.count;
     if (!(n > 0)) return;
-    var same = make.find(function (m) { return m.t === u.machine && m.p === made; });
-    /* two recipes, or lines at their own clocks: no one figure */
+    var same = make.find(function (m) { return m.t === u.machine && m.p === made && m.a === alt; });
+    /* lines at their own clocks: no one figure */
     if (same) { same.n += n; same.c = 0; }
-    else make.push(same = { t: u.machine, p: made, n: n, c: own ? 0 : u.clock, i: {}, o: {} });
+    else make.push(same = { t: u.machine, p: made, a: alt, n: n, c: own ? 0 : u.clock, i: {}, o: {} });
     addFlow(same.i, u.inputs, u.machines);
     addFlow(same.o, u.by, u.machines);
     same.o[item] = (same.o[item] || 0) + u.produced;
@@ -383,10 +404,11 @@ function fpTakePlanToo() {
   var f = balState.floor, need = f.need, make = f.make;
   fpTakePlan(true);
   if (!f.make.length) { f.need = need; f.make = make; return false; }
+  make.forEach(function (m) { m.a = m.a || ""; });
   Object.keys(need).forEach(function (t) { f.need[t] = (f.need[t] || 0) + need[t]; });
   var more = f.make;
   f.make = make.map(function (m) {
-    var k = more.findIndex(function (o) { return o.t === m.t && o.p === m.p; });
+    var k = more.findIndex(function (o) { return fpKey(o) === fpKey(m); });
     if (k < 0) return m;
     var o = more.splice(k, 1)[0], both = Object.assign({}, m, { n: m.n + o.n });
     /* one clock for the row, in the game's steps of 0.0001% */
@@ -417,12 +439,29 @@ function fpTakePlan(ofCalc) {
   });
   make = make.filter(function (m) { return FP_BY_ID[m.t]; });
   Object.keys(need).forEach(function (t) { if (!FP_BY_ID[t]) delete need[t]; });
+  fpNameRecipes(make);
   balState.floor.need = need;
   balState.floor.make = make;
   balState.floor.goal = fpGoalOf(snap ? snapshotConditions(snap) : currentConditions());
   var needSum = Object.keys(need).reduce(function (n, k) { return n + need[k]; }, 0);
   fpNotice = !needSum ? "読み込める機械がありません。計算タブで目標を設定してください"
     : needSum + "台を読み込みました（" + (snap ? "配置タブの図" : "計算タブの条件") + "）";
+}
+/* machines placed for a plan from before it kept the recipes
+   apart get theirs now, the first ones the first row's */
+function fpNameRecipes(make) {
+  var f = balState.floor;
+  if (!f.make.length || f.make.some(function (m) { return m.a !== undefined; })) return;
+  make.forEach(function (row) {
+    var n = row.n;
+    f.floors.forEach(function (fl) {
+      fl.items.forEach(function (it) {
+        if (!n || it.t !== row.t || it.p !== row.p || it.a !== undefined) return;
+        it.a = row.a; n--;
+      });
+    });
+  });
+  f.floors.forEach(function (fl) { fl.items.forEach(function (it) { if (!it.a) delete it.a; }); });
 }
 /* the machine's box in grid percent: the footprint edges
    land exactly on the grid lines they occupy (no inset),
@@ -935,7 +974,7 @@ function fpRuns(items) {
   });
   return runs;
 }
-function fpRunName(run) { return run.it.p ? ITEMS[run.it.p].ja : fpMach(run.it.t).ja; }
+function fpRunName(run) { return run.it.p ? fpMadeName(run.it) : fpMach(run.it.t).ja; }
 /* what a run makes, over its first machine: item, count and clock */
 function fpCaptions(items) {
   var f = balState.floor, runs = fpRuns(items);
@@ -946,7 +985,7 @@ function fpCaptions(items) {
     var end = runs.reduce(function (x, o) {
       return o.l > run.l && Math.abs(o.t - run.t) < 4 ? Math.min(x, o.l) : x;
     }, 8 * f.cols);
-    var made = f.make.find(function (m) { return m.t === run.it.t && m.p === run.it.p; });
+    var made = f.make.find(function (m) { return fpInRow(run.it, m); });
     return '<div class="fp-cap" data-fp-run="' + run.on.join(",") + '" data-fp-ends="' + run.l + "," + run.r + "," + end + '" title="押すと列ごと選択、ドラッグで列ごと移動" style="left:' + run.l / f.cols / 8 * 100 + "%;top:" + run.t / f.rows / 8 * 100
       + "%;max-width:" + (end - run.l) / f.cols / 8 * 100 + '%"><span class="fp-cap-n">' + (run.it.p ? iconImg(run.it.p, "") : "") + "<span>" + esc(fpRunName(run)) + "</span>"
       + (run.n > 1 ? "<b> ×" + run.n + "</b>" : "") + "</span>" + (made && made.c ? "<span> " + fmt(made.c * 100) + "%</span>" : "") + "</div>";
@@ -1066,7 +1105,8 @@ function fpFlow() {
     return items[i].t === first.t && items[i].p === first.p;
   })) return null;
   var make = fpByHand() ? fpMakeByHand() : balState.floor.make;
-  var made = make.find(function (m) { return m.t === first.t && m.p === first.p; });
+  var made = make.find(function (m) { return fpInRow(first, m); });
+  if (made && !fpSelList.every(function (i) { return fpInRow(items[i], made); })) return null;
   if (!made || !made.o) return null;
   var row = made;
   /* by hand each machine has its own recipe */
@@ -1085,10 +1125,10 @@ function fpFlow() {
 function fpElsewhere(m) {
   var f = balState.floor, on = [];
   f.floors.forEach(function (fl, i) {
-    if (fl.items.some(function (it) { return it.t === m.t && it.p === m.p; })) on.push(i);
+    if (fl.items.some(function (it) { return fpInRow(it, m); })) on.push(i);
   });
   return on.indexOf(f.cur) !== -1 ? "" : on.map(function (i) {
-    return '<button type="button" data-fp-goto="' + i + '" data-fp-row="' + m.t + "/" + m.p + '">' + (i + 1) + "F</button>";
+    return '<button type="button" data-fp-goto="' + i + '" data-fp-row="' + fpRowKey(m) + '">' + (i + 1) + "F</button>";
   }).join("・");
 }
 /* where it comes from or goes: a phone leaves it to the lines
@@ -1097,6 +1137,11 @@ function fpFlowPlace(text) {
   return text ? '<span class="fp-end' + (text.indexOf("<button") === -1 ? " seen" : "") + '"> ・ ' + text + "</span>" : "";
 }
 function fpFlowHtml(flow) {
+  /* an item that other rows use and that is wanted for itself too */
+  function spareHtml(id) {
+    var n = flow.make.reduce(function (sum, m) { return sum + ((m.o || {})[id] || 0) - ((m.i || {})[id] || 0); }, 0);
+    return n > 0.005 ? " ・ 完成品は全部で <strong>" + fmt(n) + "</strong> " + unit(id) : "";
+  }
   function lines(ids, ends, word, none) {
     return Object.keys(ids).map(function (id) {
       var rate = ids[id] * flow.share, fluid = !!ITEMS[id].fluid;
@@ -1104,9 +1149,9 @@ function fpFlowHtml(flow) {
         + "<small>" + beltToLay(rate, fluid, state.useTierAlt ? 9 : state.tier) + fpFlowPlace(!ends[id].length ? none
           /* 「銅板は銅板から」 says nothing */
           : ends[id].map(function (m) {
-            return [ends[id].length === 1 && m.p === id ? "" : esc(ITEMS[m.p].ja), fpElsewhere(m)].filter(Boolean).join(" ");
+            return [ends[id].length === 1 && m.p === id ? "" : esc(fpMadeName(m)), fpElsewhere(m)].filter(Boolean).join(" ");
           }).filter(Boolean).join("、").replace(/[^]$/, word === "入" ? "$&から" : "$&へ"))
-        + "</small></span>" + (word === "入" && fpByHand() ? fpShortOf(id, flow.make) : "") + "</li>";
+        + (word === "出" && ends[id].length && !fpByHand() ? spareHtml(id) : "") + "</small></span>" + (word === "入" && fpByHand() ? fpShortOf(id, flow.make) : "") + "</li>";
     }).join("");
   }
   return "<ul class=\"in\">"
@@ -1119,7 +1164,7 @@ function fpFlowHead(flow) {
   var on = fpSelList.map(function (i) { return fpItems()[i]; }).filter(function (it) { return it.t !== "blocked"; });
   if (!on.length) return "";
   var one = on.every(function (it) { return it.t === on[0].t; });
-  return '<div class="fp-flow-head"><p>' + (flow ? esc(ITEMS[flow.made.p].ja) + "の" : "") + (one ? fpMach(on[0].t).ja + " " : "機械") + '<span class="fp-nb">' + on.length + "台"
+  return '<div class="fp-flow-head"><p>' + (flow ? esc(fpMadeName(on.every(function (it) { return it.a === on[0].a; }) ? on[0] : flow.made)) + "の" : "") + (one ? fpMach(on[0].t).ja + " " : "機械") + '<span class="fp-nb">' + on.length + "台"
     + (flow && flow.made.c ? " ・ " + fmt(flow.made.c * 100) + "%" : "")
     + (one && fpGenMw(on[0].t) ? " ・ " + fmtMw(fpGenMw(on[0].t) * on.length) + " MW" : "") + '</span></p><label class="fp-built"><input type="checkbox" id="fp-built"'
     + (on.every(function (it) { return it.b; }) ? " checked" : "") + ">建てた</label></div>";
@@ -1147,7 +1192,7 @@ function fpFlowMarks(flow) {
   var marks = {};
   if (flow) [["to", " flow-to"], ["from", " flow-from"]].forEach(function (side) {
     Object.keys(flow[side[0]]).forEach(function (id) {
-      flow[side[0]][id].forEach(function (m) { marks[m.t + "/" + m.p] = side[1]; });
+      flow[side[0]][id].forEach(function (m) { marks[fpRowKey(m)] = side[1]; });
     });
   });
   return marks;
@@ -1181,7 +1226,7 @@ function fpFlowLines(flow) {
     var own = mine.map(function (run) { return port(run, side[2]); });
     Object.keys(flow[side[0]]).forEach(function (id) {
       flow[side[0]][id].forEach(function (m) {
-        var theirs = runs.filter(function (run) { return run.it.t === m.t && run.it.p === m.p; })
+        var theirs = runs.filter(function (run) { return fpInRow(run.it, m); })
           .map(function (run) { return port(run, side[1]); });
         if (!theirs.length) return;
         function tie(a, b) { out[side[0] === "from" ? path(b, a, "from") : path(a, b, "to")] = true; }
@@ -1373,7 +1418,7 @@ function renderFloor() {
     var m = fpMach(it.t, it), icon = it.p ? fpItemIcon(it.p) : "";
     return '<div class="fp-mach' + (it.t === "blocked" ? " blocked" : "")
       + (it.b ? " built" : "")
-      + (fpSelHas(i) ? " sel" : marks[it.t + "/" + it.p] || "")
+      + (fpSelHas(i) ? " sel" : marks[fpKey(it)] || marks[it.t + "/" + it.p + "/*"] || "")
       + " " + fpFrontClass(m)
       + '" data-fp-i="' + i + '" data-r="' + it.r
       + '" data-cx="' + it.x + '" data-cy="' + it.y + '" role="button"'
@@ -1401,8 +1446,8 @@ function renderFloor() {
           + fpFrontDir(fpItems()[one].r) + "）"
         : (fpPasteGroup ? fpPasteGroup.length + "台を置く位置を" + (fpNarrow() ? "タップ" : "クリック")
         : fpPick === "blocked" ? "機械を置けない範囲を、" + (fpNarrow() ? "なぞって囲む" : "ドラッグで囲む。クリックなら" + fpBlockW + "×" + fpBlockH + "m")
-        : (fpPick ? (fpNarrow() ? "タップした所に" + fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く（正面：" + fpFrontDir(fpRot) + "）"
-          : fpNameOf({ t: fpPick, p: fpNextMake(fpPick) }) + "を置く位置をクリック（正面：" + fpFrontDir(fpRot) + "）。ドラッグで何台も並べられます")
+        : (fpPick ? (fpNarrow() ? "タップした所に" + fpNameOf(fpNext(fpPick)) + "を置く（正面：" + fpFrontDir(fpRot) + "）"
+          : fpNameOf(fpNext(fpPick)) + "を置く位置をクリック（正面：" + fpFrontDir(fpRot) + "）。ドラッグで何台も並べられます")
         : fpNarrow() ? (fpItems().length ? "機械か上の名前をなぞると移動／空き：図を移動"
           : floorWindowFolded() ? "「機械・設定を開く」で機械を選び、図をタップ" : "機械を選び、図をタップして置きます")
         : fpItems().length ? fpIdleHint()
@@ -1893,7 +1938,7 @@ function initFloor() {
   fpPutFree = function (t) {
     var f = balState.floor;
     if (!fpHasRoom(1)) return;
-    var spot = fpSpotOrGrow([{ t: t, p: fpNextMake(t), x: 4 * f.cols, y: 4 * f.rows, r: fpRot }], false);
+    var spot = fpSpotOrGrow([Object.assign(fpNext(t), { x: 4 * f.cols, y: 4 * f.rows, r: fpRot })], false);
     if (!spot) { fpSay("空いている場所がないため置けません"); return; }
     historyCommitPending();
     fpPutSelected(spot);
@@ -2773,8 +2818,7 @@ function initFloor() {
     historyCommitPending();
     if (fpPlacedNow.length && fpPlacedNow[0].t !== t) fpPlacedNow = [];
     list.forEach(function (p) {
-      var it = Object.assign({}, p, { p: fpNextMake(t) });
-      if (fpPickCopied && fpPickAlt) it.a = fpPickAlt;
+      var it = Object.assign({}, p, fpNext(t));
       fpItems().push(it);
       if (t !== "blocked") fpPlacedNow.push(it);
     });
@@ -2974,7 +3018,7 @@ function initFloor() {
     e.stopPropagation(); /* a click beside the grid lets the selection go */
     balState.floor.cur = Number(b.dataset.fpGoto);
     fpPick = null; fpPasteGroup = null; fpNotice = "";
-    fpSetSel(fpItems().map(function (it, i) { return it.t + "/" + it.p === b.dataset.fpRow ? i : -1; })
+    fpSetSel(fpItems().map(function (it, i) { return b.dataset.fpRow === fpKey(it) || b.dataset.fpRow === it.t + "/" + it.p + "/*" ? i : -1; })
       .filter(function (i) { return i >= 0; }));
     saveState();
     renderFloor(); fpShowSel();
