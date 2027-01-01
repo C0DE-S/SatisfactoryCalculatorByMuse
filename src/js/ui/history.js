@@ -36,7 +36,7 @@ function historySnapshot() {
       inputs: balState.inputs.slice(), out: balState.out,
       powRows: balState.powRows.slice(), powItems: balState.powItems.slice(), powMk: balState.powMk, powAuto: balState.powAuto,
       genMw: balState.genMw, genAuto: balState.genAuto, genClock: balState.genClock,
-      geysers: Object.assign({}, balState.geysers),
+      geysers: Object.assign({}, balState.geysers), augmenters: Object.assign({}, balState.augmenters),
       floor: JSON.parse(JSON.stringify(balState.floor)) }
   });
 }
@@ -236,7 +236,7 @@ function historyDiffText(a, b) {
   if (differs(a, b, ["alt", "research"])) names.push("進捗");
   if (differs(a.tools, b.tools, ["inCount", "inputs", "out"])) names.push("バランサー");
   if (differs(a.tools, b.tools, ["powRows", "powMk", "powAuto"])) names.push("配電マップ");
-  if (differs(a.tools, b.tools, ["genMw", "genAuto", "genClock", "geysers"])) names.push("発電計算");
+  if (differs(a.tools, b.tools, ["genMw", "genAuto", "genClock", "geysers", "augmenters"])) names.push("発電計算");
   if (differs(a.tools, b.tools, ["floor"])) names.push("配置レイアウト");
   if (differs(a, b, ["targets", "mode", "ocCap", "tier", "useTierAlt", "useUnacquiredAlt",
     "useUnresearchedAlt", "nodeMaximize", "recipeMix", "depth", "nodeSpec"])) names.push("計算の条件");

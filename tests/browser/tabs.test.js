@@ -1725,6 +1725,25 @@ test("発電計算：数えた発電機を、置いてある工場を動かさ�
   assert.deepEqual(await page.evaluate(() => balState.floor.floors[0].items), JSON.parse(before));
 });
 
+test("発電計算：異星の増幅装置の分だけ燃料の発電機が減り、マトリックスを目標に足せる", async (t) => {
+  const page = await openApp(t, { conditions: { targets: [{ id: "motor", rate: 5 }] } });
+  await page.locator("#tabbtn-tools").click();
+  await page.locator("#toolsw-gen").click();
+  await page.locator("#gen-mw").fill("7200");
+  await page.locator("#gen-augmenter-plain").selectOption("2");
+  // 7200 ÷ 1.2 − 1000 = 5000 MW → 燃料式発電機20台
+  assert.match(await page.locator("#gen-need .gen-card", { hasText: "燃料式発電機" }).first().innerText(), /20台/);
+  // 合わせて10台まで
+  await page.locator("#gen-augmenter-fed").selectOption("9");
+  assert.equal(await page.locator("#gen-augmenter-plain").inputValue(), "1");
+  await page.locator("[data-gen-matrix]").click();
+  assert.deepEqual(await page.evaluate(() => state.targets.map((x) => [x.id, x.rate])), [["motor", 5], ["alien_power_matrix", 45]]);
+  await page.locator("#tabbtn-tools").click();
+  assert.equal(await page.locator("#gen-need .gen-in").count(), 1);
+  await page.locator('[data-gen-place="alien_power_augmenter"]').click();
+  assert.equal(await page.evaluate(() => fpPlacedCounts().alien_power_augmenter), 10);
+});
+
 test("配置レイアウト：発電機だけの図は、発電量が出て、その名前で保存される", async (t) => {
   const page = await openApp(t);
   await page.evaluate(() => { SatCalc.setConditions({ tier: 9 }); fpAddRows("coal_generator", 4); });

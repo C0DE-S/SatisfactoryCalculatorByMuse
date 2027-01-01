@@ -116,6 +116,9 @@ var ITEMS = {
   empty_fluid_tank: { ja: "空の液体タンク", en: "Empty Fluid Tank", recipe: { m: "constructor", in: { aluminum_ingot: 60 }, out: 60 } },
   packaged_nitrogen_gas: { ja: "包装済み窒素ガス", en: "Packaged Nitrogen Gas", recipe: { m: "packager", in: { nitrogen_gas: 240, empty_fluid_tank: 60 }, out: 60 } },
   packaged_turbofuel:    { ja: "容器入りターボ燃料", en: "Packaged Turbofuel", recipe: { m: "packager", in: { turbofuel: 20, empty_canister: 20 }, out: 20 } },
+  packaged_water:        { ja: "包装済み水", en: "Packaged Water", recipe: { m: "packager", in: { water: 60, empty_canister: 60 }, out: 60 } },
+  packaged_fuel:         { ja: "包装済み燃料", en: "Packaged Fuel", recipe: { m: "packager", in: { fuel: 40, empty_canister: 40 }, out: 40 } },
+  packaged_liquid_biofuel: { ja: "包装済み液体バイオ燃料", en: "Packaged Liquid Biofuel", recipe: { m: "packager", in: { liquid_biofuel: 40, empty_canister: 40 }, out: 40 } },
 
   /* ---- the last project parts (phases 4 and 5) and the
      quantum-encoder items ---- */
@@ -147,7 +150,8 @@ var ITEMS = {
   /* ---- generator fuels past turbofuel ---- */
   rocket_fuel: { ja: "ロケット燃料", en: "Rocket Fuel", fluid: true, recipe: { m: "blender", in: { turbofuel: 60, nitric_acid: 10 }, out: 100, by: { compacted_coal: 10 } } },
   packaged_rocket_fuel: { ja: "包装済みロケット燃料", en: "Packaged Rocket Fuel", recipe: { m: "packager", in: { rocket_fuel: 120, empty_fluid_tank: 60 }, out: 60 } },
-  ionized_fuel: { ja: "イオン燃料", en: "Ionized Fuel", fluid: true, recipe: { m: "refinery", in: { rocket_fuel: 40, power_shard: 2.5 }, out: 40, by: { compacted_coal: 5 } } }
+  ionized_fuel: { ja: "イオン燃料", en: "Ionized Fuel", fluid: true, recipe: { m: "refinery", in: { rocket_fuel: 40, power_shard: 2.5 }, out: 40, by: { compacted_coal: 5 } } },
+  packaged_ionized_fuel: { ja: "包装済みイオン燃料", en: "Packaged Ionized Fuel", recipe: { m: "packager", in: { ionized_fuel: 80, empty_fluid_tank: 40 }, out: 40 } }
 };
 
 /* Alternate recipes relevant to the items in this calculator.
@@ -179,6 +183,12 @@ var ALT_RECIPES = [
   { id: "recycled_rubber", ja: "リサイクル・ゴム", en: "Recycled Rubber", out: "rubber", m: "refinery", in: { plastic: 30, fuel: 30 }, outRate: 60 },
   { id: "residual_rubber", std: true, ja: "残留ゴム", en: "Residual Rubber", out: "rubber", m: "refinery", in: { polymer_resin: 40, water: 40 }, outRate: 20 },
   { id: "diluted_fuel", ja: "希釈燃料", en: "Diluted Fuel", out: "fuel", m: "blender", in: { heavy_oil_residue: 50, water: 100 }, outRate: 100 },
+  { id: "diluted_packaged_fuel", ja: "容器入り希釈燃料", en: "Diluted Packaged Fuel", out: "packaged_fuel", m: "refinery", in: { heavy_oil_residue: 30, packaged_water: 60 }, outRate: 60 },
+  /* the one unpackaging recipe a plan can gain from: it turns the
+     line above into fuel and hands the canisters back. Every other
+     fluid is packaged here only from itself, so opening it again
+     would be a detour back to where it started */
+  { id: "unpackage_fuel", std: true, ja: "未包装燃料", en: "Unpackage Fuel", out: "fuel", m: "packager", in: { packaged_fuel: 60 }, outRate: 60, by: { empty_canister: 60 } },
   { id: "fine_concrete", ja: "上質コンクリート", en: "Fine Concrete", out: "concrete", m: "assembler", in: { silica: 15, limestone: 60 }, outRate: 50 },
   { id: "wet_concrete", ja: "生コンクリート", en: "Wet Concrete", out: "concrete", m: "refinery", in: { limestone: 120, water: 100 }, outRate: 80 },
   { id: "rubber_concrete", ja: "ラバー・コンクリート", en: "Rubber Concrete", out: "concrete", m: "assembler", in: { limestone: 100, rubber: 20 }, outRate: 90 },

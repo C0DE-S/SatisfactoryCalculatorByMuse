@@ -2,8 +2,8 @@
    What placing one machine takes, as item id -> amount.
    Values: SatisfactoryTools' 1.0 data (recipes marked
    forBuilding in data/data1.0.json). The portable miner is
-   the one part that is no production item here. */
-var PORTABLE_MINER = "portable_miner";
+   the one part made by hand, the somersloop the one found. */
+var PORTABLE_MINER = "portable_miner", SOMERSLOOP = "somersloop";
 var BUILD_COSTS = {
   smelter: { iron_rod: 5, wire: 8 },
   constructor: { reinforced_iron_plate: 2, cable: 8 },
@@ -20,6 +20,7 @@ var BUILD_COSTS = {
   coal_generator: { reinforced_iron_plate: 20, rotor: 10, cable: 30 },
   fuel_generator: { motor: 15, encased_industrial_beam: 15, copper_sheet: 30, rubber: 50, quickwire: 50 },
   geothermal_generator: { motor: 10, modular_frame: 25, high_speed_connector: 25, copper_sheet: 50, wire: 250 },
+  alien_power_augmenter: { somersloop: 10, sam_fluctuator: 50, cable: 100, encased_industrial_beam: 50, motor: 25, computer: 10 },
   nuclear_power_plant: { supercomputer: 10, heavy_modular_frame: 25, alclad_aluminum_sheet: 100, cable: 200, concrete: 250 },
   /* satisfactory.wiki.gg, one page per building */
   storage: { iron_plate: 10, iron_rod: 10 },

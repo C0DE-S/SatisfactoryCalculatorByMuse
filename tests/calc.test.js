@@ -663,7 +663,7 @@ test("すべての生産機械に建設素材があり、品目が存在する",
   for (const m of used) assert.ok(Object.hasOwn(app.BUILD_COSTS, m), m + " の建設素材がない");
   for (const parts of Object.values(app.BUILD_COSTS)) {
     for (const [id, n] of Object.entries(parts)) {
-      assert.ok(app.ITEMS[id] || id === app.PORTABLE_MINER, id + " という品目がない");
+      assert.ok(app.ITEMS[id] || id === app.PORTABLE_MINER || id === app.SOMERSLOOP, id + " という品目がない");
       assert.ok(Number.isInteger(n) && n > 0);
     }
   }
@@ -745,4 +745,34 @@ test("ノード限界では、副産物からできる分も余剰に回さず�
   assert.equal(spare(old), true);
   app.pinAllocation({ allocation: "share", spare: true });
   assert.equal(Math.round(p().demands.plastic), 160);
+});
+
+test("容器入り希釈燃料：ティア5から、容器を使い回して燃料を増やす", () => {
+  const app = loadApp();
+  app.searchDepth = "small";
+  const cond = { ...LOOP, tier: 5, useTierAlt: false, recipeMix: false, targets: [{ id: "fuel", rate: 1 }] };
+  const p = plan(app, cond);
+  const crude = app.specifiedNodeSupply().crude_oil;
+  // 原油30→廃重油40→包装済み燃料80→燃料80。空の容器は新しく作らない。
+  assertClose(p.rate, crude * 80 / 30, "燃料");
+  assertWithinSupply(app, p);
+  assertBalanced(p, 2.5);
+  assert.deepEqual(plain(p.res.rows.map((r) => r.id)).sort(), ["fuel", "heavy_oil_residue", "packaged_fuel", "packaged_water"]);
+  assert.match(app.loopNotes(p.res).join(), /空の容器を手で投入/);
+  // 詰めて開けるだけの往復はしない
+  const std = plan(loadApp(), { ...cond, useUnacquiredAlt: false });
+  assert.ok(!std.res.rows.some((r) => r.machine === "packager"));
+});
+
+test("異星の増幅装置：自分の分も含めた発電量の合計を、台数分の割合で増やす", () => {
+  const app = loadApp();
+  // 公式Wikiの例：発電機5000 MWと2台で、6000 MWが20%増えて7200 MW
+  const two = app.augmenterPlan({ plain: 2 });
+  assertClose((5000 + two.mw) * two.boost, 7200, "合計");
+  assert.equal(two.matrices, 0);
+  const mixed = app.augmenterPlan({ plain: 1, fed: 2 });
+  assertClose(mixed.boost, 1.7, "倍率");
+  assert.deepEqual([mixed.count, mixed.mw, mixed.matrices], [3, 1500, 10]);
+  // 保存データの台数は、合わせて上限まで
+  assert.deepEqual(plain(app.balNormalize({ augmenters: { plain: 8, fed: 7 } }).augmenters), { plain: 8, fed: 2 });
 });

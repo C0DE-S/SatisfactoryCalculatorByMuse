@@ -74,6 +74,16 @@ function geothermalPlan(geysers) {
   out.storage = Math.ceil(out.storage);
   return out;
 }
+/* what a set of augmenters gives by itself, and the factor on
+   everything the grid generates */
+function augmenterPlan(counts) {
+  var out = { count: 0, mw: 0, boost: 1, matrices: (counts.fed || 0) * AUGMENTER.feed };
+  AUGMENTER.kinds.forEach(function (k) {
+    var n = counts[k.key] || 0;
+    out.count += n; out.mw += n * AUGMENTER.mw; out.boost += n * k.boost;
+  });
+  return out;
+}
 /* what the power plants inside a production chain give (they
    stand there as the makers of nuclear waste) */
 function generatedMw(res) {
