@@ -883,36 +883,48 @@ test("配置レイアウト：自動で並べるとき、土台の大きさは�
   assert.deepEqual([two.size, two.floors, two.left, two.fit], [[24, 18], 2, 0, true]);
 });
 
-test("配置レイアウト：小さいスマホでも、選んだ列とつながる列は説明の窓の下に入らず、隠れた列は引き出せる", async (t) => {
-  const page = await openApp(t, { viewport: { width: 375, height: 667 },
-    conditions: { mode: "target", tier: 5, targets: [{ id: "motor", rate: 5 }] } });
+test("配置レイアウト：小さいスマホでは、選んだ列の説明が図に重ならず、縦向きは下、横向きは横に出る", async (t) => {
+  const page = await openApp(t, { phone: true, conditions: { mode: "target", tier: 5, targets: [{ id: "motor", rate: 5 }] } });
   await tab(page, "tools");
   await page.locator("#toolsw-floor").click();
   await page.evaluate(() => openFloorWithPlan());
-  const under = (q) => page.evaluate((q) => {
-    const b = document.getElementById("fp-flow").getBoundingClientRect();
-    return [...document.querySelectorAll(q)].filter((el) => {
-      const m = el.getBoundingClientRect();
-      return m.right > b.left + 1 && m.left < b.right - 1 && m.bottom > b.top + 1 && m.top < b.bottom - 1;
-    }).length;
-  }, q);
   const caps = page.locator("#fp-grid .fp-cap");
-  // 鉄のロッドはネジとローターの両方に届くので、間がいちばん空く
-  for (const name of [/^鉄のロッド/, /^モーター/, /^ローター/]) {
-    await caps.filter({ hasText: name }).first().dispatchEvent("click");
-    assert.equal(await under("#fp-grid .sel, #fp-grid .flow-from, #fp-grid .flow-to"), 0, String(name));
+  const look = () => page.evaluate(() => {
+    const box = (q) => document.querySelector(q).getBoundingClientRect();
+    const v = box("#fp-grid-wrap"), flow = box("#fp-flow"), floors = box("#fp-floors");
+    const hit = (a, b) => a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1;
+    return {
+      hidden: [...document.querySelectorAll("#fp-grid .sel, #fp-grid .flow-from, #fp-grid .flow-to")].filter((el) => {
+        const m = el.getBoundingClientRect();
+        return hit(m, floors) || m.top < v.top - 1 || m.bottom > v.bottom + 1 || m.right > v.right + 1;
+      }).length,
+      over: hit(v, flow), below: flow.top >= v.bottom - 1, beside: flow.left >= v.right - 1 && flow.top < v.bottom,
+      seen: flow.bottom <= innerHeight, floorsOnFlow: hit(floors, flow)
+    };
+  });
+  for (const [width, height] of [[320, 568], [375, 667], [568, 320]]) {
+    const upright = height > width;
+    await page.setViewportSize({ width, height });
+    for (const name of [/^鉄のロッド/, /^モーター/, /^ローター/]) {
+      await caps.filter({ hasText: name }).first().tap();
+      const at = await look();
+      assert.deepEqual([at.hidden, at.over, at.below, at.beside, at.seen], [0, false, upright, !upright, true], width + " " + name);
+      if (upright) assert.equal(at.floorsOnFlow, false);
+      await page.keyboard.press("Escape");
+      assert.equal(await page.locator("#fp-flow").isVisible(), false);
+    }
   }
-  // 窓の下に残った列は、図を引けば全部出てくる
-  await page.keyboard.press("Escape");
-  await caps.first().dispatchEvent("click");
-  // 窓の出る隅は、文字の幅で変わる
-  await page.evaluate(() => fpViewCtrl.shift(document.getElementById("fp-flow").matches(".up") ? 1000 : -1000));
-  assert.equal(await under("#fp-grid .fp-mach"), 0);
-  // 選び終えると、図は元の範囲に戻る
-  await page.keyboard.press("Escape");
-  const off = await page.evaluate(() => document.getElementById("fp-grid").getBoundingClientRect().top
-    - document.getElementById("fp-grid-wrap").getBoundingClientRect().top);
-  assert.ok(off >= -41 && off <= 100, "ずれ " + off);
+  // 選んだまま向きを変えても、説明は図に重ならない
+  await caps.filter({ hasText: /^モーター/ }).first().tap();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.waitForFunction(() => document.getElementById("fp-flow").getBoundingClientRect().top
+    >= document.getElementById("fp-grid-wrap").getBoundingClientRect().bottom - 1);
+  // 説明の中の「建てた」も押せる
+  await page.locator("#fp-built").tap();
+  assert.equal(await page.locator("#fp-grid .sel.built").count(), 1);
+  // パソコンの大きさに戻すと、図の隅に戻る
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForFunction(() => document.getElementById("fp-flow").parentNode.id === "fp-grid-wrap");
 });
 
 test("配置レイアウト：建てた列に印を付けると、必要な素材が残りの分だけになる", async (t) => {
