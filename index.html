@@ -2545,9 +2545,10 @@
          the floor buttons */
       @media (min-width: 561px) and (max-width: 1023px) and (max-height: 500px) {
         .fp-grid-card:has(> .fp-flow:not([hidden])) .fp-grid-wrap { flex-basis: calc(100% - 248px); }
-        .fp-flow.docked { flex: 0 0 248px; box-sizing: border-box; height: max(220px, calc(100dvh - 166px)); padding-bottom: 58px;
+        .fp-flow.docked { flex: 0 0 248px; box-sizing: border-box; height: max(220px, calc(100dvh - 166px)); padding: 4px 10px 42px; line-height: 1.25;
           border-width: 0 0 0 1px; overflow-y: auto; }
-        .fp-float { bottom: 10px; }
+        .fp-float { bottom: 5px; }
+        .fp-float .alt-filter { min-height: 34px; }
       }
     </style>
   </head>
