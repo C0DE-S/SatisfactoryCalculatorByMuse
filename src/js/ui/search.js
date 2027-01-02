@@ -17,7 +17,7 @@ var KANJI_READINGS = "鉄鉱石=てっこうせき 銅鉱石=どうこうせき 
 /* what players also call these: the English words in kana, other
    readings, and the usual slip 基盤 */
 var OTHER_WORDS = "鉄板=てついた,鉄プレート 銅板=どうしーと,銅シート 鋼鉄=すちーる 鋼梁=すちーるびーむ 鋼管=すちーるぱいぷ,鉄パイプ 固定子=すてーたー 回路基板=回路基盤 石英=くぉーつ 水晶=くりすたる"
-  + " 発振器=おしれーたー 結晶=くりすたる 無線制御=らじおこんとろーる 石炭=こーる 銅=かっぱー 鉄=あいあん ネジ=すくりゅー 石灰岩=らいむすとーん 硫黄=さるふぁー 燃料=ふゅーえる 冷却=くーりんぐ";
+  + " 発振器=おしれーたー 結晶=くりすたる 無線制御=らじおこんとろーる 石炭=こーる 銅=かっぱー 鉄=あいあん ネジ=すくりゅー 石灰岩=らいむすとーん 硫黄=さるふぁー 燃料=ふゅーえる 冷却=くーりんぐ 容器入り=包装済み,ほうそうずみ 包装済み=容器入り,ようきいり";
 var kanjiReading = null, otherWords = null, searchHays = {};
 function searchFold(v) {
   return v.normalize("NFKC").toLowerCase().replace(/・/g, "")

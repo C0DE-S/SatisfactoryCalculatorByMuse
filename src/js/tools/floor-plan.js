@@ -1192,7 +1192,8 @@ function fpFlowHead(flow) {
   var one = on.every(function (it) { return it.t === on[0].t; });
   return '<div class="fp-flow-head"><p>' + (flow ? esc(fpMadeName(on.every(function (it) { return it.a === on[0].a; }) ? on[0] : flow.made)) + "の" : "") + (one ? fpMach(on[0].t).ja + " " : "機械") + '<span class="fp-nb">' + on.length + "台"
     + (flow && flow.made.c ? " ・ " + fmt(flow.made.c * 100) + "%" : "")
-    + (one && fpGenMw(on[0].t) ? " ・ " + fmtMw(fpGenMw(on[0].t) * on.length) + " MW" : "") + '</span></p><label class="fp-built"><input type="checkbox" id="fp-built"'
+    + (one && fpGenMw(on[0].t) ? " ・ " + fmtMw(fpGenMw(on[0].t) * on.length) + " MW" : "")
+    + (one && on[0].t === "alien_power_augmenter" ? " ・ " + fmtMw(augmenterPlan({ plain: on.length }).mw) + " MWと、発電量の合計を" + fmt((augmenterPlan({ plain: on.length }).boost - 1) * 100) + "%追加" : "") + '</span></p><label class="fp-built"><input type="checkbox" id="fp-built"'
     + (on.every(function (it) { return it.b; }) ? " checked" : "") + ">建てた</label></div>";
 }
 /* what the selected generators burn at 100%: water, and one of

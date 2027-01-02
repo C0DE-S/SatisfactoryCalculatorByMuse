@@ -1387,6 +1387,9 @@ test("計算：アイテムは略称・別名・短くした名前でも見つ�
   assert.deepEqual(await found("銅シート"), ["copper_sheet"]);
   assert.deepEqual(await found("てついた"), ["iron_plate", "reinforced_iron_plate"]);
   assert.deepEqual(await found("回路基盤"), ["circuit_board"]);
+  // 容器に詰めた燃料は、品目により「包装済み」と「容器入り」の両方がある
+  assert.ok((await found("包装済み")).includes("packaged_turbofuel"));
+  assert.ok((await found("ようきいり")).includes("packaged_fuel"));
   assert.deepEqual(await found("ネジ"), ["screw"]); // ぴったり合うものがあれば、似た名前は出さない
   assert.deepEqual(await found("んんん"), []);
 });
@@ -1806,6 +1809,8 @@ test("発電計算：異星の増幅装置の分だけ燃料の発電機が減�
   assert.equal(await page.locator("#gen-need .gen-in").count(), 1);
   await page.locator('[data-gen-place="alien_power_augmenter"]').click();
   assert.equal(await page.evaluate(() => fpPlacedCounts().alien_power_augmenter), 10);
+  // 選ぶと、ほかの発電機と同じように発電の効果が出る
+  assert.match(await page.locator("#fp-flow").innerText(), /10台 ・ 5,?000 MWと、発電量の合計を100%追加/);
 });
 
 test("配置レイアウト：発電機だけの図は、発電量が出て、その名前で保存される", async (t) => {
@@ -1900,20 +1905,23 @@ test("配置レイアウト：斜めに並べた機械や、回して貼り付�
   }, items);
   await empty([]);
   await page.evaluate(() => { fpRot = 1; fpArm("fuel_generator"); renderFloor(); });
-  const g = await page.locator("#fp-grid").boundingBox();
-  const at = (x, y) => [g.x + g.width * x, g.y + g.height * y];
-  await page.mouse.move(...at(0.15, 0.2));
+  // 上の操作欄の行数で図の位置が変わるため、そのつど測る
+  const at = async (x, y) => {
+    const g = await page.locator("#fp-grid").boundingBox();
+    return [g.x + g.width * x, g.y + g.height * y];
+  };
+  await page.mouse.move(...await at(0.15, 0.2));
   await page.mouse.down();
-  await page.mouse.move(...at(0.9, 0.2), { steps: 5 });
+  await page.mouse.move(...await at(0.9, 0.2), { steps: 5 });
   await page.mouse.up();
   assert.deepEqual(await reopened(page), [7, 7]);
 
   await empty([0, 1, 2].map((i) => ({ t: "fuel_generator", x: 20 + i * 20, y: 20, r: 0 })));
   await page.keyboard.press("Control+c");
   await page.keyboard.press("Control+v");
-  await page.mouse.move(...at(0.5, 0.6));
+  await page.mouse.move(...await at(0.5, 0.6));
   await page.keyboard.press("e");
-  await page.mouse.click(...at(0.5, 0.6));
+  await page.mouse.click(...await at(0.5, 0.6));
   assert.deepEqual(await reopened(page), [6, 6]);
 });
 
