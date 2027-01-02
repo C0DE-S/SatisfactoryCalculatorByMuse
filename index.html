@@ -2540,8 +2540,10 @@
         .tool-switch .alt-filter { min-height: 36px; padding: 4px 12px; }
         .tool-switch ~ div > .stage { margin-top: 4px; }
         .fp-grid-card { flex-flow: row wrap; }
-        .fp-grid-card .fp-bar { flex: 1 1 0; min-width: 0; height: 60px; }
-        .fp-grid-card .stage-head { flex: none; height: 60px; border-bottom: 1px solid var(--line); }
+        /* the grid starts a line of its own, however narrow the buttons */
+        .fp-grid-card::before { content: ""; flex: 0 0 100%; }
+        .fp-grid-card .fp-bar { order: -2; flex: 1 1 0; min-width: 0; height: 60px; }
+        .fp-grid-card .stage-head { order: -1; flex: none; height: 60px; border-bottom: 1px solid var(--line); }
         .fp-grid-card .fp-bar .bal-zbtn, .fp-grid-card .stage-head .bal-zbtn { min-height: 34px; }
         .fp-grid-card .fp-grid-wrap { flex: 0 0 100%; height: max(220px, calc(100dvh - 166px)); }
         .floor-window { top: 61px !important; max-height: max(220px, calc(100dvh - 166px)); }

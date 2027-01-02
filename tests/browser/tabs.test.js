@@ -1994,6 +1994,10 @@ test("配置レイアウト：幅320pxのスマホで、どの列を選んでも
 test("配置レイアウト：小さいスマホの横向きでも、操作のボタンが図の下に隠れない", async (t) => {
   const page = await openApp(t, { viewport: { width: 568, height: 320 }, conditions: mixed });
   await page.evaluate(() => { openFloorWithPlan(true); fpSetSel([0]); renderFloor(); });
+  // 文字の幅が狭い端末でも、図はボタンの行に入り込まない
+  const narrow = await page.addStyleTag({ content: ".stage-head .bal-zbtn { font-size: 5px !important; }" });
+  assert.ok(await page.evaluate(() => document.getElementById("fp-grid-wrap").getBoundingClientRect().top >= document.querySelector(".fp-actions.fp-bar").getBoundingClientRect().bottom));
+  await narrow.evaluate((el) => el.remove());
   for (const placing of [false, true]) {
     // 置いている間は「完了」も並ぶ
     if (placing) await page.evaluate(() => { balState.floor.need = {}; fpArm("constructor"); fpPutFree("constructor"); document.getElementById("fp-done").hidden = false; });
