@@ -406,7 +406,7 @@ function fpOtherProduct() {
    what both make is counted once for both */
 function fpTakePlanToo() {
   var f = balState.floor, need = f.need, make = f.make;
-  fpTakePlan(true);
+  fpTakePlan(true, true);
   if (!f.make.length) { f.need = need; f.make = make; return false; }
   make.forEach(function (m) { m.a = m.a || ""; });
   Object.keys(need).forEach(function (t) { f.need[t] = (f.need[t] || 0) + need[t]; });
@@ -431,7 +431,7 @@ function fpImport(ofCalc) {
   saveState();
   renderFloor();
 }
-function fpTakePlan(ofCalc) {
+function fpTakePlan(ofCalc, too) {
   var snap = ofCalc ? null : layoutSnapshot, need = Object.create(null);
   var idMap = Object.create(null);
   idMap.particle_accelerator = "accelerator";
@@ -443,7 +443,8 @@ function fpTakePlan(ofCalc) {
   });
   make = make.filter(function (m) { return FP_BY_ID[m.t]; });
   Object.keys(need).forEach(function (t) { if (!FP_BY_ID[t]) delete need[t]; });
-  fpNameRecipes(make);
+  /* beside another factory the machines are still that one's */
+  if (!too) fpNameRecipes(make);
   balState.floor.need = need;
   balState.floor.make = make;
   balState.floor.goal = fpGoalOf(snap ? snapshotConditions(snap) : currentConditions());
@@ -523,6 +524,17 @@ function fpPolyBox(poly) {
   var ys = poly.map(function (p) { return p[1]; });
   return { l: Math.min.apply(null, xs), r: Math.max.apply(null, xs),
            t: Math.min.apply(null, ys), b: Math.max.apply(null, ys) };
+}
+/* whether none of these overlaps another */
+function fpApart(list) {
+  var polys = list.map(function (p) { return fpPoly(p.t, p.x, p.y, p.r, p); }), boxes = polys.map(fpPolyBox);
+  return polys.every(function (a, i) {
+    for (var k = 0; k < i; k++) {
+      if (boxes[i].l < boxes[k].r && boxes[i].r > boxes[k].l && boxes[i].t < boxes[k].b && boxes[i].b > boxes[k].t
+        && fpOverlap(a, polys[k], list[i].r, list[k].r)) return false;
+    }
+    return true;
+  });
 }
 function fpGroupFits(proposed, skipList) {
   /* the same test fpFitsItems makes per machine (in
@@ -1037,6 +1049,18 @@ function fpMakeOf(items, list) {
 function fpMakeByHand() {
   return balState.floor.floors.reduce(function (list, fl) { return fpMakeOf(fl.items, list); }, []);
 }
+/* { p, a } as more of an item is to be made here: by what makes it
+   already, or else its standard recipe. Fuel opened from canisters
+   is not packed again to fill them: another recipe, or null */
+function fpMoreOf(id, make) {
+  var like = null;
+  balState.floor.floors.forEach(function (fl) { like = like || fl.items.find(function (it) { return it.p === id; }); });
+  if (like || !ITEMS[id].recipe) return like;
+  function round(rec) { return make.some(function (m) { return m.i[id] > 0 && rec.in[m.p]; }); }
+  if (!round(ITEMS[id].recipe)) return { p: id };
+  var other = ALT_RECIPES.find(function (o) { return o.out === id && altOwned(o.id) && !round(o); });
+  return other ? { p: id, a: other.id } : null;
+}
 /* how many more machines an item needs for all that use it here:
    { t: machine, p: item, a: recipe, n }. More of what makes it
    already, or else its standard recipe */
@@ -1044,9 +1068,7 @@ function fpLack(id, make) {
   if (ITEMS[id].raw) return null;
   var lack = make.reduce(function (n, m) { return n + (m.i[id] || 0) - (m.o[id] || 0); }, 0);
   if (!(lack > 1e-6)) return null;
-  var like = null;
-  balState.floor.floors.forEach(function (fl) { like = like || fl.items.find(function (it) { return it.p === id; }); });
-  var r = like ? fpRecipeOf(like) : ITEMS[id].recipe;
+  var like = fpMoreOf(id, make), r = like && fpRecipeOf(like);
   var t = r && FP_MACHINES.find(function (m) { return fpMaker(m.id) === r.m; });
   return t ? { t: t, p: id, a: like && like.a || "", n: Math.ceil(lack / r.out - 1e-6) } : null;
 }
@@ -1863,11 +1885,17 @@ function initFloor() {
          and is redrawn where it stands */
       var cell = fpGhostCell;
       var a = dir * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
-      fpPasteGroup.forEach(function (p) {
-        var dx = p.dx * c - p.dy * s, dy = p.dx * s + p.dy * c;
-        p.dx = dx; p.dy = dy;
-        p.r = (p.r + dir + 8) % 8;
-      });
+      var turn = function () {
+        fpPasteGroup.forEach(function (p) {
+          var dx = p.dx * c - p.dy * s, dy = p.dx * s + p.dy * c;
+          p.dx = dx; p.dy = dy;
+          p.r = (p.r + dir + 8) % 8;
+        });
+      };
+      turn();
+      /* machines side by side can touch too closely on a diagonal:
+         on to the next right angle, as for placed ones */
+      if (!fpApart(fpPasteEntries())) turn();
       renderFloor();
       if (cell) fpHoverGhost(cell);
     } else if (fpPick) {
@@ -2178,7 +2206,7 @@ function initFloor() {
     var src = fpSelList.map(function (i) { return fpItems()[i]; });
     var cx = 0, cy = 0;
     src.forEach(function (it) { cx += it.x; cy += it.y; });
-    cx /= src.length; cy /= src.length;
+    cx = Math.round(cx / src.length * 2) / 2; cy = Math.round(cy / src.length * 2) / 2;
     fpClip = { items: src.map(function (it) {
       return { t: it.t, p: it.p, a: it.a, r: it.r, dx: it.x - cx, dy: it.y - cy, w: it.w, h: it.h };
     }) };
@@ -2359,7 +2387,9 @@ function initFloor() {
   function rowPlan(cell) {
     var t = fpPick, dm = fpDims(t, fpRot), at = fpLanding(t, row.cell, fpRot);
     var dx = 8 * cell.x - at.x, dy = 8 * cell.y - at.y, along = Math.abs(dx) >= Math.abs(dy);
-    var size = 8 * (along ? dm.w : dm.d), way = along ? dx : dy;
+    /* on the 0.5m grid a save keeps: a diagonal machine is no whole
+       number of steps wide, and rounded later the row would overlap */
+    var size = Math.ceil(16 * (along ? dm.w : dm.d) - 1e-6) / 2, way = along ? dx : dy;
     var n = Math.floor((Math.abs(way) + size / 2) / size) + 1, left = fpRemaining(t), list = [];
     n = Math.min(n, left || n, FP_MAX_ITEMS - fpItems().length);
     for (var k = 0; k < n; k++) {
@@ -2805,14 +2835,19 @@ function initFloor() {
     });
     fpFitLabels(redrawn);
   }
-  function fpPasteProposed(cell) {
-    var entries = fpPasteGroup.map(function (p) {
-      return { t: p.t, r: p.r, x: p.dx, y: p.dy, w: p.w, h: p.h };
+  /* the group about its centre, on the 0.5m grid a save keeps */
+  function fpPasteEntries() {
+    return fpPasteGroup.map(function (p) {
+      return { t: p.t, r: p.r, x: Math.round(p.dx * 2) / 2, y: Math.round(p.dy * 2) / 2, w: p.w, h: p.h };
     });
+  }
+  function fpPasteProposed(cell) {
+    var entries = fpPasteEntries();
     var delta = fpClampDelta(entries,
       Math.round(8 * cell.x * 2) / 2, Math.round(8 * cell.y * 2) / 2);
-    var landed = fpPasteGroup.map(function (p) {
-      return { t: p.t, p: p.p, a: p.a, r: p.r, x: p.dx + delta.x, y: p.dy + delta.y, w: p.w, h: p.h };
+    var landed = fpPasteGroup.map(function (p, k) {
+      return { t: p.t, p: p.p, a: p.a, r: p.r, x: Math.round((entries[k].x + delta.x) * 2) / 2,
+        y: Math.round((entries[k].y + delta.y) * 2) / 2, w: p.w, h: p.h };
     });
     var pull = fpSnapDelta(landed, []);
     landed.forEach(function (p) { p.x += pull.x; p.y += pull.y; });

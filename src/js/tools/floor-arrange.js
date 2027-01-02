@@ -309,8 +309,8 @@ function fpAddMakers(row, n) {
 function fpAddChain() {
   var chosen = fpSelList.map(function (i) { return fpItems()[i]; }), sum = 0, order = [], seen = Object.create(null);
   function inputsOf(id) {
-    var made = fpMakeByHand().filter(function (m) { return m.p === id; });
-    var ins = Object.assign.apply(null, [{}].concat(made.length ? made.map(function (m) { return m.i; }) : (ITEMS[id].recipe || {}).in));
+    var make = fpMakeByHand(), made = make.filter(function (m) { return m.p === id; }), more = fpMoreOf(id, make);
+    var ins = Object.assign.apply(null, [{}].concat(made.length ? made.map(function (m) { return m.i; }) : more ? (fpRecipeOf(more) || {}).in : {}));
     return Object.keys(ins).filter(function (k) { return !ITEMS[k].raw; });
   }
   (function visit(id) {
@@ -394,11 +394,12 @@ function fpSurplus() {
   if (!Object.keys(f.need).length) return 0;
   f.floors.forEach(function (fl) {
     fl.items.filter(fpOfPlan).forEach(function (it) {
-      if (it.p) byItem[it.t + "/" + it.p] = (byItem[it.t + "/" + it.p] || 0) + 1;
+      var row = it.p && f.make.find(function (m) { return fpInRow(it, m); }), key = row ? fpRowKey(row) : fpKey(it);
+      if (it.p) byItem[key] = (byItem[key] || 0) + 1;
       byType[it.t] = (byType[it.t] || 0) + 1;
     });
   });
-  if (f.make.length) f.make.forEach(function (m) { byItem[m.t + "/" + m.p] -= m.n; });
+  if (f.make.length) f.make.forEach(function (m) { byItem[fpRowKey(m)] -= m.n; });
   else byItem = Object.create(null);
   Object.keys(f.need).forEach(function (t) { byType[t] -= f.need[t]; });
   return Math.max.apply(null, [byItem, byType].map(function (by) {

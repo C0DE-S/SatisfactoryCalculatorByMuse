@@ -1883,3 +1883,102 @@ test("配置レイアウト：下に発電機を足した工場を並べ直す�
   });
   assert.deepEqual(got, { same: true, left: 0, top: 8, fit: true });
 });
+
+// 保存して開き直したときと同じ整え方をする。重なった機械はここで外れる
+const reopened = (page) => page.evaluate(() => {
+  const before = fpItems().length;
+  balState = balNormalize(JSON.parse(JSON.stringify(balState)));
+  renderFloor();
+  return [before, fpItems().length];
+});
+test("配置レイアウト：斜めに並べた機械や、回して貼り付けた機械が、開き直しても消えない", async (t) => {
+  const page = await openApp(t);
+  const empty = (items) => page.evaluate((list) => {
+    Object.assign(balState.floor, { cols: 30, rows: 30, floors: [{ items: list }] });
+    balState.tool = "floor"; switchTab("tools"); renderTools();
+    fpSetSel(list.map((_, i) => i)); renderFloor();
+  }, items);
+  await empty([]);
+  await page.evaluate(() => { fpRot = 1; fpArm("fuel_generator"); renderFloor(); });
+  const g = await page.locator("#fp-grid").boundingBox();
+  const at = (x, y) => [g.x + g.width * x, g.y + g.height * y];
+  await page.mouse.move(...at(0.15, 0.2));
+  await page.mouse.down();
+  await page.mouse.move(...at(0.9, 0.2), { steps: 5 });
+  await page.mouse.up();
+  assert.deepEqual(await reopened(page), [7, 7]);
+
+  await empty([0, 1, 2].map((i) => ({ t: "fuel_generator", x: 20 + i * 20, y: 20, r: 0 })));
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("Control+v");
+  await page.mouse.move(...at(0.5, 0.6));
+  await page.keyboard.press("e");
+  await page.mouse.click(...at(0.5, 0.6));
+  assert.deepEqual(await reopened(page), [6, 6]);
+});
+
+test("配置レイアウト：前の版で並べた工場に別の工場を足しても、置いてある機械のレシピは変わらない", async (t) => {
+  const page = await openApp(t, { conditions: { mode: "limit", targets: [{ id: "wire", rate: 1 }], alt: ["iron_wire"], nodeSpec: { copper_ore: { impure: 1, normal: 0, pure: 0, flow: 60 } } } });
+  const wires = await page.evaluate(() => {
+    openFloorWithPlan(true);
+    balState.floor.make.forEach((m) => delete m.a);
+    SatCalc.setConditions({ nodeSpec: { iron_ore: { impure: 1, normal: 0, pure: 0, flow: 50 } } });
+    fpTakePlanToo();
+    return [fpItems().filter((it) => it.p === "wire").map((it) => it.a || ""), fpLeft().map((m) => [m.p, m.a, m.n])];
+  });
+  assert.deepEqual(wires, [["", "", "", ""], [["iron_ingot", "", 2], ["wire", "iron_wire", 4]]]);
+});
+
+test("配置レイアウト：レシピだけが入れ替わった計画では、前のレシピの機械が余りと分かる", async (t) => {
+  const page = await openApp(t);
+  assert.deepEqual(await page.evaluate(() => {
+    const row = (a, n) => ({ t: "constructor", p: "wire", a, n, c: 1, i: {}, o: {} });
+    const it = (x, a) => Object.assign({ t: "constructor", p: "wire", x, y: 20, r: 0 }, a ? { a } : {});
+    Object.assign(balState.floor, { cols: 20, rows: 10, need: { constructor: 3 }, make: [row("", 2), row("iron_wire", 1)],
+      floors: [{ items: [it(10), it(20), it(30, "iron_wire")] }] });
+    const same = fpSurplus();
+    balState.floor.make = [row("", 1), row("iron_wire", 2)];
+    return [same, fpSurplus()];
+  }), [0, 1]);
+});
+
+test("配置レイアウト：燃料の開封に足す材料は、詰め直しではなく容器入り希釈燃料から原料まで並ぶ", async (t) => {
+  const page = await openApp(t);
+  const chain = (own) => page.evaluate((alt) => {
+    SatCalc.setConditions({ alt });
+    Object.assign(balState.floor, { cols: 20, rows: 20, need: {}, make: [], floors: [{ items: [{ t: "packager", p: "fuel", a: "unpackage_fuel", x: 60, y: 120, r: 0 }] }] });
+    balState.tool = "floor"; switchTab("tools"); renderTools();
+    fpSetSel([0]); renderFloor();
+    const all = document.querySelector("#fp-flow [data-fp-all]");
+    if (all) all.click();
+    return fpRuns(fpItems()).map((r) => fpRunName(r) + r.n).sort();
+  }, own);
+  assert.deepEqual(await chain(["diluted_packaged_fuel"]), ["包装済み水1", "容器入り希釈燃料1", "廃重油3", "未包装燃料1"].sort());
+  assert.deepEqual(await chain([]), ["未包装燃料1"]);
+});
+
+test("発電計算：マトリックスを目標に足しても、付けてあった優先の印が残る", async (t) => {
+  const page = await openApp(t, { conditions: { targets: [{ id: "motor", rate: 5 }, { id: "alien_power_matrix", rate: 1, priority: true }] } });
+  assert.deepEqual(await page.evaluate(() => { addMatrixTarget(45); return state.targets.map((x) => [x.id, x.rate, !!x.priority]); }),
+    [["motor", 5, false], ["alien_power_matrix", 45, true]]);
+});
+
+test("配置レイアウト：幅320pxのスマホで、どの列を選んでも、つながる列が階のボタンに隠れない", async (t) => {
+  const page = await openApp(t, { viewport: { width: 320, height: 568 }, conditions: mixed });
+  await page.evaluate(() => {
+    Object.assign(balState.floor, { cols: 24, rows: 25, floors: [{ items: [{ t: "space_elevator", x: 43, y: 41.5, r: 7 }] }] });
+    openFloorWithPlan(true);
+  });
+  const caps = page.locator("#fp-grid .fp-cap");
+  for (let i = 0; i < await caps.count(); i++) {
+    await caps.nth(i).click();
+    assert.equal(await page.evaluate(() => {
+      const b = document.querySelector(".fp-float").getBoundingClientRect(), v = document.getElementById("fp-grid-wrap").getBoundingClientRect();
+      return [...document.querySelectorAll("#fp-grid .sel, #fp-grid .flow-from, #fp-grid .flow-to")].filter((el) => {
+        const m = el.getBoundingClientRect();
+        return m.right > b.left && m.left < b.right && m.bottom > b.top + 1 && m.top < Math.min(b.bottom, v.bottom);
+      }).length;
+    }), 0, await caps.nth(i).textContent());
+    await page.keyboard.press("Escape");
+  }
+});

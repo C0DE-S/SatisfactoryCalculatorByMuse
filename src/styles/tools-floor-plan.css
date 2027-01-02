@@ -355,6 +355,12 @@
   .fp-flow small { display: inline-block; margin-left: 6px; }
   .fp-end.seen { display: none; }
 }
+/* the narrowest phones: a strip of their own under the plan, which
+   has no height to spare for what they would cover */
+@media (max-width: 359px) {
+  .fp-grid-wrap { margin-bottom: 50px; }
+  .fp-float { bottom: calc(5px + var(--fp-dock, 0px)); }
+}
 .fp-stale { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px);
   padding: 6px 6px 6px 12px; border: 1px solid var(--orange); border-radius: 6px; background: rgba(16,17,20,.95); font-size: 13px; font-weight: 700; }
 .fp-stale[hidden] { display: none; }
