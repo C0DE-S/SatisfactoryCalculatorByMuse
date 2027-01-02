@@ -314,9 +314,11 @@ function renderDepotList() {
       ? "GitHubのツリーは表示できていません。「一覧を更新」でもう一度読み込みます。"
       : "GitHubの一覧を読み込んでいます…") + "</p>";
   } else if (!entries.length) {
-    listEl.innerHTML = '<p class="gh-status">保存済みのツリーはまだありません。配置タブの「このツリーを保存」を押すと、配置図と計算条件がここに残ります。</p>'
-      + '<button class="default-rate-btn" id="depot-to-layout" type="button">' + (layoutSnapshot ? "配置タブで今のツリーを保存する" : "配置タブで最初のツリーを作る") + "</button>";
-    document.getElementById("depot-to-layout").addEventListener("click", function () { switchTab("layout"); });
+    listEl.innerHTML = '<p class="gh-status">保存済みのツリーはまだありません。配置図と計算条件を残せます。</p>'
+      + '<button class="default-rate-btn" id="depot-to-layout" type="button">' + (layoutSnapshot ? "今のツリーを保存する" : "配置タブで最初のツリーを作る") + "</button>";
+    document.getElementById("depot-to-layout").addEventListener("click", function () {
+      if (layoutSnapshot) openSaveModal(); else switchTab("layout");
+    });
     return;
   }
   entries.forEach(function (t) {
@@ -750,6 +752,7 @@ function doSaveTree(dest, name, path, sha) {
   });
   var saveBtn = document.getElementById("btn-save-tree");
   if (saveBtn) saveBtn.addEventListener("click", function () { openSaveModal(); });
+  document.getElementById("btn-floor-bar").addEventListener("click", openFloorWithPlan);
   syncSaveBar();
   var dl = document.getElementById("dest-local");
   if (dl) dl.addEventListener("click", function () { setSaveDest("local"); });

@@ -246,6 +246,9 @@ function generateLayout() {
       + '<span class="toc-names"><span class="ja">採掘・抽出</span>'
       + '<span class="en">EXTRACTION</span></span></button>'
     : "";
+  /* the next step, above the list, which fills the window by itself
+     (a phone has it in the bar at the bottom) */
+  html += '<button class="default-rate-btn to-floor" id="btn-to-floor" type="button">土台に並べる</button>';
   html += '<div class="toc" role="navigation" aria-label="工程の目次">'
     + tocStep0
     + units.map(function (u, i) {
@@ -262,8 +265,7 @@ function generateLayout() {
     + '<div class="stat hero"><div class="k">必要土台</div><div class="v num">約' + totals.found + '<span class="u">枚</span></div></div>'
     + '<div class="stat"><div class="k">分配器</div><div class="v num" id="stat-split">' + totals.split + '<span class="u">個</span></div></div>'
     + '<div class="stat"><div class="k">合流器</div><div class="v num" id="stat-merge">' + totals.merge + '<span class="u">個</span></div></div>'
-    + '</div>'
-    + '<button class="default-rate-btn to-floor" id="btn-to-floor" type="button">土台の上に実寸で並べる</button>';
+    + '</div>';
 
   html += '<div class="legend-panel"><button class="legend-head" id="legend-toggle" type="button" aria-expanded="' + (legendOpen ? "true" : "false") + '"><span class="tick" aria-hidden="true"></span>凡例<span class="chev" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" focusable="false"><path d="M4 6.5 L16 6.5 L10 15 Z" fill="currentColor"/></svg></span></button><div class="legend-body" id="legend-body"' + (legendOpen ? "" : " hidden") + '><div class="legend">'
     + '<div class="lg-row"><span class="li"><span class="line-sample">' + chevHtml() + '</span><b>ベルト</b></span>'
@@ -1021,8 +1023,8 @@ function finishGeneration(ovr, info) {
   if (searchDepth === "small" && Date.now() - info.t0 < 3000) {
     genBusyDone(function () {
       switchTab("layout");
-      showToast("配置を生成しました（" + newSteps + "工程" + (newSteps === stdSteps ? ""
-        : "。標準レシピでは" + stdSteps + "工程") + "）。");
+      /* the diagram itself says that it is done */
+      if (newSteps !== stdSteps) showToast("配置を生成しました（" + newSteps + "工程。標準レシピでは" + stdSteps + "工程）。");
     });
     return;
   }

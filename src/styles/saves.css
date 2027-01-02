@@ -59,6 +59,13 @@
      gradient still reaches the bottom edge of the screen */
   padding-bottom: calc(10px + 21px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
 }
+#layout-save .save-bar-inner { display: flex; gap: 8px; }
+/* the next step, where a wide screen has it in the plan window */
+#btn-floor-bar { flex: 1 1 0; justify-content: center; margin-top: 0; background: #2a1e14; box-shadow: 0 4px 18px rgba(0,0,0,.5); white-space: nowrap; }
+#btn-floor-bar:active { background: var(--orange); }
+#layout-save .gen-btn { flex: 1.3 1 0; white-space: nowrap; }
+@media (max-width: 1023px) { #btn-to-floor { display: none; } }
+@media (min-width: 1024px) { #btn-floor-bar { display: none; } }
 #layout-save .gen-btn { margin-top: 0; box-shadow: 0 4px 18px rgba(0,0,0,.5); }
 body.save-bar-on #tab-layout { padding-bottom: 117px; }
 /* a phone on its side: a button in the corner, not a bar */

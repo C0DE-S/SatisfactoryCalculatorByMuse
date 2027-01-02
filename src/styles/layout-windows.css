@@ -11,6 +11,8 @@
 #tab-layout { position: relative; }
 #layout-stages { min-width: 0; max-width: 100%; box-sizing: border-box; }
 #layout-stages .layout-view-card { margin-top: 14px; }
+/* the buttons keep to one line: on a second one the plan window would lie over them */
+@media (max-width: 370px) { .layout-view-card > .stage-head > .step, .layout-view-card > .stage-head > .st-name { display: none; } }
 #layout-stages #layout-view {
   height: calc(100dvh - 268px); min-height: 340px;
   min-width: 0; max-width: 100%; box-sizing: border-box;

@@ -125,13 +125,17 @@ function shortageListHtml(lines) {
 }
 /* one press for what the list asks: the tier that unlocks
    every building and recipe in it */
-function tierFixHtml(lines) {
+function tierNeeded(lines) {
   var need = 0;
   lines.forEach(function (l) {
     var m = /：ティア(\d)で解放$/.exec(l);
     if (m) need = Math.max(need, +m[1]);
   });
-  if (state.useTierAlt || need <= state.tier) return "";
+  return state.useTierAlt || need <= state.tier ? 0 : need;
+}
+function tierFixHtml(lines) {
+  var need = tierNeeded(lines);
+  if (!need) return "";
   return '<p class="mode-switch"><button class="default-rate-btn" type="button" data-tier-to="' + need
     + '">現在のティアを' + need + "にする</button></p>";
 }
@@ -167,13 +171,39 @@ function nodeFixHtml(ids) {
   return '<button class="default-rate-btn node-fix" type="button" data-node-fix="' + ids.join(",") + '">'
     + esc(namesText(ids)) + "のノードを1つ" + (ids.length > 1 ? "ずつ" : "") + "使う</button>";
 }
+/* typed numbers that the specified nodes cannot give: one press
+   turns the question round, to the nodes those numbers need. Not
+   beside a target left to 自動, which only the nodes can decide */
+function needNodesHtml(plan) {
+  var prio = plan.priorityInfo;
+  if (!prio || !prio.short.length || nodeFixIds(plan).length || !targetList().every(isPriorityRow)) return "";
+  var t = targetList()[0];
+  return '<button class="default-rate-btn node-fix" type="button" data-need-nodes>'
+    + (targetList().length > 1 ? "決めた数" : fmtFine(t.rate) + " " + unit(t.id)) + "に必要なノードを計算する</button>";
+}
+function needNodes() {
+  historyCommitPending();
+  state.mode = "target";
+  dropSampleNode();
+  var freed = [];
+  /* lifting one limit can show the next */
+  for (var check; (check = computePlan().targetCheck) && !check.reachable;) {
+    var ids = check.shortages.map(function (sh) { return sh.id; }).filter(function (id) { return nodeSpec[id]; });
+    if (!ids.length) break;
+    ids.forEach(function (id) { delete nodeSpec[id]; freed.push(id); });
+  }
+  saveState(); syncModeUI(); renderTargetRows(); renderSoon();
+  showToast((freed.length ? namesText(freed) + "のノードは、指定をはずして" : "ノードは、")
+    + "必要な数を自動で出すようにしました（計算モード「目標生産数」）。", true);
+}
 function namesText(ids) {
   return ids.slice(0, 3).map(function (id) { return ITEMS[id].ja; }).join("・")
     + (ids.length > 3 ? "など" + ids.length + "種" : "");
 }
 document.getElementById("tab-calc").addEventListener("click", function (e) {
-  var b = e.target.closest("[data-tier-to],[data-node-fix],[data-node-free],[data-research-any],[data-research-go]");
+  var b = e.target.closest("[data-tier-to],[data-node-fix],[data-node-free],[data-research-any],[data-research-go],[data-need-nodes]");
   if (!b) return;
+  if (b.hasAttribute("data-need-nodes")) { needNodes(); return; }
   if (b.hasAttribute("data-research-go")) { switchTab("alt"); document.getElementById("progsw-mam").click(); return; }
   if (b.hasAttribute("data-research-any")) {
     historyCommitPending();
@@ -438,7 +468,10 @@ function updateTargetResults(demands, rate) {
     /* the typed number stands beside it already: said again
        only where the result is another one */
     span.hidden = typed && fmtFine(v) === fmtFine(t.rate);
-    span.textContent = "→ " + fmtFine(v) + " " + unit(t.id);
+    /* beside a typed number its unit is there already, and a phone
+       has no room for it twice */
+    span.innerHTML = "→ " + fmtFine(v) + '<span class="u"> ' + unit(t.id) + "</span>";
+    span.classList.toggle("typed", typed);
     span.classList.toggle("zero", !(v > 1e-9));
     var base = typed
       ? t.rate : targetWeight(t);
@@ -540,7 +573,7 @@ function priorityPanelHtml(plan, refRes) {
         : unchecked.length && prio.q === 0
           ? "チェックなし目標は生産できません。"
           : "不足している前提があります。")
-    + "</strong>" + shortageListHtml(lines) + "</div>";
+    + "</strong>" + shortageListHtml(lines) + needNodesHtml(plan) + "</div>";
 }
 function targetCheckEcho(plan) {
   var check = plan.targetCheck;
@@ -610,8 +643,16 @@ function calcBarTitle(plan) {
   return ITEMS[t.id].ja + " " + fmtFine(rate) + " " + unit(t.id)
     + (list.length > 1 ? " ほか" + (list.length - 1) + "件" : "");
 }
-function setCalcBar(title, sub, enabled) {
+/* what stands in the way of building it, in a few words: the panel
+   that lists it is out of sight on a phone */
+function calcBarWarn(plan) {
+  var lines = planShortageLines(plan.compositionRes ? { res: plan.compositionRes } : plan);
+  var need = tierNeeded(lines);
+  return need ? "ティア" + need + "が必要" : lines.length ? "未解放のものがあります" : "";
+}
+function setCalcBar(title, sub, enabled, warn) {
   document.getElementById("calc-bar-title").textContent = title;
+  document.getElementById("calc-bar-warn").textContent = warn ? "⚠ " + warn : "";
   document.getElementById("calc-bar-sub").textContent = sub;
   document.getElementById("calc-bar-gen").disabled = !enabled;
   /* the layout tab before its first layout: the same from there */

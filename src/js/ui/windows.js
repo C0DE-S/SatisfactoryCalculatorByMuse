@@ -206,6 +206,8 @@ function switchTab(name) {
     renderDepotList();
   }
 }
+/* a message is about the tab being left */
+document.querySelector(".tabs").addEventListener("click", function () { showToast(""); }, true);
 document.getElementById("tabbtn-calc").addEventListener("click", function () { switchTab("calc"); });
 document.getElementById("tabbtn-layout").addEventListener("click", function () { switchTab("layout"); });
 document.getElementById("tabbtn-alt").addEventListener("click", function () { switchTab("alt"); });
