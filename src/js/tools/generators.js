@@ -50,8 +50,9 @@ function augCardHtml(aug, left) {
 /* the matrices the augmenters take, made along with the rest */
 function addMatrixTarget(rate) {
   historyCommitPending();
-  state.targets = normTargets(state.targets.filter(function (t) { return t.id !== "alien_power_matrix"; })
-    .concat([{ id: "alien_power_matrix", rate: rate }]), true);
+  var was = state.targets.find(function (t) { return t.id === "alien_power_matrix"; });
+  state.targets = normTargets(state.targets.filter(function (t) { return t !== was; })
+    .concat([{ id: "alien_power_matrix", rate: rate, priority: !!was && was.priority }]), true);
   showGenTargets();
   showToast("「" + ITEMS.alien_power_matrix.ja + "」を生産目標に足しました。", true);
 }
@@ -173,11 +174,12 @@ function genJoined(f) {
    itself: each round adds what the round before used. False
    when the fuel costs more than it gives */
 function addFuelToTargets(f) {
-  var before = state.targets, rest = before.filter(function (t) { return t.id !== f.id; });
+  var before = state.targets, was = before.find(function (t) { return t.id === f.id; });
+  var rest = before.filter(function (t) { return t !== was; });
   if (!rest.length) return false;
   var rate = 0, first = 0;
   function set(rate) {
-    state.targets = normTargets(rest.concat(rate > 0 ? [{ id: f.id, rate: rate }] : []), true);
+    state.targets = normTargets(rest.concat(rate > 0 ? [{ id: f.id, rate: rate, priority: !!was && was.priority }] : []), true);
     activeTargetIdx = 0;
     syncTargetMirror();
   }

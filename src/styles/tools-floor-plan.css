@@ -355,6 +355,12 @@
   .fp-flow small { display: inline-block; margin-left: 6px; }
   .fp-end.seen { display: none; }
 }
+/* the narrowest phones: a strip of their own under the plan, which
+   has no height to spare for what they would cover */
+@media (max-width: 359px) {
+  .fp-grid-wrap { margin-bottom: 50px; }
+  .fp-float { bottom: calc(5px + var(--fp-dock, 0px)); }
+}
 .fp-stale { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px);
   padding: 6px 6px 6px 12px; border: 1px solid var(--orange); border-radius: 6px; background: rgba(16,17,20,.95); font-size: 13px; font-weight: 700; }
 .fp-stale[hidden] { display: none; }
@@ -382,14 +388,27 @@
   .tool-switch { margin-top: 0; }
   .tool-switch .alt-filter { min-height: 36px; padding: 4px 12px; }
   .tool-switch ~ div > .stage { margin-top: 4px; }
+}
+/* not half a screen held upright, which is as low but has no
+   width for both rows in one */
+@media (min-width: 561px) and (max-width: 1023px) and (max-height: 500px) {
   .fp-grid-card { flex-flow: row wrap; }
-  .fp-grid-card .fp-bar { flex: 1 1 0; min-width: 0; height: 60px; }
-  .fp-grid-card .stage-head { flex: none; height: 60px; border-bottom: 1px solid var(--line); }
+  /* the grid starts a line of its own, however narrow the buttons */
+  .fp-grid-card::before { content: ""; flex: 0 0 100%; }
+  .fp-grid-card .fp-bar { order: -2; flex: 1 1 0; min-width: 0; height: 60px; }
+  .fp-grid-card .stage-head { order: -1; flex: none; height: 60px; border-bottom: 1px solid var(--line); }
   .fp-grid-card .fp-bar .bal-zbtn, .fp-grid-card .stage-head .bal-zbtn { min-height: 34px; }
   .fp-grid-card .fp-grid-wrap { flex: 0 0 100%; height: max(220px, calc(100dvh - 166px)); }
   .floor-window { top: 61px !important; max-height: max(220px, calc(100dvh - 166px)); }
   .fp-start { flex-direction: row; width: min(600px, 94%); }
   .fp-start-btn { flex: 1; }
+}
+/* the shortest phones on their side: all the buttons in one row,
+   a second one would lie under the grid */
+@media (min-width: 561px) and (max-width: 680px) and (max-height: 500px) {
+  .fp-grid-card .fp-bar { column-gap: 3px; padding-inline: 4px; }
+  .fp-grid-card .fp-bar .bal-zbtn { padding: 4px 0; min-width: 0; font-size: 11px; letter-spacing: 0; }
+  .fp-grid-card .stage-head .fp-open { padding-inline: 6px; font-size: 11px; letter-spacing: 0; }
 }
 /* ... and what is selected gets described beside the grid, over
    the floor buttons */

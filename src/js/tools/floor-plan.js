@@ -344,7 +344,7 @@ function fpSyncCost() {
   var chosen = fpSelList.map(function (i) { return fpItems()[i]; }).filter(function (it) {
     return it && !it.b && BUILD_COSTS[fpMaker(it.t)];
   });
-  var counts = Object.create(null), other = {}, mw = 0, gives = 0, left = 0, built = 0, aug = 0, any = false;
+  var counts = Object.create(null), other = {}, mw = 0, gives = 0, left = 0, built = 0, aug = 0, geo = 0, any = false;
   balState.floor.floors.forEach(function (fl) {
     fl.items.forEach(function (it) {
       var key = fpMaker(it.t);
@@ -352,6 +352,7 @@ function fpSyncCost() {
       mw += fpMachineMw(it);
       gives += fpGenMw(it.t);
       if (it.t === "alien_power_augmenter") aug++;
+      if (it.t === "geothermal_generator") geo++;
       if (!BUILD_COSTS[key]) { other[FP_BY_ID[it.t].ja] = true; return; }
       any = true;
       if (it.b) { built++; return; }
@@ -368,7 +369,9 @@ function fpSyncCost() {
   if (!fpByHand()) mw = 0; /* the calculation has the power of its own factory */
   document.getElementById("fp-cost-name").textContent = mw ? "建てるのに必要な素材・電力" : "建てるのに必要な素材";
   document.getElementById("fp-cost-body").innerHTML = (mw ? '<div class="fp-power"><span>全部を100%で動かす電力 <strong class="num">' + fmtMw(mw)
-    + '</strong> MW' + (gives ? '<br>置いてある発電機 <strong class="num">' + fmtMw(gives) + "</strong> MW" : "") + '</span><button type="button" class="bal-zbtn" id="fp-to-gen" data-mw="' + mw + '">発電機の台数を見る</button></div>' : "") + '<div class="raw-grid">' + costCells(buildParts(counts))
+    + '</strong> MW' + (gives || geo ? '<br>置いてある発電機 ' + (gives ? '<strong class="num">' + fmtMw(gives) + "</strong> MW" : "")
+      /* what it gives depends on its geyser, which the plan does not know */
+      + (gives && geo ? " ＋ " : "") + (geo ? "地熱" + geo + "台" : "") : "") + '</span><button type="button" class="bal-zbtn" id="fp-to-gen" data-mw="' + mw + '">発電機の台数を見る</button></div>' : "") + '<div class="raw-grid">' + costCells(buildParts(counts))
     + '</div><p class="prog-hint">' + (chosen.length ? "選んだ機械を" : built ? "「建てた」に印のない機械を" : balState.floor.floors.length > 1 ? "全部の階の機械を" : "置いてある機械を")
     + "建てる分です。ベルト、パイプ、土台" + (other.length ? "、" + other.join("、") : "") + "は含みません。</p>"
     + (chosen.length ? '<div class="fp-actions"><button type="button" class="bal-zbtn" id="fp-cost-all">全部の機械の分を見る</button></div>' : "");
@@ -406,7 +409,7 @@ function fpOtherProduct() {
    what both make is counted once for both */
 function fpTakePlanToo() {
   var f = balState.floor, need = f.need, make = f.make;
-  fpTakePlan(true);
+  fpTakePlan(true, true);
   if (!f.make.length) { f.need = need; f.make = make; return false; }
   make.forEach(function (m) { m.a = m.a || ""; });
   Object.keys(need).forEach(function (t) { f.need[t] = (f.need[t] || 0) + need[t]; });
@@ -431,7 +434,7 @@ function fpImport(ofCalc) {
   saveState();
   renderFloor();
 }
-function fpTakePlan(ofCalc) {
+function fpTakePlan(ofCalc, too) {
   var snap = ofCalc ? null : layoutSnapshot, need = Object.create(null);
   var idMap = Object.create(null);
   idMap.particle_accelerator = "accelerator";
@@ -443,7 +446,8 @@ function fpTakePlan(ofCalc) {
   });
   make = make.filter(function (m) { return FP_BY_ID[m.t]; });
   Object.keys(need).forEach(function (t) { if (!FP_BY_ID[t]) delete need[t]; });
-  fpNameRecipes(make);
+  /* beside another factory the machines are still that one's */
+  if (!too) fpNameRecipes(make);
   balState.floor.need = need;
   balState.floor.make = make;
   balState.floor.goal = fpGoalOf(snap ? snapshotConditions(snap) : currentConditions());
@@ -523,6 +527,17 @@ function fpPolyBox(poly) {
   var ys = poly.map(function (p) { return p[1]; });
   return { l: Math.min.apply(null, xs), r: Math.max.apply(null, xs),
            t: Math.min.apply(null, ys), b: Math.max.apply(null, ys) };
+}
+/* whether none of these overlaps another */
+function fpApart(list) {
+  var polys = list.map(function (p) { return fpPoly(p.t, p.x, p.y, p.r, p); }), boxes = polys.map(fpPolyBox);
+  return polys.every(function (a, i) {
+    for (var k = 0; k < i; k++) {
+      if (boxes[i].l < boxes[k].r && boxes[i].r > boxes[k].l && boxes[i].t < boxes[k].b && boxes[i].b > boxes[k].t
+        && fpOverlap(a, polys[k], list[i].r, list[k].r)) return false;
+    }
+    return true;
+  });
 }
 function fpGroupFits(proposed, skipList) {
   /* the same test fpFitsItems makes per machine (in
@@ -1037,6 +1052,18 @@ function fpMakeOf(items, list) {
 function fpMakeByHand() {
   return balState.floor.floors.reduce(function (list, fl) { return fpMakeOf(fl.items, list); }, []);
 }
+/* { p, a } as more of an item is to be made here: by what makes it
+   already, or else its standard recipe. Fuel opened from canisters
+   is not packed again to fill them: another recipe, or null */
+function fpMoreOf(id, make) {
+  var like = null;
+  balState.floor.floors.forEach(function (fl) { like = like || fl.items.find(function (it) { return it.p === id; }); });
+  if (like || !ITEMS[id].recipe) return like;
+  function round(rec) { return make.some(function (m) { return m.i[id] > 0 && rec.in[m.p]; }); }
+  if (!round(ITEMS[id].recipe)) return { p: id };
+  var other = ALT_RECIPES.find(function (o) { return o.out === id && altOwned(o.id) && !round(o); });
+  return other ? { p: id, a: other.id } : null;
+}
 /* how many more machines an item needs for all that use it here:
    { t: machine, p: item, a: recipe, n }. More of what makes it
    already, or else its standard recipe */
@@ -1044,9 +1071,7 @@ function fpLack(id, make) {
   if (ITEMS[id].raw) return null;
   var lack = make.reduce(function (n, m) { return n + (m.i[id] || 0) - (m.o[id] || 0); }, 0);
   if (!(lack > 1e-6)) return null;
-  var like = null;
-  balState.floor.floors.forEach(function (fl) { like = like || fl.items.find(function (it) { return it.p === id; }); });
-  var r = like ? fpRecipeOf(like) : ITEMS[id].recipe;
+  var like = fpMoreOf(id, make), r = like && fpRecipeOf(like);
   var t = r && FP_MACHINES.find(function (m) { return fpMaker(m.id) === r.m; });
   return t ? { t: t, p: id, a: like && like.a || "", n: Math.ceil(lack / r.out - 1e-6) } : null;
 }
@@ -1170,7 +1195,8 @@ function fpFlowHead(flow) {
   var one = on.every(function (it) { return it.t === on[0].t; });
   return '<div class="fp-flow-head"><p>' + (flow ? esc(fpMadeName(on.every(function (it) { return it.a === on[0].a; }) ? on[0] : flow.made)) + "の" : "") + (one ? fpMach(on[0].t).ja + " " : "機械") + '<span class="fp-nb">' + on.length + "台"
     + (flow && flow.made.c ? " ・ " + fmt(flow.made.c * 100) + "%" : "")
-    + (one && fpGenMw(on[0].t) ? " ・ " + fmtMw(fpGenMw(on[0].t) * on.length) + " MW" : "") + '</span></p><label class="fp-built"><input type="checkbox" id="fp-built"'
+    + (one && fpGenMw(on[0].t) ? " ・ " + fmtMw(fpGenMw(on[0].t) * on.length) + " MW" : "")
+    + (one && on[0].t === "alien_power_augmenter" ? " ・ " + fmtMw(augmenterPlan({ plain: on.length }).mw) + " MWと、発電量の合計を" + fmt((augmenterPlan({ plain: on.length }).boost - 1) * 100) + "%追加" : "") + '</span></p><label class="fp-built"><input type="checkbox" id="fp-built"'
     + (on.every(function (it) { return it.b; }) ? " checked" : "") + ">建てた</label></div>";
 }
 /* what the selected generators burn at 100%: water, and one of
@@ -1827,6 +1853,7 @@ function initFloor() {
      centre point never moves — a turn that would push the
      machine off the grid or into a neighbour at the same
      centre is refused, not shifted to fit */
+  var turnedFrom = null;
   function fpRotate(dir) {
     if (drag && drag.moved) {
       /* ghost state: the drag's landing ghost (and its
@@ -1838,11 +1865,12 @@ function initFloor() {
          machine's new centre so the next pointer move does
          not snap it back to the cursor */
       var cur = drag.entries.map(function (e) {
-        return { t: e.t, w: e.w, h: e.h, r: e.r,
-          x: e.ox + (e.gx || 0) + drag.delta.x,
-          y: e.oy + (e.gy || 0) + drag.delta.y };
+        if (e.r0 === undefined) e.r0 = e.r;
+        return { t: e.t, w: e.w, h: e.h, r: e.r0,
+          x: e.ox + drag.delta.x, y: e.oy + drag.delta.y };
       });
-      var turned = fpGroupRotateProposed(cur, dir);
+      drag.turns = ((drag.turns || 0) + dir) % 8;
+      var turned = fpGroupRotateProposed(cur, drag.turns);
       drag.entries.forEach(function (e, k) {
         e.r = turned[k].r;
         e.gx = turned[k].x - e.ox - drag.delta.x;
@@ -1863,11 +1891,17 @@ function initFloor() {
          and is redrawn where it stands */
       var cell = fpGhostCell;
       var a = dir * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
-      fpPasteGroup.forEach(function (p) {
-        var dx = p.dx * c - p.dy * s, dy = p.dx * s + p.dy * c;
-        p.dx = dx; p.dy = dy;
-        p.r = (p.r + dir + 8) % 8;
-      });
+      var turn = function () {
+        fpPasteGroup.forEach(function (p) {
+          var dx = p.dx * c - p.dy * s, dy = p.dx * s + p.dy * c;
+          p.dx = dx; p.dy = dy;
+          p.r = (p.r + dir + 8) % 8;
+        });
+      };
+      turn();
+      /* machines side by side can touch too closely on a diagonal:
+         on to the next right angle, as for placed ones */
+      if (!fpApart(fpPasteEntries())) turn();
       renderFloor();
       if (cell) fpHoverGhost(cell);
     } else if (fpPick) {
@@ -1887,12 +1921,18 @@ function initFloor() {
         var it = fpItems()[i];
         return { t: it.t, x: it.x, y: it.y, r: it.r, w: it.w, h: it.h };
       });
-      var proposed = fpGroupRotateProposed(chosen, dir);
+      /* each turn starts from where the first one did: rounding
+         on a diagonal would leave the gaps of a row uneven */
+      var from = turnedFrom && JSON.stringify(turnedFrom.to) === JSON.stringify(chosen)
+        ? turnedFrom : { at: chosen, turns: 0 };
+      var turns = (from.turns + dir) % 8;
+      var proposed = fpGroupRotateProposed(from.at, turns);
       /* a diagonal needs the most room: between neighbours the
          turn goes on to the next right angle */
       if (chosen.every(function (e) { return e.r % 2 === 0; }) && !fpGroupFits(proposed, fpSelList)) {
-        var quarter = fpGroupRotateProposed(chosen, 2 * dir);
-        if (fpGroupFits(quarter, fpSelList)) proposed = quarter;
+        var further = (turns + dir) % 8;
+        var quarter = fpGroupRotateProposed(from.at, further);
+        if (fpGroupFits(quarter, fpSelList)) { proposed = quarter; turns = further; }
         else {
           /* no room to turn here: turn it in the nearest space
              that takes it, with a belt's room at its front and
@@ -1908,6 +1948,9 @@ function initFloor() {
           fpItems()[idx].y = proposed[k].y;
           fpItems()[idx].r = proposed[k].r;
         });
+        turnedFrom = moved ? null : { at: from.at, turns: turns, to: proposed.map(function (e) {
+          return { t: e.t, x: e.x, y: e.y, r: e.r, w: e.w, h: e.h };
+        }) };
         saveState(); renderFloor();
         if (moved) { fpShowSel(); fpSay("ここでは回せないので、近くの空きへ移して回しました"); }
       } else {
@@ -2178,7 +2221,7 @@ function initFloor() {
     var src = fpSelList.map(function (i) { return fpItems()[i]; });
     var cx = 0, cy = 0;
     src.forEach(function (it) { cx += it.x; cy += it.y; });
-    cx /= src.length; cy /= src.length;
+    cx = Math.round(cx / src.length * 2) / 2; cy = Math.round(cy / src.length * 2) / 2;
     fpClip = { items: src.map(function (it) {
       return { t: it.t, p: it.p, a: it.a, r: it.r, dx: it.x - cx, dy: it.y - cy, w: it.w, h: it.h };
     }) };
@@ -2359,7 +2402,9 @@ function initFloor() {
   function rowPlan(cell) {
     var t = fpPick, dm = fpDims(t, fpRot), at = fpLanding(t, row.cell, fpRot);
     var dx = 8 * cell.x - at.x, dy = 8 * cell.y - at.y, along = Math.abs(dx) >= Math.abs(dy);
-    var size = 8 * (along ? dm.w : dm.d), way = along ? dx : dy;
+    /* on the 0.5m grid a save keeps: a diagonal machine is no whole
+       number of steps wide, and rounded later the row would overlap */
+    var size = Math.ceil(16 * (along ? dm.w : dm.d) - 1e-6) / 2, way = along ? dx : dy;
     var n = Math.floor((Math.abs(way) + size / 2) / size) + 1, left = fpRemaining(t), list = [];
     n = Math.min(n, left || n, FP_MAX_ITEMS - fpItems().length);
     for (var k = 0; k < n; k++) {
@@ -2805,14 +2850,19 @@ function initFloor() {
     });
     fpFitLabels(redrawn);
   }
-  function fpPasteProposed(cell) {
-    var entries = fpPasteGroup.map(function (p) {
-      return { t: p.t, r: p.r, x: p.dx, y: p.dy, w: p.w, h: p.h };
+  /* the group about its centre, on the 0.5m grid a save keeps */
+  function fpPasteEntries() {
+    return fpPasteGroup.map(function (p) {
+      return { t: p.t, r: p.r, x: Math.round(p.dx * 2) / 2, y: Math.round(p.dy * 2) / 2, w: p.w, h: p.h };
     });
+  }
+  function fpPasteProposed(cell) {
+    var entries = fpPasteEntries();
     var delta = fpClampDelta(entries,
       Math.round(8 * cell.x * 2) / 2, Math.round(8 * cell.y * 2) / 2);
-    var landed = fpPasteGroup.map(function (p) {
-      return { t: p.t, p: p.p, a: p.a, r: p.r, x: p.dx + delta.x, y: p.dy + delta.y, w: p.w, h: p.h };
+    var landed = fpPasteGroup.map(function (p, k) {
+      return { t: p.t, p: p.p, a: p.a, r: p.r, x: Math.round((entries[k].x + delta.x) * 2) / 2,
+        y: Math.round((entries[k].y + delta.y) * 2) / 2, w: p.w, h: p.h };
     });
     var pull = fpSnapDelta(landed, []);
     landed.forEach(function (p) { p.x += pull.x; p.y += pull.y; });
