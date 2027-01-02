@@ -51,7 +51,7 @@ function depthIndex() {
   for (var i = 0; i < DEPTH_LEVELS.length; i++) if (DEPTH_LEVELS[i].id === searchDepth) return i;
   return 0;
 }
-var settingDescs = false; /* the switches' explanations, on a wide screen */
+var settingDescs = false; /* the switches' explanations */
 function depthBoxHtml() {
   var idx = depthIndex();
   var tierDis = state.useTierAlt ? " disabled" : "";

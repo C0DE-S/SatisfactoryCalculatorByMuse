@@ -65,7 +65,7 @@ function renderNow() {
             : "の供給が0")
           : plan.priorityInfo && plan.priorityInfo.q != null
             ? "優先確保後の残りで最大化" : "優先目標を確保")
-      + "）" + nodeFixHtml(nodeFixIds(plan));
+      + "）" + nodeFixHtml(nodeFixIds(plan)) + needNodesHtml(plan);
   } else {
     /* the plan rate, not the typed target: the clock-grid
        scale can put the actual production below the target
@@ -253,7 +253,7 @@ function renderNow() {
   renderDepthPanel();
   bindGenButton();
   setCalcBar(calcBarTitle(plan), fmtMw(totals.mw) + " MW・" + totals.machines + "台",
-    genEnabled(plan));
+    genEnabled(plan), calcBarWarn(plan));
   var bcHead = document.getElementById("build-cost-head");
   if (bcHead) bcHead.addEventListener("click", function () {
     foldOpen.build = !foldOpen.build;

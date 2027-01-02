@@ -57,6 +57,43 @@ test("計算タブ：PCでは条件設定・計算結果・生成ボタンが右
   assert.equal(await desc.isVisible(), true);
 });
 
+test("初めて使う人：作りたい数から、必要なノードを出して、スマホで土台に並べて保存するまで", async (t) => {
+  const page = await openApp(t, { phone: true });
+  const need = page.locator("#target-summary [data-need-nodes]"), rate = page.locator('#target-rows [data-act="rate"]');
+  const warn = page.locator("#calc-bar-warn"), mode = () => page.evaluate(() => state.mode);
+  await page.locator("#picker-search").fill("モーター");
+  await page.locator('#picker [data-item="motor"]').click();
+  assert.equal(await warn.textContent(), "⚠ ティア4が必要");
+  const box = await rate.boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await rate.fill("10");
+  await rate.press("Enter");
+  // 今のノードでは足りない数を入れると、逆算のボタンが出る。押しても1回で戻せる
+  assert.equal(await need.textContent(), "10 個/分に必要なノードを計算する");
+  await need.click();
+  assert.equal(await page.locator("#calc-bar-title").textContent(), "モーター 10 個/分");
+  assert.equal(await need.count(), 0);
+  await page.locator("#toast button").click();
+  assert.equal(await mode(), "limit");
+  assert.equal(await need.count(), 1);
+  // 自分で指定したノードが足りないときは、その指定をはずす
+  await page.locator('[data-flow-add^="iron_ore:"]').first().click();
+  await need.click();
+  assert.equal(await mode(), "target");
+  await page.locator("#calc-bar-title").getByText("モーター 10 個/分").waitFor();
+  await page.locator("#calc-bar-info").click();
+  await page.locator("#output [data-tier-to]").click();
+  await page.waitForFunction(() => document.getElementById("calc-bar-warn").textContent === "");
+  await generate(page);
+  await tab(page, "depot");
+  await page.locator("#depot-to-layout").click();
+  await page.locator("#save-go").click();
+  await page.locator(".gh-tree-row").first().waitFor();
+  await tab(page, "layout");
+  await page.locator("#btn-floor-bar").click();
+  assert.ok(await page.locator("#fp-grid .fp-mach").count() > 50);
+});
+
 test("進捗：代替レシピとMAM研究の一覧、獲得の登録、絞り込み", async (t) => {
   const page = await openApp(t, { conditions: { targets: [{ id: "motor", rate: 20 }] } });
   await tab(page, "alt");

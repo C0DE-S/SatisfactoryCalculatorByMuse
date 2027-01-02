@@ -219,8 +219,7 @@
   .calc-side .depth-box > .depth-setting { grid-column: auto; margin-top: 6px; padding-top: 6px; gap: 8px; }
   .calc-side .depth-setting .alt-setting-name { font-size: 12.5px; line-height: 1.35; }
   .calc-side .depth-setting .switch { transform: scale(.82); transform-origin: right center; margin: -3px 0 -3px -10px; }
-  .calc-side .depth-box > .desc-toggle { display: block; grid-column: auto; justify-self: end; }
-  .calc-side .depth-box:not(.descs) .alt-setting-desc { display: none; }
+  .calc-side .depth-box > .desc-toggle { grid-column: auto; justify-self: end; min-height: 32px; margin: 4px 0 0; }
   .calc-side .depth-box.descs > .depth-setting { grid-column: 1 / -1; }
   .calc-result #process-fold-body { grid-template-columns: minmax(0, 1fr); }
   .calc-result .toc-meta { flex: 0 1 auto; min-width: 0; max-width: 52%; white-space: normal; }

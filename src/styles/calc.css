@@ -181,6 +181,7 @@
 .target-result.diff { color: var(--orange); }
 .target-result.zero { color: var(--bad); }
 .target-result[hidden] { display: none; }
+@media (max-width: 560px) { .target-result.typed .u { display: none; } }
 /* the global half of the old echo line, directly under the
    target list: mode label, clock error, bottleneck,
    reachability. Per-target rates live on the rows */
