@@ -2044,3 +2044,14 @@ test("配置レイアウト：すき間を空けた列を回しても、すき�
   assert.deepEqual(after.map((m) => m[2]), [2, 2, 2, 2, 2, 2]);
   assert.deepEqual(gaps(after, 1), [9, 9, 9, 9, 9]);
 });
+
+test("配置レイアウト：手で置いた地熱発電機も、置いてある発電機に出る", async (t) => {
+  const page = await openApp(t);
+  const power = (list) => page.evaluate((types) => {
+    Object.assign(balState.floor, { cols: 30, rows: 10, need: {}, make: [], floors: [{ items: types.map((m, k) => ({ t: m, p: m === "constructor" ? "iron_plate" : "", x: 20 + 40 * k, y: 30, r: 0 })) }] });
+    balState.tool = "floor"; switchTab("tools"); renderTools(); renderFloor();
+    return document.querySelector(".fp-power").textContent;
+  }, list);
+  assert.match(await power(["constructor", "geothermal_generator"]), /置いてある発電機 地熱1台/);
+  assert.match(await power(["constructor", "geothermal_generator", "fuel_generator", "alien_power_augmenter"]), /置いてある発電機 825 MW ＋ 地熱1台/);
+});

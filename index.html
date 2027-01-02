@@ -28639,7 +28639,7 @@
         var chosen = fpSelList.map(function (i) { return fpItems()[i]; }).filter(function (it) {
           return it && !it.b && BUILD_COSTS[fpMaker(it.t)];
         });
-        var counts = Object.create(null), other = {}, mw = 0, gives = 0, left = 0, built = 0, aug = 0, any = false;
+        var counts = Object.create(null), other = {}, mw = 0, gives = 0, left = 0, built = 0, aug = 0, geo = 0, any = false;
         balState.floor.floors.forEach(function (fl) {
           fl.items.forEach(function (it) {
             var key = fpMaker(it.t);
@@ -28647,6 +28647,7 @@
             mw += fpMachineMw(it);
             gives += fpGenMw(it.t);
             if (it.t === "alien_power_augmenter") aug++;
+            if (it.t === "geothermal_generator") geo++;
             if (!BUILD_COSTS[key]) { other[FP_BY_ID[it.t].ja] = true; return; }
             any = true;
             if (it.b) { built++; return; }
@@ -28663,7 +28664,9 @@
         if (!fpByHand()) mw = 0; /* the calculation has the power of its own factory */
         document.getElementById("fp-cost-name").textContent = mw ? "建てるのに必要な素材・電力" : "建てるのに必要な素材";
         document.getElementById("fp-cost-body").innerHTML = (mw ? '<div class="fp-power"><span>全部を100%で動かす電力 <strong class="num">' + fmtMw(mw)
-          + '</strong> MW' + (gives ? '<br>置いてある発電機 <strong class="num">' + fmtMw(gives) + "</strong> MW" : "") + '</span><button type="button" class="bal-zbtn" id="fp-to-gen" data-mw="' + mw + '">発電機の台数を見る</button></div>' : "") + '<div class="raw-grid">' + costCells(buildParts(counts))
+          + '</strong> MW' + (gives || geo ? '<br>置いてある発電機 ' + (gives ? '<strong class="num">' + fmtMw(gives) + "</strong> MW" : "")
+            /* what it gives depends on its geyser, which the plan does not know */
+            + (gives && geo ? " ＋ " : "") + (geo ? "地熱" + geo + "台" : "") : "") + '</span><button type="button" class="bal-zbtn" id="fp-to-gen" data-mw="' + mw + '">発電機の台数を見る</button></div>' : "") + '<div class="raw-grid">' + costCells(buildParts(counts))
           + '</div><p class="prog-hint">' + (chosen.length ? "選んだ機械を" : built ? "「建てた」に印のない機械を" : balState.floor.floors.length > 1 ? "全部の階の機械を" : "置いてある機械を")
           + "建てる分です。ベルト、パイプ、土台" + (other.length ? "、" + other.join("、") : "") + "は含みません。</p>"
           + (chosen.length ? '<div class="fp-actions"><button type="button" class="bal-zbtn" id="fp-cost-all">全部の機械の分を見る</button></div>' : "");
