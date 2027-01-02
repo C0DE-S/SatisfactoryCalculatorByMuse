@@ -1990,3 +1990,16 @@ test("配置レイアウト：幅320pxのスマホで、どの列を選んでも
     await page.keyboard.press("Escape");
   }
 });
+
+test("配置レイアウト：小さいスマホの横向きでも、操作のボタンが図の下に隠れない", async (t) => {
+  const page = await openApp(t, { viewport: { width: 568, height: 320 }, conditions: mixed });
+  await page.evaluate(() => { openFloorWithPlan(true); fpSetSel([0]); renderFloor(); });
+  for (const placing of [false, true]) {
+    // 置いている間は「完了」も並ぶ
+    if (placing) await page.evaluate(() => { balState.floor.need = {}; fpArm("constructor"); fpPutFree("constructor"); document.getElementById("fp-done").hidden = false; });
+    assert.deepEqual(await page.evaluate(() => {
+      const top = document.getElementById("fp-grid-wrap").getBoundingClientRect().top;
+      return [...document.querySelectorAll(".fp-actions.fp-bar button")].filter((b) => b.offsetParent && b.getBoundingClientRect().bottom > top).map((b) => b.textContent);
+    }), []);
+  }
+});

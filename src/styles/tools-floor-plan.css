@@ -397,6 +397,13 @@
   .fp-start { flex-direction: row; width: min(600px, 94%); }
   .fp-start-btn { flex: 1; }
 }
+/* the shortest phones on their side: all the buttons in one row,
+   a second one would lie under the grid */
+@media (min-width: 561px) and (max-width: 680px) and (max-height: 500px) {
+  .fp-grid-card .fp-bar { column-gap: 3px; padding-inline: 4px; }
+  .fp-grid-card .fp-bar .bal-zbtn { padding: 4px 0; min-width: 0; font-size: 11px; letter-spacing: 0; }
+  .fp-grid-card .stage-head .fp-open { padding-inline: 6px; font-size: 11px; letter-spacing: 0; }
+}
 /* ... and what is selected gets described beside the grid, over
    the floor buttons */
 @media (min-width: 561px) and (max-width: 1023px) and (max-height: 500px) {
