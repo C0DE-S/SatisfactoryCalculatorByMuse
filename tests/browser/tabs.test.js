@@ -2007,3 +2007,40 @@ test("配置レイアウト：小さいスマホの横向きでも、操作の�
     }), []);
   }
 });
+
+test("配置レイアウト：画面の半分で使う縦向きでも、操作のボタンが隠れない", async (t) => {
+  const page = await openApp(t, { viewport: { width: 360, height: 400 }, conditions: mixed });
+  await page.evaluate(() => { openFloorWithPlan(true); fpSetSel([0]); renderFloor(); });
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".fp-actions.fp-bar button")].filter((b) => {
+    if (!b.offsetParent) return false;
+    const r = b.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !at || !b.contains(at);
+  }).map((b) => b.textContent)), []);
+});
+
+test("配置レイアウト：すき間を空けた列を回しても、すき間がそろったまま、1周で元に戻る", async (t) => {
+  const page = await openApp(t);
+  await page.evaluate(() => {
+    Object.assign(balState.floor, { cols: 30, rows: 30, need: {}, make: [], floors: [{ items: [0, 1, 2, 3, 4, 5].map((k) => ({ t: "constructor", p: "", a: "", x: 100 + 9 * k, y: 100, r: 0 })) }] });
+    balState.tool = "floor"; switchTab("tools"); renderTools();
+    fpSetSel([0, 1, 2, 3, 4, 5]); renderFloor();
+  });
+  const at = () => page.evaluate(() => fpItems().map((i) => [i.x, i.y, i.r]));
+  const gaps = (list, axis) => list.slice(1).map((m, k) => Math.abs(m[axis] - list[k][axis]));
+  const before = await at();
+  await page.keyboard.press("e"); await page.keyboard.press("e");
+  assert.deepEqual(gaps(await at(), 1), [9, 9, 9, 9, 9]);
+  for (let k = 0; k < 6; k++) await page.keyboard.press("e");
+  assert.deepEqual(await at(), before);
+  // つかんだまま回しても同じ
+  const first = page.locator("#fp-grid .fp-mach").first();
+  const box = await first.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 + 30, { steps: 4 });
+  await page.keyboard.press("e"); await page.keyboard.press("e");
+  await page.mouse.up();
+  const after = await at();
+  assert.deepEqual(after.map((m) => m[2]), [2, 2, 2, 2, 2, 2]);
+  assert.deepEqual(gaps(after, 1), [9, 9, 9, 9, 9]);
+});

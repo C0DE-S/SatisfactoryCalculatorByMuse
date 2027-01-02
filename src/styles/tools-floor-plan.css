@@ -388,6 +388,10 @@
   .tool-switch { margin-top: 0; }
   .tool-switch .alt-filter { min-height: 36px; padding: 4px 12px; }
   .tool-switch ~ div > .stage { margin-top: 4px; }
+}
+/* not half a screen held upright, which is as low but has no
+   width for both rows in one */
+@media (min-width: 561px) and (max-width: 1023px) and (max-height: 500px) {
   .fp-grid-card { flex-flow: row wrap; }
   /* the grid starts a line of its own, however narrow the buttons */
   .fp-grid-card::before { content: ""; flex: 0 0 100%; }

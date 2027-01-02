@@ -1850,6 +1850,7 @@ function initFloor() {
      centre point never moves — a turn that would push the
      machine off the grid or into a neighbour at the same
      centre is refused, not shifted to fit */
+  var turnedFrom = null;
   function fpRotate(dir) {
     if (drag && drag.moved) {
       /* ghost state: the drag's landing ghost (and its
@@ -1861,11 +1862,12 @@ function initFloor() {
          machine's new centre so the next pointer move does
          not snap it back to the cursor */
       var cur = drag.entries.map(function (e) {
-        return { t: e.t, w: e.w, h: e.h, r: e.r,
-          x: e.ox + (e.gx || 0) + drag.delta.x,
-          y: e.oy + (e.gy || 0) + drag.delta.y };
+        if (e.r0 === undefined) e.r0 = e.r;
+        return { t: e.t, w: e.w, h: e.h, r: e.r0,
+          x: e.ox + drag.delta.x, y: e.oy + drag.delta.y };
       });
-      var turned = fpGroupRotateProposed(cur, dir);
+      drag.turns = ((drag.turns || 0) + dir) % 8;
+      var turned = fpGroupRotateProposed(cur, drag.turns);
       drag.entries.forEach(function (e, k) {
         e.r = turned[k].r;
         e.gx = turned[k].x - e.ox - drag.delta.x;
@@ -1916,12 +1918,18 @@ function initFloor() {
         var it = fpItems()[i];
         return { t: it.t, x: it.x, y: it.y, r: it.r, w: it.w, h: it.h };
       });
-      var proposed = fpGroupRotateProposed(chosen, dir);
+      /* each turn starts from where the first one did: rounding
+         on a diagonal would leave the gaps of a row uneven */
+      var from = turnedFrom && JSON.stringify(turnedFrom.to) === JSON.stringify(chosen)
+        ? turnedFrom : { at: chosen, turns: 0 };
+      var turns = (from.turns + dir) % 8;
+      var proposed = fpGroupRotateProposed(from.at, turns);
       /* a diagonal needs the most room: between neighbours the
          turn goes on to the next right angle */
       if (chosen.every(function (e) { return e.r % 2 === 0; }) && !fpGroupFits(proposed, fpSelList)) {
-        var quarter = fpGroupRotateProposed(chosen, 2 * dir);
-        if (fpGroupFits(quarter, fpSelList)) proposed = quarter;
+        var further = (turns + dir) % 8;
+        var quarter = fpGroupRotateProposed(from.at, further);
+        if (fpGroupFits(quarter, fpSelList)) { proposed = quarter; turns = further; }
         else {
           /* no room to turn here: turn it in the nearest space
              that takes it, with a belt's room at its front and
@@ -1937,6 +1945,9 @@ function initFloor() {
           fpItems()[idx].y = proposed[k].y;
           fpItems()[idx].r = proposed[k].r;
         });
+        turnedFrom = moved ? null : { at: from.at, turns: turns, to: proposed.map(function (e) {
+          return { t: e.t, x: e.x, y: e.y, r: e.r, w: e.w, h: e.h };
+        }) };
         saveState(); renderFloor();
         if (moved) { fpShowSel(); fpSay("ここでは回せないので、近くの空きへ移して回しました"); }
       } else {
